@@ -63,7 +63,7 @@ vi.mock('react', async (original) => ({
     if (!test.cleanups.length) test.effekte.push(effekt);
   },
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
+vi.mock('@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index', () => ({
   speichereVerweismarkierung: test.speichern,
   speichereKommentar: test.speichern,
   versucheFehlendeGesetzeImportieren: test.importieren,
@@ -110,7 +110,7 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
   ...(await original<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
   warteAufSpeicherBatchAbschluss: async () => {},
 }));
-vi.mock('@/lib/import/import.index', () => ({
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
   baueAktualisierungsNachricht: vi.fn(),
   ladeGesetzeskandidaten: async () => [],
 }));
@@ -198,9 +198,9 @@ describe.each(['Kommentar', 'Verweis'] as const)('%s', (art) => {
   it.each(['wartet', 'spaetesSchreiben'] as const)(
     'Unmount beendet die erste echte Runde vor der Frist (%s)',
     async (fall) => {
-      const facade = await vi.importActual<typeof import('@/lib/markierungen/markierungen.index')>(
-        '@/lib/markierungen/markierungen.index',
-      );
+      const facade = await vi.importActual<
+        typeof import('@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index')
+      >('@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index');
       vi.useFakeTimers();
       // Echte Tauri-Event-Wrapper und Mock-Wrapper nutzen dieselbe simulierte native Brücke.
       let naechsteId = 0;

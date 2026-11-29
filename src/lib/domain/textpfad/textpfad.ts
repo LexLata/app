@@ -37,8 +37,8 @@ import type {
   Textpfad,
   Textstelle,
   NormtextBasis,
-} from '@/lib/domain/textpfadTypes';
-export type { Eintragskette, Textpfad, Textstelle } from '@/lib/domain/textpfadTypes';
+} from '@/lib/domain/gesetz/textpfadTypes';
+export type { Eintragskette, Textpfad, Textstelle } from '@/lib/domain/gesetz/textpfadTypes';
 
 /** Prüft fremde Eintragsdaten, ohne deren Struktur zu behaupten. */
 export function liesTextpfadEintraege(roh: unknown): Eintragskette | undefined {

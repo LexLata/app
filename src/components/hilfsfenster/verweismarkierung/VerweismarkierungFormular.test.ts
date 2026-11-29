@@ -6,7 +6,7 @@ import { createElement, createRef } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import VerweismarkierungFormular from './VerweismarkierungFormular';
-import type { ZitatFehler } from '@/lib/markierungen/markierungen.index';
+import type { ZitatFehler } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 

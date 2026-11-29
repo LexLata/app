@@ -4,12 +4,15 @@
 
 import type {
   AnzeigeKonfliktEintrag,
-  MarkierungsSchreibErgebnis,
+  AuswahlLoeschErgebnis,
+  MarkierungsAuswahl,
+  SammelloeschErgebnis,
   VerknuepfungsBericht,
   VerknuepfungsZahlen,
-} from '@/lib/markierungen/markierungen.index';
-import { formatiereFundstelle } from '@/lib/markierungen/markierungen.index';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
+import type { MarkierungsSchreibErgebnis } from '@/lib/markierungen/eintrag/eintrag.index';
+import { formatiereFundstelle } from '@/lib/zitatformatierung/zitatformatierung.index';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { kuerzeAnWortgrenze } from '@/lib/utils/textKuerzung';
 
 type ZielKonfliktAnzeige = AnzeigeKonfliktEintrag['zielKonflikte'][number];
@@ -89,6 +92,80 @@ export function formatiereEinzelVerknuepfung(
       ? 'Die anschließende Prüfung oder Synchronisierung ist fehlgeschlagen. Bereits gespeicherte Änderungen bleiben erhalten. Vorhandene Befunde können überholt sein.'
       : null;
   return { meldung, fehler };
+}
+
+const kurztitelListe = (gesetze: readonly Gesetzesreferenz[]) =>
+  gesetze.map((g) => g.kurztitel).join(', ');
+const datensatzNichtGeloescht = (gesetze: readonly Gesetzesreferenz[]) =>
+  gesetze.length === 1
+    ? `Der Markierungsdatensatz zu ${kurztitelListe(gesetze)} wurde nicht gelöscht, da das Gesetz wieder auf dem Gerät vorhanden ist.`
+    : `Die Markierungsdatensätze zu ${kurztitelListe(gesetze)} wurden nicht gelöscht, da die Gesetze wieder auf dem Gerät vorhanden sind.`;
+const titelNichtGeloescht = (gesetze: readonly Gesetzesreferenz[]) =>
+  `Die Markierungen nichtamtlicher Titel zu ${kurztitelListe(gesetze)} wurden nicht gelöscht, da die nichtamtlichen Titel wieder auf dem Gerät vorhanden sind.`;
+
+/** Rückmeldung einer Auswahllöschung; null bei vollständigem Erfolg und bei
+ * Fehlern (diese zeigt die bestehende Fehlerdarstellung). */
+export function formatiereAuswahlLoeschung(
+  auswahl: Pick<MarkierungsAuswahl, 'art' | 'gesetz'>,
+  ergebnis: AuswahlLoeschErgebnis,
+): string | null {
+  if (ergebnis.status !== 'nichtGeloescht') return null;
+  switch (ergebnis.grund) {
+    case 'konfliktEntfallen':
+      return 'Die Markierung wurde nicht gelöscht, da der betreffende Konflikt nicht mehr besteht.';
+    case 'markierungFehlt':
+      return 'Die Markierung wurde nicht gelöscht, da sie nicht mehr vorhanden ist.';
+    case 'identitaetMehrdeutig':
+      return 'Die Markierung wurde nicht gelöscht, da sie nicht eindeutig zugeordnet werden kann.';
+    case 'gesetzFehlt':
+      return 'Die Markierung wurde nicht gelöscht, da das Gesetz nicht mehr auf dem Gerät vorhanden ist.';
+    case 'gesetzVorhanden':
+      return datensatzNichtGeloescht([auswahl.gesetz]);
+    case 'titeldateiVorhanden':
+      return titelNichtGeloescht([auswahl.gesetz]);
+    case 'keineTitelmarkierungen':
+      return `Keine Markierungen gelöscht, da keine Markierungen nichtamtlicher Titel zu ${auswahl.gesetz.kurztitel} mehr vorhanden sind.`;
+  }
+}
+
+/** Rückmeldung der Sammellöschung nur bei Abweichungen oder Teilfortschritt. */
+export function formatiereSammelloeschung(e: SammelloeschErgebnis): string | null {
+  const fehler = e.fehler !== undefined;
+  if (
+    !fehler &&
+    e.konfliktfrei === 0 &&
+    e.nichtVorhanden === 0 &&
+    e.gesetzVorhanden.length === 0 &&
+    e.titeldateiVorhanden.length === 0
+  )
+    return null;
+  const nichtsGeloescht = e.geloescht === 0 && e.datensaetzeGeloescht.length === 0;
+  if (
+    nichtsGeloescht &&
+    !fehler &&
+    e.nichtVorhanden === 0 &&
+    e.gesetzVorhanden.length === 0 &&
+    e.titeldateiVorhanden.length === 0
+  )
+    return 'Keine Markierungen gelöscht, da die betreffenden Konflikte nicht mehr bestehen.';
+  const saetze: string[] = [];
+  if (nichtsGeloescht) saetze.push('Keine Markierungen gelöscht.');
+  if (e.geloescht > 0) saetze.push(`${markierungenText(e.geloescht)} gelöscht.`);
+  if (e.datensaetzeGeloescht.length > 0)
+    saetze.push(
+      `${plural(e.datensaetzeGeloescht.length, 'Markierungsdatensatz', 'Markierungsdatensätze')} zu ${kurztitelListe(e.datensaetzeGeloescht)} gelöscht.`,
+    );
+  if (e.konfliktfrei > 0)
+    saetze.push(
+      `${markierungenText(e.konfliktfrei)} ${plural(e.konfliktfrei, 'weist', 'weisen')} keine Konflikte mehr auf und ${plural(e.konfliktfrei, 'wurde', 'wurden')} nicht gelöscht.`,
+    );
+  if (e.nichtVorhanden > 0)
+    saetze.push(
+      `${markierungenText(e.nichtVorhanden)} ${plural(e.nichtVorhanden, 'ist', 'sind')} nicht mehr eindeutig vorhanden und ${plural(e.nichtVorhanden, 'wurde', 'wurden')} nicht gelöscht.`,
+    );
+  if (e.gesetzVorhanden.length > 0) saetze.push(datensatzNichtGeloescht(e.gesetzVorhanden));
+  if (e.titeldateiVorhanden.length > 0) saetze.push(titelNichtGeloescht(e.titeldateiVorhanden));
+  return saetze.join(' ');
 }
 
 export function kuerzeVorschautext(text: string): string {

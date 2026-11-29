@@ -28,7 +28,10 @@
 // Eigenschaften ergänzt werden, nicht aber inhaltlich (Größe/Gewicht/Farbe)
 // überschrieben werden; wer eine andere Kombination aus Größe/Gewicht/Farbe
 // braucht, soll eine neue Rolle hier ergänzen statt lokal zu überschreiben.
-import type { CSSProperties } from 'react';
+import type { Properties } from 'csstype';
+
+// Gleicher Typ wie React-`CSSProperties`; Werte bleiben direkt an `style` übergebbar.
+type CSSProperties = Properties<string | number>;
 
 // Kopfzeile eines Overlays (z.B. "Einstellungen", "Dateien importieren").
 // Ersetzt das bisherige Großbuchstaben/Grau-Muster: hebt sich jetzt über

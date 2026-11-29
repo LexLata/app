@@ -16,10 +16,10 @@ import {
   parseTastenkuerzel,
   tastenkuerzelKatalog,
 } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { describe, it, expect, vi } from 'vitest';
-import type { Tab } from '@/lib/domain/appTypes';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { Gesetzeskurzbefehl } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
 
 // Alle Funktionen hier lesen nur einen Teil der echten KeyboardEvent-Felder

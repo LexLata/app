@@ -1,6 +1,6 @@
 // messeScrollStand.ts
 // Misst Titel und Normkörper der virtualisierten Blöcke ohne Kontextleistenpolster.
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import type { ScrollStand, ScrollSteuerungOptionen } from './ScrollSteuerung.types';
 import type { ElementSichtbarkeit } from './aktivesElementNachfuehren';
 import { textGrenzen } from './navigationGeometrie';

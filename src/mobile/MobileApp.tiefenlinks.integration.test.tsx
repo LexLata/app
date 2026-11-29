@@ -4,7 +4,7 @@ import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungN
 import { act } from 'react';
 import { assert, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import MobileApp from './MobileApp';
 import { ladeAnzeigezeitpunkte } from '@/lib/persistenz/nutzerdaten/zuletztAngezeigtSpeicher';
 const native = vi.hoisted(() => ({ getCurrent: vi.fn() }));
@@ -205,7 +205,7 @@ it('öffnet nach dem Schließen kein verspätet empfangenes App-Startziel', asyn
     await warten;
   });
   expect(gelesen).toEqual([]);
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });
 
 it('zeigt Warmfehler über der geöffneten Textansicht und schließt den Hinweis per Bedienung', async () => {
@@ -239,6 +239,21 @@ async function klicke(selector: string) {
   assert(element);
   await act(async () => element.click());
 }
+/** Nie angezeigte Gesetze außerhalb der Gesetzesrangliste fehlen bei leerer Eingabe; die Normeingabe findet A. */
+async function waehleGesetzA() {
+  const input = dom.host.querySelector('input');
+  const setzen = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+  assert(input && setzen);
+  await act(async () => {
+    setzen.call(input, '1');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  const zeile = [...dom.host.querySelectorAll<HTMLElement>('[data-idx]')].find(
+    (e) => e.textContent?.includes('A') && !e.textContent.includes('BGB'),
+  );
+  assert(zeile);
+  await act(async () => zeile.click());
+}
 it('erfasst Suchauswahl und Verweis; Suche und erneute Anzeige schreiben nichts', async () => {
   io.dateien.set(
     'gesetze/A_de-bund.xml',
@@ -246,7 +261,7 @@ it('erfasst Suchauswahl und Verweis; Suche und erneute Anzeige schreiben nichts'
   );
   await starten();
   const schreiben = vi.spyOn(Storage.prototype, 'setItem');
-  await klicke('[data-idx="0"]');
+  await waehleGesetzA();
   expect(ladeAnzeigezeitpunkte().has(JSON.stringify(['de-bund', 'a']))).toBe(true);
   const verweis = [...dom.host.querySelectorAll<HTMLElement>('span')].find(
     (e) => e.textContent === 'Kaufrecht' && e.onclick,
@@ -284,7 +299,9 @@ it('erzeugt beim mobilen Start ohne Cachedatei das Suchverzeichnis im Hintergrun
       expect(JSON.parse(datei).abgeglichen).toBe(true);
     });
   });
-  expect(dom.host.querySelectorAll('[data-idx]')).toHaveLength(2);
+  // Leere Eingabe: nur BGB (de-bund) aus der Gesetzesrangliste; das zweite installierte, nie
+  // angezeigte Gesetz steht nicht in der Rangliste und erscheint erst bei einer Suche.
+  expect(dom.host.querySelectorAll('[data-idx]')).toHaveLength(1);
   expect(dom.host.textContent).toContain('BGB');
   expect(dom.host.textContent).not.toContain('Gesetzesliste wird vorbereitet');
 });
@@ -308,7 +325,7 @@ it('verwirft einen noch laufenden Einzelzugriff nach dem Schließen der mobilen 
   } finally {
     await act(async () => freigeben());
   }
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });
 it('erhält beim fehlenden Fremdgesetz die bisherige Textstelle über den Ladezustand und zeigt den Importhinweis', async () => {
   // Native Geometrie: Textzeilen sind 40px hoch, der sichtbare Bereich 800px.
@@ -339,7 +356,7 @@ it('erhält beim fehlenden Fremdgesetz die bisherige Textstelle über den Ladezu
     `<gesetz><infos><kurztitel>A</kurztitel><normgeber>de-bund</normgeber></infos><inhalt>${Array.from({ length: 30 }, (_, index) => `<norm id="p${index + 1}"><bezeichnung>§ ${index + 1}</bezeichnung><text>Ausgang <verweis gesetz="Fehlt" normgeber="de-bund" norm="§ 2">Fremdziel</verweis></text></norm>`).join('')}</inhalt></gesetz>`,
   );
   await starten();
-  await klicke('[data-idx="0"]');
+  await waehleGesetzA();
   const textstelle = dom.host.querySelector<HTMLElement>('[aria-label="Gesetzestext"]');
   assert(textstelle);
   await act(async () => vi.waitFor(() => expect(textstelle.style.visibility).toBe('visible')));

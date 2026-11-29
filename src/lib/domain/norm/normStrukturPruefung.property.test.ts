@@ -29,7 +29,7 @@ import type {
   NormDarstellung,
   SatzDarstellung,
   UnterabsatzDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 
 // ---------------------------------------------------------------------------
 // Minimale, kolokierte Test-Factories – bewusst nicht aus

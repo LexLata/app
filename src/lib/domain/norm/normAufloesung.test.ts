@@ -10,7 +10,7 @@
 
 import { normDarstellung, gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
 import { describe, it, expect } from 'vitest';
-import { elementSuchBezeichnung } from '@/lib/domain/gesetzDarstellungAuswertung';
+import { elementSuchBezeichnung } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import {
   istArtikelBezeichnung,
   praefixVonBezeichnung,
@@ -26,7 +26,7 @@ import type {
   DarstellungsElement,
   GesetzDarstellung,
   NormDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 
 // ---------------------------------------------------------------------------
 // Kompakte Test-Factories – nur die für normAufloesung relevanten Felder

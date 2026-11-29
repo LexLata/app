@@ -1,5 +1,5 @@
 // einfuehrung.index.ts
-// Öffentliche Schnittstelle der Einführung.
+// Interface der Einführung.
 export {
   LETZTE_TEILAKTION,
   GESAMT_EINFUEHRUNGSSCHRITTE,

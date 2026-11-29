@@ -3,23 +3,23 @@ import type {
   KommentarKontext,
   VerweismarkierungKontext,
 } from './markierungen.hilfsfensterKontext';
-import type { Ausgangsstelle } from '@/lib/domain/ausgangsstelle';
+import type { Ausgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 import type {
   Elementstand,
   VerweisInhalt,
   Verweisziel,
-} from '@/lib/markierungen/gemeinsam/markierungSpeicher.types';
+} from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
 import {
   istObjekt,
   istText,
   istGanzzahl,
   istListe,
   optional,
-} from '@/lib/domain/uebergabePruefung';
-import { istGesetzesreferenz } from '@/lib/domain/appUebertragungPruefung';
-import { istUebertragenesElement } from '@/lib/domain/elementPruefung';
-import { istTextstelle } from '@/lib/domain/textstellePruefung';
-import { istGueltigeGliederungskennzahl } from '@/lib/domain/gliederungskennzahl';
+} from '@/lib/domain/uebergabe/uebergabePruefung';
+import { istGesetzesreferenz } from '@/lib/domain/uebergabe/appUebertragungPruefung';
+import { istUebertragenesElement } from '@/lib/domain/uebergabe/elementPruefung';
+import { istTextstelle } from '@/lib/domain/uebergabe/textstellePruefung';
+import { istGueltigeGliederungskennzahl } from '@/lib/domain/gesetz/gliederungskennzahl';
 import { istErwaegungsgrundBezeichnung } from '@/lib/domain/norm/norm.index';
 function istAusgangsstelle(w: unknown): w is Ausgangsstelle {
   if (!istObjekt(w)) return false;
@@ -67,9 +67,10 @@ function istVerweisziel(w: unknown): w is Verweisziel {
 function istVerweisinhalt(w: unknown): w is VerweisInhalt {
   return istObjekt(w) && istText(w.verweistext) && istListe(w.verweisziele, istVerweisziel);
 }
-function istTextbezug(
-  w: unknown,
-): w is { textstelle: import('@/lib/domain/textpfadTypes').Textstelle; bezugstext?: string } {
+function istTextbezug(w: unknown): w is {
+  textstelle: import('@/lib/domain/gesetz/textpfadTypes').Textstelle;
+  bezugstext?: string;
+} {
   return istObjekt(w) && istTextstelle(w.textstelle) && optional(w.bezugstext, istText);
 }
 function istBasis(w: Record<string, unknown>): boolean {

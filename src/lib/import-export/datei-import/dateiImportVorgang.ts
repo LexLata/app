@@ -5,7 +5,6 @@
 // Einstiegspunkte (Menü/Kurzbefehl, Ablegen von Dateien) lesen deshalb denselben Stand: das Overlay
 // zeigt Fortschritt bzw. Bericht, die Einstiege verhindern einen zweiten Start.
 
-import { useSyncExternalStore } from 'react';
 import type {
   DateiImportFortschritt,
   DateiImportErgebnis,
@@ -75,7 +74,7 @@ export function verwerfeDateiImportErgebnis() {
   if (zustand.art === 'fertig') setze(KEIN);
 }
 
-/** Aktueller Zustand des fensterweiten Datei-Imports (außerhalb von React). */
+/** Aktueller Zustand des fensterweiten Datei-Imports. */
 export function leseDateiImportZustand(): DateiImportZustand {
   return zustand;
 }
@@ -84,11 +83,6 @@ export function leseDateiImportZustand(): DateiImportZustand {
 export function abonniereDateiImportZustand(fn: () => void): () => void {
   listener.add(fn);
   return () => listener.delete(fn);
-}
-
-/** React-Anbindung: rendert bei jeder Zustandsänderung des Datei-Imports neu. */
-export function useDateiImportZustand(): DateiImportZustand {
-  return useSyncExternalStore(abonniereDateiImportZustand, leseDateiImportZustand);
 }
 
 /** Reiner Erfolg: keine Konflikte, keine Fehler, nur neue Einträge ohne Meldungen. */

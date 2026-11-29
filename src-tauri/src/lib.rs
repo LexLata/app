@@ -115,31 +115,31 @@ pub fn run() {
     {
         builder = builder.invoke_handler(tauri::generate_handler![
             #[cfg(debug_assertions)]
-            commands::praefixlauf::praefixlauf_auftrag,
+            commands::entwicklerlauf::entwicklerlauf_auftrag,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::arbeitsdateien::praefixlauf_dateistand,
+            commands::entwicklerlauf::arbeitsdateien::entwicklerlauf_dateistand,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::arbeitsdateien::praefixlauf_arbeitsdatei_lesen,
+            commands::entwicklerlauf::arbeitsdateien::entwicklerlauf_arbeitsdatei_lesen,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::arbeitsdateien::praefixlauf_arbeitsdatei_schreiben,
+            commands::entwicklerlauf::arbeitsdateien::entwicklerlauf_arbeitsdatei_schreiben,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::arbeitsdateien::praefixlauf_archiv_lesen,
+            commands::entwicklerlauf::arbeitsdateien::entwicklerlauf_archiv_lesen,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::arbeitsdateien::praefixlauf_archiv_schreiben,
+            commands::entwicklerlauf::arbeitsdateien::entwicklerlauf_archiv_schreiben,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::arbeitsdateien::praefixlauf_arbeitsdatei_loeschen,
+            commands::entwicklerlauf::arbeitsdateien::entwicklerlauf_arbeitsdatei_loeschen,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::praefixlauf_datei_lesen,
+            commands::entwicklerlauf::entwicklerlauf_datei_lesen,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::praefixlauf_datei_schreiben,
+            commands::entwicklerlauf::entwicklerlauf_datei_schreiben,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::praefixlauf_gesetz_schreiben,
+            commands::entwicklerlauf::entwicklerlauf_gesetz_schreiben,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::praefixlauf_bericht_schreiben,
+            commands::entwicklerlauf::entwicklerlauf_bericht_schreiben,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::praefixlauf_ausgabe,
+            commands::entwicklerlauf::entwicklerlauf_ausgabe,
             #[cfg(debug_assertions)]
-            commands::praefixlauf::praefixlauf_beenden,
+            commands::entwicklerlauf::entwicklerlauf_beenden,
             commands::startaufgaben::startaufgaben_anmelden,
             commands::startaufgaben::startaufgaben_lesen,
             commands::startaufgaben::startaufgaben_fortschritt,
@@ -268,11 +268,11 @@ pub fn run() {
     // generate_context liefert die gebündelte Konfiguration; Änderung muss vor
     // build erfolgen, weil Tauri main vor unserem setup-Callback erzeugt.
     let kontext = tauri::generate_context!();
-    // Entwicklerlauf nur im Entwicklungsbau (siehe commands/praefixlauf.rs).
+    // Entwicklerlauf nur im Entwicklungsbau (siehe commands/entwicklerlauf.rs).
     #[cfg(all(desktop, debug_assertions))]
     let kontext = {
         let mut kontext = kontext;
-        commands::praefixlauf::konfiguriere_hintergrundausfuehrung(kontext.config_mut(), |k| {
+        commands::entwicklerlauf::konfiguriere_hintergrundausfuehrung(kontext.config_mut(), |k| {
             std::env::var(k).ok()
         });
         kontext
@@ -442,56 +442,9 @@ pub fn run() {
         .build(kontext)
         .expect("error while running tauri application")
         .run(|app_handle, event| {
-            // Auf macOS bleibt die App nach dem letzten Fenster geöffnet.
-            // Explizites Beenden einschließlich Prüflauf reicht seinen Code weiter.
-            if let tauri::RunEvent::ExitRequested { ref api, code, .. } = event {
-                if fenster::beenden::beenden_verhindern(cfg!(target_os = "macos"), code) {
-                    api.prevent_exit();
-                }
-            }
-
-            // Fokuswechsel: Das fokussierte Fenster liefert seinen fensterspezifischen
-            // Menüzustand für die app-globale Menüleiste nach (menueZustandSync.ts).
-            if let tauri::RunEvent::WindowEvent {
-                ref label,
-                event: tauri::WindowEvent::Focused(true),
-                ..
-            } = event
-            {
-                if fenster::ist_bedienfenster(label) {
-                    fenster::menue_fokus_merken(app_handle, label.as_str());
-                    fenster::menu_zustand_anfordern(app_handle, label.as_str());
-                }
-            }
-
-            // Fensterlokale NSAppearance verändert NSApplication nicht.
-            // Tauris System-ThemeChanged hält deshalb Menü-Icons auch dann
-            // aktuell, wenn die App ein anderes Farbschema erzwingt.
-            if let tauri::RunEvent::WindowEvent {
-                ref label,
-                event: tauri::WindowEvent::ThemeChanged(theme),
-                ..
-            } = event
-            {
-                if let Some(window) = app_handle.get_webview_window(label) {
-                    fenster::system_theme_melden(
-                        app_handle.clone(),
-                        window,
-                        theme == tauri::Theme::Dark,
-                    );
-                }
-            }
-
-            // "Schließen"/"Fenster schließen" im Ablage-Menü sollen grau sein,
-            // wenn es kein sichtbares Fenster mehr gibt (siehe menu.rs). Da
-            // Sichtbarkeit sich bei jedem Anzeigen/Schließen/Minimieren eines
-            // BELIEBIGEN Fensters ändern kann, hier bei jedem WindowEvent neu
-            // berechnen statt an einzelne Event-Varianten zu koppeln – die
-            // Prüfung selbst ist billig (siehe effektiv_keine_fenster_offen).
-            if let tauri::RunEvent::WindowEvent { ref event, .. } = event {
-                if fenster::menue_bei_ereignis_synchronisieren(event) {
-                    fenster::fenster_abhaengige_menu_items_synchronisieren(app_handle);
-                }
-            }
+            #[cfg(desktop)]
+            fenster::laufzeitereignisse::behandeln(app_handle, event);
+            #[cfg(not(desktop))]
+            let _ = (app_handle, event);
         });
 }

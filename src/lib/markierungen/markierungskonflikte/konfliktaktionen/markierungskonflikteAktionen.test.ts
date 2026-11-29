@@ -2,7 +2,7 @@ import { gesetzDarstellung, gesetzesreferenz } from '@/test/gesetz/gesetzFabrike
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 // markierungskonflikteAktionen.test.ts
 //
-// Unit-Tests für loescheMarkierungsDatei/berechneZielelementstaende. Erstere ist
+// Unit-Tests für berechneZielelementstaende. Der Testaufbau ist
 // I/O-Orchestrierung (appDatenLoeschen/appDatenSchreiben, ladeEintraege),
 // nach der sonst geltenden Konvention (siehe Kopfkommentar in
 // markierungSpeicher.hinzufuegen.test.ts) würde das eigentlich NICHT
@@ -20,14 +20,16 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 // genau wie in markierungSpeicher.undo.test.ts.
 
 import { verweisziel } from '@/test/markierungen/verweiszielFabrik';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  berechneElementstand,
+  aktualisierePauschalenElementstand,
   berechneZielelementstaende,
-  loescheMarkierungsDatei,
 } from './markierungskonflikteAktionen';
-import type { MarkierungsEintrag, Verweisziel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+import type {
+  MarkierungsEintrag,
+  Verweisziel,
+} from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
 import {
   normAusgangsstelle,
   ueberschriftAusgangsstelle,
@@ -55,11 +57,7 @@ const baueXML = vi.fn<(gesetz: Gesetzesreferenz, eintraege: MarkierungsEintrag[]
 const ermittleMarkierungsDateipfad = vi.fn<(gesetz: Gesetzesreferenz) => Promise<string>>();
 const ladeEintraege =
   vi.fn<(gesetz: Gesetzesreferenz, token?: string) => Promise<MarkierungsEintrag[]>>();
-vi.mock('@/lib/markierungen/eintrag/eintrag.index', () => ({
-  loescheMarkierungsDatei: async (gesetz: Gesetzesreferenz) =>
-    mitDateiSperre(await ermittleMarkierungsDateipfad(gesetz), (token) =>
-      appDatenLoeschen(`${gesetz.kurztitel}.xml`, token),
-    ),
+vi.mock('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index', () => ({
   ermittleMarkierungsDateipfad: (...args: [Gesetzesreferenz]) =>
     ermittleMarkierungsDateipfad(...args),
   ladeEintraege: (...args: [Gesetzesreferenz, string?]) => ladeEintraege(...args),
@@ -81,25 +79,6 @@ beforeEach(() => {
   appDatenSchreiben.mockResolvedValue(undefined);
   baueXML.mockReturnValue('<xml/>');
   ladeEintraege.mockResolvedValue([]);
-});
-
-describe('loescheMarkierungsDatei', () => {
-  it('löscht die Datei über ermittleMarkierungsDateipfad(kurztitel)', async () => {
-    await loescheMarkierungsDatei(gesetzesreferenz({ kurztitel: 'BGB' }));
-    expect(ermittleMarkierungsDateipfad).toHaveBeenCalledWith(
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-    );
-    expect(appDatenLoeschen).toHaveBeenCalledWith('BGB.xml', testToken);
-    expect(mitDateiSperre).toHaveBeenCalledWith('BGB.xml', expect.any(Function));
-  });
-
-  it('reicht Löschfehler weiter; fehlende Dateien behandelt bereits der native Befehl', async () => {
-    const fehler = new Error('ungültiger Token');
-    appDatenLoeschen.mockRejectedValue(fehler);
-    await expect(loescheMarkierungsDatei(gesetzesreferenz({ kurztitel: 'BGB' }))).rejects.toBe(
-      fehler,
-    );
-  });
 });
 
 describe('berechneZielelementstaende', () => {
@@ -209,15 +188,6 @@ describe('berechneZielelementstaende', () => {
   });
 });
 
-it('löscht bei fehlgeschlagenem Sperrerwerb nichts', async () => {
-  const fehler = new Error('wartefrist');
-  mitDateiSperre.mockRejectedValueOnce(fehler);
-  await expect(loescheMarkierungsDatei(gesetzesreferenz({ kurztitel: 'BGB' }))).rejects.toBe(
-    fehler,
-  );
-  expect(appDatenLoeschen).not.toHaveBeenCalled();
-});
-
 it('aktualisiert bei gleichen Kurztiteln nur das vollständig gewählte Ziel einschließlich Casevarianten', async () => {
   const eigen = { kurztitel: 'ABC', normgeber: 'de-bund' };
   const bund: Verweisziel = verweisziel({
@@ -291,7 +261,7 @@ it('aktualisiert bei bewusster Verknüpfung auch den Elementstand einer Übersch
     kommentarText: 'Notiz',
     bezug: { typ: 'pauschal' as const, elementstand: { titel: 'Alt', textlaenge: 99 } },
   });
-  expect(berechneElementstand(e, gesetz).bezug.elementstand).toEqual({
+  expect(aktualisierePauschalenElementstand(e, gesetz).bezug.elementstand).toEqual({
     titel: 'Neu',
     textlaenge: 7,
   });

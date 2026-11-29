@@ -1,6 +1,6 @@
 // Sichert in bestehenden Suchoberflächentests dieselbe Zielwahl nach Übergabe einer Referenz.
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 export function suchtrefferOeffnenFuerTest(
   gesetze: GesetzDarstellung[],
   oeffnen: (gesetz: GesetzDarstellung, xmlId?: string) => void,

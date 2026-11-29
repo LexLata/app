@@ -10,7 +10,7 @@ import type {
   ListenEintragDarstellung,
   UnterabsatzDarstellung,
   UeberschriftDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 import {
   ermittleUeberschriftTopPad,
   ermittleUeberschriftPaddingBottom,
@@ -26,7 +26,7 @@ import type {
 import {
   gliedereFortlaufendeSaetze,
   normKurzzeilenTitel,
-} from '@/lib/domain/gesetzDarstellungAuswertung';
+} from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import {
   SCHRIFTGROESSE_DEFAULT,
   GESETZESTEXT_ABSATZABSTAND,
@@ -300,7 +300,7 @@ function schaetzeElementHoehe(
 
   const zeilHoehe = schrift * kontext.zeilenabstand;
   function textHoehe(text: Pick<NormDarstellung, 'absaetze' | 'zusatztexte'>): number {
-    // Spiegelt AbsatzListe: gemeinsame Bezeichnungsspalte ("(1)", "(2)", …), wenn
+    // Spiegelt AbsatzBaum: gemeinsame Bezeichnungsspalte ("(1)", "(2)", …), wenn
     // mehr als ein benannter Absatz vorliegt – reduziert die für JEDEN
     // Absatz verfügbare Breite (Satz- wie Unterabsatz-Zweig).
     const nummeriertCount = text.absaetze.filter((a) => a.bezeichnung != null).length;
@@ -359,7 +359,7 @@ function schaetzeElementHoehe(
       if (kurzzeilenTitel !== undefined)
         return normTitelHoehe(el.data, kurzzeilenTitel, schrift, kontext) + 20;
       // Eingeklappte Norm: NormBlock rendert nur die Titelzeile (kein
-      // AbsatzListe-Body) – strukturell identisch zum weggefallen-Fall,
+      // AbsatzBaum-Body) – strukturell identisch zum weggefallen-Fall,
       // daher dieselbe Formel statt der vollen absaetze-Berechnung unten.
       if (kontext.eingeklappteNormen.has(el.data.id))
         return normTitelHoehe(el.data, undefined, schrift, kontext) + 20;

@@ -1,5 +1,5 @@
 /**
- * Öffentliche Schnittstelle für strukturelle Textpositionen:
+ * Interface für strukturelle Textpositionen:
  * Auswahl, Vergleich und Rekonstruktion.
  */
 

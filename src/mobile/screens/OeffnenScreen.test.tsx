@@ -6,7 +6,7 @@ import {
 import { suchtrefferKopfangaben } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // OeffnenScreen.test.tsx
 // Mobile Anzeigen schützen; Suchwert, Tastaturwert und Cursor-Messkopie bleiben original.
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { normaleNorm, gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
@@ -30,21 +30,41 @@ const mocks = vi.hoisted(() => ({
     gesetzQuery: 'G',
   },
 }));
-vi.mock('@/lib/import/import.index', async (original) => ({
-  ...(await original<typeof import('@/lib/import/import.index')>()),
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', async (original) => ({
+  ...(await original<typeof import('@/lib/import/gesetzesimport/gesetzesimport.index')>()),
+  importiereGesetze: mocks.importieren,
+}));
+vi.mock('@/lib/import/importindex/importindex.index', async (original) => ({
+  ...(await original<typeof import('@/lib/import/importindex/importindex.index')>()),
   istImportindexSuchbestandAktuell: () => true,
   istImportindexSuchbestandVollstaendig: () => true,
   sucheKandidatenAlleQuellen: mocks.kandidaten,
-  importiereGesetze: mocks.importieren,
 }));
 vi.mock('@/lib/domain/app/oeffnen/oeffnen.index', async (original) => ({
   ...(await original<typeof import('@/lib/domain/app/oeffnen/oeffnen.index')>()),
   parseSuchanfrage: () => mocks.anfrage,
-  brauchtImportindexPruefung: mocks.brauchtIndex,
-  berechneTreffer: mocks.treffer,
+  // Vorschlagsvertrag über die Attrappen: Indexbedarf je Suchtext, Treffer je Index.
+  berechneVorlaeufigeVorschlaege: (
+    suchtext: string,
+    eintraege: unknown,
+    zuletzt: unknown,
+    zeitpunkte: unknown,
+  ) => ({
+    suchtext,
+    eintraege,
+    zuletzt,
+    zeitpunkte,
+    installierteTreffer: [],
+    brauchtImportindex: mocks.brauchtIndex(suchtext),
+  }),
+  vervollstaendigeVorschlaege: (
+    v: { suchtext: string; eintraege: unknown; zuletzt: unknown; zeitpunkte: unknown },
+    index: unknown,
+    eu: boolean,
+  ) => mocks.treffer(v.suchtext, v.eintraege, v.zuletzt, index, eu, v.zeitpunkte),
 }));
-vi.mock('@/components/overlays/overlays.index', async (original) => ({
-  ...(await original<typeof import('@/components/overlays/overlays.index')>()),
+vi.mock('@/components/oeffnen-bausteine/oeffnen-bausteine.index', async (original) => ({
+  ...(await original<typeof import('@/components/oeffnen-bausteine/oeffnen-bausteine.index')>()),
   TrefferZeile: ({ onClick }: { onClick: () => void }) => (
     <button onClick={onClick}>Treffer</button>
   ),
@@ -167,10 +187,16 @@ it('misst den originalen Suchwert und erhält ihn auch beim gesperrten Import', 
   await act(async () =>
     abschliessen({
       erfolgreiche: [],
-      fehlgeschlagene: [{ fehler: { meldung: '§ 9999 Abs. 1 fehlt' } }],
+      fehlgeschlagene: [
+        { fehler: { grund: 'beschaeftigt', meldung: '§ 9999 Abs. 1 ist für den Import gesperrt' } },
+      ],
     }),
   );
-  expect(document.body.textContent).toContain('§\u00a09999 Abs.\u00a01 fehlt');
+  expect(document.body.textContent).toContain(
+    '§\u00a09999 Abs.\u00a01 ist für den Import gesperrt',
+  );
+  expect(input.disabled).toBe(false);
+  expect(mocks.importieren).toHaveBeenCalledOnce();
   expect(input.value).toBe(original);
   act(() => document.querySelector<HTMLButtonElement>('[aria-label="Eingabe löschen"]')!.click());
   expect(input.value).toBe('');
@@ -205,6 +231,26 @@ it('aktualisiert Treffer nach dem Laden des Importindex und berechnet bei gleich
   expect(document.querySelectorAll('button')).toHaveLength(1);
   await rendern();
   expect(mocks.treffer).toHaveBeenCalledTimes(vorher + 1);
+});
+
+it('übergibt nur Bundangebote mit stabiler Identität über Eingabewechsel hinweg', async () => {
+  mocks.brauchtIndex.mockReturnValue(true);
+  const bund = [{ kurztitel: 'GG', abrufkennung: 'gg' }];
+  mocks.kandidaten.mockResolvedValue({
+    'de-bund': bund,
+    'de-bw': [{ kurztitel: 'PolG', abrufkennung: 'polg' }],
+    eu: [{ kurztitel: 'DSGVO', abrufkennung: '32016R0679' }],
+  });
+  mocks.treffer.mockReturnValue([]);
+  await rendern();
+  await act(async () => vi.dynamicImportSettled());
+  const erster = mocks.treffer.mock.lastCall?.[3];
+  expect(erster).toEqual({ 'de-bund': bund, 'de-bw': [], eu: [] });
+  await act(async () => eingeben('1'));
+  await act(async () => eingeben('12'));
+  expect(mocks.treffer.mock.lastCall?.[0]).toBe('12');
+  expect(mocks.treffer.mock.lastCall?.[3]).toBe(erster);
+  expect(erster['de-bw']).toBe(erster.eu);
 });
 
 it('springt nach mobilem Import anhand des tatsächlichen Gesetzes zur ersten Zahl', async () => {
@@ -321,7 +367,7 @@ it('hält mobile namensgleiche Treffer verschiedener und fehlender Normgeber get
   fehler.mockRestore();
 });
 
-it('prüft den Indexbedarf mit vollständigem Zahlentitel statt der vorläufigen Gesetzesangabe', async () => {
+it('prüft den Indexbedarf mit vollständigem Zahlentitel statt der vorläufigen Gesetzeseingabe', async () => {
   await rendern();
   act(() => eingeben('6 2004/38/EG'));
   expect(mocks.brauchtIndex).toHaveBeenLastCalledWith('6 2004/38/EG');

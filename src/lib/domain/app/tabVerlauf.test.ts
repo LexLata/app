@@ -16,7 +16,7 @@ import {
   verlaufPfeilzustaende,
   verlaufPositionSetzen,
 } from '@/lib/domain/app/tabVerlauf';
-import type { VerlaufEintrag } from '@/lib/domain/appTypes';
+import type { VerlaufEintrag } from '@/lib/domain/app/appTypes';
 
 function eintrag(xmlId: string, kurztitel = 'g1'): VerlaufEintrag {
   return { gesetzesreferenz: { kurztitel, normgeber: 'de-bund' }, xmlId };

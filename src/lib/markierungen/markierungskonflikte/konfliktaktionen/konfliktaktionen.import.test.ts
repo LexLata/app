@@ -1,9 +1,11 @@
 // konfliktaktionen.import.test.ts
 // Zwei Importdurchgänge bewahren Zielreferenzen und prüfen nur tatsächlich erfolgreiche Ziele.
 import { beforeEach, expect, it, vi } from 'vitest';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 const mocks = vi.hoisted(() => ({ importieren: vi.fn(), pruefen: vi.fn(), konflikte: vi.fn() }));
-vi.mock('@/lib/import/import.index', () => ({ importiereGesetzesreferenzen: mocks.importieren }));
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
+  importiereGesetzesreferenzen: mocks.importieren,
+}));
 vi.mock(
   '@/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.selektiv',
   () => ({
@@ -17,7 +19,6 @@ vi.mock(
 );
 vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige', () => ({
   ladeMarkierungskonflikteFuerAnzeige: mocks.konflikte,
-  verifiziereBekannteKonflikte: vi.fn(),
 }));
 import { importFehlenderNormen } from './konfliktaktionen.import';
 const bund = { kurztitel: 'TestG', normgeber: 'de-bund' };

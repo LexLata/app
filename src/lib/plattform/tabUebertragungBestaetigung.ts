@@ -1,5 +1,5 @@
 // Bestätigung gilt für dieselbe flüchtige Übertragung in App-Start und bestehendem Fenster.
-import type { TabUebertragung } from '@/lib/domain/appTypes';
+import type { TabUebertragung } from '@/lib/domain/app/appTypes';
 import { sendeAnFenster } from './fensterkommunikation/fensterkommunikation.index';
 
 export function istTabUebertragungAbgelaufen(uebertragung: TabUebertragung): boolean {

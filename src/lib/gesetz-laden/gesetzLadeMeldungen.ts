@@ -2,14 +2,17 @@
 // Gesetzdateien sammelt ein sich erweiterndes Banner „nicht geladene Gesetze“
 // mit „Alle aktualisieren“; übrige Ladebefunde gehen an das Dateibefund-Banner.
 // Vollobjekte liegen im Fensterbestand.
-import { NORMGEBER_DE_BUND } from '@/lib/domain/normgeber';
+import { NORMGEBER_DE_BUND } from '@/lib/domain/gesetz/normgeber';
 import type { GesetzLadeBefund, GesetzZustandsBefund } from '@/lib/persistenz/gesetz/gesetz.index';
 import {
   gesetzBefundAlsMeldung,
   warteAufSpeicherBatchAbschluss,
 } from '@/lib/persistenz/gesetz/gesetz.index';
-import { repariereGesetze } from '@/lib/import/import.index';
-import type { GesetzReparaturErgebnis, GesetzReparaturZiel } from '@/lib/import/import.index';
+import { repariereGesetze } from '@/lib/import/gesetzesimport/gesetzesimport.index';
+import type {
+  GesetzReparaturErgebnis,
+  GesetzReparaturZiel,
+} from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import {
   bannerAktualisieren,
   bannerSchliessen,

@@ -26,10 +26,10 @@
 // Aktualisierungs-Kategorisierung (verarbeiteGesetzDatei/vergleicheMitBestand)
 // ohne vollen Parse-Aufbau.
 
-import { leseFassung } from '@/lib/domain/gesetzInfos';
-import { liesNormgeber } from '@/lib/domain/gesetzesreferenz';
-import type { GesetzInfos } from '@/lib/domain/gesetzInfos';
-import type { Normgeber } from '@/lib/domain/gesetzTypes';
+import { leseFassung } from '@/lib/domain/gesetz/gesetzInfos';
+import { liesNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { GesetzInfos } from '@/lib/domain/gesetz/gesetzInfos';
+import type { Normgeber } from '@/lib/domain/gesetz/gesetzTypes';
 import { liesVerarbeitungszeitstempel } from '@/lib/utils/xmlVerarbeitung';
 
 /**

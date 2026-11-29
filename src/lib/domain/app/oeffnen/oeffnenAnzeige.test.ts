@@ -1,7 +1,7 @@
 // oeffnenAnzeige.test.ts
 // Rangregel und stabile Ordnung installierter Gesetze.
 import { expect, it } from 'vitest';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { sortiereNachAnzeige, vergleicheNachAnzeige } from './oeffnenAnzeige';
 const a = { normgeber: 'de-bund', kurztitel: 'A' };
 const b = { normgeber: 'de-bund', kurztitel: 'B' };

@@ -1,7 +1,11 @@
 const auftragAbfragen = vi.fn().mockResolvedValue(null);
-const praefixlaufStarten = vi.fn().mockResolvedValue(undefined);
-vi.mock('@/lib/plattform/praefixlaufAuftrag', () => ({ holePraefixlaufAuftrag: auftragAbfragen }));
-vi.mock('@/lib/import/import.index', () => ({ startePraefixlauf: praefixlaufStarten }));
+const entwicklerlaufStarten = vi.fn().mockResolvedValue(undefined);
+vi.mock('@/lib/plattform/entwicklerlaufAuftrag', () => ({
+  holeEntwicklerlaufAuftrag: auftragAbfragen,
+}));
+vi.mock('@/lib/import/entwicklerlauf/entwicklerlauf.index', () => ({
+  starteEntwicklerlauf: entwicklerlaufStarten,
+}));
 import { afterEach, expect, it, vi } from 'vitest';
 
 const wiederherstellen = vi.fn().mockResolvedValue('nichts-zu-tun');
@@ -18,7 +22,7 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
 const render = vi.fn();
 const initialisiereMarkierungen = vi.fn();
 const bereiteMarkierungsStartPruefungVor = vi.fn().mockResolvedValue(undefined);
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
+vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', () => ({
   initialisiereMarkierungen,
   bereiteMarkierungsStartPruefungVor,
 }));
@@ -303,11 +307,11 @@ it.each(['nichts-zu-tun', 'fehler'])(
   },
 );
 
-it('startet beim Entwicklerauftrag ausschließlich den Prüflauf', async () => {
+it('startet beim Entwicklerauftrag ausschließlich den Entwicklerlauf', async () => {
   const auftrag = { normgeber: 'de-bund', anzahl: 2 };
   auftragAbfragen.mockResolvedValueOnce(auftrag);
   await import('./main');
-  await vi.waitFor(() => expect(praefixlaufStarten).toHaveBeenCalledWith(auftrag));
+  await vi.waitFor(() => expect(entwicklerlaufStarten).toHaveBeenCalledWith(auftrag));
   expect(initialisiereMarkierungen).not.toHaveBeenCalled();
   expect(bereiteMarkierungsStartPruefungVor).not.toHaveBeenCalled();
   expect(wiederherstellen).not.toHaveBeenCalled();

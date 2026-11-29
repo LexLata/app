@@ -19,7 +19,7 @@ Es gibt dafür keine Sicherung oder Migration.
 | `kurztitel`, `normgeber`       | Gesetzesreferenz; bei nicht lesbaren Dateien nur, soweit aus dem Dateinamen ableitbar                                                                                            |
 | `dateistempel`                 | `groesse` und `aenderungszeit` als präzisionserhaltende Dezimaltexte, keine JavaScript-Zeitstempel                                                                               |
 | Kopfangaben (nur `in-ordnung`) | `langtitel`, optional `fundstelle`, `ausfertigung`, `aenderungsvermerk`, `neugefasst`, `fassung`, `datenquelle`, `sprache`, `normpraefix`, `verarbeitungszeit`, `letzteNeuerung` |
-| Suchdaten (nur `in-ordnung`)   | optionale `praefixstruktur`, `hatGliederungsartikel`, `hatNormenOhneTitel`, `normen`                                                                                             |
+| Suchdaten (nur `in-ordnung`)   | optionale `praefixstruktur` (aus dem Gesetzesinhalt, nicht aus `docs/daten/praefixstrukturen/`), `hatGliederungsartikel`, `hatNormenOhneTitel`, `normen`                         |
 
 `fassung` enthält `art` (`konsolidiert` oder `original`), optional `stichtag`
 und `erwaegungsgruendeErgaenzt`; `datenquelle` optional `name` und `url`.
@@ -86,7 +86,7 @@ sie entwertet keine geladenen Gesetzesdarstellungen.
 ## Zuständigkeiten
 
 Typ, Suchnormen und Ableitung:
-[Suchmodul](../../src/lib/domain/app/oeffnen/suchverzeichnis.ts).
+[Suchmodul](../../src/lib/domain/app/oeffnen/suchbestand/suchverzeichnis.ts).
 Dateivertrag, Validierung, Sperren und Pflege:
 [Gesetzpersistenz](../../src/lib/persistenz/gesetz/gesetz.index.ts), insbesondere
 [Datei](../../src/lib/persistenz/gesetz/suchverzeichnis/suchverzeichnisDatei.ts),

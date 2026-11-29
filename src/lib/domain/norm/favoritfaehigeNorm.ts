@@ -1,5 +1,5 @@
 // Wählt für die Einführung ein eindeutig speicherbares Normziel im Gesetz.
-import type { GesetzDarstellung, DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import { pruefeKurzform } from './normKurzform';
 
 /** Bevorzugtes gültiges Ziel, sonst erste favoritenfähige Norm in Dokumentreihenfolge. */

@@ -1,10 +1,10 @@
 // Liest die Kopfangaben des GesetzesXML für die Darstellungsdaten.
 
-import { leseFassung } from '@/lib/domain/gesetzInfos';
-import { familieVonText } from '@/lib/domain/basis/normPraefixe';
-import { liesNormgeber } from '@/lib/domain/gesetzesreferenz';
-import type { GesetzInfos } from '@/lib/domain/gesetzInfos';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import { leseFassung } from '@/lib/domain/gesetz/gesetzInfos';
+import { familieVonText } from '@/lib/domain/gesetz/normPraefixe';
+import { liesNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { GesetzInfos } from '@/lib/domain/gesetz/gesetzInfos';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { liesVerarbeitungszeitstempel } from '@/lib/utils/xmlVerarbeitung';
 
 export function parseInfos(
@@ -32,7 +32,7 @@ export function parseInfos(
   // Optional, standardmäßig NICHT vorhanden (Bundesrecht/Landesrecht BW sind
   // durchgehend deutsch – kein automatisches Setzen beim Import). Nur bei
   // manuell nachgepflegten fremdsprachigen Texten relevant (z. B. EU-Recht,
-  // src/lib/import/eu/) – siehe Einstellungen > Silbentrennung,
+  // src/lib/import/intern/eu/) – siehe Einstellungen > Silbentrennung,
   // useTextDarstellung.ts (SILBENTRENNUNG_UNTERSTUETZTE_SPRACHEN) für die
   // Verwendung. ISO-639-1-Code erwartet; fehlt das Tag, wird an
   // Verwendungsstellen 'de' angenommen.

@@ -1,20 +1,12 @@
-// useFarbschema.ts
-// Liest und ändert die vorhandene Einstellung System/Hell/Dunkel.
-// Fensterübergreifende Anwendung und Systembeobachtung erfolgen beim Start
-// jedes Fensters in farbschemaAnwendung.ts; der Setter aktualisiert auch
-// das schreibende Fenster, das selbst kein storage-Ereignis erhält.
-
-import { FARBSCHEMA_KEY } from '@/lib/einstellungen/einstellungen.index';
-import { useLocalStorageState } from '@/hooks/einstellungen/useLocalStorageState';
-import { farbschemaAnwenden, type Farbschema } from './farbschemaAnwendung';
-export type { Farbschema } from './farbschemaAnwendung';
+// Das schreibende Fenster wendet die ausgewählte Einstellung unmittelbar an.
+import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
+import { useEinstellung } from '@/hooks/einstellungen/useEinstellung';
+import { farbschemaAnwenden } from './farbschemaAnwendung';
+import type { Farbschema } from '@/lib/einstellungen/einstellungen.index';
+export type { Farbschema } from '@/lib/einstellungen/einstellungen.index';
 
 export function useFarbschema() {
-  const [farbschema, setGespeichertesFarbschema] = useLocalStorageState<Farbschema>(
-    FARBSCHEMA_KEY,
-    'system',
-    { parse: (roh) => (roh === 'hell' || roh === 'dunkel' ? roh : 'system') },
-  );
+  const [farbschema, setGespeichertesFarbschema] = useEinstellung(einstellungen.farbschema);
 
   function setFarbschema(neu: Farbschema) {
     setGespeichertesFarbschema(neu);

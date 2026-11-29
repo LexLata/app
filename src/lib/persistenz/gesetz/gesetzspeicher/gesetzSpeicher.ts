@@ -4,12 +4,12 @@ import {
   type AktionsMeldungEmpfaenger,
   erzeugeAktionsMeldungsWeiterleitung,
 } from '@/lib/domain/app/aktionsMeldung';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   hatNormenOhneTitel,
   ladeNichtamtlicheTitel,
   wendeNichtamtlicheTitelAn,
-} from '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher.laden';
+} from '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtliche-titel.index';
 import {
   appDatenLesen,
   ermittleGesetzDateipfad,

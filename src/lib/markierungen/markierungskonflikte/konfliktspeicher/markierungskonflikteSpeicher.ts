@@ -5,7 +5,7 @@ import { erfasseAktionsFolgelauf } from '@/lib/domain/app/aktionsMeldung';
 import {
   beiMarkierungGeaendert,
   beiMarkierungenBulkGeaendert,
-} from '@/lib/markierungen/eintrag/eintrag.index';
+} from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import {
   MARKIERUNGSKONFLIKTE_DATEI,
   erhalteVollbedarf,
@@ -285,8 +285,4 @@ export function initialisiereMarkierungen(): void {
   });
 }
 
-export {
-  pruefeAlleMarkierungen,
-  pruefeErforderlicheVollpruefung,
-} from './markierungskonflikteSpeicher.pruefsteuerung';
-export { pruefeMarkierungenSelektiv } from './markierungskonflikteSpeicher.selektiv';
+export { pruefeAlleMarkierungen } from './markierungskonflikteSpeicher.pruefsteuerung';

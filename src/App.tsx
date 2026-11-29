@@ -5,13 +5,13 @@ import { useFensterVorladen } from '@/hooks/useFensterVorladen';
 import { setzeAktiv } from '@/lib/plattform/menu/menu.index';
 import { useSuchverzeichnis } from '@/hooks/useSuchverzeichnis';
 import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { geschlosseneTabsMenuStatusSynchronisieren } from '@/lib/persistenz/fenster/fenster.index';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useZuletztAngezeigt } from '@/hooks/useZuletztAngezeigt';
 import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
-import { BannerHost } from '@/components/hauptfenster/BannerHost';
-import type { AktivesOverlay } from '@/lib/domain/appTypes';
+import { BannerHost } from '@/components/hauptfenster/meldungsanzeige/meldungsanzeige.index';
+import { useAktivesOverlay } from '@/hooks/fenster/useAktivesOverlay';
 import { Hauptansicht } from '@/components/hauptfenster/Hauptansicht';
 import { useHauptfensterDarstellung } from '@/hooks/useHauptfensterDarstellung';
 import { useAppTabs } from '@/hooks/tabs/useAppTabs';
@@ -21,7 +21,7 @@ import { useAppEingabe } from '@/hooks/eingabe/useAppEingabe';
 import { empfangeHauptfensterHinweise } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 import { zeigeAktionsMeldungsBanner } from '@/lib/banner/banner.index';
 import { useOeffnenLinkNavigation } from '@/hooks/fenster/useOeffnenLinkNavigation';
-import type { SuchOverlayVorbelegung } from '@/lib/domain/appTypes';
+import type { SuchOverlayVorbelegung } from '@/lib/domain/app/appTypes';
 import { useInterneNavigation } from '@/hooks/fenster/useInterneNavigation';
 import { useTiefenLinks } from '@/hooks/useTiefenLinks.ts';
 import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten.ts';
@@ -40,10 +40,11 @@ import { useGesetzVerwaltung } from '@/hooks/tabs/useGesetzVerwaltung';
 import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
 import { useSeitenleistenStatus } from '@/hooks/useSeitenleistenStatus';
 import { useAppAktionen } from '@/hooks/useAppAktionen.ts';
+import { useDateiImportAktionen } from '@/components/hauptfenster/dateiaustausch-bedienung/dateiaustausch-bedienung.index';
 import { useEinfuehrungsAblauf } from '@/hooks/einfuehrung/useEinfuehrungsAblauf';
 import { useFensterstartInitialisierung } from '@/hooks/useFensterstartInitialisierung.ts';
 import { EinfuehrungsOverlay } from '@/components/einfuehrung/EinfuehrungsOverlay.tsx';
-import { LinuxTitelleistenAbfrage } from '@/components/overlays/overlays.index';
+import { LinuxTitelleistenAbfrage } from '@/components/hauptfenster/fensterstart/fensterstart.index';
 
 export default function App() {
   useEffect(() => {
@@ -94,7 +95,7 @@ export default function App() {
     tabAusUebertragungUebernehmen,
   } = useAppTabs();
 
-  const [aktivesOverlay, setAktivesOverlay] = useState<AktivesOverlay | null>(null);
+  const { aktivesOverlay, leseAktivesOverlay, setAktivesOverlay } = useAktivesOverlay();
   const uebersichtExportAktionRef = useRef<(() => void) | null>(null);
   const uebersichtExportAktionAnmelden = useCallback((aktion: (() => void) | null) => {
     uebersichtExportAktionRef.current = aktion;
@@ -192,9 +193,6 @@ export default function App() {
     fensterSchliessen,
     tabWiederherstellenAktuell,
     verlaufSchrittUndOeffnen,
-    handleDateiImportStart,
-    handleDateiImportSchliessen,
-    handleDateiImportAnfrage,
   } = useAppAktionen({
     uebersichtExportAktionRef,
     tabsRef,
@@ -205,9 +203,11 @@ export default function App() {
     verlaufNavigieren,
     gesetzesreferenzOeffnen,
     gesetzInfoInTabsPatchen,
-    aktivesOverlay,
     setAktivesOverlay,
   });
+
+  const { handleDateiImportStart, handleDateiImportSchliessen, handleDateiImportAnfrage } =
+    useDateiImportAktionen(leseAktivesOverlay, setAktivesOverlay);
 
   const { leseAppStartZiel, oeffneTiefenLinkZiel } = useTiefenLinks({
     gesetzesreferenzOeffnen,

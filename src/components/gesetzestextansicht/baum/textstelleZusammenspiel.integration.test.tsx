@@ -21,11 +21,11 @@ import {
   fuehreRueckgaengigAus,
   fuehreWiederholenAus,
   ladeMarkierungen,
-  pruefeAlleMarkierungen,
-  registriereMarkierungsHistorienEmpfang,
   type MarkierungsAktion,
-  type MarkierungsEintrag,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/eintrag/eintrag.index';
+import { pruefeAlleMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
+import { registriereMarkierungsHistorienEmpfang } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
+import { type MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierungsEinzelzugriffFuerTest';
 

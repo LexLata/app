@@ -76,7 +76,7 @@ describe('blattPfad', () => {
   });
 
   it('data-eintraege wird als JSON geparst (Mehrfach-Kette)', () => {
-    const kette: import('@/lib/domain/gesetzTypes').TextpfadEintrag[] = [
+    const kette: import('@/lib/domain/gesetz/gesetzTypes').TextpfadEintrag[] = [
       { ebene: 'nummer', bezeichnung: '1.' },
       { ebene: 'litera', bezeichnung: 'a)', wiederholung: 1 },
     ];

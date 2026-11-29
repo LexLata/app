@@ -1,8 +1,13 @@
 // Schließt Tabs einschließlich Stapel der geschlossenen Tabs und Ansichtsbereinigung.
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import type { EinklappZustand, ScrollPosition, Tab, TabVerlauf } from '@/lib/domain/appTypes';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import type {
+  EinklappZustand,
+  TabScrollPosition,
+  Tab,
+  TabVerlauf,
+} from '@/lib/domain/app/appTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { naechsteAktiveTabIdNachSchliessen } from '@/lib/domain/app/tabAktivierung';
 import { leererVerlauf, verlaufOhneAktivierung } from '@/lib/domain/app/tabVerlauf';
 import {
@@ -25,7 +30,7 @@ export function useTabSchliessen({
   aktiverTabIdRef: RefObject<string | null>;
   setTabs: Dispatch<SetStateAction<Tab[]>>;
   setAktiverTabId: Dispatch<SetStateAction<string | null>>;
-  scrollPositionenRef: RefObject<Record<string, ScrollPosition>>;
+  scrollPositionenRef: RefObject<Record<string, TabScrollPosition>>;
   einklappZustandRef: RefObject<Record<string, EinklappZustand>>;
   verlaufLesen: (tabId: string) => TabVerlauf | undefined;
   verlaufEntfernen: (tabId: string) => void;

@@ -5,19 +5,22 @@ import { bereichPfad, normtextPfad } from '@/test/gesetz/textpfadFabrik';
 // Prüft echte Markierungs- und Konfliktschreiber gegen ihre RelaxNG-Verträge.
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
 import { describe, expect, it, vi } from 'vitest';
-import { baueXML, parseEintraege } from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+import {
+  baueXML,
+  parseEintraege,
+} from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import type {
   MarkierungsEintrag,
-  GesetzKonflikte,
   Verweisziel,
-} from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+} from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
+import type { GesetzKonflikte } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
 import {
   baueMarkierungskonflikteXML,
   liesMarkierungskonflikteXML,
   erstelleGespeicherteGesetzKonflikte,
-} from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+} from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import { schreibeGesetzKonflikte } from './markierungskonflikteSpeicher.dateiZugriff';
-import { pruefeSchema } from '@/../scripts/automatisch/schema-hilfe';
+import { pruefeSchema } from '@/../scripts/pruefungen/fachlogik/schema/schema-hilfe';
 
 let geschrieben = '';
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn(async () => undefined) }));
@@ -88,6 +91,13 @@ function erstesVorkommen(xml: string, muster: RegExp): string {
   if (!treffer) throw new Error(`Ausgabe enthält kein ${muster}`);
   return treffer[0];
 }
+// Erste Ausgangsstellen-Bezeichnung; Zielnormbezeichnungen in Konfliktgründen bleiben außer Betracht.
+function ersteAusgangsbezeichnung(xml: string): string {
+  return erstesVorkommen(
+    xml.replaceAll(/<konflikt [^>]*>[\s\S]*?<\/konflikt>/g, ''),
+    /<bezeichnung[^>]*>[^<]*<\/bezeichnung>/,
+  );
+}
 async function ausgabe(format: string) {
   if (format === 'markierungen')
     return baueXML(gesetz, [
@@ -127,15 +137,20 @@ async function ausgabe(format: string) {
         ausgangsstelle: bereich.ausgangsstelle,
         markierungstyp: bereich.typ,
         textstelle: bereich.bezug.textstelle,
+        bezugstext: 'Bereich',
       },
       {
         eigenerKonflikt: 'bezugstextFehltOderUnpassend',
         zielKonflikte: (['zielGesetzFehlt', 'zielNormUnpassend', 'zielNormFehlt'] as const).map(
-          (typ) => ({ typ, gesetz }),
+          (typ) =>
+            typ === 'zielGesetzFehlt'
+              ? { typ, gesetz, bezeichnungen: [] }
+              : { typ, gesetz, bezeichnungen: [{ bezeichnung: '§ 6' }] },
         ),
         ausgangsstelle: { typ: 'norm', bezeichnung: '§ 433' },
         markierungstyp: 'unterstreichung',
         textstelle: text.bezug.textstelle,
+        bezugstext: 'Text',
       },
       {
         eigenerKonflikt: 'bezugstextFehltOderUnpassend',
@@ -143,6 +158,7 @@ async function ausgabe(format: string) {
         ausgangsstelle: { typ: 'norm', bezeichnung: '§ 433' },
         markierungstyp: 'hervorhebung',
         textstelle: text.bezug.textstelle,
+        bezugstext: 'Text',
       },
       {
         eigenerKonflikt: 'pauschalerBezugFehlt',
@@ -292,7 +308,7 @@ for (const format of ['markierungen', 'markierungskonflikte'])
     });
     it('prüft die ausschließliche Überschriftenkennung ohne Präfix', async () => {
       const xml = await ausgabe(format);
-      const bez = erstesVorkommen(xml, /<bezeichnung[^>]*>[^<]*<\/bezeichnung>/);
+      const bez = ersteAusgangsbezeichnung(xml);
       const kennung = '<gliederungskennzahl>010020</gliederungskennzahl>';
       expect((await pruefeSchema(format, xml.replace(bez, kennung))).valid).toBe(true);
       for (const falsch of [
@@ -308,8 +324,7 @@ for (const format of ['markierungen', 'markierungskonflikte'])
     });
     it('erlaubt volle Bezeichnungen und verbietet leere Bezeichnungen und Präfixattribute', async () => {
       const xml = await ausgabe(format);
-      const bez = xml.match(/<bezeichnung[^>]*>[^<]*<\/bezeichnung>/)?.[0];
-      if (!bez) throw new Error('Ausgangsstelle fehlt');
+      const bez = ersteAusgangsbezeichnung(xml);
       for (const [stelle, gueltig] of [
         ['<bezeichnung>5</bezeichnung>', true],
         ['<bezeichnung>Art. 229 5</bezeichnung>', true],
@@ -339,7 +354,7 @@ for (const format of ['markierungen', 'markierungskonflikte'])
     });
     it('weist fehlende Pflichtfelder, bekannte Duplikate und ungültige Werte zurück', async () => {
       const xml = await ausgabe(format);
-      const bez = erstesVorkommen(xml, /<bezeichnung[^>]*>[^<]*<\/bezeichnung>/);
+      const bez = ersteAusgangsbezeichnung(xml);
       const zeichenbereich = erstesVorkommen(xml, /<zeichenbereich[^>]*\/>/);
       const falsch = [
         xml.replace(' version="1"', ''),
@@ -439,8 +454,16 @@ it('erlaubt veränderte und fehlende Zielnormen desselben Gesetzes in einem Konf
         markierungstyp: 'verweismarkierung',
         verweistext: 'Art. 10, 999 GG',
         zielKonflikte: [
-          { gesetz: { kurztitel: 'GG', normgeber: 'de-bund' }, typ: 'zielNormUnpassend' },
-          { gesetz: { kurztitel: 'GG', normgeber: 'de-bund' }, typ: 'zielNormFehlt' },
+          {
+            gesetz: { kurztitel: 'GG', normgeber: 'de-bund' },
+            typ: 'zielNormUnpassend',
+            bezeichnungen: [{ bezeichnung: 'Art. 10' }],
+          },
+          {
+            gesetz: { kurztitel: 'GG', normgeber: 'de-bund' },
+            typ: 'zielNormFehlt',
+            bezeichnungen: [{ bezeichnung: 'Art. 999', befund: 'fehlt' }],
+          },
         ],
       },
     ],
@@ -592,7 +615,7 @@ it('Konfliktdatei gliedert Gesetz, Markierung und Gründe in der vereinbarten Re
   expect(xml).toContain('<konflikt typ="gesetz-fehlt"/>');
   expect(xml).toContain('<konflikt typ="nichtamtliche-titel-xml-fehlt"/>');
   expect(xml).toMatch(
-    /<unterstreichung>\s*<konflikt typ="bezugstext-fehlt-oder-unpassend"\/>\s*<konflikt typ="ziel-gesetz-fehlt"[^>]*\/>\s*<konflikt typ="ziel-norm-unpassend"[^>]*\/>\s*<konflikt typ="ziel-norm-fehlt"[^>]*\/>\s*<bezeichnung>§ 433<\/bezeichnung>\s*<textstelle>/,
+    /<unterstreichung>\s*<konflikt typ="bezugstext-fehlt-oder-unpassend"\/>\s*<konflikt typ="ziel-gesetz-fehlt"[^>]*\/>\s*<konflikt typ="ziel-norm-unpassend"[^>]*>\s*<bezeichnung>[^<]+<\/bezeichnung>\s*<\/konflikt>\s*<konflikt typ="ziel-norm-fehlt"[^>]*>\s*<bezeichnung>[^<]+<\/bezeichnung>\s*<\/konflikt>\s*<bezeichnung>§ 433<\/bezeichnung>\s*<textstelle>/,
   );
   expect(xml).toMatch(
     /<kommentar>\s*<konflikt typ="pauschaler-bezug-fehlt"\/>\s*<bezeichnung>§ 434<\/bezeichnung>\s*<kommentartext><\/kommentartext>/,

@@ -6,7 +6,7 @@
 // Stellen identisch vorkam (tabSchliessen und die Tab-Übertragung ins
 // Ziehfenster) – daher hier zentralisiert statt dupliziert.
 
-import type { Tab } from '@/lib/domain/appTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
 
 /**
  * Bestimmt die id des neu zu aktivierenden Tabs, nachdem `geschlosseneTabId`

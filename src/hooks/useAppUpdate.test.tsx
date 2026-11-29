@@ -5,7 +5,7 @@ import { ausstehendesPromise } from '@/test/plattform/ausstehendesPromise';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import { alleBannerSchliessen, bannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, bannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import type {
   AppUpdateInstallationsergebnis,
   AppUpdatePruefergebnis,
@@ -87,14 +87,14 @@ const verfuegbar = (ausgeblendet = false): AppUpdateZustand => ({
   installierbar: true,
   ausgeblendet,
 });
-const banner = () => getSnapshot().map(({ art, text, typ }) => ({ art, text, typ }));
+const banner = () => leseBannerStand().map(({ art, text, typ }) => ({ art, text, typ }));
 const updateBanner = () => {
-  const [einziges, ...weitere] = getSnapshot();
+  const [einziges, ...weitere] = leseBannerStand();
   if (!einziges || weitere.length) throw new Error('Genau ein Banner erwartet');
   return { id: einziges.id, text: einziges.text, typ: einziges.typ, knopf: einziges.aktion?.label };
 };
 async function knopfDruecken() {
-  const aktion = getSnapshot()[0]?.aktion;
+  const aktion = leseBannerStand()[0]?.aktion;
   if (!aktion) throw new Error('Banner ohne Knopf');
   await act(async () => aktion.onClick());
 }
@@ -124,7 +124,7 @@ it('übernimmt beim späteren Öffnen eines Fensters das bestehende Angebot', as
 it('blendet das Update in allen Hauptfenstern aus, wenn der Nutzer das Banner schließt', async () => {
   await mounten();
   await melden(verfuegbar());
-  const [updateBanner] = getSnapshot();
+  const [updateBanner] = leseBannerStand();
   if (!updateBanner) throw new Error('Update-Banner fehlt');
   await act(async () => bannerSchliessen(updateBanner.id));
   expect(nativ.invoke).toHaveBeenCalledWith('app_update_ausblenden');
@@ -374,10 +374,10 @@ it('sperrt den Knopf, bis der Befehl zurückkehrt', async () => {
   });
   await mounten();
   await knopfDruecken();
-  expect(getSnapshot()[0]?.laedt).toBe(true);
+  expect(leseBannerStand()[0]?.laedt).toBe(true);
   // Bricht ein Fenster das Schließen ab, kehrt der Befehl zurück und der Knopf wird wieder bedienbar.
   await act(async () => freigeben());
-  await vi.waitFor(() => expect(getSnapshot()[0]?.laedt).toBe(false));
+  await vi.waitFor(() => expect(leseBannerStand()[0]?.laedt).toBe(false));
   expect(updateBanner().knopf).toBe('Jetzt neu starten');
 });
 
@@ -449,7 +449,7 @@ it('meldet, wenn die Release-Seite nicht geöffnet werden kann', async () => {
     return undefined;
   });
   await mounten();
-  await vi.waitFor(() => expect(getSnapshot()).toHaveLength(1));
+  await vi.waitFor(() => expect(leseBannerStand()).toHaveLength(1));
   await knopfDruecken();
   await vi.waitFor(() =>
     expect(banner()).toContainEqual({
@@ -464,9 +464,9 @@ it('meldet, wenn die Release-Seite nicht geöffnet werden kann', async () => {
 it('entfernt das Banner in jeder Stufe, sobald Rust es als ausgeblendet meldet', async () => {
   await mounten();
   await melden({ art: 'bereit', version: '1.2.3', ausgeblendet: false });
-  expect(getSnapshot()).toHaveLength(1);
+  expect(leseBannerStand()).toHaveLength(1);
   await melden({ art: 'bereit', version: '1.2.3', ausgeblendet: true });
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
   await melden({ art: 'herunterladen', version: '1.2.3', prozent: 3, ausgeblendet: true });
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });

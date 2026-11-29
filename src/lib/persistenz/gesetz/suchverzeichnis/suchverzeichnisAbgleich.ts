@@ -4,22 +4,20 @@ import {
   type Suchverzeichniseintrag,
 } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { normalisierteDateiBasis, referenzAusDateiBasis } from '@/lib/persistenz/kern/kern.index';
 import { sendeGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 import {
-  GesetzDateistempelFehler,
-  gleicherDateistempel,
-  leseGesetzDateistempel,
-} from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzDateistempel';
-import { meldeGesetzBefundeAnEmpfaenger } from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzSpeicher.befunde';
-import { leseGesetz } from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzSpeicher.einzelweg';
-import { gruppiereDateinamen } from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzSpeicher.dateien';
-import { leseGesetzdatei } from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzSpeicher';
-import {
   fehlertext,
+  GesetzDateistempelFehler,
   type GesetzLadeBefund,
-} from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzSpeicher.typen';
+  gleicherDateistempel,
+  gruppiereDateinamen,
+  leseGesetzAusOrdnerauflistung,
+  leseGesetzdatei,
+  leseGesetzDateistempel,
+  meldeGesetzBefundeAnEmpfaenger,
+} from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzspeicher.index';
 import {
   aendereSuchverzeichnis,
   entwerteSuchverzeichnis,
@@ -66,10 +64,10 @@ async function einlesen(
   const ref = referenz(datei);
   if (ref) {
     const aktionsmeldungen: AktionsMeldung[] = [];
-    const geladen = await leseGesetz(
+    const geladen = await leseGesetzAusOrdnerauflistung(
       ref,
-      (meldung) => aktionsmeldungen.push(meldung),
       auflistung.get(normalisierteDateiBasis(ref)) ?? [datei.name],
+      (meldung) => aktionsmeldungen.push(meldung),
     );
     const befundmeldungen: AktionsMeldung[] = [];
     meldeGesetzBefundeAnEmpfaenger(geladen.befunde, (meldung) => befundmeldungen.push(meldung));

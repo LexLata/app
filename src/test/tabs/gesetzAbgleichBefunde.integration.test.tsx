@@ -3,14 +3,14 @@
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { act } from 'react';
-import { initialisiereMarkierungen } from '@/lib/markierungen/markierungen.index';
+import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import {
   bereiteSuchverzeichnisVor,
   beiSuchverzeichnisVorbereitung,
   pruefeGesetzdateienNachImport,
 } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { leseSuchverzeichnis } from '@/lib/persistenz/gesetz/gesetz.index';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 const pfad = 'gesetze/Probe_de-bund.xml';
 const defekt = '<gesetz><infos><kurztitel>Probe</kurztitel><normgeber>de-bund</normgeber></infos>';
 function sperre() {
@@ -71,7 +71,7 @@ it.each([
         return undefined;
       };
     await act(async () => bereiteSuchverzeichnisVor());
-    const befunde = getSnapshot();
+    const befunde = leseBannerStand();
     if (erwartet.text)
       expect(befunde.map((banner) => banner.text).join(' ')).toContain(erwartet.text);
     if (erwartet.gruppe)
@@ -186,7 +186,7 @@ it('liest beim Start eine unverändert beschädigte Datei gezielt neu und meldet
   abmelden();
   expect(new Set(gesamt)).toEqual(new Set([1]));
   expect(gelesen.map((p) => p.split('/').pop())).toEqual(['Fremd_de-bund.xml']);
-  expect(JSON.stringify(banner.getSnapshot())).toContain('Fremd');
+  expect(JSON.stringify(banner.leseBannerStand())).toContain('Fremd');
   expect((await leseSuchverzeichnis()).abgeglichen).toBe(true);
   // Im selben Fenster kein erneutes Lesen.
   await act(async () => fenster.bereiteSuchverzeichnisVor());

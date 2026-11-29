@@ -6,14 +6,17 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
 import { verweisziel } from '@/test/markierungen/verweiszielFabrik';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type {
   GesetzDarstellung,
   Gesetzesreferenz,
   NormDarstellung,
-} from '@/lib/domain/gesetzTypes';
-import type { MarkierungsEintrag, Verweisziel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
-import { identitaetsSchluessel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+} from '@/lib/domain/gesetz/gesetzTypes';
+import type {
+  MarkierungsEintrag,
+  Verweisziel,
+} from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
+import { identitaetsSchluessel } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
 import { aktualisiereVerknuepfungMitErgebnis } from './konfliktaktionen.verknuepfen';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 
@@ -22,11 +25,11 @@ const mocks = vi.hoisted(() => ({
   gesetze: vi.fn(),
   aendern: vi.fn(),
   pruefen: vi.fn(),
-  verifizieren: vi.fn(),
+  nachpruefen: vi.fn(),
   sync: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/eintrag/eintrag.index', () => ({
-  ladeEintraege: mocks.laden,
+vi.mock('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index', () => ({
+  ladeMarkierungen: mocks.laden,
   aendereEintraegeMitGesetzquellen: mocks.aendern,
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({ ladeAlleGesetze: mocks.gesetze }));
@@ -36,16 +39,20 @@ vi.mock(
     reiheInPruefungsKetteEin: mocks.pruefen,
   }),
 );
-vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige', () => ({
-  verifiziereBekannteKonflikte: mocks.verifizieren,
-}));
+vi.mock(
+  '@/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.selektiv',
+  () => ({
+    pruefeEineMarkierungSelektiv: mocks.nachpruefen,
+    pruefeMarkierungenSelektiv: mocks.nachpruefen,
+  }),
+);
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: mocks.sync }));
 const gesetz = gesetzesreferenz({ kurztitel: 'Test' });
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.pruefen.mockReset().mockResolvedValue(undefined);
   mocks.sync.mockReset().mockResolvedValue(undefined);
-  mocks.verifizieren.mockReset().mockResolvedValue(undefined);
+  mocks.nachpruefen.mockReset().mockResolvedValue(undefined);
 });
 function norm(xmlId: string, bezeichnung: string): NormDarstellung {
   return normaleNorm({ id: xmlId, xmlId, bezeichnung, titel: 'Aktuell', absaetze: [] });
@@ -292,7 +299,7 @@ it.each(['geaendert', 'unveraendert'] as const)(
     };
     mocks.aendern.mockResolvedValue(gespeichert);
     mocks.pruefen.mockImplementation(() => new Promise<void>(() => {}));
-    mocks.verifizieren.mockImplementation(() => new Promise<void>(() => {}));
+    mocks.nachpruefen.mockImplementation(() => new Promise<void>(() => {}));
     expect(
       await aktualisiereVerknuepfungMitErgebnis(gesetz, 'schluessel', gesetz, 'verknuepfen', {
         zeilenart: 'zielNormUnpassend',
@@ -300,7 +307,7 @@ it.each(['geaendert', 'unveraendert'] as const)(
       }),
     ).toEqual(gespeichert);
     expect(mocks.pruefen).not.toHaveBeenCalled();
-    expect(mocks.verifizieren).not.toHaveBeenCalled();
+    expect(mocks.nachpruefen).not.toHaveBeenCalled();
     expect(mocks.sync).toHaveBeenCalledOnce();
   },
 );

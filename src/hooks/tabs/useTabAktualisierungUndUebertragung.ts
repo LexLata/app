@@ -5,16 +5,21 @@ import type { GesetzLeseErgebnis } from '@/lib/persistenz/gesetz/gesetz.index';
 import { tabAusUebertragungsdaten } from '@/lib/domain/app/tabGesetzUebergang';
 import { gleicheGesetzesdatenAb } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { verlaufOhneAktivierung } from '@/lib/domain/app/tabVerlauf';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   gesetzesreferenzSchluessel,
   istGleichesGesetz,
   findeGesetz,
-} from '@/lib/domain/gesetzesreferenz';
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import { useEffect, useRef, type Dispatch, type RefObject, type SetStateAction } from 'react';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import type { EinklappZustand, ScrollPosition, Tab, TabVerlauf } from '@/lib/domain/appTypes';
-import type { TabUebertragung } from '@/lib/domain/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type {
+  EinklappZustand,
+  TabScrollPosition,
+  Tab,
+  TabVerlauf,
+} from '@/lib/domain/app/appTypes';
+import type { TabUebertragung } from '@/lib/domain/app/appTypes';
 import { xmlIdZuSprungZiel } from '@/lib/domain/norm/norm.index';
 import { ladeAktivierungXmlId } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
 
@@ -39,7 +44,7 @@ export function useTabAktualisierungUndUebertragung({
   tabsRef: RefObject<Tab[]>;
   setTabs: Dispatch<SetStateAction<Tab[]>>;
   setAktiverTabId: Dispatch<SetStateAction<string | null>>;
-  scrollPositionenRef: RefObject<Record<string, ScrollPosition>>;
+  scrollPositionenRef: RefObject<Record<string, TabScrollPosition>>;
   einklappZustandRef: RefObject<Record<string, EinklappZustand>>;
   verlaufLesen: (tabId: string) => TabVerlauf | undefined;
   verlaufSetzen: (tabId: string, verlauf: TabVerlauf) => void;

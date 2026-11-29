@@ -5,7 +5,7 @@ Teil der [XML-Formate](../xml-formate.md). Fließtext- und Zeichenregeln:
 
 ## Markierungen
 
-Bau/Parse: [src/lib/markierungen/markierungs-xml/markierungsXML.ts](../../../src/lib/markierungen/markierungs-xml/markierungsXML.ts).
+Bau/Parse: [src/lib/markierungen/markierungs-xml/markierungsXML.ts](../../../src/lib/markierungen/intern/markierungs-xml/markierungsXML.ts).
 Dateiname: `markierungen/{Kurztitel}_{Normgeber}-markierungen.xml`.
 
 Die vier Markierungs-Tags sind zugleich die internen Werte von `MarkierungsTyp`:
@@ -95,6 +95,10 @@ der Quelle bleibt erhalten, auch `§3` ohne Abstand; gebildet wird sie gemeinsam
 über `vollstaendigeBezeichnung`. Überschriften verwenden stattdessen genau eine
 `<gliederungskennzahl>` mit dem Muster `([0-9]{3})+`.
 Diese Form verbindet die unabhängig gespeicherten Bestände ohne Präfixliste.
+Ausnahme: In der Konfliktdatei darf die Ausgangsstelle zusätzlich die
+Vorschauattribute `aktuell` und `mehrdeutig` tragen, Zielnormbezeichnungen in
+`ziel-norm-fehlt` das Attribut `mehrdeutig` (siehe
+[Markierungskonflikte](#markierungskonflikte)).
 
 Vergleich und Auflösung bleiben tolerant gegenüber bekannten Präfixvarianten,
 Leerraum und Sammelbezeichnungen. Ein Ziel ohne Präfix, etwa `6` bei „Trotzdem
@@ -278,7 +282,7 @@ Weitere optionale Felder in `<textstelle>` (auch in Markierungskonflikten):
 
 Aktionen, Gruppierung und Fehlerverhalten: [Konfliktübersicht](../markierungskonflikte.md).
 Lesen und Bauen der ganzen Datei samt Wurzel:
-[markierungskonflikteXML.datei.ts](../../../src/lib/markierungen/markierungs-xml/markierungskonflikteXML.datei.ts)
+[markierungskonflikteXML.datei.ts](../../../src/lib/markierungen/intern/markierungs-xml/markierungskonflikteXML.datei.ts)
 im Submodul `markierungs-xml`, das allein MarkierungsXML und MarkierungskonflikteXML liest und schreibt.
 Dateizugriff, Konfliktdateisperre und Meldungen liegen in
 [markierungskonflikteSpeicher.dateiZugriff.ts](../../../src/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.dateiZugriff.ts). Dateiname: `markierungskonflikte.xml` (AppData-Wurzel).
@@ -292,49 +296,102 @@ bleibt erhalten.
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <markierungskonflikte version="1" pruefstatus="aktuell">
-    <gesetz kurztitel="StGB" normgeber="de-bund"><konflikt typ="gesetz-fehlt"/></gesetz>
+    <gesetz kurztitel="StGB" normgeber="de-bund">
+        <konflikt typ="gesetz-fehlt"/>
+    </gesetz>
     <gesetz kurztitel="BGB" normgeber="de-bund">
         <konflikt typ="nichtamtliche-titel-xml-fehlt"/>
+        <kommentar>
+            <konflikt typ="pauschaler-bezug-unpassend"/>
+            <gliederungskennzahl aktuell="Allgemeine Vorschriften">001002</gliederungskennzahl>
+            <kommentartext>Voraussetzungen beachten.</kommentartext>
+        </kommentar>
         <unterstreichung>
             <konflikt typ="bezugstext-fehlt-oder-unpassend"/>
-            <bezeichnung>§ 6</bezeichnung>
+            <bezeichnung aktuell="§ 6">§6</bezeichnung>
             <textstelle><absatz>(1)</absatz><zeichenbereich start="12" ende="34"/></textstelle>
+            <bezugstext>Durch den Kaufvertrag</bezugstext>
         </unterstreichung>
         <verweismarkierung>
             <konflikt typ="pauschaler-bezug-unpassend"/>
-            <konflikt typ="ziel-norm-unpassend" gesetz="PolG" normgeber="de-bw"/>
-            <konflikt typ="ziel-norm-fehlt" gesetz="PolG" normgeber="de-bw"/>
+            <konflikt typ="ziel-norm-unpassend" gesetz="PolG" normgeber="de-bw">
+                <bezeichnung>§ 7</bezeichnung>
+            </konflikt>
+            <konflikt typ="ziel-norm-fehlt" gesetz="PolG" normgeber="de-bw">
+                <bezeichnung>§ 8</bezeichnung>
+                <bezeichnung mehrdeutig="true">§ 9</bezeichnung>
+            </konflikt>
             <bezeichnung>Art. 229 § 3</bezeichnung>
-            <verweistext>§§ 7, 8 PolG</verweistext>
+            <verweistext>§§ 7, 8, 9 PolG</verweistext>
         </verweismarkierung>
     </gesetz>
 </markierungskonflikte>
 ```
 
+Die Markierungsblöcke im Beispiel sind voneinander unabhängig. Weitere Varianten
+der Ausgangsstelle (jeweils alternativ):
+
+```xml
+<bezeichnung>§ 433</bezeichnung>
+<bezeichnung mehrdeutig="true">§ 6</bezeichnung>
+<gliederungskennzahl aktuell="Abschnitt 2">001002</gliederungskennzahl>
+<gliederungskennzahl>001002</gliederungskennzahl>
+<gliederungskennzahl mehrdeutig="true">001002</gliederungskennzahl>
+```
+
+Die dritte Variante ist eine eindeutig aufgelöste Überschrift ohne Titel, die
+vierte eine nicht aufgelöste, die fünfte eine mehrdeutige Überschrift.
+
 Der Aufbau ist Gesetz → Markierung → Konflikt: Gesetzesebenen-Konflikte stehen
 direkt unter `<gesetz>`, andere im gemeinsamen Tag der Markierungsart (`<unterstreichung>`, `<hervorhebung>`,
 `<kommentar>` oder `<verweismarkierung>`) für
-dieselbe Markierung. Konflikttypen stehen als `typ` am leeren `<konflikt>`;
-Zielkonflikte tragen zusätzlich `gesetz` und `normgeber`. Nach den Konflikten
-folgen Ausgangsstelle und Textstelle beziehungsweise bei pauschalen Markierungen
-Verweistext oder Kommentartext. Es gibt keine zusätzliche Kennung und kein
-Kindelement für den Markierungstyp.
+dieselbe Markierung. Konflikttypen stehen als `typ` am `<konflikt>`;
+Zielkonflikte tragen zusätzlich `gesetz` und `normgeber`. Es gibt keine
+zusätzliche Kennung und kein Kindelement für den Markierungstyp.
+
+Reihenfolge und Pflichtangaben im Markierungsblock:
+
+1. Konflikte: eigener Bezugskonflikt zuerst, dann Zielkonflikte.
+2. Ausgangsstelle (`<bezeichnung>` oder `<gliederungskennzahl>`).
+3. Bei Textbezug `<textstelle>` und unmittelbar danach `<bezugstext>` (Pflicht;
+   ungekürzter gespeicherter Bezugstext aus der Markierungsdatei, kein aktueller
+   Gesetzestext).
+4. Bei pauschalem Kommentar `<kommentartext>`; ein textbezogener Kommentar hat
+   keinen Kommentartext.
+5. Bei jeder Verweismarkierung, auch mit Textbezug, `<verweistext>` (Pflicht,
+   ungekürzt).
 
 - Die Datei ordnet Markierungen nach Ausgangsstelle und Textposition.
   Pro Markierung und Zielgesetz steht höchstens ein Konflikt je Typ: zuerst
   `ziel-norm-unpassend`, dann `ziel-norm-fehlt` (auch bei nicht eindeutigen Zielen).
   `ziel-gesetz-fehlt` schließt beide aus; Zielgesetze folgen ihrem ersten
-  Vorkommen im Verweis. Ein eigener Bezugskonflikt steht zuerst.
+  Vorkommen im Verweis.
 - Konflikttypen: `gesetz-fehlt`, `nichtamtliche-titel-xml-fehlt`,
   `bezugstext-fehlt-oder-unpassend`, `pauschaler-bezug-fehlt`,
   `pauschaler-bezug-unpassend`, `ziel-gesetz-fehlt`, `ziel-norm-unpassend`,
   `ziel-norm-fehlt`. Die drei eigenen Bezugskonflikte schließen sich aus.
-- Die Ausgangsstelle folgt der [Bezeichnungsregel](#bezeichnungen). Bei
-  Textbezug steht `<textstelle>`, bei pauschalem Verweis `<verweistext>`, bei
-  pauschalem Kommentar `<kommentartext>`. Zielbezeichnungen und Elementstände bleiben
-  ausschließlich im MarkierungsXML; die Anzeige liest sie dort frisch.
+  Gesetzesweite, eigene und `ziel-gesetz-fehlt`-Konflikte sind leere Elemente.
+- `ziel-norm-unpassend` und `ziel-norm-fehlt` enthalten je betroffener Zielnorm
+  ein `<bezeichnung>`-Kindelement (mindestens eines, ungekürzt, in
+  Verweisreihenfolge, keine konfliktfreien Ziele). Eine mehrdeutige Zielnorm
+  steht im `ziel-norm-fehlt`-Konflikt mit `mehrdeutig="true"`.
+- Die Ausgangsstelle folgt der [Bezeichnungsregel](#bezeichnungen); der
+  Elementinhalt bleibt der gespeicherte Identifikator. Zusätzlich:
+  - `aktuell` enthält die ungekürzte aktuelle Anzeigebezeichnung. Bei einer Norm
+    steht es nur nach erfolgreicher Auflösung und nur, wenn die vollständige
+    aktuelle Bezeichnung von der gespeicherten abweicht. Bei einer Überschrift
+    steht es bei eindeutiger Auflösung immer: aktueller Titel oder, ohne Titel,
+    aktuelle Bezeichnung. Ohne Attribut gilt der gespeicherte Elementinhalt
+    beziehungsweise bei Überschriften „Überschrift“.
+  - `mehrdeutig="true"` steht genau bei mehr als einem Auflösungstreffer, nie
+    zusammen mit `aktuell`.
+- Elementstände, Verweisziele ohne Konflikt und Erklärungsgründe bleiben
+  ausschließlich im MarkierungsXML beziehungsweise entstehen bei der
+  Detailprüfung. Die Vorschauangaben ändern die Identität einer Markierung
+  nicht.
 - Die Datei ist abgeleiteter Prüfstand. Ungültige Ausgangsstellen, unbekannte
-  Markierungstypen oder defekte Textbezüge werden verworfen. Ein vollständiger
+  Markierungstypen, defekte Textbezüge sowie Blöcke ohne Pflichtangaben oder mit
+  unzulässigen Kombinationen werden verworfen. Ein vollständiger
   Neuaufbau ermittelt die Konflikte erneut; Konflikte zu nicht geladenen
   Markierungen bleiben nicht erhalten.
 

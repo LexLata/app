@@ -1,17 +1,22 @@
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 // Gesetzquellen: echter Vorabkanal und echte Dateisperren mit ersetzter nativer I/O.
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import { BeschaedigteGesetzdateiFehler } from '@/lib/persistenz/gesetz/gesetz.index';
+import {
+  beiSpeicherBatchAbgeschlossen,
+  BeschaedigteGesetzdateiFehler,
+  ladeAlleGesetzeFuerPruefung,
+  leseGesetz,
+  loescheGesetz,
+  pruefeGesetzDatei,
+  sichereUngueltigeGesetzDatei,
+  speichereGesetz,
+} from '@/lib/persistenz/gesetz/gesetz.index';
 import { GesetzquellenPruefungFehler, type BeschaedigteGesetzquelle } from './gesetzSpeicher.typen';
 import { readTextFile, exists, readDir, mkdir } from '@tauri-apps/plugin-fs';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
-import { speichereGesetz, loescheGesetz } from './gesetzSpeicher.schreiben';
-import { sichereUngueltigeGesetzDatei, pruefeGesetzDatei } from './gesetzSpeicher.sicherung';
-import { ladeAlleGesetzeFuerPruefung } from './gesetzSpeicher.pruefladen';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
-import { beiSpeicherBatchAbgeschlossen } from './gesetzSpeicherEreignisse';
 const { dateien, invoke, zeigeBanner, emitTo } = vi.hoisted(() => ({
   dateien: new Map<string, string>(),
   invoke: vi.fn(),
@@ -30,6 +35,7 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   zeigeBanner,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
+  resolveResource: async (pfad: string) => pfad,
   localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
@@ -74,16 +80,6 @@ beforeEach(() => {
   );
 });
 
-const sync = vi.hoisted(() => vi.fn(async () => false));
-vi.mock(
-  '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher.synchronisieren',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher.synchronisieren')
-    >()),
-    synchronisiereEinNichtamtlicheTitel: sync,
-  }),
-);
 let abmelden: (() => void) | undefined;
 afterEach(async () => {
   await vi.runAllTimersAsync();
@@ -93,25 +89,35 @@ afterEach(async () => {
 beforeEach(() => {
   vi.useFakeTimers();
   vormerken.mockResolvedValue('markierungs-vorgang');
-  sync.mockResolvedValue(false);
 });
 
 it('merkt vor Sperren vor und meldet erfolgreiche Speicherung mit Auftrag nach Freigabe', async () => {
   const ereignis = vi.fn();
   abmelden = beiSpeicherBatchAbgeschlossen(ereignis);
+  const ressourcenOrdner = 'resources/nichtamtliche-titel/de-bund';
+  dateien.set(`${ressourcenOrdner}/BGB.xml`, '<nichtamtlicheTitel/>');
   await speichereGesetz(gesetzesreferenz({ kurztitel: 'BGB' }), '<gesetz/>');
-  expect(vormerken).toHaveBeenCalledOnce();
+  expect(dateien.get('nichtamtliche-titel/BGB_de-bund-nichtamtliche-titel.xml')).toBe(
+    '<nichtamtlicheTitel/>',
+  );
+  expect(vormerken).toHaveBeenCalledTimes(2);
   expect(vormerken.mock.invocationCallOrder[0]).toBeLessThan(invoke.mock.invocationCallOrder[0]!);
   expect(invoke).toHaveBeenCalledWith(
     'atomar_datei_schreiben',
     expect.objectContaining({ token: 'markierungstoken', vorgang: 'markierungs-vorgang' }),
   );
   expect(abschliessen).toHaveBeenCalledWith('markierungs-vorgang', 'geaendert');
-  expect(abschliessen.mock.invocationCallOrder[0]).toBeGreaterThan(
-    invoke.mock.invocationCallOrder.at(-1)!,
-  );
-  expect(sync.mock.invocationCallOrder[0]).toBeGreaterThan(
+  const freigabe = invoke.mock.calls.findIndex(([befehl]) => befehl === 'datei_sperre_freigeben');
+  expect(freigabe).toBeGreaterThanOrEqual(0);
+  expect(invoke.mock.invocationCallOrder[freigabe]).toBeLessThan(
     abschliessen.mock.invocationCallOrder[0]!,
+  );
+  const titelzugriff = vi
+    .mocked(readDir)
+    .mock.calls.findIndex(([pfad]) => pfad === ressourcenOrdner);
+  expect(titelzugriff).toBeGreaterThanOrEqual(0);
+  expect(abschliessen.mock.invocationCallOrder[0]).toBeLessThan(
+    vi.mocked(readDir).mock.invocationCallOrder[titelzugriff]!,
   );
   await vi.runAllTimersAsync();
   expect(ereignis).toHaveBeenCalledWith(
@@ -129,17 +135,6 @@ it('Vorabfehler verhindert Quelldateizugriff und Änderungsmeldung', async () =>
   expect(invoke).not.toHaveBeenCalled();
   await vi.runAllTimersAsync();
   expect(ereignis).not.toHaveBeenCalled();
-});
-it('erhält erfolgreich gespeicherte Änderung bei folgendem Titel-Syncfehler', async () => {
-  const ereignis = vi.fn();
-  abmelden = beiSpeicherBatchAbgeschlossen(ereignis);
-  sync.mockRejectedValueOnce(new Error('Titel'));
-  await expect(
-    speichereGesetz(gesetzesreferenz({ kurztitel: 'BGB' }), '<gesetz/>'),
-  ).rejects.toThrow('Titel');
-  expect(abschliessen).toHaveBeenCalledWith('markierungs-vorgang', 'geaendert');
-  await vi.runAllTimersAsync();
-  expect(ereignis).toHaveBeenCalledOnce();
 });
 it('Refresh schreibt ohne Vormerkung oder Änderungsereignis', async () => {
   await speichereGesetz(gesetzesreferenz({ kurztitel: 'BGB' }), '<gesetz/>', {
@@ -294,18 +289,30 @@ it('bündelt überlappende Schreibvorgänge bis auch langsame Titelsynchronisier
   const ereignis = vi.fn();
   abmelden = beiSpeicherBatchAbgeschlossen(ereignis);
   let freigeben!: () => void;
-  const warten = new Promise<boolean>((resolve) => {
-    freigeben = () => resolve(false);
+  const warten = new Promise<void>((resolve) => {
+    freigeben = resolve;
   });
-  sync.mockImplementationOnce(() => warten);
+  const titelressource = 'resources/nichtamtliche-titel/de-bund/BGB.xml';
+  dateien.set(titelressource, '<nichtamtlicheTitel/>');
+  const lesen = vi.mocked(readTextFile);
+  const original = lesen.getMockImplementation();
+  if (!original) throw Error('Die native Leseattrappe fehlt.');
+  lesen.mockImplementation(async (pfad, optionen) => {
+    if (pfad === titelressource) await warten;
+    return original(pfad, optionen);
+  });
   vormerken.mockResolvedValueOnce('BGB-vorgang').mockResolvedValueOnce('ZPO-vorgang');
   const erster = speichereGesetz(gesetzesreferenz({ kurztitel: 'BGB' }), '<gesetz/>');
-  await vi.waitFor(() => expect(sync).toHaveBeenCalledOnce());
-  await speichereGesetz(gesetzesreferenz({ kurztitel: 'ZPO' }), '<gesetz/>');
-  await vi.advanceTimersByTimeAsync(1000);
-  expect(ereignis).not.toHaveBeenCalled();
-  freigeben();
-  await erster;
+  try {
+    await vi.waitFor(() => expect(lesen).toHaveBeenCalledWith(titelressource));
+    await speichereGesetz(gesetzesreferenz({ kurztitel: 'ZPO' }), '<gesetz/>');
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(ereignis).not.toHaveBeenCalled();
+  } finally {
+    freigeben();
+    await erster;
+    lesen.mockImplementation(original);
+  }
   await vi.runAllTimersAsync();
   expect(ereignis).toHaveBeenCalledExactlyOnceWith(
     [gesetzesreferenz({ kurztitel: 'BGB' }), gesetzesreferenz({ kurztitel: 'ZPO' })],
@@ -553,6 +560,7 @@ it('strikter Gesamtbestand meldet Gesetz- und Titelbefunde nur dem ausdrücklich
   expect(zeigeBanner).not.toHaveBeenCalled();
   expect(invoke).not.toHaveBeenCalled();
   expect(dateien.get('gesetze/BGB_de-bund.xml')).toBe('<kaputt/>');
+  expect(dateien.get('nichtamtliche-titel/BGB_de-bund-nichtamtliche-titel.xml')).toBe('<kaputt/>');
 });
 
 it('parallele strikte Bestandsprüfungen behalten getrennte Empfänger', async () => {
@@ -619,7 +627,6 @@ it('parst den Inhalt einer beschädigten Gesetzdatei beim Lesen und Sichern nur 
   dateien.set('gesetze/BGB_de-bund.xml', kaputt);
   const parsen = vi.spyOn(DOMParser.prototype, 'parseFromString');
   try {
-    const { leseGesetz } = await import('./gesetzSpeicher.einzelweg');
     const ergebnis = await leseGesetz(gesetzesreferenz({ kurztitel: 'BGB' }));
     expect(ergebnis.status).toBe('nicht-lesbar');
     expect(dateien.has('gesetze/BGB_de-bund.xml')).toBe(false);

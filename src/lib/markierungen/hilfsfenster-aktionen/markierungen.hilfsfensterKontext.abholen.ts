@@ -1,7 +1,7 @@
 // Holt den Kontext des Kommentar- und Verweismarkierungsfensters ab und prüft ihn
 // vor der Übernahme; native Fehler behalten den bisherigen Null-Fallback.
 import { holeFensterUebergabe } from '@/lib/plattform/fensterUebergabe';
-import { liesJSON } from '@/lib/domain/uebergabePruefung';
+import { liesJSON } from '@/lib/domain/uebergabe/uebergabePruefung';
 import {
   istKommentarKontext,
   istVerweismarkierungKontext,

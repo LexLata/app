@@ -8,7 +8,7 @@
 // Letztes Leerzeichen-getrenntes Token einer Bezeichnung.
 // „Art. 229" → „229", „§ 3" → „3", „229a" → „229a".
 
-import type { DarstellungsElement, GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement, GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { loeseNormEindeutigAuf, normalisierePraefix } from './verweisAufloesung';
 import {
   bezeichnungMitPraefixAbstand,
@@ -16,7 +16,7 @@ import {
   vollstaendigeBezeichnung,
   praefixeVonNorm,
 } from './normAufloesung';
-import type { Ausgangsstelle } from '@/lib/domain/ausgangsstelle';
+import type { Ausgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 import { bildeAusgangskennung } from './normAusgangsstelle';
 
 function letztesToken(bezeichnung: string): string {

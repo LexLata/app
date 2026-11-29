@@ -3,7 +3,7 @@
 import type { ElementSichtbarkeit } from './aktivesElementNachfuehren';
 import type { MesslaufRekorder } from './messlaufErfassung';
 import type { RefObject } from 'react';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import type { TextMessung } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
 import type { VirtuelleTextListe } from '@/components/gesetzestextansicht/Gesetzestextansicht.renderTypes';
 

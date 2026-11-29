@@ -3,9 +3,13 @@
 import { hoereImEigenenFenster } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 import { useEffect, useRef } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
-import type { ElementOeffnenParams, Navigationsziel, OeffnenModus } from '@/lib/domain/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type {
+  ElementOeffnenParams,
+  Navigationsziel,
+  OeffnenModus,
+} from '@/lib/domain/app/appTypes';
 import { verweisZuXmlId } from '@/lib/domain/norm/norm.index';
 import {
   parseTiefenLink,

@@ -13,7 +13,7 @@ import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import {
   initialisiereMarkierungen,
   pruefeAlleMarkierungen,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 
 const m = markierungsAusgangspruefungNativeAttrappe();
 const dom = domTestWurzel();

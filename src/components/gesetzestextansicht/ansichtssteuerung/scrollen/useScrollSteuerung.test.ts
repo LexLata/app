@@ -5,7 +5,7 @@ import { act, createElement, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, describe, expect, it, vi, assert } from 'vitest';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import { erstelleTestTextMessung } from '@/test/gesetz/testDarstellung';
 import type { ScrollSteuerung, KlappAnker } from './scrollen.index';
 import type { ScrollSteuerungOptionen } from './ScrollSteuerung.types';
@@ -190,6 +190,23 @@ async function render(
   return {
     get steuerung() {
       return steuerung;
+    },
+    async erneuereElementliste() {
+      options.sichtbareElemente = [...options.sichtbareElemente];
+      await act(async () =>
+        root.render(
+          strict ? createElement(StrictMode, null, createElement(Probe)) : createElement(Probe),
+        ),
+      );
+    },
+    async aendereLeistenhoehe(hoehe: number) {
+      options.leisteHoehe = hoehe;
+      options.effektiveLeisteHoehe = hoehe;
+      await act(async () =>
+        root.render(
+          strict ? createElement(StrictMode, null, createElement(Probe)) : createElement(Probe),
+        ),
+      );
     },
     async aendereGeometrie(delta: Partial<ScrollSteuerungOptionen['geometrie']>) {
       options.geometrie = { ...options.geometrie, ...delta };
@@ -1305,3 +1322,41 @@ it.each(['auf', 'zu'] as const)(
     expect(block.getBoundingClientRect().top).toBe(128);
   },
 );
+
+it('Listenerwechsel beim Klappen meldet erst die abgeschlossene Ankerposition', async () => {
+  const h = await render();
+  await act(async () => h.steuerung.bereiteAuftragVor());
+  h.stand.mockClear();
+  await h.erneuereElementliste();
+  expect(h.stand).not.toHaveBeenCalled();
+  h.setDelta(160);
+  const anker: KlappAnker = {
+    elementId: '0',
+    bildschirmTop: 40,
+    offsetInItem: 0,
+    istFallback: false,
+    haltung: 'stelle',
+  };
+  await act(async () => h.steuerung.starteAuftrag({ art: 'anker-halten', elementId: '0', anker }));
+  await settle();
+  expect(h.stand).toHaveBeenCalled();
+  expect(h.stand.mock.calls.every(([stand]) => stand.scrollTop === 160)).toBe(true);
+});
+
+it('Leistencommit korrigiert nur die gespeicherte Elementgrenze ohne Scroll- oder Kontextänderung', async () => {
+  const h = await render();
+  await scroll(h, 2030);
+  await tick();
+  expect(h.position).toHaveBeenLastCalledWith({ index: 1, offsetInItem: 990 });
+  h.position.mockClear();
+  h.stand.mockClear();
+  h.writes.length = 0;
+  await h.aendereLeistenhoehe(60);
+  expect(h.position).toHaveBeenCalledTimes(1);
+  expect(h.position).toHaveBeenLastCalledWith({ index: 2, offsetInItem: -10 });
+  expect(h.container.scrollTop).toBe(2030);
+  expect(h.writes).toEqual([]);
+  expect(h.stand).not.toHaveBeenCalled();
+  await h.aendereLeistenhoehe(40);
+  expect(h.position).toHaveBeenCalledTimes(1);
+});

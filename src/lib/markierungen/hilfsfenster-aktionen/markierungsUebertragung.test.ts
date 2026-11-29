@@ -3,7 +3,7 @@ import { elementstand as testElementstand } from '@/test/markierungen/elementsta
 // Prüft den begrenzten Transport unabhängig von Speicherung und UI.
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MarkierungsAktion } from '@/lib/markierungen/eintrag/eintrag.index';
+import type { MarkierungsAktion } from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 
 const ipc = vi.hoisted(() => ({ label: 'hilfe', listen: vi.fn(), emitTo: vi.fn() }));

@@ -1,10 +1,10 @@
 // Gesetzdateien prüfen, beschädigte Inhalte erkennen und unverändert sichern.
-import { kurztitelVergleichsform } from '@/lib/domain/kurztitelVergleich';
-import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW } from '@/lib/domain/normgeber';
+import { kurztitelVergleichsform } from '@/lib/domain/gesetz/kurztitelVergleich';
+import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW } from '@/lib/domain/gesetz/normgeber';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { type AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import { istGueltigerNormgeber } from '@/lib/domain/gesetzesreferenz';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import { istGueltigerNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   appDatenExistiert,
   appDatenLesen,
@@ -17,7 +17,7 @@ import {
 import { messeAsync, messeSync } from '@/lib/utils/perfMessung';
 import { meldeStriktenGesetzbefund } from './gesetzSpeicher.befunde';
 import { dateiname, vorhandenerPfad } from './gesetzSpeicher.dateien';
-import { mitPruefpflichtigemGesetzVorgang } from './gesetzSpeicher.schreiben';
+import { mitPruefpflichtigemGesetzVorgang } from './gesetzSpeicher.quellvorgang';
 import {
   GESETZE_ORDNER,
   type GesetzDateiPruefung,

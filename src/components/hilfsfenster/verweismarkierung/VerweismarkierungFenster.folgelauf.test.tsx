@@ -5,7 +5,7 @@ import { pruefeMarkierungsFensterFolgelauf } from '@/test/markierungen/markierun
 import { act } from 'react';
 import { zipSync, strToU8 } from 'fflate';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { importiereGesetzesreferenz } from '@/lib/import/import.index';
+import { importiereGesetzesreferenz } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 
 const netz = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: netz.fetch }));
@@ -204,7 +204,9 @@ async function bereiteImportVor(gesetze = ['TestG'], aktualisieren = false) {
         () => {},
       ),
     ).toMatchObject({ art: 'erfolg' });
-    await (await import('@/lib/markierungen/markierungen.index')).pruefeAlleMarkierungen(() => {});
+    await (
+      await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index')
+    ).pruefeAlleMarkierungen(() => {});
     // Für den Aktualisierungsversuch entsteht die Titeldatei wieder erst unter
     // der Sperre; dessen Quellabschluss registriert eine eigene echte Folge.
     m.dateien.delete('nichtamtliche-titel/TestG_de-bund-nichtamtliche-titel.xml');

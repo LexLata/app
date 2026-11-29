@@ -25,24 +25,24 @@ import type {
   GesetzDarstellung,
   Gesetzesreferenz,
   NormDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   versucheFehlendeGesetzeImportieren,
   speichereVerweismarkierung,
 } from './verweismarkierungAktionen';
 import type { VerweismarkierungKontext } from '@/lib/markierungen/hilfsfenster-aktionen/markierungen.hilfsfensterKontext';
-import { FEHLERTEXT_KEINE_VERBINDUNG } from '@/lib/import/import.index';
-import type { HinzufuegenErgebnis } from '@/lib/markierungen/eintrag/eintrag.index';
+import { FEHLERTEXT_KEINE_VERBINDUNG } from '@/lib/import/gesetzesimport/gesetzesimport.index';
+import type { HinzufuegenErgebnis } from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import {
   aktualisiereZielnorm,
   hinzufuegenMarkierung,
   zeigeUeberlappungsBanner,
-} from '@/lib/markierungen/eintrag/eintrag.index';
+} from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
 import { emitTo } from '@tauri-apps/api/event';
-import * as zitatModul from '@/lib/markierungen/zitat/zitat.index';
+import * as zitatModul from '@/lib/markierungen/intern/zitat/zitat.index';
 
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierungsEinzelzugriffFuerTest';
@@ -50,11 +50,17 @@ import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierung
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
   ladeAlleGesetze: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/eintrag/eintrag.index', () => ({
-  aktualisiereZielnorm: vi.fn(),
-  hinzufuegenMarkierung: vi.fn(),
-  zeigeUeberlappungsBanner: vi.fn(),
-}));
+vi.mock(
+  '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index',
+  async (original) => ({
+    ...(await original<
+      typeof import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index')
+    >()),
+    aktualisiereZielnorm: vi.fn(),
+    hinzufuegenMarkierung: vi.fn(),
+    zeigeUeberlappungsBanner: vi.fn(),
+  }),
+);
 vi.mock('./markierungsUebertragung', async (importOriginal) => {
   const original = await importOriginal<typeof import('./markierungsUebertragung')>();
   return {
@@ -85,7 +91,7 @@ const importiereGesetzesreferenz = vi.fn(async (ref: Gesetzesreferenz) => {
 });
 const starteImportAktualisierungsVorgang = vi.fn<() => Promise<void>>();
 const beendeImportAktualisierungsVorgang = vi.fn<() => Promise<void>>();
-vi.mock('@/lib/import/import.index', () => ({
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
   ladeGesetzeskandidaten: () => ladeGesetzeskandidaten(),
   importiereGesetzesreferenz: (ref: Gesetzesreferenz) => importiereGesetzesreferenz(ref),
   aktualisiereGesetz: (...args: [GesetzDarstellung]) => aktualisiereGesetz(...args),

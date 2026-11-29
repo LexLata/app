@@ -11,8 +11,8 @@ import type {
   ElementOeffnenParams,
   Navigationsziel,
   SuchOverlayVorbelegung,
-} from '@/lib/domain/appTypes';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { OeffnenLinkZiel } from '@/lib/domain/app/tiefenLink';
 import {
   berechneTreffer,
@@ -23,8 +23,8 @@ import {
   beiImportindexInvalidiert,
   istImportindexSuchbestandAktuell,
   sucheKandidatenAlleQuellen,
-} from '@/lib/import/import.index';
-import { useOeffnenAuswahl } from '@/hooks/useOeffnenAuswahl';
+} from '@/lib/import/importindex/importindex.index';
+import { useOeffnenAuswahl } from '@/hooks/oeffnen/useOeffnenAuswahl';
 
 interface Optionen {
   importindexVorbereitungRef: React.RefObject<Promise<void> | null>;

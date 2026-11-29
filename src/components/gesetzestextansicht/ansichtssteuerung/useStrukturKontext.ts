@@ -9,7 +9,7 @@ import {
 import type { ScrollStand } from './scrollen/scrollen.index';
 import { useLayoutEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 
 import {
   berechneSichtbarenKontextPfad,
@@ -91,6 +91,8 @@ export function useStrukturKontext(params: {
   // Höhe – ein gezielter Sprung soll kein zufällig vorhandenes Polster
   // mitschleppen, siehe polsterZuruecksetzen unten).
   echteHoeheRef: RefObject<number>;
+  /** Gemeldete Höhe als Anlass für die Kontextberechnung im Layout-Effekt. */
+  gemesseneHoehe?: number | null;
   auftragAktiv: boolean;
   setKontextPfad: Dispatch<SetStateAction<KontextEintrag[]>>;
   // Optionaler Callback: wird bei jedem updateKontextPfad mit dem Index des
@@ -103,7 +105,6 @@ export function useStrukturKontext(params: {
   effektiveHoehe: number;
   hoeheAnimiert: boolean;
   polsterZuruecksetzen: () => void;
-  kontextAktualisieren: () => void;
   kontextPfadFuerZielSetzen: (index: number) => void;
   zielPfad: (index: number) => KontextEintrag[];
 } {
@@ -114,6 +115,7 @@ export function useStrukturKontext(params: {
     skalierung = STRUKTURKONTEXTLEISTE_GROESSE_WERTE[STRUKTURKONTEXTLEISTE_GROESSE_DEFAULT],
     scrollMargin,
     echteHoeheRef,
+    gemesseneHoehe,
     auftragAktiv,
     setKontextPfad,
     onFirstVisible,
@@ -138,12 +140,6 @@ export function useStrukturKontext(params: {
   // entschieden.
   const letzterFirstVisibleIndexRef = useRef<number | null>(null);
   const firstVisibleEintragWarInkludiertRef = useRef(false);
-  // Stabile Referenz auf die aktuelle updateKontextPfad-Funktion: wird bei
-  // jedem Effekt-Durchlauf aktualisiert und von kontextAktualisieren() (dem
-  // Hook-Return-Wert) aufgerufen – so können Aufrufer außerhalb des Effekts
-  // (insb. nach Abschluss eines springeZuIndex-Sprungs) immer die frische
-  // Closure mit aktuellen sichtbareElemente/schrift-Werten erwischen.
-  const kontextAktualisierenRef = useRef<() => void>(() => {});
   // Steuert, ob Höhenänderungen der Leiste aktuell per CSS-Transition
   // animiert werden – nur während des Scrollens (siehe onScroll unten).
   // Defaultet bewusst auf false: bei jedem frischen Mount (z. B.
@@ -255,6 +251,7 @@ export function useStrukturKontext(params: {
   }
 
   const letzteVorausschauGroesseRef = useRef({ schrift, skalierung });
+  const letzteElementeRef = useRef(sichtbareElemente);
   const aktualisiereKontext = useEffectEvent(() => {
     // Größenwechsel müssen auch bei gleichem Index neu geometrisch entscheiden.
     // Normales Scrollen behält die bestätigte Entscheidung gegen Aufflackern.
@@ -263,21 +260,25 @@ export function useStrukturKontext(params: {
       firstVisibleEintragWarInkludiertRef.current = false;
       letzteVorausschauGroesseRef.current = { schrift, skalierung };
     }
-    if (!stand) return;
+    if (letzteElementeRef.current !== sichtbareElemente) {
+      letzteElementeRef.current = sichtbareElemente;
+      letzterFirstVisibleIndexRef.current = null;
+      firstVisibleEintragWarInkludiertRef.current = false;
+    }
 
-    // Während eines Auftrags gehört der vorbereitete Kontext dem Ziel;
-    // Höhenmeldungen dürfen ihn nicht aus dem alten Scrollmessstand ersetzen.
+    // Während eines Auftrags bleiben Pfad UND Polster unverändert; eine
+    // explizite Zielübernahme ist die einzige Ausnahme. Höhenmeldungen
+    // lösen diesen Layout-Effekt aus, statt in alte Closures zurückzurufen.
     function updateKontextPfad() {
-      const scrollTop = stand!.scrollTop;
+      if (!stand || auftragAktiv) return;
+      const scrollTop = stand.scrollTop;
       // Math.max(0, ...): siehe Kommentar an polsterZuruecksetzen – Sentinel
       // -1 (Leiste noch nie gemessen) darf hier nicht als negativer Wert in
       // Peak-/Polster-Berechnung einfließen.
       const echteHoehe = Math.max(0, echteHoeheRef.current);
 
       // Peak nachführen (siehe ausführlicher Kommentar an der Funktion oben).
-      if (echteHoehe > peakEchteHoeheRef.current) {
-        peakEchteHoeheRef.current = echteHoehe;
-      }
+      const peakEchteHoehe = Math.max(echteHoehe, peakEchteHoeheRef.current);
 
       // Polster symmetrisch fortschreiben: bei Abwärts-Scrollen (positives
       // Delta) sinkt die effektive Höhe um genau das Delta, bei
@@ -285,34 +286,42 @@ export function useStrukturKontext(params: {
       // siehe Kommentar an der Funktion oben, warum diese Symmetrie für
       // ein flackerfreies Umkehren der Richtung nötig ist. Nach unten nie
       // unter die echte Höhe, nach oben nie über den Peak.
-      const scrollDelta = scrollTop - letzterScrollTopRef.current;
-      letzterScrollTopRef.current = scrollTop;
+      // Eigene Positionskorrekturen (insbesondere Klappen) sind keine
+      // Scrollgeste und dürfen das Höhenpolster nicht fortschreiben.
+      const scrollDelta =
+        stand.benutzerscrollen === false ? 0 : scrollTop - letzterScrollTopRef.current;
       const kandidat = effektiveHoeheRef.current - scrollDelta;
-      const neueEffektiveHoehe = Math.min(
-        Math.max(kandidat, echteHoehe),
-        peakEchteHoeheRef.current,
-      );
-      // Vollständig abgebaut: Peak verfällt auf die aktuelle echte Höhe,
-      // damit er nicht an einer ganz anderen Stelle im Dokument viel später
-      // erneut greift (siehe Kommentar an der Funktion oben).
-      if (neueEffektiveHoehe <= echteHoehe) {
-        peakEchteHoeheRef.current = echteHoehe;
-      }
-      if (neueEffektiveHoehe !== effektiveHoeheRef.current) {
-        effektiveHoeheRef.current = neueEffektiveHoehe;
-        setEffektiveHoehe(neueEffektiveHoehe);
-      }
-      if (auftragAktiv) return;
+      const neueEffektiveHoehe = Math.min(Math.max(kandidat, echteHoehe), peakEchteHoehe);
 
-      // + effektiveHoeheRef.current (nicht die echte Höhe!): solange noch
+      // + neueEffektiveHoehe (nicht die echte Höhe!): solange noch
       // Polster vorhanden ist, deckt die Leiste optisch mehr ab, als ihr
       // aktueller Pfad bräuchte – das muss auch hier als "schon
       // vorbeigescrollt" gelten, sonst bekäme firstVisible einen Eintrag,
       // der in Wirklichkeit noch unter dem Polster verschwindet.
-      const contentOffset = Math.max(0, scrollTop - scrollMargin + effektiveHoeheRef.current);
-      const items = stand!.zeilen;
+      const contentOffset = Math.max(0, scrollTop - scrollMargin + neueEffektiveHoehe);
+      const items = stand.zeilen;
+      // Direkt nach einer Positionskorrektur kann der Virtualizer noch den
+      // alten Renderbereich liefern. Eine Lücke an der Lesestelle darf
+      // keinen vorläufigen Kontext eines anderen Abschnitts erzeugen.
+      const zeileAnLesestelle = items.find((item) => item.start + item.size > contentOffset);
+      if (
+        (zeileAnLesestelle &&
+          zeileAnLesestelle.index > 0 &&
+          zeileAnLesestelle.start > contentOffset + 1) ||
+        (!zeileAnLesestelle && items.at(-1)?.index !== sichtbareElemente.length - 1)
+      )
+        return;
 
-      const sichtbaresId = stand?.sichtbarkeitsliste[0]?.id;
+      // Erst für einen gültigen Messstand auch die Höhenhistorie fortschreiben.
+      letzterScrollTopRef.current = scrollTop;
+      // Vollständig abgebaut: Peak verfällt auf die aktuelle echte Höhe.
+      peakEchteHoeheRef.current = neueEffektiveHoehe <= echteHoehe ? echteHoehe : peakEchteHoehe;
+      if (neueEffektiveHoehe !== effektiveHoeheRef.current) {
+        effektiveHoeheRef.current = neueEffektiveHoehe;
+        setEffektiveHoehe(neueEffektiveHoehe);
+      }
+
+      const sichtbaresId = stand.sichtbarkeitsliste[0]?.id;
       const sichtbarerIndex =
         items.find((item) => sichtbareElemente[item.index]?.data.id === sichtbaresId)?.index ?? 0;
       const firstVisible =
@@ -376,25 +385,20 @@ export function useStrukturKontext(params: {
       setKontextPfad((prev) => (kontextPfadeGleich(prev, neuerPfad) ? prev : neuerPfad));
     }
 
-    // Ref immer auf die frische Closure zeigen lassen, damit
-    // kontextAktualisieren() (Hook-Return) beim Aufruf nach einem Sprung
-    // aktuelle sichtbareElemente/schrift-Werte verwendet.
-    kontextAktualisierenRef.current = updateKontextPfad;
-
     // Messstände und Listener-Lebensdauer gehören dem Scrollmodul.
-    if (!auftragAktiv && stand.benutzerscrollen) setzeHoeheAnimiert(true);
+    if (auftragAktiv) setzeHoeheAnimiert(false);
+    else if (stand?.benutzerscrollen) setzeHoeheAnimiert(true);
     updateKontextPfad();
   });
   useLayoutEffect(
     () => aktualisiereKontext(),
-    [stand, sichtbareElemente, schrift, skalierung, auftragAktiv],
+    [stand, sichtbareElemente, schrift, skalierung, auftragAktiv, gemesseneHoehe],
   );
 
   return {
     effektiveHoehe,
     hoeheAnimiert,
     polsterZuruecksetzen,
-    kontextAktualisieren: () => kontextAktualisierenRef.current(),
     kontextPfadFuerZielSetzen,
     zielPfad: ermittleKontextPfadSchnell,
   };

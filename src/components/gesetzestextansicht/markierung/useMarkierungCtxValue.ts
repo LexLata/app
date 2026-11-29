@@ -8,7 +8,7 @@
 import { useMemo } from 'react';
 import type { MarkierungState } from '@/components/gesetzestextansicht/markierung/markierungContext';
 import type { GesetzestextansichtProps } from '@/components/gesetzestextansicht/Gesetzestextansicht.types';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { zeigeMarkierungKontextMenu } from '@/components/gesetzestextansicht/markierung/kontextMenu';
 
 export function useMarkierungCtxValue({

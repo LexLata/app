@@ -1,8 +1,8 @@
 // strukturAuswertung.ts
 // Reine Ableitungen von Sichtbarkeit, Hierarchie, Position und Tabbezeichnung.
 
-import { ermittleUmfassendenGliederungsartikel } from '@/lib/domain/gesetzHierarchie';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import { ermittleUmfassendenGliederungsartikel } from '@/lib/domain/gesetz/darstellung/gesetzHierarchie';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 
 // ---------------------------------------------------------------------------
 // Sichtbarkeits-Filter: blendet Inhalte hinter eingeklappten Überschriften
@@ -124,7 +124,7 @@ export function berechneVisibleElemente(
 // Geschütztes Leerzeichen
 // ---------------------------------------------------------------------------
 // schuetzeLeerzeichen()/schuetzeLeerzeichenZitat() sind nach
-// lib/domain/basis/textNachbearbeitung.ts verschoben (reine, React-freie
+// lib/domain/gesetz/darstellung/textNachbearbeitung.ts verschoben (reine, React-freie
 // Funktionen ohne Abhängigkeit zum Rest dieser Datei, mit Konsumenten
 // außerhalb von gesetzestextansicht – siehe dortiger Kopfkommentar).
 

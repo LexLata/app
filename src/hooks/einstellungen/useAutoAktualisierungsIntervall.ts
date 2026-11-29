@@ -1,25 +1,19 @@
-// useAutoAktualisierungsIntervall.ts
-//
-// Verwaltet die Einstellung "Automatische Aktualisierung" (Einstellungen.tsx)
-// inkl. localStorage-Persistenz – gleiches Muster wie
-// useMarkierungenDeaktiviert.ts/useSchriftgroessen.ts. Der eigentliche
-// Terminierungs-/Ausführungs-Code liegt in useHintergrundAktualisierung.ts,
-// dieser Hook liefert nur den aktuellen Einstellungswert + Setter.
+// Bindet das Intervall für die automatische Gesetzesaktualisierung an die Oberfläche und liefert die Wartezeiten.
+import {
+  einstellungen,
+  type AutoAktualisierungsIntervall,
+} from '@/lib/einstellungen/einstellungen.index';
+import { useEinstellung } from '@/hooks/einstellungen/useEinstellung';
 
-import { AUTO_AKTUALISIERUNGS_INTERVALL_KEY as INTERVALL_KEY } from '@/lib/einstellungen/einstellungen.index';
-import { useLocalStorageState } from '@/hooks/einstellungen/useLocalStorageState';
+export function useAutoAktualisierungsIntervall() {
+  const [autoAktualisierungsIntervall, setAutoAktualisierungsIntervall] = useEinstellung(
+    einstellungen.autoAktualisierungsIntervall,
+  );
 
-export type AutoAktualisierungsIntervall = 'taeglich' | 'woechentlich' | 'zweiwoechentlich' | 'nie';
+  return { autoAktualisierungsIntervall, setAutoAktualisierungsIntervall };
+}
 
-const STANDARD_INTERVALL: AutoAktualisierungsIntervall = 'woechentlich';
-
-const GUELTIGE_WERTE: AutoAktualisierungsIntervall[] = [
-  'taeglich',
-  'woechentlich',
-  'zweiwoechentlich',
-  'nie',
-];
-
+export type { AutoAktualisierungsIntervall } from '@/lib/einstellungen/einstellungen.index';
 /** Millisekunden je Intervall-Einstellung – 'nie' hat keinen sinnvollen
  *  Wert, wird von useHintergrundAktualisierung.ts vorher separat abgefangen. */
 export const INTERVALL_MS: Record<Exclude<AutoAktualisierungsIntervall, 'nie'>, number> = {
@@ -28,31 +22,4 @@ export const INTERVALL_MS: Record<Exclude<AutoAktualisierungsIntervall, 'nie'>, 
   zweiwoechentlich: 14 * 24 * 60 * 60 * 1000,
 };
 
-export function useAutoAktualisierungsIntervall() {
-  const [autoAktualisierungsIntervall, setAutoAktualisierungsIntervall] =
-    useLocalStorageState<AutoAktualisierungsIntervall>(INTERVALL_KEY, STANDARD_INTERVALL, {
-      parse: (roh) =>
-        (GUELTIGE_WERTE as string[]).includes(roh)
-          ? (roh as AutoAktualisierungsIntervall)
-          : STANDARD_INTERVALL,
-    });
-
-  return { autoAktualisierungsIntervall, setAutoAktualisierungsIntervall };
-}
-
-/** Liest den aktuellen Einstellungswert direkt aus localStorage, ohne
- *  React-State/Re-Render. Wird von useHintergrundAktualisierung.ts genutzt,
- *  damit der periodische Prüf-Timer immer den AKTUELLEN Wert sieht, auch
- *  wenn die Einstellung zwischenzeitlich (in diesem oder einem anderen
- *  Fenster) geändert wurde, statt einen beim Mount eingefrorenen Wert zu
- *  verwenden. */
-export function leseAutoAktualisierungsIntervall(): AutoAktualisierungsIntervall {
-  try {
-    const gespeichert = localStorage.getItem(INTERVALL_KEY);
-    return (GUELTIGE_WERTE as string[]).includes(gespeichert ?? '')
-      ? (gespeichert as AutoAktualisierungsIntervall)
-      : STANDARD_INTERVALL;
-  } catch {
-    return STANDARD_INTERVALL;
-  }
-}
+export const leseAutoAktualisierungsIntervall = einstellungen.autoAktualisierungsIntervall.lese;

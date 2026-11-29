@@ -4,7 +4,7 @@ import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungN
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { TabUebertragung } from '@/lib/domain/appTypes';
+import type { TabUebertragung } from '@/lib/domain/app/appTypes';
 import { useFensterUebertragung } from './useFensterUebertragung';
 
 const native = {

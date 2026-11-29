@@ -13,8 +13,8 @@
 import type { Textauszeichnung } from '@/lib/darstellung/darstellung.index';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import { useContext, useMemo, useRef, type CSSProperties, type RefObject } from 'react';
-import type { AbsatzDarstellung, NormDarstellung } from '@/lib/domain/gesetzTypes';
-import { normKurzzeilenTitel } from '@/lib/domain/gesetzDarstellungAuswertung';
+import type { AbsatzDarstellung, NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import { normKurzzeilenTitel } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import { EinklappCtx } from '@/components/gesetzestextansicht/Gesetzestextansicht.context';
 import {
   MarkierungCtx,
@@ -33,9 +33,9 @@ import {
   berechneZeigerMasse,
 } from '@/components/gesetzestextansicht/Gesetzestextansicht.layout';
 import { TextBlatt } from '@/components/gesetzestextansicht/baum/textBlatt';
-import { AbsatzListe } from '@/components/gesetzestextansicht/baum/absatzBausteine';
+import { AbsatzBaum } from '@/components/gesetzestextansicht/baum/absatzBausteine';
 import { gesetzTextAbsatzAbstand } from './textStile';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { KlappChevron } from './klappChevron';
 import { AktivZeiger } from '@/components/gesetzestextansicht/baum/aktivZeiger';
 import { useZeigerHoehe } from '@/components/gesetzestextansicht/baum/useZeigerHoehe';
@@ -266,7 +266,7 @@ function NormBlockNormaleZeile({
             paddingBlockStart: absaetze.length > 0 ? gesetzTextAbsatzAbstand(schrift) : undefined,
           }}
         >
-          <AbsatzListe
+          <AbsatzBaum
             absaetze={absaetze}
             zusatztexte={norm.zusatztexte}
             schrift={schrift}

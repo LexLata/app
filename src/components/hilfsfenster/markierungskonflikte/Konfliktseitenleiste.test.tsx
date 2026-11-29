@@ -1,11 +1,12 @@
 // Ablaufsteuerung und lokale Fehleranzeigen der Konfliktseitenleiste.
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
-import type { AnzeigeGesetzKonflikte } from '@/lib/markierungen/markierungen.index';
+import type { AnzeigeGesetzKonflikte } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import type { Auswahl } from './MarkierungskonfliktFenster.helpers';
+import { zeilenVonEintrag } from './MarkierungskonfliktFenster.helpers';
 import { Konfliktseitenleiste } from './Konfliktseitenleiste';
 import { KonfliktseitenleisteAuswahl } from './KonfliktseitenleisteAuswahl';
 import { KonfliktseitenleisteHilfe } from './KonfliktseitenleisteHilfe';
@@ -19,9 +20,8 @@ const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
   importErfolg: vi.fn(),
   geprueft: vi.fn(),
-  ladeLive: vi.fn(),
+  detail: vi.fn(),
   navigation: vi.fn(),
-  moeglichkeit: vi.fn(),
   ausgang: vi.fn(),
   ziel: vi.fn(),
   alleVerknuepfen: vi.fn(),
@@ -66,15 +66,16 @@ vi.mock('react', async (original) => ({
     }
   },
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
-  ladeAktuelleMarkierung: mocks.ladeLive,
+vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', async () => ({
+  // Reine Zeilenauffächerung ohne Dateizugriff bleibt echt.
+  ...(await (await import('@/test/markierungen/konfliktzeilenEcht')).konfliktzeilenEcht()),
+  pruefeKonfliktDetail: mocks.detail,
   ermittleFehlendeGesetze: () => [{ kurztitel: 'BGB', normgeber: 'de-bund' }],
   importFehlenderNormen: mocks.importieren,
   loescheAusgewaehlt: mocks.loeschen,
   loescheAlleMitKonflikten: mocks.alleLoeschen,
   aktualisiereVerknuepfungMitErgebnis: mocks.ziel,
   aktualisiereAusgangsVerknuepfungMitErgebnis: mocks.ausgang,
-  ermittleAktuelleVerknuepfungsMoeglichkeit: mocks.moeglichkeit,
   verknuepfeMitAktuellenNormen: mocks.alleVerknuepfen,
   pruefeAlleMarkierungen: mocks.pruefen,
 }));
@@ -101,6 +102,24 @@ vi.mock('@/hooks/stil/useAbstandRollen', () => ({ useAbstandRollen: () => ({ gro
 
 let auswahl: Auswahl | null;
 let angebot: { moeglich: boolean; fehler: string | null };
+let angebote: { ausgang: boolean; ziele: unknown[] };
+/** Bestätigt die jeweils aktuelle Auswahl wie eine erfolgreiche Detailprüfung. */
+function detailZu(a: Auswahl | null) {
+  if (!a) return null;
+  if (a.art !== 'zeile') return { art: a.art, gesetz: a.gesetz, besteht: true };
+  return {
+    art: 'markierung',
+    gesetz: a.gesetz,
+    schluessel: a.eintrag.schluessel,
+    markierung: {
+      verweisinhalt: {
+        verweisziele: a.zeile.verweisziele.map((z) => ({ ...z, gesetz: a.zeile.zielgesetz })),
+      },
+    },
+    eintrag: a.eintrag,
+    angebote,
+  };
+}
 let aktionsAbschlussOffen = false;
 let registriereAbschluss: ((lauf: Promise<unknown>) => void) | undefined;
 let gesetze: AnzeigeGesetzKonflikte[] = [
@@ -175,7 +194,8 @@ beforeEach(() => {
   gesetze = [
     { gesetz: { kurztitel: 'BGB', normgeber: 'de-bund' }, fehlendesGesetz: true, eintraege: [] },
   ];
-  mocks.moeglichkeit.mockResolvedValue({ moeglich: false, fehler: [] });
+  angebote = { ausgang: false, ziele: [] };
+  mocks.detail.mockImplementation(async () => detailZu(auswahl));
   auswahl = { art: 'datensatz', gesetz: { kurztitel: 'BGB', normgeber: 'de-bund' } };
   mocks.confirm.mockResolvedValue(true);
   mocks.navigation.mockResolvedValue(undefined);
@@ -188,19 +208,19 @@ describe('Charakterisierung des Aktionslaufs vor dem Konfliktseitenleisten-Schni
   it('erhält die Effektreihenfolge beim Mount, Auswahlwechsel und Aufräumen', () => {
     effektProtokoll = [];
     rendern();
-    expect(effektProtokoll).toEqual(['effekt:0', 'effekt:1', 'effekt:2']);
+    expect(effektProtokoll).toEqual(['effekt:0', 'effekt:1']);
     effektProtokoll.length = 0;
-    mocks.ladeLive.mockImplementation(() => new Promise(() => {}));
+    mocks.detail.mockImplementation(() => new Promise(() => {}));
     auswahl = zielAuswahl('live', 'zielNormUnpassend', gesetzesreferenz({ kurztitel: 'StGB' }));
     rendern();
-    expect(effektProtokoll).toEqual(['aufraeumen:1', 'effekt:1', 'effekt:2']);
+    expect(effektProtokoll).toEqual(['aufraeumen:1', 'effekt:1']);
     effektProtokoll.length = 0;
     effektAufraeumen.forEach((aufraeumen, platz) => {
       if (!aufraeumen) return;
       effektProtokoll!.push(`aufraeumen:${platz}`);
       aufraeumen();
     });
-    expect(effektProtokoll).toEqual(['aufraeumen:1', 'aufraeumen:2']);
+    expect(effektProtokoll).toEqual(['aufraeumen:1']);
   });
   it('verhindert einen zweiten Start auch über einen bereits erfassten Klickhandler', async () => {
     let abschliessen!: () => void;
@@ -380,27 +400,7 @@ describe('Aktionsbereiche und weiterer Importbutton', () => {
     expect(mocks.alleLoeschen).not.toHaveBeenCalled();
   });
   it('behält konkrete Fehler des Zielgesetzimports und fängt unerwartete Rejections ab', async () => {
-    auswahl = {
-      art: 'zeile',
-      gesetz: { kurztitel: 'BGB', normgeber: 'de-bund' },
-      eintrag: {
-        schluessel: 'markierung',
-        ausgangsstelle: normAusgangsstelle('§ 1'),
-        bezeichnungAnzeige: '§ 1',
-        markierungstyp: 'verweismarkierung',
-        zielKonflikte: [],
-      },
-      zeile: {
-        schluessel: 'ziel',
-        verweisziele: [],
-        symbol: 'kreuz',
-        zeilenart: 'zielGesetzFehlt',
-        zielgesetz: { kurztitel: 'StGB', normgeber: 'de-bund' },
-        vorschau: '',
-        vorschauPunkt: '',
-        erlaeuterung: 'fehlt',
-      },
-    };
+    auswahl = zielAuswahl('markierung', 'zielGesetzFehlt', gesetzesreferenz({ kurztitel: 'StGB' }));
     mocks.importieren.mockResolvedValueOnce([
       {
         gesetz: { kurztitel: 'StGB', normgeber: 'de-bund' },
@@ -408,6 +408,7 @@ describe('Aktionsbereiche und weiterer Importbutton', () => {
         fehler: 'Zielgesetz nicht erreichbar',
       },
     ]);
+    await vi.waitFor(() => expect(button('Import aus dem Internet')).toBeDefined());
     await klicken('Import aus dem Internet');
     expect(texte()).toContain('Zielgesetz nicht erreichbar');
     mocks.importieren.mockRejectedValueOnce(new Error('Netzwerk'));
@@ -463,30 +464,28 @@ it('meldet die Vollprüfung erst nach Erfolg zum ausdrücklichen Neuladen', asyn
 
 function zielAuswahl(
   schluessel: string,
-  typ: 'zielNormFehlt' | 'zielNormUnpassend',
+  typ: 'zielNormFehlt' | 'zielNormUnpassend' | 'zielGesetzFehlt',
   zielgesetz: Gesetzesreferenz,
-): Auswahl {
+  bezeichnung = '§ 1',
+): Extract<Auswahl, { art: 'zeile' }> {
+  const eintrag = {
+    schluessel,
+    ausgangsstelle: normAusgangsstelle('§ 1'),
+    bezeichnungAnzeige: '§ 1',
+    markierungstyp: 'verweismarkierung' as const,
+    zielKonflikte: [{ typ, gesetz: zielgesetz, bezeichnungenAnzeige: [{ bezeichnung }] }],
+  };
   return {
     art: 'zeile',
     gesetz: { kurztitel: 'BGB', normgeber: 'de-bund' },
-    eintrag: {
-      schluessel,
-      ausgangsstelle: normAusgangsstelle('§ 1'),
-      bezeichnungAnzeige: '§ 1',
-      markierungstyp: 'verweismarkierung',
-      zielKonflikte: [],
-    },
-    zeile: {
-      schluessel: 'ziel',
-      verweisziele: [{ bezeichnung: '§ 1' }],
-      symbol: 'kreuz',
-      zeilenart: typ,
-      zielgesetz,
-      vorschau: '',
-      vorschauPunkt: '',
-      erlaeuterung: typ === 'zielNormFehlt' ? 'fehlt' : 'geändert',
-    },
+    eintrag,
+    zeile: ersteZeile(eintrag),
   };
+}
+function ersteZeile(eintrag: Parameters<typeof zeilenVonEintrag>[0]) {
+  const [zeile] = zeilenVonEintrag(eintrag);
+  if (!zeile) throw new Error('Testauswahl ohne Konfliktzeile');
+  return zeile;
 }
 
 it('zeigt Fehler beim aktuellen Nachladen einer gespeicherten Konfliktzeile ohne globale Aktionssperre', async () => {
@@ -495,38 +494,41 @@ it('zeigt Fehler beim aktuellen Nachladen einer gespeicherten Konfliktzeile ohne
     'zielNormFehlt',
     gesetzesreferenz({ kurztitel: 'StGB' }),
   );
-  mocks.ladeLive.mockRejectedValue(new Error('Aktuelle Markierungsdatei unlesbar'));
+  mocks.detail.mockRejectedValue(new Error('Aktuelle Markierungsdatei unlesbar'));
   rendern();
-  await vi.waitFor(() => expect(texte()).toContain('Die Markierung konnte nicht geladen werden.'));
-  expect(mocks.ladeLive).toHaveBeenCalledWith(
-    { kurztitel: 'BGB', normgeber: 'de-bund' },
-    'gespeicherte-identitaet',
+  await vi.waitFor(() => expect(texte()).toContain('Der Konflikt konnte nicht geprüft werden.'));
+  expect(mocks.detail).toHaveBeenCalledWith(
+    expect.objectContaining({
+      art: 'markierung',
+      gesetz: { kurztitel: 'BGB', normgeber: 'de-bund' },
+      schluessel: 'gespeicherte-identitaet',
+    }),
     expect.any(Function),
   );
+  expect(button('Markierung löschen').props.disabled).toBe(true);
   expect(button('Alle Markierungen neu prüfen').props.disabled).toBe(false);
   auswahl = { art: 'datensatz', gesetz: { kurztitel: 'StGB', normgeber: 'de-bund' } };
   rendern();
-  expect(texte()).not.toContain('Die Markierung konnte nicht geladen werden.');
+  expect(texte()).not.toContain('Der Konflikt konnte nicht geprüft werden.');
 });
 
 it.each([false, true])(
   'übergibt die Zielnorm mit Präfix; technische Fehler werden angezeigt (Fehler: %s)',
   async (fehler) => {
-    auswahl = zielAuswahl('live', 'zielNormUnpassend', {
-      kurztitel: 'EGBGB',
-      normgeber: 'de-bund',
-    });
-    if (auswahl.art === 'zeile') auswahl.zeile.verweisziele = [{ bezeichnung: 'Art. 229 § 3' }];
-    mocks.ladeLive.mockResolvedValue({
-      verweisinhalt: {
-        verweisziele: [
-          {
-            gesetz: { kurztitel: 'EGBGB', normgeber: 'de-bund' },
-            bezeichnung: 'Art. 229 § 3',
-          },
-        ],
-      },
-    });
+    const egbgb = { kurztitel: 'EGBGB', normgeber: 'de-bund' };
+    auswahl = zielAuswahl('live', 'zielNormUnpassend', egbgb, 'Art. 229 § 3');
+    angebote = {
+      ausgang: false,
+      ziele: [
+        {
+          gesetz: egbgb,
+          zeilenart: 'zielNormUnpassend',
+          bezeichnung: 'Art. 229 § 3',
+          verknuepfen: true,
+          entfernen: true,
+        },
+      ],
+    };
     rendern();
     await vi.waitFor(() => expect(button('Zielnorm öffnen')).toBeDefined());
     if (fehler) mocks.navigation.mockRejectedValueOnce(new Error('Erzeugung fehlgeschlagen'));
@@ -566,7 +568,7 @@ it.each([false, true])(
     angebot = { moeglich, fehler: null };
     rendern();
     await vi.waitFor(() => expect(!!button('Mit aktuellen Normen verknüpfen')).toBe(moeglich));
-    expect(mocks.moeglichkeit).not.toHaveBeenCalled();
+    expect(mocks.detail).not.toHaveBeenCalled();
     if (moeglich)
       expect(button('Mit aktuellen Normen verknüpfen').props.title).toBe(
         'Aktualisiert Verknüpfungen von Verweisen und Kommentaren, die sich auf die gesamte Norm beziehen, sowie Verknüpfungen zu Zielnormen, die in den Gesetzen auf dem Gerät vorhanden sind. Konflikte an spezifischen Textstellen müssen einzeln geprüft werden.',
@@ -589,7 +591,6 @@ it('zeigt Ladefehler bei der Ermittlung statt eines wirkungslosen Angebots', asy
 it('verknüpft ohne Auswahl die ganze angezeigte Liste ohne zusätzliche Bestätigung und berichtet gespeicherte Zahlen', async () => {
   auswahl = null;
   angebot = { moeglich: true, fehler: null };
-  mocks.moeglichkeit.mockResolvedValue({ moeglich: true, fehler: [] });
   mocks.alleVerknuepfen.mockResolvedValue({
     zahlen: { elementstaende: 2, verweisziele: 3, markierungen: 4 },
     gesetze: [],
@@ -608,7 +609,6 @@ it('verknüpft ohne Auswahl die ganze angezeigte Liste ohne zusätzliche Bestät
 
 it('erhält gespeicherte Teilzahlen, nennt unbearbeitete Gesetze und wartet bei Nachfehlern auf keine neue Verifikation', async () => {
   angebot = { moeglich: true, fehler: null };
-  mocks.moeglichkeit.mockResolvedValue({ moeglich: true, fehler: [] });
   mocks.alleVerknuepfen.mockResolvedValue({
     zahlen: { elementstaende: 1, verweisziele: 2, markierungen: 1 },
     gesetze: [],
@@ -631,7 +631,7 @@ it('erhält gespeicherte Teilzahlen, nennt unbearbeitete Gesetze und wartet bei 
 it('aktualisiert den Ausgangsstand nur bei frischer Anwendbarkeit und meldet übersprungene Einträge', async () => {
   auswahl = ausgangsAuswahl();
   angebot = { moeglich: true, fehler: null };
-  mocks.moeglichkeit.mockResolvedValue({ moeglich: true, fehler: [] });
+  angebote = { ausgang: true, ziele: [] };
   mocks.ausgang.mockResolvedValue({
     status: 'unveraendert',
     ergebnis: { elementstaende: 0, verweisziele: 0, markierungen: 0 },
@@ -652,10 +652,9 @@ it('aktualisiert den Ausgangsstand nur bei frischer Anwendbarkeit und meldet üb
 
 it('bietet bei Typ-/Zielwechsel keine früheren Live-Aktionen an, solange das frische Laden aussteht', async () => {
   auswahl = zielAuswahl('live', 'zielNormUnpassend', { kurztitel: 'BGB', normgeber: 'de-bund' });
-  mocks.ladeLive
-    .mockResolvedValueOnce({
-      verweisinhalt: { verweisziele: [{ bezeichnung: '§ 1' }] },
-    })
+  angebote = { ausgang: false, ziele: [zielAngebot({ kurztitel: 'BGB', normgeber: 'de-bund' })] };
+  mocks.detail
+    .mockImplementationOnce(async () => detailZu(auswahl))
     .mockImplementationOnce(() => new Promise(() => {}));
   rendern();
   await vi.waitFor(() => expect(button('Zielnorm öffnen')).toBeDefined());
@@ -673,7 +672,7 @@ it('bietet bei Typ-/Zielwechsel keine früheren Live-Aktionen an, solange das fr
 it('zeigt bei fehlgeschlagener Ausgangsaktion keinen gespeicherten Erfolg und behält den Fehler über Auswahlwechsel', async () => {
   auswahl = ausgangsAuswahl();
   angebot = { moeglich: true, fehler: null };
-  mocks.moeglichkeit.mockResolvedValue({ moeglich: true, fehler: [] });
+  angebote = { ausgang: true, ziele: [] };
   mocks.ausgang.mockResolvedValue({ status: 'fehlgeschlagen', fehler: new Error('Schreiben') });
   rendern();
   await vi.waitFor(() => expect(button('Mit aktueller Norm verknüpfen')).toBeDefined());
@@ -720,8 +719,7 @@ function ausgangsAuswahl(): Extract<Auswahl, { art: 'zeile' }> {
 it('sperrt nach gemeldetem Nachfehler alte Angebote und alle Folgeaufrufe bis zur erfolgreichen ausdrücklichen Vollprüfung', async () => {
   auswahl = zielAuswahl('live', 'zielNormUnpassend', { kurztitel: 'BGB', normgeber: 'de-bund' });
   angebot = { moeglich: true, fehler: null };
-  mocks.moeglichkeit.mockResolvedValue({ moeglich: true, fehler: [] });
-  mocks.ladeLive.mockResolvedValue({ verweisinhalt: { verweisziele: [] } });
+  angebote = { ausgang: true, ziele: [zielAngebot({ kurztitel: 'BGB', normgeber: 'de-bund' })] };
   mocks.ziel.mockResolvedValue({
     status: 'geaendert',
     ergebnis: { elementstaende: 0, verweisziele: 1, markierungen: 1 },
@@ -738,8 +736,7 @@ it('sperrt nach gemeldetem Nachfehler alte Angebote und alle Folgeaufrufe bis zu
   rendern();
   await vi.waitFor(() => expect(button('Mit aktueller Norm verknüpfen')).toBeDefined());
   await klicken('Mit aktueller Norm verknüpfen');
-  const moeglichkeitAufrufe = mocks.moeglichkeit.mock.calls.length;
-  const detailAufrufe = mocks.ladeLive.mock.calls.length;
+  const detailAufrufe = mocks.detail.mock.calls.length;
   expect(button('Mit aktueller Norm verknüpfen')).toBeUndefined();
   expect(button('Mit aktuellen Normen verknüpfen')).toBeUndefined();
   expect(button('Verknüpfung entfernen')).toBeUndefined();
@@ -759,8 +756,7 @@ it('sperrt nach gemeldetem Nachfehler alte Angebote und alle Folgeaufrufe bis zu
   auswahl = ausgangsAuswahl();
   rendern();
   expect(button('Mit aktueller Norm verknüpfen')).toBeUndefined();
-  expect(mocks.moeglichkeit).toHaveBeenCalledTimes(moeglichkeitAufrufe);
-  expect(mocks.ladeLive).toHaveBeenCalledTimes(detailAufrufe);
+  expect(mocks.detail).toHaveBeenCalledTimes(detailAufrufe);
   expect(mocks.ziel).toHaveBeenCalledTimes(1);
   expect(mocks.ausgang).not.toHaveBeenCalled();
   expect(mocks.alleVerknuepfen).not.toHaveBeenCalled();
@@ -775,12 +771,12 @@ it('sperrt nach gemeldetem Nachfehler alte Angebote und alle Folgeaufrufe bis zu
   expect(aktionsAbschlussOffen).toBe(true);
   expect(mocks.geprueft).not.toHaveBeenCalled();
   expect(button('Mit aktueller Norm verknüpfen')).toBeUndefined();
-  expect(mocks.moeglichkeit).toHaveBeenCalledTimes(moeglichkeitAufrufe);
+  expect(mocks.detail).toHaveBeenCalledTimes(detailAufrufe);
   await klicken('Alle Markierungen neu prüfen');
   expect(aktionsAbschlussOffen).toBe(false);
   await vi.waitFor(() => expect(button('Mit aktueller Norm verknüpfen')).toBeDefined());
   expect(button('Mit aktuellen Normen verknüpfen')).toBeDefined();
-  expect(mocks.moeglichkeit.mock.calls.length).toBeGreaterThan(moeglichkeitAufrufe);
+  expect(mocks.detail.mock.calls.length).toBeGreaterThan(detailAufrufe);
   expect(button('Markierung löschen').props.disabled).toBe(false);
 });
 
@@ -799,7 +795,7 @@ it('ordnet die Rückmeldungshilfe ausschließlich der allgemeinen Verknüpfung z
     );
   expect(hilfen()).toHaveLength(1);
   auswahl = ausgangsAuswahl();
-  mocks.moeglichkeit.mockResolvedValue({ moeglich: true, fehler: [] });
+  angebote = { ausgang: true, ziele: [] };
   rendern();
   await vi.waitFor(() => expect(button('Mit aktueller Norm verknüpfen')).toBeDefined());
   mocks.ausgang.mockResolvedValue({
@@ -811,30 +807,83 @@ it('ordnet die Rückmeldungshilfe ausschließlich der allgemeinen Verknüpfung z
   expect(hilfen()).toHaveLength(0);
 });
 
-it('lädt die Markierung nur bei Auswahlwechsel und Änderung der Abschlusssperre erneut', () => {
-  mocks.ladeLive.mockResolvedValue(null);
+it('prüft nur bei geändertem Anlass und nach Freigabe der Abschlusssperre erneut', () => {
   auswahl = zielAuswahl('live', 'zielNormFehlt', gesetzesreferenz({ kurztitel: 'StGB' }));
   const ersteRegistrierung = vi.fn();
   registriereAbschluss = ersteRegistrierung;
   rendern();
-  expect(mocks.ladeLive).toHaveBeenCalledTimes(1);
+  expect(mocks.detail).toHaveBeenCalledTimes(1);
   expect(ersteRegistrierung).toHaveBeenCalledTimes(1);
   registriereAbschluss = vi.fn();
   angebot = { moeglich: true, fehler: null };
   rendern();
-  expect(mocks.ladeLive).toHaveBeenCalledTimes(1);
-  expect(registriereAbschluss).not.toHaveBeenCalled();
-  auswahl = { ...auswahl };
+  // Neu geladene, inhaltlich gleiche Auswahl und Übersicht: kein neuer Anlass.
+  auswahl = { ...auswahl, eintrag: { ...auswahl.eintrag } };
+  gesetze = gesetze.map((g) => ({ ...g }));
   rendern();
-  expect(mocks.ladeLive).toHaveBeenCalledTimes(2);
+  expect(mocks.detail).toHaveBeenCalledTimes(1);
+  expect(registriereAbschluss).not.toHaveBeenCalled();
+  // Geänderter gespeicherter Befund der ausgewählten Markierung.
+  gesetze = [{ gesetz: { kurztitel: 'BGB', normgeber: 'de-bund' }, eintraege: [auswahl.eintrag] }];
+  rendern();
+  expect(mocks.detail).toHaveBeenCalledTimes(2);
   expect(registriereAbschluss).toHaveBeenCalledTimes(1);
   aktionsAbschlussOffen = true;
   rendern();
-  expect(mocks.ladeLive).toHaveBeenCalledTimes(2);
+  expect(mocks.detail).toHaveBeenCalledTimes(2);
   aktionsAbschlussOffen = false;
   rendern();
-  expect(mocks.ladeLive).toHaveBeenCalledTimes(3);
+  expect(mocks.detail).toHaveBeenCalledTimes(3);
   auswahl = null;
   rendern();
-  expect(mocks.ladeLive).toHaveBeenCalledTimes(3);
+  expect(mocks.detail).toHaveBeenCalledTimes(3);
 });
+
+it('sperrt die Auswahlaktionen während der Prüfung und verwirft ein verspätetes Ergebnis nach Auswahlwechsel', async () => {
+  let abschliessen!: (detail: unknown) => void;
+  const erste = zielAuswahl('erste', 'zielNormUnpassend', gesetzesreferenz({ kurztitel: 'StGB' }));
+  angebote = { ausgang: false, ziele: [zielAngebot(gesetzesreferenz({ kurztitel: 'StGB' }))] };
+  mocks.detail
+    .mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          abschliessen = resolve;
+        }),
+    )
+    .mockImplementationOnce(() => new Promise(() => {}));
+  auswahl = erste;
+  rendern();
+  expect(texte()).toContain('Wird geprüft …');
+  expect(button('Markierung löschen').props.disabled).toBe(true);
+  expect(button('Verknüpfung entfernen')).toBeUndefined();
+  auswahl = zielAuswahl('zweite', 'zielNormUnpassend', gesetzesreferenz({ kurztitel: 'StGB' }));
+  rendern();
+  abschliessen(detailZu(erste));
+  await vi.waitFor(() => expect(mocks.detail).toHaveBeenCalledTimes(2));
+  await Promise.resolve();
+  expect(button('Markierung löschen').props.disabled).toBe(true);
+  expect(button('Verknüpfung entfernen')).toBeUndefined();
+  expect(texte()).toContain('Wird geprüft …');
+});
+
+it('sperrt die Aktionen, wenn die Detailprüfung die ausgewählte Zeile nicht mehr bestätigt', async () => {
+  auswahl = zielAuswahl('live', 'zielNormUnpassend', gesetzesreferenz({ kurztitel: 'StGB' }));
+  angebote = { ausgang: false, ziele: [zielAngebot(gesetzesreferenz({ kurztitel: 'StGB' }))] };
+  const geloest = { ...auswahl.eintrag, zielKonflikte: [] };
+  mocks.detail.mockImplementation(async () => ({ ...detailZu(auswahl), eintrag: geloest }));
+  rendern();
+  await vi.waitFor(() => expect(texte()).not.toContain('Wird geprüft …'));
+  expect(button('Markierung löschen').props.disabled).toBe(true);
+  expect(button('Verknüpfung entfernen')).toBeUndefined();
+  expect(button('Mit aktueller Norm verknüpfen')).toBeUndefined();
+});
+
+function zielAngebot(gesetz: Gesetzesreferenz) {
+  return {
+    gesetz,
+    zeilenart: 'zielNormUnpassend',
+    bezeichnung: '§ 1',
+    verknuepfen: true,
+    entfernen: true,
+  };
+}

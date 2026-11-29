@@ -3,7 +3,7 @@ import { ESLint } from 'eslint';
 import {
   istProduktionsdatei,
   pruefeAusnahmedateien,
-} from '../automatisch/textanzeige-ausnahmen.mjs';
+} from '../pruefungen/fachlogik/textanzeige-ausnahmen.mjs';
 
 try {
   const eslint = new ESLint();

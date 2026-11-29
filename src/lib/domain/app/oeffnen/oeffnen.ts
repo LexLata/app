@@ -1,6 +1,6 @@
 // oeffnen.ts
 // Gemeinsame Gesetzes- und Normsuche mit Importvorschlägen und kuratiertem Normgebervorrang.
-import { kurztitelVergleichsform } from '@/lib/domain/kurztitelVergleich';
+import { kurztitelVergleichsform } from '@/lib/domain/gesetz/kurztitelVergleich';
 import {
   sortiereNachAnzeige,
   vergleicheNachAnzeige,
@@ -12,20 +12,23 @@ import {
   NORMGEBER_DE_BUND,
   NORMGEBER_DE_BW,
   NORMGEBER_EU,
-} from '@/lib/domain/normgeber';
-import type { ImportindexKategorie } from '@/lib/domain/normgeber';
-import { type Praefixstruktur } from '@/lib/domain/praefixstruktur';
-import type { Suchverzeichniseintrag, LesbarerSuchverzeichniseintrag } from './suchverzeichnis';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { bildeNormtreffer, type SucheTrefferNorm } from './oeffnenNormtreffer';
-export { loeseNormzielAuf } from './oeffnenNormtreffer';
+} from '@/lib/domain/gesetz/normgeber';
+import type { ImportindexKategorie } from '@/lib/domain/gesetz/normgeber';
+import type {
+  Suchverzeichniseintrag,
+  LesbarerSuchverzeichniseintrag,
+} from './suchbestand/suchverzeichnis';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { bildeNormtreffer, type SucheTrefferNorm } from './normsuche/oeffnenNormtreffer';
+export { loeseNormzielAuf } from './normsuche/oeffnenNormtreffer';
 import { filtereUndSortiereNachTitel, vergleicheSuchNormgeber } from './oeffnenTitel';
-import { findeGesetz, gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import { bereiteImportindexVor } from './oeffnenVorberechnung';
-import type { ImportindexSucheEintrag } from '@/lib/domain/importindexSucheEintrag';
+import { findeGesetz, gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import { bereiteImportindexVor } from './suchbestand/oeffnenVorberechnung';
+import { gesetzesrang } from './gesetzesrangliste';
+import type { ImportindexSucheEintrag } from '@/lib/domain/importindex/importindexSucheEintrag';
 
-import { type Suchname } from './oeffnenNamen';
-import { parseSuchanfrage, anfrageFuerKurztitel, type Suchanfrage } from './oeffnenAnfrage';
+import { type Suchname } from './suchbestand/oeffnenNamen';
+import { parseSuchanfrage, anfrageFuerKurztitel } from './oeffnenAnfrage';
 
 // Typen
 
@@ -57,39 +60,33 @@ export type SucheTreffer =
       gefundenUeber?: string;
     };
 
-type ImportindexEintraege = Record<ImportindexKategorie, ImportindexSucheEintrag[]>;
+/** `standard`: bisherige Suche (Suchlink-Navigation, sonstige Aufrufer).
+ * `vorschlag`: Öffnen-Overlay und Öffnen-Screen; ordnet normale Importangebote innerhalb
+ * derselben Relevanzstufe nach der Gesetzesrangliste und sucht reine Normeingaben
+ * nach dem aktiven Gesetz auch in allen übrigen Gesetzen (zuletzt angezeigte zuerst). */
+export type Suchmodus = 'standard' | 'vorschlag';
+
+// Je Indexeintrag einmal ermittelt; der Sortiervergleich läuft sonst O(n log n) mal.
+const importraenge = new WeakMap<ImportindexSucheEintrag, number>();
+const importrang = (t: SucheTreffer) => {
+  if (t.art !== 'index') return 0;
+  let rang = importraenge.get(t.eintrag);
+  if (rang === undefined) {
+    rang = gesetzesrang({
+      kurztitel: t.eintrag.kurztitel,
+      normgeber: t.eintrag.normgeber ?? t.quelle,
+    });
+    importraenge.set(t.eintrag, rang);
+  }
+  return rang;
+};
+
+export type ImportindexEintraege = Record<ImportindexKategorie, ImportindexSucheEintrag[]>;
 
 // Alle Suchanfragen werden nach vollständiger Sortierung auf höchstens 30 Treffer begrenzt.
-const MAX_TREFFER = 30;
+export const MAX_TREFFER = 30;
 
-/** Anzeige eines Importangebots ohne Kenntnis seiner einzelnen Normen. */
-export function indexNormAnzeige(
-  anfrage: Suchanfrage,
-  praefixstruktur?: Praefixstruktur,
-  kurztitel?: string,
-) {
-  if (kurztitel) anfrage = anfrageFuerKurztitel(anfrage, kurztitel) ?? anfrage;
-  if (praefixstruktur === 'ohne-praefix') return { normLabel: undefined, artikelNummer: null };
-  const artikelNummer =
-    anfrage.artikelNummer && praefixstruktur === 'gliederungsartikel'
-      ? anfrage.artikelNummer
-      : null;
-  const nummer = artikelNummer ? anfrage.normNummer : (anfrage.artikelNummer ?? anfrage.normNummer);
-  const praefix =
-    praefixstruktur === 'artikel' || praefixstruktur === 'gliederungsartikel'
-      ? 'Art.'
-      : praefixstruktur === 'regel'
-        ? 'Regel'
-        : praefixstruktur === 'nummer'
-          ? 'Nr.'
-          : '§';
-  return {
-    normLabel: nummer ? `${artikelNummer ? '§' : praefix} ${nummer}` : undefined,
-    artikelNummer,
-  };
-}
-
-/** Jede Gesetzesangabe braucht eine Importindexprüfung, auch bei einem importierten Namenstreffer.
+/** Jede Gesetzeseingabe braucht eine Importindexprüfung, auch bei einem importierten Namenstreffer.
  * Andere Normgeber können denselben Kurztitel anbieten; reine Normsuche braucht keinen Importindex. */
 export function brauchtImportindexPruefung(suchtext: string): boolean {
   const anfrage = parseSuchanfrage(suchtext);
@@ -105,8 +102,8 @@ export function brauchtImportindexPruefung(suchtext: string): boolean {
 
 // Haupt-Trefferberechnung
 
-/** Das längste bekannte Kurztitelsuffix grenzt den Titel von der Normangabe ab.
- * Exakte Gesetzesangaben stehen vor dem bisherigen Namen-Fallback. */
+/** Bisherige Suche (Suchlink-Navigation, sonstige Aufrufer). Leere Eingabe: installierte
+ * Gesetze, zuletzt angezeigte zuerst. */
 export function berechneTreffer(
   suchtext: string,
   eintraege: readonly Suchverzeichniseintrag[],
@@ -116,17 +113,48 @@ export function berechneTreffer(
   anzeigezeitpunkte?: Anzeigezeitpunkte,
   aktivesElementId?: string | null,
 ): SucheTreffer[] {
-  const gesetze = sortiereNachAnzeige(
+  if (!kurztitelVergleichsform(suchtext).trim())
+    return lesbareNachAnzeige(eintraege, anzeigezeitpunkte)
+      .slice(0, MAX_TREFFER)
+      .map((gesetz) => ({ art: 'installiert', ...trefferKopfangaben(gesetz) }));
+  return berechneSuchtreffer(
+    suchtext,
+    eintraege,
+    aktivesGesetz,
+    importindexEintraege,
+    euDurchfuehrungsaktSuche,
+    anzeigezeitpunkte,
+    aktivesElementId,
+    'standard',
+  );
+}
+
+const lesbareNachAnzeige = (
+  eintraege: readonly Suchverzeichniseintrag[],
+  anzeigezeitpunkte?: Anzeigezeitpunkte,
+) =>
+  sortiereNachAnzeige(
     eintraege.filter((e): e is LesbarerSuchverzeichniseintrag => e.status === 'in-ordnung'),
     anzeigezeitpunkte,
   );
+
+/** Modulintern: Suche für eine nicht leere Eingabe im gewählten Modus.
+ * Das längste bekannte Kurztitelsuffix grenzt den Titel von der Normangabe ab.
+ * Exakte Gesetzeseingaben stehen vor dem bisherigen Namen-Fallback. */
+export function berechneSuchtreffer(
+  suchtext: string,
+  eintraege: readonly Suchverzeichniseintrag[],
+  aktivesGesetz: GesetzDarstellung | null,
+  importindexEintraege: ImportindexEintraege | null,
+  euDurchfuehrungsaktSuche: boolean,
+  anzeigezeitpunkte: Anzeigezeitpunkte | undefined,
+  aktivesElementId: string | null | undefined,
+  modus: Suchmodus,
+): SucheTreffer[] {
+  const gesetze = lesbareNachAnzeige(eintraege, anzeigezeitpunkte);
   const anzeige = vergleicheNachAnzeige(anzeigezeitpunkte);
   const aktiverEintrag = aktivesGesetz ? findeGesetz(gesetze, aktivesGesetz) : undefined;
   const q = kurztitelVergleichsform(suchtext).trim();
-  if (!q)
-    return gesetze
-      .slice(0, MAX_TREFFER)
-      .map((gesetz) => ({ art: 'installiert', ...trefferKopfangaben(gesetz) }));
   const anfrage = parseSuchanfrage(suchtext);
   const vorbereitung = importindexEintraege
     ? IMPORTINDEX_KATEGORIEN.map((quelle) =>
@@ -207,6 +235,7 @@ export function berechneTreffer(
     aktiverEintrag,
     anzeige,
     aktivesElementId,
+    modus,
   );
   const normaleAngebote = anfrage.gesetzQuery
     ? filtereUndSortiereNachTitel(
@@ -214,6 +243,8 @@ export function berechneTreffer(
         kurztitelVergleichsform(anfrage.gesetzQuery),
         (t) => titel.get(t) ?? { kurz: '', lang: '' },
         (a, b) => vergleicheSuchNormgeber(normgeber(a), normgeber(b), anfrage.gesetzQuery),
+        undefined,
+        modus === 'vorschlag' ? (a, b) => importrang(a) - importrang(b) : undefined,
       )
     : [];
   const titelExakt = (t: SucheTreffer) =>
@@ -257,7 +288,8 @@ function sammleIndexangebote(
 
 /** Exakte Kurztitel stehen vor Teiltreffern, importierte vor namensgleichen Angeboten.
  * Für beide Bestände gilt derselbe Normgebervorrang; weitere Angebote nur im Namen-Fallback.
- * Reine Normsuche bevorzugt das aktive Gesetz, dann alle; Titelrelevanz bleibt erhalten.
+ * Reine Normsuche bevorzugt im Standardmodus das aktive Gesetz, dann alle; im Vorschlagsmodus
+ * folgen auf das aktive Gesetz stets die übrigen nach Anzeige. Titelrelevanz bleibt erhalten.
  * Wird nur für nicht leere Suchanfragen aufgerufen; die Begrenzung erfolgt im Aufrufer. */
 function berechneNormUndTitelTreffer(
   suchtext: string,
@@ -265,13 +297,14 @@ function berechneNormUndTitelTreffer(
   aktivesGesetz: GesetzDarstellung | null,
   aktiverEintrag: LesbarerSuchverzeichniseintrag | undefined,
   anzeige: (a: Gesetzesreferenz, b: Gesetzesreferenz) => number,
-  aktivesElementId?: string | null,
+  aktivesElementId: string | null | undefined,
+  modus: Suchmodus,
 ): SucheTreffer[] {
   const q = suchtext.trim();
 
   const anfrage = parseSuchanfrage(q);
   const gesetzQ = kurztitelVergleichsform(anfrage.gesetzQuery);
-  // Reine Zahlen-/Erwägungsgrund-Eingabe ohne Gesetzesangabe (z.B. „433",
+  // Reine Zahlen-/Erwägungsgrund-Eingabe ohne Gesetzeseingabe (z.B. „433",
   // „229 3" oder „e1"): primär nur im aktiven Gesetz, Fallback auf alle
   // Gesetze siehe unten.
   const nurZahlModus =
@@ -283,7 +316,7 @@ function berechneNormUndTitelTreffer(
   let kandidaten: LesbarerSuchverzeichniseintrag[];
 
   if (!gesetzQ) {
-    // Keine Gesetzesangabe → bei reiner Zahlen-Suche zunächst nur das aktive
+    // Keine Gesetzeseingabe → bei reiner Zahlen-Suche zunächst nur das aktive
     // Gesetz (Fallback auf alle Gesetze weiter unten). Ist kein Gesetz aktiv
     // (leerer Tab) oder ist gar keine Zahl angegeben, sofort alle Gesetze.
     kandidaten = nurZahlModus && aktiverEintrag ? [aktiverEintrag] : gesetze;
@@ -311,9 +344,29 @@ function berechneNormUndTitelTreffer(
         g === aktiverEintrag ? aktivesGesetz : null,
       ),
     );
+  if (nurZahlModus && modus === 'vorschlag')
+    return sucheNormBisObergrenze(gesetze, aktiverEintrag, (g) => suche([g], g === aktiverEintrag));
   const treffer = suche(kandidaten, nurZahlModus && !!aktiverEintrag);
   // Nur ein tatsächlicher Treffer im aktiven Gesetz verhindert den Rückfall.
   return nurZahlModus && aktiverEintrag && treffer.length === 0 ? suche(gesetze, false) : treffer;
+}
+
+/** Aktives Gesetz mit gemeintem Kontext, danach die nach Anzeige sortierten übrigen Gesetze
+ * mit strengem Treffer; keine weiteren Gesetze, sobald die Obergrenze erreicht ist. */
+function sucheNormBisObergrenze(
+  gesetze: LesbarerSuchverzeichniseintrag[],
+  aktiverEintrag: LesbarerSuchverzeichniseintrag | undefined,
+  suche: (g: LesbarerSuchverzeichniseintrag) => SucheTreffer[],
+): SucheTreffer[] {
+  const reihenfolge = aktiverEintrag
+    ? [aktiverEintrag, ...gesetze.filter((g) => g !== aktiverEintrag)]
+    : gesetze;
+  const gesammelt: SucheTreffer[] = [];
+  for (const g of reihenfolge) {
+    gesammelt.push(...suche(g));
+    if (gesammelt.length >= MAX_TREFFER) break;
+  }
+  return gesammelt;
 }
 
 function trefferKopfangaben(gesetz: { kurztitel: string; normgeber: string; langtitel: string }) {

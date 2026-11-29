@@ -1,68 +1,27 @@
 // useMarkierungen.ts
 //
-// App-seitiger Trigger-Hook für die DIREKTEN Markierungs-Features
-// Unterstreichen (⌘U / Menü „Unterstreichen"), Hervorheben (⇧⌘U / Menü
-// „Hervorheben") und "Markierung löschen" (Rechtsklick-Kontextmenü, siehe
-// markierungContext.ts): ermittelt die aktuelle
-// Browser-Selektion, löst sie über textpfad.ts in xmlId +
-// Textpfad auf, bestimmt darüber das betroffene Element im Gesetz des
-// aktiven Tabs, berechnet den Bezeichnung-String und persistiert die
-// Markierung – analog zu handleFavoritSpeichern in
-// useLesezeichenUndFavoriten.ts, nur dass die Zielposition hier aus der
-// tatsächlichen Textselektion stammt statt aus dem „aktives Element"-Zustand.
-// Unterstreichen/Hervorheben teilen sich dieselbe markieren()-Kernlogik, nur
-// der `typ` unterscheidet sich.
-//
-// Die HILFSFENSTER-basierten Features Verweismarkierung/Kommentar (Anfrage +
-// Bearbeiten) leben dagegen in useVerweismarkierungUndKommentarHilfsfenster.ts – dieser
-// Hook hier hält aber weiterhin den gemeinsamen Undo-/Redo-Stack für ALLE
-// Markierungs-Aktionen (siehe unten), da deren Hilfsfenster ihre Aktion per
-// IPC-Event an dieses Fenster zurückmelden (siehe Listener unten). Auch
-// markierung-wegen-ueberlappung-abgelehnt wird hier empfangen, damit das Banner im Hauptfenster
-// erscheint und die Eingabe im Hilfsfenster erhalten bleibt.
-//
-// Die Anzeige (MarkierungCtx, Laden/Sync pro Gesetz) lebt bewusst NICHT hier,
-// sondern Gesetzestextansicht-seitig in useMarkierungenAnzeige.ts – dieser Hook
-// löst nur das Sync-Event aus, lädt aber selbst nichts.
-//
-// Undo/Redo (⌘Z/⇧⌘Z, siehe useTastenkuerzel.ts/menu.rs): dieser Hook hält
-// den Undo-/Redo-Stack (nur RAM, fenster-lokal, siehe undoStackRef/
-// redoStackRef unten) für ALLE Markierungs-Aktionen – Hinzufügen von
-// Unterstreichung/Hervorhebung/Verweismarkierung UND Bearbeiten eines
-// Verweises. markieren() pusht direkt (läuft im selben Fenster); die
-// Verweismarkierung-/Kommentar-Hilfsfenster (VerweismarkierungFenster.tsx/
-// KommentarFenster.tsx) laufen dagegen in EIGENEN Tauri-Fenstern und liefern
-// ihre Aktion daher per bestätigter Historienübernahme an das aufrufende
-// Fenster – siehe Empfängeranmeldung unten.
-
-// Statt dynamisch: useMarkierungenDeaktiviert.ts wird bereits über App.tsx
-// (Hook-Aufruf beim Root-Component) statisch/eager geladen – ein dynamischer
-// Import hier brachte keinen Chunk-Splitting-Vorteil, nur die
-// Vite-Warnung INEFFECTIVE_DYNAMIC_IMPORT.
+// Verarbeitet DOM-Auswahl und Rückmeldungen der direkten Markierungsbefehle.
+// Die fensterlokale Historie erfasst auch bestätigte Aktionen der Hilfsfenster.
 
 import type { useAppTabs as Tabsteuerung } from '@/hooks/tabs/useAppTabs';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { RefObject } from 'react';
 import { useEffect, useRef } from 'react';
 import { zeigeBanner } from '@/lib/banner/banner.index';
 import { istDateiSperreWartefrist } from '@/lib/persistenz/kern/kern.index';
-import type { Tab } from '@/lib/domain/appTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
 import type {
   HinzufuegenErgebnis,
   MarkierungsAktion,
-  MarkierungsEintrag,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/eintrag/eintrag.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import {
   ausgangsstelleNichtEindeutigMeldung,
-  findeElementZuBezeichnung,
-  registriereMarkierungsHistorienEmpfang,
-} from '@/lib/markierungen/markierungen.index';
-import { ausgangsnormKennung } from '@/lib/domain/norm/norm.index';
+  meldeMarkierungsaenderungNachBearbeitung,
+} from '@/lib/markierungen/eintrag/eintrag.index';
+import { registriereMarkierungsHistorienEmpfang } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import { ermittleAuswahl } from '@/lib/domain/textpfad/textpfad.index';
-import {
-  hoereGlobal,
-  sendeGlobal,
-} from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
+import { hoereGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 import { setzeAktiv } from '@/lib/plattform/menu/menu.index';
 import { zeigeMarkierungenDeaktiviertBanner } from '@/hooks/einstellungen/useMarkierungenDeaktiviert';
 
@@ -155,7 +114,7 @@ export function useMarkierungen({
       const anmeldung = hoereGlobal('markierung-wegen-ueberlappung-abgelehnt', () => {
         void (async () => {
           const { zeigeUeberlappungsBanner } =
-            await import('@/lib/markierungen/markierungen.index');
+            await import('@/lib/markierungen/eintrag/eintrag.index');
           await zeigeUeberlappungsBanner();
         })();
       });
@@ -217,42 +176,11 @@ export function useMarkierungen({
       return;
     }
 
-    const element = gesetz.elemente.find((e) => e.data.xmlId === auswahl.xmlId);
-    if (!element) {
-      zeigeBanner({
-        art: 'bedienhinweis',
-        text: ausgangsstelleNichtEindeutigMeldung,
-        typ: 'warnung',
-      });
-      return;
-    }
-
-    // bezeichnung: für Normen die übliche Kurz-Bezeichnung
-    // (ausgangsnormKennung); Überschriften haben keine Normzahl – für sie wird
-    // die gliederungskennzahl mit ausdrücklichem Überschriftenkennzeichen gespeichert.
-    const kennung = ausgangsnormKennung(gesetz, element);
-    if (!kennung) {
-      zeigeBanner({
-        art: 'bedienhinweis',
-        text: ausgangsstelleNichtEindeutigMeldung,
-        typ: 'warnung',
-      });
-      return;
-    }
-
-    const eintrag: MarkierungsEintrag = {
-      typ,
-      ausgangsstelle: kennung,
-      bezug: { typ: 'bezugstext', textstelle: auswahl.textstelle, bezugstext: auswahl.bezugstext },
-    };
-
     let ergebnis: HinzufuegenErgebnis;
     try {
-      const { hinzufuegenMarkierung, zeigeUeberlappungsBanner } =
-        await import('@/lib/markierungen/markierungen.index');
-      ergebnis = findeElementZuBezeichnung(gesetz, eintrag.ausgangsstelle)
-        ? await hinzufuegenMarkierung(gesetzesreferenz, eintrag)
-        : { erfolgreich: false, ablehnungsgrund: 'ausgangsstelle-nicht-eindeutig' };
+      const { legeDirekteMarkierungAn, zeigeUeberlappungsBanner } =
+        await import('@/lib/markierungen/eintrag/eintrag.index');
+      ergebnis = await legeDirekteMarkierungAn(gesetz, auswahl, typ);
       if (ergebnis.ablehnungsgrund === 'ausgangsstelle-nicht-eindeutig') {
         zeigeBanner({
           art: 'bedienhinweis',
@@ -260,10 +188,6 @@ export function useMarkierungen({
           typ: 'warnung',
         });
       }
-      // 'duplikat' kann hier strukturell nie auftreten: eintrag hat immer
-      // einen Textbezug (Textstelle aus der Auswahl, siehe
-      // oben) – nur der textbezugslose Zweig in hinzufuegenMarkierung()
-      // prüft auf Duplikate (siehe istIdentischeAllgemeineMarkierung).
       if (ergebnis.ablehnungsgrund === 'ueberlappung') {
         await zeigeUeberlappungsBanner();
       }
@@ -281,22 +205,13 @@ export function useMarkierungen({
     redoStackRef.current = [];
     syncUndoRedoMenuStatus();
 
-    await meldeAenderung(gesetzesreferenz);
-  }
-
-  // Speichererfolg und Historie bleiben auch bei einem Benachrichtigungsfehler erhalten.
-  async function meldeAenderung(gesetz: Gesetzesreferenz) {
-    try {
-      await sendeGlobal('markierungen-geaendert', { gesetz });
-    } catch (fehler) {
-      console.error('Änderung der Markierungen konnte nicht gemeldet werden:', fehler);
-    }
+    await meldeMarkierungsaenderungNachBearbeitung(gesetzesreferenz);
   }
 
   // Bereits gespeicherte Schritte müssen auch nach einem Fehler sichtbar sein.
   async function meldeTeilfortschritt(aktion: MarkierungsAktion) {
     if (aktion.art !== 'ersetzen' || !aktion.fortschritt?.naechsterSchritt) return;
-    await meldeAenderung(aktion.gesetz);
+    await meldeMarkierungsaenderungNachBearbeitung(aktion.gesetz);
   }
 
   /** ⌘Z / Menü „Markierung rückgängig": macht die letzte Markierungs-Aktion
@@ -311,7 +226,7 @@ export function useMarkierungen({
     const position = stack.length;
     let erfolgreich: boolean;
     try {
-      const { fuehreRueckgaengigAus } = await import('@/lib/markierungen/markierungen.index');
+      const { fuehreRueckgaengigAus } = await import('@/lib/markierungen/eintrag/eintrag.index');
       erfolgreich = await fuehreRueckgaengigAus(aktion);
     } catch (fehler) {
       // Neu hinzugekommene Aktionen bleiben über dem fehlgeschlagenen Eintrag.
@@ -331,7 +246,7 @@ export function useMarkierungen({
     } // Stelle nicht mehr auffindbar – Aktion verwerfen, nicht erneut versuchen (Stack-Länge hat sich durch den pop() oben trotzdem geändert)
     redoStackRef.current.push(aktion);
     syncUndoRedoMenuStatus();
-    await meldeAenderung(aktion.gesetz);
+    await meldeMarkierungsaenderungNachBearbeitung(aktion.gesetz);
   }
 
   /** ⇧⌘Z / Menü „Markierung wiederholen": Gegenstück zu handleMarkierungRueckgaengig. */
@@ -342,7 +257,7 @@ export function useMarkierungen({
     const position = stack.length;
     let erfolgreich: boolean;
     try {
-      const { fuehreWiederholenAus } = await import('@/lib/markierungen/markierungen.index');
+      const { fuehreWiederholenAus } = await import('@/lib/markierungen/eintrag/eintrag.index');
       erfolgreich = await fuehreWiederholenAus(aktion);
     } catch (fehler) {
       // Eine neue Aktion kann Redo inzwischen verworfen haben; dann bleibt es leer.
@@ -364,7 +279,7 @@ export function useMarkierungen({
     }
     undoStackRef.current.push(aktion);
     syncUndoRedoMenuStatus();
-    await meldeAenderung(aktion.gesetz);
+    await meldeMarkierungsaenderungNachBearbeitung(aktion.gesetz);
   }
 
   // Trigger für "Markierung löschen" (Rechtsklick auf eine bestehende
@@ -382,7 +297,7 @@ export function useMarkierungen({
   ) {
     const gesetz = { kurztitel, normgeber };
     try {
-      const { entferneMarkierung } = await import('@/lib/markierungen/markierungen.index');
+      const { entferneMarkierung } = await import('@/lib/markierungen/eintrag/eintrag.index');
       const erfolgreich = await entferneMarkierung(gesetz, eintrag);
       if (!erfolgreich) return; // Stelle nicht mehr auffindbar – still verwerfen
 
@@ -394,7 +309,7 @@ export function useMarkierungen({
       zeigeSpeicherFehler(fehler, 'Die Markierung konnte nicht gelöscht werden.');
       return;
     }
-    await meldeAenderung(gesetz);
+    await meldeMarkierungsaenderungNachBearbeitung(gesetz);
   }
 
   return {

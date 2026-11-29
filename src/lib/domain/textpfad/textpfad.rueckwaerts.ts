@@ -15,7 +15,7 @@ import type {
   UeberschriftDarstellung,
   SatzDarstellung,
   ListenEintragDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 // schuetzeLeerzeichen MUSS exakt dieselbe Funktion sein wie beim Rendern
 // (TextBlatt über geschuetzterBlatttext) – sonst würde textAnTextpfad an
 // anderen Zeichen-Positionen zählen als zeichenbereichStart/zeichenbereichEnde es beim
@@ -23,7 +23,7 @@ import type {
 // dieses Auseinanderlaufen riskieren. Die Domain→Darstellung-Beziehung ist
 // deshalb ausdrücklich auf diese Dateikante begrenzt (dependency-cruiser);
 // ESLint erlaubt daraus ausschließlich den benannten Import dieser Funktion.
-import { schuetzeLeerzeichen } from '@/lib/domain/basis/textNachbearbeitung';
+import { schuetzeLeerzeichen } from '@/lib/domain/gesetz/darstellung/textNachbearbeitung';
 
 // Sucht in `eintraege` den Eintrag mit `bezeichnung` an der `wiederholung`-ten
 // Stelle (0-basiert) unter Geschwistern mit identischer Bezeichnung – exakt

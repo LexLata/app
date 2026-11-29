@@ -20,7 +20,10 @@ import {
 } from '@/lib/stil/gesetzTextDarstellung';
 import { useEffect, useLayoutEffect, useRef, type ReactElement } from 'react';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
-import { ueberschriftVollTitel, normVollTitel } from '@/lib/domain/gesetzDarstellungAuswertung';
+import {
+  ueberschriftVollTitel,
+  normVollTitel,
+} from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import {
   STANDARD_RAND_INLINE,
   TEXT_SPALTE_BREITE,

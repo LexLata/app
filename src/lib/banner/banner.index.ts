@@ -1,5 +1,5 @@
 /**
- * Öffentliche Schnittstelle der Banner: fensterlokaler Bannerspeicher sowie
+ * Interface der Banner: fensterlokaler Bannerspeicher sowie
  * die fachlichen Banner für Aktionsmeldungen, Einstellungs-Backup und
  * Schemaversion. Framework-frei; die Anzeige übernimmt BannerHost.
  */
@@ -7,15 +7,15 @@
 /** Fensterlokaler Bannerspeicher. zeigeBanner legt ein Banner an und liefert
  *  dessen id; bannerAktualisieren ändert einzelne Felder (ohne Wirkung bei
  *  unbekannter id); bannerSchliessen und alleBannerSchliessen entfernen Banner.
- *  subscribe/getSnapshot binden den Speicher an useSyncExternalStore an.
+ *  abonniereBannerStand/leseBannerStand binden den Speicher an useSyncExternalStore an.
  *  zeigeBanner wirft außerhalb eines Hauptfensters. */
 export {
   alleBannerSchliessen,
   bannerAktualisieren,
   bannerDauerMs,
   bannerSchliessen,
-  getSnapshot,
-  subscribe,
+  leseBannerStand,
+  abonniereBannerStand,
   zeigeBanner,
 } from './bannerStore';
 /** Sich erweiternde Banner (Dateibefunde, nicht geladene Gesetze): einmal je

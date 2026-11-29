@@ -1,4 +1,4 @@
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 // OeffnenLinkvorbelegung und normaler aktiver Tab im tatsächlichen Overlay-Host.
 import { nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { tabFuerTest } from '@/test/tabs/tabFabriken';
@@ -8,38 +8,26 @@ import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppOverlayHost } from './OverlayHost';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
-import type { OeffnenOverlay } from '@/components/overlays/overlays.index';
+import { holePlattform } from '@/lib/plattform/tauriHelpers';
+import type { OeffnenOverlay } from '@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
 
 type OeffnenOverlayProps = ComponentProps<typeof OeffnenOverlay>;
 
 const probe = vi.hoisted(() => ({ props: null as OeffnenOverlayProps | null }));
-vi.mock('@/components/overlays/overlays.index', async (original) => ({
-  useVolltextSuchtext: (await original<typeof import('@/components/overlays/overlays.index')>())
-    .useVolltextSuchtext,
+vi.mock('@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index', () => ({
   OeffnenOverlay: (props: OeffnenOverlayProps) => {
     probe.props = props;
     return <button onClick={props.onSchliessen}>Schließen</button>;
   },
-  TastenkuerzelOverlay: ({ onSchliessen }: { onSchliessen: () => void }) => (
-    <button onClick={onSchliessen}>Tastenkürzel</button>
-  ),
-  Gesetzesuebersicht: () => null,
-  AktualisierenOverlay: () => null,
-  GesetzInfoOverlay: () => null,
-  VolltextSucheOverlay: () => null,
-  FavoritenHinzufuegenOverlay: () => null,
-  VerlaufOverlay: () => null,
-  ExportOverlay: () => null,
-  DateiImportOverlay: () => null,
-  ImportindexOverlay: () => null,
 }));
 let root: Root;
 let props: ComponentProps<typeof AppOverlayHost> & { gesetze: GesetzDarstellung[] };
-beforeEach(() => {
+beforeEach(async () => {
   const dom = parseHTML('<html><body><main></main></body></html>');
   vi.stubGlobal('document', dom.document);
   vi.stubGlobal('window', dom.window);
   nativeAttrappeZuruecksetzen();
+  await holePlattform();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   root = createRoot(document.querySelector('main')!);
   const gesetz = {
@@ -91,7 +79,9 @@ it('übernimmt zusammengehörigen Fehlerkontext, schließt und öffnet wieder im
 
 it('zeigt das Tastenkürzel-Overlay und reicht Schließen weiter', async () => {
   await act(async () => root.render(<AppOverlayHost {...props} aktivesOverlay="tastenkuerzel" />));
-  expect(document.querySelector('button')?.textContent).toBe('Tastenkürzel');
-  await act(async () => document.querySelector('button')!.click());
+  expect(document.querySelector('[data-overlay-aktiv]')?.textContent).toContain('Tastenkürzel');
+  await act(async () =>
+    document.querySelector<HTMLButtonElement>('[data-overlay-aktiv] button')!.click(),
+  );
   expect(props.onSchliessen).toHaveBeenCalledOnce();
 });

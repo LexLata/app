@@ -19,7 +19,7 @@ import { normaleNorm } from '@/test/gesetz/gesetzFabriken';
 import { normtextPfad, bereichPfad } from '@/test/gesetz/textpfadFabrik';
 import { describe, it, expect } from 'vitest';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
-import { schuetzeLeerzeichen } from '@/lib/domain/basis/textNachbearbeitung';
+import { schuetzeLeerzeichen } from '@/lib/domain/gesetz/darstellung/textNachbearbeitung';
 import { textAnTextpfad, aktuellerTextAnPfad } from '@/lib/domain/textpfad/textpfad.rueckwaerts';
 import type { Textpfad } from '@/lib/domain/textpfad/textpfad';
 import type {
@@ -30,7 +30,7 @@ import type {
   SatzDarstellung,
   UeberschriftDarstellung,
   UnterabsatzDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 
 // ---------------------------------------------------------------------------
 // Kompakte Test-Factories (siehe Kopfkommentar) – nur die für

@@ -2,7 +2,7 @@
 // Verweismarkierungimport mit echter Referenzauflösung bis zum EU-Ressourcenlink.
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { AktionsMeldung, AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { versucheFehlendeGesetzeImportieren } from './verweismarkierungAktionen';
 import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierungsEinzelzugriffFuerTest';
 

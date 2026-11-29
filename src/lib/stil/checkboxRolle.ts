@@ -1,8 +1,11 @@
 // checkboxRolle.ts
 // Einheitliche Checkbox unabhängig von der nativen Fensteraktivierung.
-import type { CSSProperties } from 'react';
+import type { Properties } from 'csstype';
 import { pxSkaliert } from '@/lib/stil/paddingRollen';
 import { erzeugeRadiusRollen } from '@/lib/stil/radiusRollen';
+
+// Gleicher Typ wie React-`CSSProperties`; Werte bleiben direkt an `style` übergebbar.
+type CSSProperties = Properties<string | number>;
 
 export function erzeugeCheckboxRolle(
   faktor: number,

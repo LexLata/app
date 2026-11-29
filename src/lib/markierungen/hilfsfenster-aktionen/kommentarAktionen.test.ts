@@ -13,30 +13,36 @@ import { elementstand as testElementstand } from '@/test/markierungen/elementsta
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
 import { schliesseGespeicherteMarkierungsAktionAb } from './markierungsUebertragung';
-import type { HinzufuegenErgebnis } from '@/lib/markierungen/eintrag/eintrag.index';
+import type { HinzufuegenErgebnis } from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import {
   aktualisiereKommentar,
   hinzufuegenMarkierung,
   zeigeUeberlappungsBanner,
-} from '@/lib/markierungen/eintrag/eintrag.index';
+} from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { speichereKommentar } from './kommentarAktionen';
 import type { KommentarKontext } from '@/lib/markierungen/hilfsfenster-aktionen/markierungen.hilfsfensterKontext';
-import type { NormDarstellung } from '@/lib/domain/gesetzTypes';
-import { identitaetsSchluessel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+import type { NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import { identitaetsSchluessel } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
 import { emitTo } from '@tauri-apps/api/event';
-import { bezeichnungAusgangsstelle } from '@/lib/domain/ausgangsstelle';
+import { bezeichnungAusgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 import {
   normAusgangsstelle,
   ueberschriftAusgangsstelle,
 } from '@/test/markierungen/ausgangsstelleFabrik';
 import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierungsEinzelzugriffFuerTest';
 
-vi.mock('@/lib/markierungen/eintrag/eintrag.index', () => ({
-  aktualisiereKommentar: vi.fn(),
-  hinzufuegenMarkierung: vi.fn(),
-  zeigeUeberlappungsBanner: vi.fn(),
-}));
+vi.mock(
+  '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index',
+  async (original) => ({
+    ...(await original<
+      typeof import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index')
+    >()),
+    aktualisiereKommentar: vi.fn(),
+    hinzufuegenMarkierung: vi.fn(),
+    zeigeUeberlappungsBanner: vi.fn(),
+  }),
+);
 vi.mock('./markierungsUebertragung', async (importOriginal) => {
   const original = await importOriginal<typeof import('./markierungsUebertragung')>();
   return {

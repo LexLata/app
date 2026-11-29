@@ -35,7 +35,7 @@ it.each([
         ? `${t.gesetzesreferenz.kurztitel}: ${t.norm?.bezeichnung}`
         : 'Import',
   );
-  // Gesetzesranking bleibt unabhängig von der fachlichen Reihenfolge dieser Tabelle.
+  // Gesetzesrangliste bleibt unabhängig von der fachlichen Reihenfolge dieser Tabelle.
   expect(ergebnis.sort()).toEqual([...erwartet].sort());
 });
 it.each([

@@ -2,7 +2,7 @@
 // Verteilt Listen und Schnellaktionen; der Textbereich bleibt an derselben Position.
 import { useLayoutEffect, type ComponentProps, type ReactElement } from 'react';
 import { meldeScrollDiagnose } from '@/lib/utils/scrollAufzeichnungDiagnose';
-import { Favoritenleiste } from './favoriten/Favoritenleiste';
+import { Favoritenleiste } from './favoriten/favoriten.index';
 import { Lesezeichenleiste } from './lesezeichen/Lesezeichenleiste';
 import {
   FavoritSchnellaktion,

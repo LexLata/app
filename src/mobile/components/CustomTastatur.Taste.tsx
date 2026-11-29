@@ -4,7 +4,7 @@
 // Long-Press-Alternativen (z. B. s→ß, Auswahl per horizontaler
 // Fingerbewegung, Abbruch beim Wegziehen nach unten), optionale
 // Tastenwiederholung (z. B. ⌫), sowie Registrierung einer imperativen
-// Steuer-Schnittstelle (TastenHandle) beim Container in CustomTastatur.tsx,
+// Steuerung (TastenHandle) beim Container in CustomTastatur.tsx,
 // damit Zwischenraum-Taps an die nächstgelegene Taste weitergeleitet werden
 // können (siehe Bugfix-Kommentar dort).
 
@@ -74,7 +74,7 @@ export function Taste({
    *  (sinnvoll für Buchstaben/Zahlen/Sonderzeichen, nicht für breite
    *  Funktionstasten wie „Leerzeichen“ oder „Fertig“). */
   zeigtBubble?: boolean;
-  /** Meldet dem Container-Element und die imperative Steuer-Schnittstelle
+  /** Meldet dem Container-Element und die imperative Steuerung
    *  dieser Taste, damit Zwischenraum-Taps weitergeleitet werden können. */
   registrieren?: (el: HTMLButtonElement, handle: TastenHandle) => void;
   /** Löst onTaste bei anhaltendem Drücken wiederholt aus (z. B. ⌫). */

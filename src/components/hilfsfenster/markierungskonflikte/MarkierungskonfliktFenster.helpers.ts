@@ -8,28 +8,27 @@
 import type {
   AnzeigeGesetzKonflikte,
   AnzeigeKonfliktEintrag,
+  KonfliktDetailErgebnis,
+  Loeschauftrag,
   MarkierungsAuswahl,
-} from '@/lib/markierungen/markierungen.index';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel, istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
-import type { ImportBerichtEintrag } from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import {
+  konfliktzeilenVonEintrag,
+  vergleicheKonfliktzeilen,
+  type Zeilenart,
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
+import {
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { ImportBerichtEintrag } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { konfliktTexte } from './konfliktTexte';
-import { FEHLERTEXT_KEINE_VERBINDUNG } from '@/lib/import/import.index';
+import { FEHLERTEXT_KEINE_VERBINDUNG } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 
 // Eine einzelne darstellbare Konfliktzeile UNTER einem Markierungseintrag –
-// bei Verweismarkierungen mit mehreren gleichzeitigen Konflikten (eigener Bezugskonflikt + je
-// Zielgesetz Zielkonflikte) entsteht pro Konflikt-Tag eine eigene Zeile (siehe
-// Absprache), daher die Auffächerung hier statt direkt in AnzeigeKonfliktEintrag.
-type Zeilenart =
-  | 'bezugstextFehltOderUnpassend'
-  | 'pauschalerBezugFehlt'
-  | 'pauschalerBezugUnpassend'
-  | 'ausgangsstelleNichtEindeutig'
-  | 'zielGesetzFehlt'
-  | 'zielNormUnpassend'
-  | 'zielNormNichtEindeutig'
-  | 'zielNormFehlt';
-
+// Auffächerung und Ordnung bestimmt das Modul (konfliktzeilenVonEintrag), hier
+// kommen nur Symbol und Texte hinzu.
 const SYMBOL_VON_ZEILENART: Record<Zeilenart, KonfliktZeile['symbol']> = {
   bezugstextFehltOderUnpassend: 'fragezeichen',
   pauschalerBezugFehlt: 'kreuz',
@@ -60,7 +59,10 @@ export function anzahlMarkierungskonflikte(gesetze: AnzeigeGesetzKonflikte[]): n
       (gesetz.fehlendesGesetz
         ? 1
         : Number(!!gesetz.nichtamtlicheTitelXmlFehlt) +
-          gesetz.eintraege.reduce((summe, eintrag) => summe + zeilenVonEintrag(eintrag).length, 0)),
+          gesetz.eintraege.reduce(
+            (summe, eintrag) => summe + konfliktzeilenVonEintrag(eintrag).length,
+            0,
+          )),
     0,
   );
 }
@@ -70,82 +72,16 @@ interface ZielBezeichnungAnzeige {
   bezeichnung: string;
 }
 
-const ZIEL_REIHENFOLGE: Partial<Record<Zeilenart, number>> = {
-  zielGesetzFehlt: 0,
-  zielNormUnpassend: 1,
-  zielNormNichtEindeutig: 2,
-  zielNormFehlt: 3,
-};
-
 /** Gemeinsame Ordnung für Darstellung und Nachfolgeauswahl. */
-export function vergleicheZeilen(a: KonfliktZeile, b: KonfliktZeile): number {
-  if (!!a.zielgesetz !== !!b.zielgesetz) return a.zielgesetz ? 1 : -1;
-  if (a.zielgesetz && b.zielgesetz) {
-    const gesetz =
-      a.zielgesetz.kurztitel.localeCompare(b.zielgesetz.kurztitel, 'de') ||
-      a.zielgesetz.normgeber.localeCompare(b.zielgesetz.normgeber, 'de');
-    if (gesetz) return gesetz;
-    const art = (ZIEL_REIHENFOLGE[a.zeilenart] ?? 0) - (ZIEL_REIHENFOLGE[b.zeilenart] ?? 0);
-    if (art) return art;
-  }
-  return a.schluessel.localeCompare(b.schluessel, 'de');
-}
-
-function zielZeilenarten(ziel: AnzeigeKonfliktEintrag['zielKonflikte'][number]): Zeilenart[] {
-  return ziel.typ === 'zielNormFehlt' && ziel.bezeichnungenAnzeige.length
-    ? [
-        ...(ziel.bezeichnungenAnzeige.some((z) => z.befund === 'nichtEindeutig')
-          ? ['zielNormNichtEindeutig' as const]
-          : []),
-        ...(ziel.bezeichnungenAnzeige.some((z) => z.befund !== 'nichtEindeutig')
-          ? ['zielNormFehlt' as const]
-          : []),
-      ]
-    : [ziel.typ];
-}
+export const vergleicheZeilen: (a: KonfliktZeile, b: KonfliktZeile) => number =
+  vergleicheKonfliktzeilen;
 
 export function zeilenVonEintrag(eintrag: AnzeigeKonfliktEintrag): KonfliktZeile[] {
-  // Eigene Zeilen behalten ihren Schlüssel beim Typwechsel. Zielzeilen tragen
-  // die Zeilenart im Schlüssel; entfällt eine, bestimmt die Ordnung die Nachfolge.
-  const basis = eintrag.schluessel;
-  const zeilen: KonfliktZeile[] = [];
-  if (eintrag.eigenerKonflikt) {
-    const zeilenart =
-      eintrag.eigenerKonflikt !== 'pauschalerBezugUnpassend' &&
-      (eintrag.ausgangsTrefferzahl ?? 0) > 1
-        ? 'ausgangsstelleNichtEindeutig'
-        : eintrag.eigenerKonflikt;
-    zeilen.push({
-      schluessel: `${basis}:eigen`,
-      zeilenart,
-      verweisziele: [],
-      symbol: SYMBOL_VON_ZEILENART[zeilenart],
-      ...konfliktTexte(eintrag, zeilenart, []),
-    });
-  }
-  for (const ziel of eintrag.zielKonflikte) {
-    const arten = zielZeilenarten(ziel);
-    for (const zeilenart of arten) {
-      const verweisziele = ziel.bezeichnungenAnzeige
-        .filter((z) =>
-          zeilenart === 'zielNormNichtEindeutig'
-            ? z.befund === 'nichtEindeutig'
-            : zeilenart === 'zielNormFehlt'
-              ? z.befund !== 'nichtEindeutig'
-              : true,
-        )
-        .map(({ bezeichnung }) => ({ bezeichnung }));
-      zeilen.push({
-        schluessel: `${basis}:ziel:${gesetzesreferenzSchluessel(ziel.gesetz)}:${zeilenart}`,
-        zeilenart,
-        zielgesetz: ziel.gesetz,
-        verweisziele,
-        symbol: SYMBOL_VON_ZEILENART[zeilenart],
-        ...konfliktTexte(eintrag, zeilenart, verweisziele, ziel.gesetz),
-      });
-    }
-  }
-  return zeilen.sort(vergleicheZeilen);
+  return konfliktzeilenVonEintrag(eintrag).map((z) => ({
+    ...z,
+    symbol: SYMBOL_VON_ZEILENART[z.zeilenart],
+    ...konfliktTexte(eintrag, z.zeilenart, z.verweisziele, z.zielgesetz),
+  }));
 }
 
 // Auswahlzustand für die Konfliktseitenleiste rechts (siehe Absprache: die zuletzt
@@ -188,6 +124,18 @@ export function zuMarkierungsAuswahl(a: Auswahl): MarkierungsAuswahl {
   }
 }
 
+/** Löschauftrag zur Auswahl: eine Konfliktzeile wird nur gelöscht, solange genau
+ *  dieser Konflikt (Zeile und Konfliktart) an der aktuell geprüften Markierung besteht. */
+export function zuLoeschauftrag(a: Auswahl): Loeschauftrag {
+  if (a.art !== 'zeile') return { art: a.art, gesetz: a.gesetz };
+  return {
+    art: 'markierung',
+    gesetz: a.gesetz,
+    schluessel: a.eintrag.schluessel,
+    konfliktzeile: { schluessel: a.zeile.schluessel, zeilenart: a.zeile.zeilenart },
+  };
+}
+
 export function auswahlSchluessel(a: Auswahl): string {
   if (a.art === 'datensatz') return `datensatz:${gesetzesreferenzSchluessel(a.gesetz)}`;
   if (a.art === 'nichtamtlicheTitelXmlFehlt')
@@ -209,6 +157,46 @@ export function aktualisiereAuswahl(a: Auswahl, gesetze: AnzeigeGesetzKonflikte[
     zeilen.find((z) => vergleicheZeilen(z, a.zeile) > 0) ??
     zeilen.at(-1);
   return treffer ? { art: 'zeile', gesetz: a.gesetz, eintrag, zeile: treffer } : null;
+}
+
+/** Anlass einer Detailprüfung: Auswahl und deren gespeicherter Befund. Ändert sich
+ *  nur bei Auswahlwechsel oder tatsächlich geändertem gespeichertem Befund. */
+export function detailAnlass(a: Auswahl, gesetze: readonly AnzeigeGesetzKonflikte[]): string {
+  const gesetz = gesetze.find((g) => istGleichesGesetz(g.gesetz, a.gesetz));
+  const gespeichert =
+    a.art === 'zeile'
+      ? gesetz?.eintraege.find((e) => e.schluessel === a.eintrag.schluessel)
+      : gesetz && [!!gesetz.fehlendesGesetz, !!gesetz.nichtamtlicheTitelXmlFehlt];
+  return JSON.stringify([auswahlSchluessel(a), gespeichert ?? null]);
+}
+
+/** Die bestätigte Zeile der Auswahl im Detailergebnis; null, wenn sie entfallen ist. */
+export function bestaetigteZeile(a: Auswahl, detail: KonfliktDetailErgebnis): KonfliktZeile | null {
+  if (a.art !== 'zeile' || detail.art !== 'markierung' || !detail.eintrag) return null;
+  return zeilenVonEintrag(detail.eintrag).find((z) => z.schluessel === a.zeile.schluessel) ?? null;
+}
+
+/** Bestätigt das Detailergebnis den ausgewählten Konflikt? */
+export function istAuswahlBestaetigt(a: Auswahl, detail: KonfliktDetailErgebnis | null): boolean {
+  if (!detail) return false;
+  if (detail.art === 'markierung') return bestaetigteZeile(a, detail) !== null;
+  return detail.art === a.art && detail.besteht;
+}
+
+/** Ergänzt die nur bei Detailprüfung ermittelten Angaben in der Darstellung des Gesetzes. */
+export function ergaenzeKonfliktDetail(
+  g: AnzeigeGesetzKonflikte,
+  detail: KonfliktDetailErgebnis | null,
+): AnzeigeGesetzKonflikte {
+  if (detail?.art !== 'markierung' || !istGleichesGesetz(g.gesetz, detail.gesetz)) return g;
+  const grund = detail.eintrag?.nichtamtlicherTitelGrund;
+  if (!grund) return g;
+  return {
+    ...g,
+    eintraege: g.eintraege.map((e) =>
+      e.schluessel === detail.schluessel ? { ...e, nichtamtlicherTitelGrund: grund } : e,
+    ),
+  };
 }
 // ---------------------------------------------------------------------------
 // Gruppierte Darstellung des Internet-Import-Berichts (Sammel-Import über

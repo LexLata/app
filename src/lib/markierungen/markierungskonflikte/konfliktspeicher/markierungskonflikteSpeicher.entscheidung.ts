@@ -10,15 +10,18 @@
 // Testkonvention: keine Mocks für dünne I/O-Orchestrierung, stattdessen
 // pure Funktionen exportieren).
 
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel, istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
-import type { MarkierungsEintrag } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
-import { pruefeMarkierungenEinesGesetzes } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
-import type { GespeicherteGesetzKonflikte } from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import {
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { MarkierungsEintrag } from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
+import { pruefeMarkierungenEinesGesetzes } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
+import type { GespeicherteGesetzKonflikte } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import {
   aktualisiereZielkonflikte,
   erstelleGespeicherteGesetzKonflikte,
-} from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+} from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 
 /**
  * Entscheidet die neuen gespeicherten Konflikte für EIN Gesetz aus `betroffene` (Schritt

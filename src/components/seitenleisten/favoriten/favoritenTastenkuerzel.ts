@@ -1,7 +1,7 @@
 // favoritenTastenkuerzel.ts
 // Gemeinsame Zuordnung zwischen Favoritenplatz, Anzeige und Taste.
 import { tastenkuerzelAnzeige } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
-export interface TastenkuerzelInfo {
+export interface FavoritenTastenkuerzel {
   buchstabe: string; // '' wenn kein Tastenkürzel
   kursiv: boolean; // true für ⌥-Variante
   tooltip: string; // Erklärungs-Tooltip für Alt-Variante
@@ -12,7 +12,7 @@ export interface TastenkuerzelInfo {
 // ---------------------------------------------------------------------------
 
 /** Gibt Tastenkürzel-Informationen für den n-ten Favoriten zurück. */
-export function tastenkuerzelFuerIndex(index: number, istMac: boolean): TastenkuerzelInfo {
+export function tastenkuerzelFuerIndex(index: number, istMac: boolean): FavoritenTastenkuerzel {
   if (index < 26) {
     const b = String.fromCharCode(97 + index);
     return {

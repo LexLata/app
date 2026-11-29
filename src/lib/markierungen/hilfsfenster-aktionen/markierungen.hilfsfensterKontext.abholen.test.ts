@@ -5,7 +5,7 @@ import {
   liesVerweismarkierungKontext,
   liesKommentarKontext,
 } from './markierungen.hilfsfensterKontext.abholen';
-import type { TabUebertragung } from '@/lib/domain/appTypes';
+import type { TabUebertragung } from '@/lib/domain/app/appTypes';
 const gesetz = { normgeber: 'de-bund', kurztitel: 'BGB' };
 const tab = {
   transport: { kennung: 't', quellLabel: 'main', gueltigBis: 123 },

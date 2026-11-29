@@ -9,20 +9,18 @@
 // Modul-Zyklus baum ⇄ markierung erzeugt. Reine Verschiebung, kein
 // Verhaltensunterschied.
 
-import type { GetaggterVerweis } from '@/lib/domain/gesetzTypes';
+import type { GetaggterVerweis } from '@/lib/domain/gesetz/gesetzTypes';
 import { useContext, type MouseEvent, type CSSProperties, type ReactNode } from 'react';
-import type { VerweisInhalt } from '@/lib/markierungen/markierungen.index';
+import type { VerweisInhalt } from '@/lib/markierungen/markierungsmodell.types';
 import { MarkierungCtx } from '@/components/gesetzestextansicht/markierung/markierungContext';
 import {
   mitFixierterLeerzeichenbreite,
   mitLeerzeichenboxen,
-} from './mitFixierterLeerzeichenbreite';
-import { mitUmbruchschutz } from './umbruchschutz';
-import {
+  mitUmbruchschutz,
   geschuetzterZitattext,
   teileDarstellungstext,
   type GeschuetzterDarstellungstext,
-} from './darstellungstext';
+} from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
 
 /** Getaggter Verweis im markierten Text; Textauswahl löst keine Navigation aus. */
 export function GetaggterVerweisText({

@@ -1,22 +1,25 @@
 // Dateiimport und Synchronisieren nichtamtlicher Titel mit dem Resource-Bundle.
 import { NICHTAMTLICHE_TITEL_SUFFIX } from '@/lib/persistenz/kern/kern.index';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   appDatenExistiert,
   appDatenLesenOderNull,
   appDatenSchreiben,
   ermittleGesetzDateipfad,
   nichtamtlicheTitelRessourcenPfad,
+  sicherstelleOrdner,
 } from '@/lib/persistenz/kern/kern.index';
 import { ressourcenPfad as resolveResource } from '@/lib/plattform/dateipfade';
 import { readDir, readTextFile } from '@tauri-apps/plugin-fs';
 
+import { NICHTAMTLICHE_TITEL_ORDNER, mitTitelQuelle } from './nichtamtlicheTitelSpeicher';
 import {
-  NICHTAMTLICHE_TITEL_ORDNER,
-  mitTitelQuelle,
-  sicherstelleOrdner,
-} from './nichtamtlicheTitelSpeicher';
+  hatNormenOhneTitel,
+  ladeNichtamtlicheTitel,
+  wendeNichtamtlicheTitelAn,
+} from './nichtamtlicheTitelSpeicher.laden';
+
 // ---------------------------------------------------------------------------
 // Datei-Import/-Export (dateiImport.ts/exportSpeicher.ts) – analog zu
 // leseMarkierungenRohtext/ersetzeMarkierungenDatei (markierungSpeicher.
@@ -58,7 +61,7 @@ export async function ersetzeNichtamtlicheTitelDatei(
   await mitTitelQuelle(
     gesetz,
     async (token, vorgang, melde) => {
-      await sicherstelleOrdner();
+      await sicherstelleOrdner(NICHTAMTLICHE_TITEL_ORDNER);
       await appDatenSchreiben(
         await ermittleGesetzDateipfad(
           gesetz,
@@ -125,7 +128,7 @@ export async function synchronisiereEinNichtamtlicheTitel(
         NICHTAMTLICHE_TITEL_SUFFIX,
       );
       if (await appDatenExistiert(aktuellerPfad)) return false;
-      await sicherstelleOrdner();
+      await sicherstelleOrdner(NICHTAMTLICHE_TITEL_ORDNER);
       await appDatenSchreiben(aktuellerPfad, inhalt, token, vorgang);
       melde('geaendert');
       return true;
@@ -134,18 +137,15 @@ export async function synchronisiereEinNichtamtlicheTitel(
   );
 }
 
-/** Wie synchronisiereEinNichtamtlicheTitel, aber für mehrere Gesetze in
- *  einem Rutsch (App-Start, siehe App.tsx). Gibt true zurück, sobald
- *  MINDESTENS eine Datei neu kopiert wurde – der Aufrufer nutzt das, um die
- *  Gesetzeliste einmal neu zu laden, damit die Titel ohne Neustart
- *  sichtbar werden. */
-export async function synchronisiereNichtamtlicheTitelFuerGesetze(
-  gesetze: Gesetzesreferenz[],
+/** Ergänzt fehlende Titel im bereits geladenen Gesetz, wenn eine mitgelieferte
+ * Titeldatei neu kopiert und erfolgreich gelesen wurde. Übergibt Ladebefunde
+ * und Speicherbefunde an den optionalen Empfänger und reicht Kopierfehler weiter. */
+export async function ergaenzeMitgelieferteNichtamtlicheTitel(
+  gesetz: GesetzDarstellung,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
-): Promise<boolean> {
-  let geaendert = false;
-  for (const k of gesetze) {
-    if (await synchronisiereEinNichtamtlicheTitel(k, meldungEmpfangen)) geaendert = true;
-  }
-  return geaendert;
+): Promise<void> {
+  if (!hatNormenOhneTitel(gesetz)) return;
+  if (!(await synchronisiereEinNichtamtlicheTitel(gesetz, meldungEmpfangen))) return;
+  const titel = await ladeNichtamtlicheTitel(gesetz, meldungEmpfangen);
+  if (titel) wendeNichtamtlicheTitelAn(gesetz, titel);
 }

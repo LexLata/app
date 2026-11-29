@@ -1,10 +1,10 @@
 // markierung.index.ts
 //
-// Öffentliche Schnittstelle des gesetzestextansicht/markierung-Submoduls:
+// Interface des gesetzestextansicht/markierung-Submoduls:
 // Markierungs-Kontext (Unterstreichung/Hervorhebung/Verweismarkierung/
 // Kommentar) sowie deren Anzeige-Bausteine.
 //
-// REGEL (dependency-cruiser, siehe scripts/automatisch/modulgrenzen.cjs,
+// REGEL (dependency-cruiser, siehe scripts/pruefungen/architektur/module/modulgrenzen.cjs,
 // Regel 'nur-markierung-index-darf-von-aussen-genutzt-werden'): Code
 // außerhalb von src/components/gesetzestextansicht/markierung/** – das
 // schließt Gesetzestextansicht.tsx und die übrigen Submodule von
@@ -81,27 +81,5 @@ export { VerweisAnzeige } from '@/components/gesetzestextansicht/markierung/mark
  *  (KommentarSuperscript). */
 export { KommentarSymbol } from '@/components/gesetzestextansicht/markierung/markierungsBausteine';
 
-/** Packt jedes geschützte Leerzeichen (\u00A0) in eine eigene inline-block-
- *  Box, damit Blocksatz es nicht auseinanderzieht (siehe Kopfkommentar in
- *  markierungsBausteine.tsx). Reine Rendering-Hilfsfunktion,
- *  kein Markierungsbezug – liegt hier nur, weil VerweisAnzeige sie
- *  ebenfalls braucht. Aufrufer: baum/textBlatt.tsx (4
- *  weitere Stellen außerhalb von VerweisAnzeige), intern (VerweisAnzeige). */
-export { mitFixierterLeerzeichenbreite } from '@/components/gesetzestextansicht/markierung/mitFixierterLeerzeichenbreite';
-
 /** Getaggtes Klickziel innerhalb einer zusammenhängenden Nutzer-Markierung. */
 export { GetaggterVerweisText } from '@/components/gesetzestextansicht/markierung/markierungsBausteine';
-
-/** Gruppiert vollständig geschützten Text vor dekorativer Aufteilung; render
- * erhält den Gruppentext und seinen UTF-16-Start im ursprünglichen Blatt. */
-export { mitUmbruchschutz } from '@/components/gesetzestextansicht/markierung/umbruchschutz';
-
-/** Schützt vollständigen Blatttext vor der Segmentierung; erzeugt keinen persistenten Zustand. */
-export {
-  geschuetzterBlatttext,
-  segmentiereDarstellungstext,
-  teileDarstellungssegment,
-} from './darstellungstext';
-
-/** Geschützter Text für Renderereingänge und erhaltene Segmentmetadaten. */
-export type { GeschuetztesDarstellungssegment } from './darstellungstext';

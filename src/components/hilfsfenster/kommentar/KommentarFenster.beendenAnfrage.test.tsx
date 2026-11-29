@@ -11,7 +11,8 @@ import {
   markierungsFensterBedienung,
   markierungsFensterNativeAttrappe,
 } from '@/test/markierungen/markierungsFensterNativeAttrappe';
-import { ladeMarkierungen, type KommentarKontext } from '@/lib/markierungen/markierungen.index';
+import { ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
+import { type KommentarKontext } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import KommentarFenster from './KommentarFenster';
 
 const dialog = vi.hoisted(() => vi.fn());

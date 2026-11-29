@@ -18,7 +18,7 @@ import {
   segmentiere as segmentiereAuszeichnungen,
   formatiereGetaggtesZitat,
 } from '@/lib/darstellung/textSegmentierung';
-import type { VerweisInhalt } from '@/lib/markierungen/markierungen.index';
+import type { VerweisInhalt } from '@/lib/markierungen/markierungsmodell.types';
 
 // segmentiere() liest von VerweisInhalt ausschließlich verweistext (siehe
 // zielSchluessel) – verweisziele bleibt für diese Tests daher immer leer.

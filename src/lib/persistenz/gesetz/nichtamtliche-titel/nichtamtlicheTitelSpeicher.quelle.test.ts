@@ -6,7 +6,7 @@ import {
   ersetzeNichtamtlicheTitelDatei,
   synchronisiereEinNichtamtlicheTitel,
 } from './nichtamtlicheTitelSpeicher.synchronisieren';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   BeschaedigteTiteldateiFehler,
   ladeNichtamtlicheTitelFuerPruefung,
@@ -14,7 +14,7 @@ import {
 } from '@/lib/persistenz/gesetz/gesetz.index';
 import { TitelquellenPruefungFehler } from './nichtamtlicheTitelSpeicher.pruefen';
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
-import { beiNichtamtlicheTitelGeschrieben } from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzSpeicherEreignisse';
+import { beiNichtamtlicheTitelGeschrieben } from '@/lib/persistenz/gesetz/gesetz.index';
 const { dateien, invoke, zeigeBanner, readDir, sperrabschluss } = vi.hoisted(() => ({
   dateien: new Map<string, string>(),
   invoke: vi.fn(),

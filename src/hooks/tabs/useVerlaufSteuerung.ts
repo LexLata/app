@@ -1,7 +1,7 @@
 // Besitzt den tabweiten Verlauf und bündelt sämtliche Lese- und Schreibzugriffe.
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
-import type { Tab, TabVerlauf, VerlaufEintrag } from '@/lib/domain/appTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Tab, TabVerlauf, VerlaufEintrag } from '@/lib/domain/app/appTypes';
 import {
   leererVerlauf,
   verlaufAktivierungMelden,

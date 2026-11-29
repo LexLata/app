@@ -1,5 +1,5 @@
 // Gemeinsame Fabriken für die drei fachlich getrennten Ausgangsstellen in Tests.
-import { type Ausgangsstelle } from '@/lib/domain/ausgangsstelle';
+import { type Ausgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 
 export function normAusgangsstelle(bezeichnung = '§ 1'): Extract<Ausgangsstelle, { typ: 'norm' }> {
   return { typ: 'norm', bezeichnung };

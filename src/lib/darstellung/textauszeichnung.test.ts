@@ -1,7 +1,7 @@
 // Prüft die getrennten Quellen der Textauszeichnung und ihre gemeinsame Überlagerung.
 import { getaggterVerweis } from '@/test/gesetz/textauszeichnungFabrik';
 import { unterstreichung } from '@/test/markierungen/markierungsFabriken';
-import type { GetaggterVerweis } from '@/lib/domain/gesetzTypes';
+import type { GetaggterVerweis } from '@/lib/domain/gesetz/gesetzTypes';
 import type { Textauszeichnung } from './textauszeichnung';
 import { expect, it } from 'vitest';
 import { parseGesetzesXML } from './gesetzesXMLParser';

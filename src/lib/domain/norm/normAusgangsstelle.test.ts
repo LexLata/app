@@ -1,7 +1,7 @@
 // Prüft volle Ausgangsbezeichnungen und ihre tolerante, präfixgetreue Auflösung.
 import { describe, expect, it } from 'vitest';
 import { gesetzDarstellung, normDarstellung } from '@/test/gesetz/gesetzFabriken';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import { bildeAusgangskennung, loeseNormAusgangsstelleAuf } from './normAusgangsstelle';
 import { gleicheNormBezeichnung } from './verweisAufloesung';
 

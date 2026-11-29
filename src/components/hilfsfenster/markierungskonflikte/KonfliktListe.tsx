@@ -16,12 +16,12 @@
 import type { Icon as PhosphorIcon } from '@phosphor-icons/react';
 import { ArrowCircleRight, CaretRight, Question, XCircle } from '@phosphor-icons/react';
 import { useState, type CSSProperties } from 'react';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type {
   AnzeigeGesetzKonflikte,
   AnzeigeKonfliktEintrag,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { oeffneInternesZiel } from '@/hooks/fenster/useInterneNavigation';
 import {
   auswahlSchluessel,
@@ -37,7 +37,7 @@ import { pxSkaliert } from '@/lib/stil/paddingRollen';
 import { useAbstandRollen } from '@/hooks/stil/useAbstandRollen';
 import { useRadiusRollen } from '@/hooks/stil/useRadiusRollen';
 import { TextAnzeige, TextAttributElement } from '@/components/textanzeige/textanzeige.index';
-import { bezeichnungAusgangsstelle } from '@/lib/domain/ausgangsstelle';
+import { bezeichnungAusgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 
 function konfliktContainerPadding(faktor: number): string {
   return `${pxSkaliert(2, faktor)}px ${pxSkaliert(12, faktor)}px ${pxSkaliert(2, faktor)}px ${pxSkaliert(12, faktor)}px`;

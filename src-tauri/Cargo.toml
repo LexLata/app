@@ -1,6 +1,6 @@
 [package]
 name = "lexlata"
-version = "0.1.0"
+version = "0.1.1"
 description = "Desktop-App zur Darstellung und Annotation deutscher Rechtstexte"
 authors = ["LexLata <lexlata@mailbox.org>"]
 edition = "2021"
@@ -20,6 +20,11 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+# Bleibt vorerst bei 2.12: Ab 2.13 verlangt Tauri gtk 0.19, das Dialog-Plugin bindet über
+# rfd unter Linux aber noch gtk 0.18 ein (beides zugleich ist unzulässig). Passend dazu sind
+# @tauri-apps/api und @tauri-apps/cli in package.json auf ~2.12 festgelegt; Abweichungen
+# meldet scripts/pruefungen/plattform/rust-abgleich.test.ts. Aufheben, sobald
+# tauri-plugin-dialog (über rfd) gtk 0.19 nutzt; dann auch webkit2gtk 3 und gtk 0.19 unten.
 tauri = { version = "2", features = ["image-png"] }
 # Vorübergehend festgesetzt: 2.6.2 kompiliert unter Linux mit rust-ini 0.21.3 nicht.
 # Nach Veröffentlichung der Korrektur aufheben: tauri-apps/plugins-workspace#3711.

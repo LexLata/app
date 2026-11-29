@@ -18,7 +18,7 @@ melde_abbruch() {
   status=$?
   trap - EXIT
   if [ "$status" -ne 0 ] && [ "$PERSOENLICH" = true ]; then
-    node scripts/automatisch/commit-benachrichtigung.mjs abgebrochen || :
+    node scripts/pruefungen/ablauf/commit-benachrichtigung.mjs abgebrochen || :
   fi
   exit "$status"
 }
@@ -46,15 +46,15 @@ STAGED_RS=$(git diff --cached --name-only --diff-filter=ACMR -- '*.rs')
 STAGED_LOCKFILE=$(git diff --cached --name-only --diff-filter=ACMR -- 'package-lock.json' 'package.json')
 # Zeilengrenze (verpflichtend): auch bei gelöschten oder umbenannten Dateien und bei
 # Änderungen an der Ausnahmeliste, weil dann Einträge veralten können.
-STAGED_ZEILENLIMIT=$(git diff --cached --name-only --diff-filter=ACMRD -- '*.ts' '*.tsx' '*.rs' 'scripts/automatisch/zeilenlimit-ausnahmen.json' 'scripts/automatisch/zeilenlimit-pruefen.mjs')
+STAGED_ZEILENLIMIT=$(git diff --cached --name-only --diff-filter=ACMRD -- '*.ts' '*.tsx' '*.rs' 'scripts/pruefungen/codequalitaet/dateistruktur/zeilenlimit-ausnahmen.json' 'scripts/pruefungen/codequalitaet/dateistruktur/zeilenlimit-pruefen.mjs')
 # Modulgrenzen gelten auch für Tests und Werkzeuge unter scripts/, auch in .mjs/.cjs/.js.
 STAGED_SKRIPTE=$(git diff --cached --name-only --diff-filter=ACMRD -- 'scripts/*.mjs' 'scripts/*.cjs' 'scripts/*.js')
-STAGED_ARCHITEKTUR=$(git diff --cached --name-only --diff-filter=ACMRD -- 'scripts/automatisch/dependency-cruiser.cjs' 'scripts/automatisch/modulgrenzen.cjs' 'eslint.config.js')
+STAGED_ARCHITEKTUR=$(git diff --cached --name-only --diff-filter=ACMRD -- 'scripts/pruefungen/architektur/module/dependency-cruiser.cjs' 'scripts/pruefungen/architektur/module/modulgrenzen.cjs' 'eslint.config.js')
 
-STAGED_TEXTANZEIGE=$(git diff --cached --name-only --diff-filter=ACMRD -- 'eslint.config.js' 'eslint-rules/textanzeige-verbindlich.cjs' 'scripts/automatisch/textanzeige-ausnahmen.mjs' 'scripts/audit/audit-eslint.mjs' 'scripts/audit/audit-eslint.sh')
-# Die Durchreich-Regel greift in allen Interface-Dateien; bei Regeländerung alle prüfen.
+STAGED_TEXTANZEIGE=$(git diff --cached --name-only --diff-filter=ACMRD -- 'eslint.config.js' 'eslint-rules/textanzeige-verbindlich.cjs' 'scripts/pruefungen/fachlogik/textanzeige-ausnahmen.mjs' 'scripts/audit/audit-eslint.mjs' 'scripts/audit/audit-eslint.sh')
+# Bei Änderung der Weiterreich-Regel alle Interfaces und Typdateien prüfen.
 # Das Glob wertet ESLint selbst aus (plattformneutral, unabhängig von der Shell).
-STAGED_DURCHREICHEN=$(git diff --cached --name-only --diff-filter=ACMRD -- 'eslint-rules/interface-durchreichen.cjs')
+STAGED_WEITERREICHEN=$(git diff --cached --name-only --diff-filter=ACMRD -- 'eslint-rules/interface-weiterreichen.cjs')
 
 npx lint-staged || {
   echo ""
@@ -87,17 +87,23 @@ pruefe_still() {
   fi
 }
 
-pruefe_still "pfad-kleinschreibung" node scripts/automatisch/pfad-kleinschreibung.mjs --staged
-pruefe_still "kopfkommentare" node scripts/automatisch/kopfkommentare.mjs --staged
-pruefe_still "doppelte-dateinamen" node scripts/automatisch/doppelte-dateinamen.mjs --staged
+pruefe_still "pfad-kleinschreibung" node scripts/pruefungen/codequalitaet/dateistruktur/pfad-kleinschreibung.mjs --staged
+pruefe_still "kopfkommentare" node scripts/pruefungen/codequalitaet/dateistruktur/kopfkommentare.mjs --staged
+pruefe_still "doppelte-dateinamen" node scripts/pruefungen/codequalitaet/dateistruktur/doppelte-dateinamen.mjs --staged
+# Schnelle Projektprüfungen (je unter einer Sekunde), unabhängig von der Dateiart:
+# Doku-Links brechen auch durch Umbenennungen, Versionen und Lizenzen durch Paketdateien.
+pruefe_still "doku" node scripts/pruefungen/codequalitaet/doku-pruefen.mjs
+pruefe_still "version" node scripts/pruefungen/veroeffentlichung/versionsabgleich.mjs
+pruefe_still "drittlizenzen" node scripts/pruefungen/veroeffentlichung/drittlizenzen-aktuell.mjs
+pruefe_still "ressourcen-schemaversion" node scripts/pruefungen/fachlogik/schema/ressourcen-schemaversion-pruefen.mjs
 
 if [ -n "$STAGED_ZEILENLIMIT" ]; then
   # --staged: nur Dateien im Index; unfertige ungetrackte Dateien blockieren nicht.
-  pruefe_still "zeilenlimit" node scripts/automatisch/zeilenlimit-pruefen.mjs --staged
+  pruefe_still "zeilenlimit" node scripts/pruefungen/codequalitaet/dateistruktur/zeilenlimit-pruefen.mjs --staged
 fi
 
 if [ -n "$STAGED_QUELLEN" ]; then
-  pruefe_still "unterdrueckungen" node scripts/automatisch/unterdrueckungen-begruendet.mjs
+  pruefe_still "unterdrueckungen" node scripts/pruefungen/codequalitaet/unterdrueckungen-begruendet.mjs
 fi
 
 if [ -n "$STAGED_LOCKFILE" ]; then
@@ -109,42 +115,51 @@ fi
 # Regeländerungen müssen auch ohne geänderten Anwendungscode wirksam geprüft
 # werden. Bei gleichzeitig geändertem TypeScript den Graphen nur einmal prüfen.
 if [ -n "$STAGED_TS" ] || [ -n "$STAGED_ARCHITEKTUR" ] || [ -n "$STAGED_SKRIPTE" ]; then
-  pruefe_still "dependency-cruiser" npx dependency-cruiser src scripts --config scripts/automatisch/dependency-cruiser.cjs --output-type err
+  pruefe_still "dependency-cruiser" node scripts/pruefungen/architektur/module/modulgrenzen-pruefen.mjs
   # Laufzeitkreise auf Modul- und Dateiebene, ohne Ausnahmendatei.
-  pruefe_still "modulzyklen" node scripts/automatisch/modulzyklen-pruefen.mjs
+  pruefe_still "modulzyklen" node scripts/pruefungen/architektur/module/modulzyklen-pruefen.mjs
+  pruefe_still "modulgrenzen-attrappen" node scripts/pruefungen/architektur/module/modulgrenzen-attrappen.mjs
 fi
 
 if [ -n "$STAGED_ARCHITEKTUR" ]; then
-  pruefe_still "architektur-regeln" npx vitest run scripts/automatisch/architektur-regeln.test.ts scripts/automatisch/modulgrenzen.test.ts
+  pruefe_still "architektur-regeln" npx vitest run scripts/pruefungen/architektur/module/architektur-regeln.test.ts scripts/pruefungen/architektur/module/modulgrenzen.test.ts
 fi
 
 if [ -n "$STAGED_TEXTANZEIGE" ]; then
-  pruefe_still "textanzeige-regeln" npx vitest run scripts/automatisch/textanzeige-verbindlich.test.ts scripts/automatisch/textanzeige-ausnahmen.test.ts scripts/automatisch/audit-textanzeige.test.ts scripts/automatisch/architektur-regeln.test.ts scripts/automatisch/pre-commit.test.ts
+  pruefe_still "textanzeige-regeln" npx vitest run scripts/pruefungen/fachlogik/textanzeige-verbindlich.test.ts scripts/pruefungen/fachlogik/textanzeige-ausnahmen.test.ts scripts/audit/audit-textanzeige.test.ts scripts/pruefungen/architektur/module/architektur-regeln.test.ts scripts/pruefungen/ablauf/pre-commit.test.ts
 fi
 
-if [ -n "$STAGED_DURCHREICHEN" ]; then
-  pruefe_still "interface-durchreichen" npx vitest run scripts/automatisch/interface-durchreichen.test.ts
-  pruefe_still "interface-durchreichen" npx eslint 'src/**/*.index.ts'
+if [ -n "$STAGED_WEITERREICHEN" ]; then
+  pruefe_still "interface-weiterreichen" npx vitest run scripts/pruefungen/architektur/interfaces/interface-weiterreichen.test.ts
+  pruefe_still "interface-weiterreichen" npx eslint 'src/**/*.{index,types}.ts'
 fi
 
 if [ -n "$STAGED_TS" ]; then
-  pruefe_still "textanzeige-ausnahmen" node scripts/automatisch/textanzeige-ausnahmen.mjs
+  pruefe_still "typen" npx tsc --noEmit
+  pruefe_still "interface-namen" node scripts/pruefungen/architektur/interfaces/interface-namen-pruefen.mjs
+  pruefe_still "textanzeige-ausnahmen" node scripts/pruefungen/fachlogik/textanzeige-ausnahmen.mjs
+  pruefe_still "exportnamen" node scripts/pruefungen/architektur/interfaces/exportnamen-eindeutig.mjs
+  pruefe_still "weiterreichen" node scripts/pruefungen/architektur/interfaces/weiterreichen-eindeutig.mjs
+  pruefe_still "typzusagen" node scripts/pruefungen/codequalitaet/typzusagen-pruefen.mjs
+  pruefe_still "checkbox" node scripts/pruefungen/fachlogik/checkbox-einheitlich.mjs
+  pruefe_still "knip-unterdrueckung" node scripts/pruefungen/codequalitaet/keine-knip-unterdrueckung.mjs
   # jscpd-pruefen.mjs zeigt bei Erfolg absichtlich IMMER eine Kompakt-Zeile
   # (nicht komplett still) – daher kein pruefe_still, nur der Marker on top.
-  node scripts/automatisch/jscpd-pruefen.mjs ||
+  node scripts/pruefungen/codequalitaet/dateistruktur/jscpd-pruefen.mjs ||
     stoppe_mit_marker "jscpd"
 
   pruefe_still "knip" npx knip
+  pruefe_still "ungenutzter-app-code" node scripts/pruefungen/architektur/module/ungenutzter-app-code.mjs
 
 fi
 
 if [ -n "$STAGED_RS" ]; then
   echo "→ Rust-AppData-Guard…"
-  bash scripts/automatisch/rust-appdata-guard.sh || stoppe_mit_marker "Rust-AppData-Guard"
+  node scripts/pruefungen/plattform/rust-appdata-guard.mjs || stoppe_mit_marker "Rust-AppData-Guard"
 
   if command -v cargo >/dev/null 2>&1; then
     echo "→ cargo test (nur weil .rs-Dateien gestaged sind)…"
-    (cd src-tauri && node ../scripts/automatisch/wegwerf-heimat.mjs cargo test) || stoppe_mit_marker "cargo test"
+    (cd src-tauri && node ../scripts/pruefungen/ablauf/wegwerf-heimat.mjs cargo test) || stoppe_mit_marker "cargo test"
 
     echo "→ cargo clippy (nur weil .rs-Dateien gestaged sind)…"
     (cd src-tauri && cargo clippy --all-targets -- -D warnings) || stoppe_mit_marker "cargo clippy"

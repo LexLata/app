@@ -1,5 +1,5 @@
 {
-  "zweck": "Einordnung jedes Elements und Attributs aus docs/schema/gesetz.rng für die Höhenschätzung der Gesetzestextansicht (virtualizer.ts, textMessung.ts). Bei Änderungen am Schema, an der Darstellung oder an der Schätzung anpassen; geprüft durch scripts/automatisch/hoehenschaetzung-einordnung.test.ts. Attribute als „element@attribut“; Pfadangaben relativ zu src/components/gesetzestextansicht/ansichtssteuerung/scrollen/.",
+  "zweck": "Einordnung jedes Elements und Attributs aus docs/schema/gesetz.rng für die Höhenschätzung der Gesetzestextansicht (virtualizer.ts, textMessung.ts). Bei Änderungen am Schema, an der Darstellung oder an der Schätzung anpassen; geprüft durch scripts/pruefungen/fachlogik/schema/hoehenschaetzung-einordnung.test.ts. Attribute als „element@attribut“; Pfadangaben relativ zu src/components/gesetzestextansicht/ansichtssteuerung/scrollen/.",
   "eintraege": {
     "gesetz": {
       "einordnung": "ohne Höhenwirkung",

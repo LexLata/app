@@ -1,6 +1,6 @@
 // useEinklappZustand.ts
 // DOM-freie Ableitung der Unterartikel aus der Dokumentstruktur.
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 function naechsterArtikelScope(
   el: DarstellungsElement,
   artikelEbene: number | null,

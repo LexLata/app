@@ -5,18 +5,18 @@ import {
   erzeugeAktionsMeldungsSammlung,
   type AktionsMeldung,
 } from '@/lib/domain/app/aktionsMeldung';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type {
   MarkierungsUebertragung,
   SpeichernErgebnisVerweismarkierung,
   VerweismarkierungKontext,
   ZitatFehler,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import {
   speichereVerweismarkierung,
   versucheFehlendeGesetzeImportieren,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import { istDateiSperreWartefrist } from '@/lib/persistenz/kern/kern.index';
 import { useRef } from 'react';
 import {

@@ -8,7 +8,7 @@ import {
 import { ladeLesezeichen } from './lesezeichenSpeicher';
 import { ladeFavoriten } from './favoritenSpeicher';
 import { bereinigeGesetzeskurzbefehleNachAbgleich } from '@/lib/gesetz-laden/gesetz-laden.index';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import { sicherungenImDatenordnerSatz } from '@/lib/domain/app/meldungsgruppen';
 import { holePlattform } from '@/lib/plattform/tauriHelpers';
 
@@ -85,10 +85,10 @@ it('bewahrt gültige Gesetzeskurzbefehle nach Vollsicherung und bereinigt nur ei
   ).toHaveLength(1);
   expect(m.emit).toHaveBeenCalledWith('*', 'gesetzeskurzbefehle-geaendert');
   // Die Sicherung der Bereinigung trägt Schaltfläche und Ortssatz genau einmal.
-  const banner = getSnapshot().find((b) => b.art === 'dateibefunde');
+  const banner = leseBannerStand().find((b) => b.art === 'dateibefunde');
   expect(banner?.aktion?.label).toBe('Datenordner öffnen');
   expect(banner?.text.split(sicherungenImDatenordnerSatz(1))).toHaveLength(2);
-  expect(JSON.stringify(getSnapshot())).not.toContain(pfad + '.bak');
+  expect(JSON.stringify(leseBannerStand())).not.toContain(pfad + '.bak');
 });
 it('entfernt beim Start nur nachweislich fehlende Gesetze und erhält nicht zuverlässig prüfbare', async () => {
   m.dateien.set(
@@ -176,7 +176,7 @@ it('übernimmt bei Veränderung während der Sicherung ausschließlich die frisc
   });
   expect(Object.keys(await ladeAlleGesetzeskurzbefehle())).toEqual(['["de-bund","zpo"]']);
   expect(m.dateien.get(pfad + '.bak')).toBe(frisch);
-  expect(getSnapshot().at(-1)?.text).toContain(
+  expect(leseBannerStand().at(-1)?.text).toContain(
     'GG (Bund)' /* normgeber-negativ: Alter Normgeberwert zur Sicherungsprüfung. */,
   );
 });
@@ -198,12 +198,12 @@ it('meldet Schreibfehler nach Sicherung mit erreichbarem Original und ohne Erfol
   await expect(ladeAlleGesetzeskurzbefehle()).rejects.toThrow();
   expect(m.dateien.get(pfad + '.bak')).toBe(original);
   expect(m.emit).toHaveBeenCalledWith('*', 'gesetzeskurzbefehle-geaendert');
-  const fehlerbanner = getSnapshot().find((banner) => banner.typ === 'fehler');
+  const fehlerbanner = leseBannerStand().find((banner) => banner.typ === 'fehler');
   expect(
     fehlerbanner?.gliederung?.kategorien.flatMap((k) => k.gruppen.map((g) => g.schluessel)),
   ).toContain('nichtBereinigt');
   expect(fehlerbanner?.text.split(sicherungenImDatenordnerSatz(1))).toHaveLength(2);
-  expect(JSON.stringify(getSnapshot())).not.toContain(pfad + '.bak');
+  expect(JSON.stringify(leseBannerStand())).not.toContain(pfad + '.bak');
 });
 it('erhält gültige Lesezeichen neben fehlenden und ungültigen Normgebern nach Vollsicherung', async () => {
   const original =
@@ -267,7 +267,7 @@ it('behält bei einem unlesbaren Gesetzordner Zuordnungen und bereinigt nach Erh
   await bereinigeGesetzeskurzbefehleNachAbgleich();
   expect(Object.keys(await ladeAlleGesetzeskurzbefehle())).toEqual(['["de-bund","bgb"]']);
   expect(
-    getSnapshot()
+    leseBannerStand()
       .map((banner) => banner.text)
       .join(' '),
   ).toContain('ZPO (de-bund)');

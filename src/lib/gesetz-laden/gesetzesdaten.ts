@@ -1,6 +1,6 @@
 // Gleicht gelesene Gesetzesdaten fachlich ab: unabhängig von den flüchtigen Parse-IDs und
 // von der Verarbeitungszeit, die sich auch ohne inhaltliche Änderung erneuert.
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 /** XML-IDs, Texte und Verweise bleiben Teil des Vergleichs; Laufzeit-IDs und Verarbeitungszeit entfallen. */
 function fachlicheGesetzesdaten(gesetz: GesetzDarstellung): string {

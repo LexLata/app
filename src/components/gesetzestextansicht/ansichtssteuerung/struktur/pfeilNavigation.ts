@@ -12,9 +12,12 @@
 // oder von einer folgenden Norm führt ↑ dadurch zuerst zum eigenen Blockanfang.
 // Ohne aktives Element: ↓ erster Block (ersatzweise erstes Element), ↑ erstes.
 // Mehrfachmodifier werden nicht behandelt; horizontales ⌘/⌥ gehört Sonderhandlern.
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import type { StrukturMomentaufnahme } from './StrukturZustand.types';
-import { ermittleEbene, ermittleElternIndizes } from '@/lib/domain/gesetzHierarchie';
+import {
+  ermittleEbene,
+  ermittleElternIndizes,
+} from '@/lib/domain/gesetz/darstellung/gesetzHierarchie';
 
 // "Überschrift" im Sinne von ArrowRight/ArrowLeft (siehe Dateikopf): eine
 // echte Überschrift IMMER; ein Gliederungsartikel NUR, wenn er tatsächlich

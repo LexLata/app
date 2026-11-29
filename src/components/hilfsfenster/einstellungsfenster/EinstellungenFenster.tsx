@@ -7,20 +7,11 @@
 // fenster/hilfsfenster.rs: einstellungen_fenster_oeffnen (Singleton, festes Label
 // "einstellungen").
 //
-// Anders als VerweismarkierungFenster/KommentarFenster gibt es hier KEINEN
-// Kontext-Transfer beim Öffnen: dieses Fenster ruft alle Einstellungs-Hooks
-// (useTextDarstellung.ts, useFarbschema.ts, usw.) SELBST auf, statt Werte
-// als Props zu bekommen – Single Source of Truth bleibt in jedem Fall
-// localStorage (siehe Kopfkommentar useLocalStorageState.ts), jedes Fenster
-// liest/schreibt unabhängig. Die Live-Wirkung im jeweils ANDEREN Fenster
-// kommt über das native `storage`-Event zustande, auf das
-// useLocalStorageState.ts seit diesem Fenster zusätzlich hört – siehe
-// dortigen Kommentar. Das ist bewusst NICHT
-// getestet worden, ob es zwischen zwei Tauri-Fenstern zuverlässig auslöst;
-// bei Auffälligkeiten (Hauptfenster übernimmt Änderungen aus diesem Fenster
-// nicht live) ist das der erste Verdächtige.
+// Das Fenster bindet die Einstellungen über seine Hooks ein. Das
+// Einstellungsmodul speichert Änderungen und beobachtet Speicherereignisse
+// aus anderen Fenstern sowie Import und Zurücksetzen im selben Fenster.
 //
-// STRUKTUR (Absprache Einstellungen-Umstrukturierung): vier Kategorien
+//// STRUKTUR (Absprache Einstellungen-Umstrukturierung): vier Kategorien
 // (Allgemein/Gesetzestext/Werkzeuge/Erweitert, je AllgemeinAbschnitt.tsx/
 // GesetzestextAbschnitt.tsx/WerkzeugeAbschnitt.tsx/ErweitertAbschnitt.tsx),
 // links davon eine Inhaltsverzeichnis-Seitenleiste mit lokalen Fehlermeldungen

@@ -41,8 +41,6 @@
         { "path": "$LOCALDATA/LexLata/**" },
         { "path": "$RESOURCE/resources/europa/**" },
         { "path": "$RESOURCE/resources/importindizes/**" },
-        { "path": "$RESOURCE/resources/praefixstrukturen/de-bund.xml" },
-        { "path": "$RESOURCE/resources/praefixstrukturen/de-bw.xml" },
         { "path": "$RESOURCE/resources/nichtamtliche-titel/**" }
       ]
     },
@@ -57,11 +55,7 @@
     },
     {
       "identifier": "fs:allow-exists",
-      "allow": [
-        { "path": "$LOCALDATA/LexLata/**" },
-        { "path": "$RESOURCE/resources/praefixstrukturen/de-bund.xml" },
-        { "path": "$RESOURCE/resources/praefixstrukturen/de-bw.xml" }
-      ]
+      "allow": [{ "path": "$LOCALDATA/LexLata/**" }]
     },
     { "identifier": "fs:allow-mkdir", "allow": [{ "path": "$LOCALDATA/LexLata/**" }] }
   ]

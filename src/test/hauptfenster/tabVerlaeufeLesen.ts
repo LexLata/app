@@ -1,6 +1,6 @@
 // Liest die Verläufe vorhandener Tabs für übergreifende Zustandsvergleiche in Tests.
 import type { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import type { TabVerlauf } from '@/lib/domain/appTypes';
+import type { TabVerlauf } from '@/lib/domain/app/appTypes';
 
 export function tabVerlaeufeLesen(
   tabs: Pick<ReturnType<typeof useAppTabs>, 'tabsRef' | 'verlaufLesen'>,

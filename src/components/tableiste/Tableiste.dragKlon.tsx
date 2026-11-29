@@ -1,5 +1,5 @@
 // Klon des gezogenen Tabs mit denselben Stilrollen wie die Tableiste.
-import type { Tab } from '@/lib/domain/appTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
 import type { DragZustand } from './hooks/useTabDragUndReihenfolge';
 import { basisTabStil } from './tableisteStil';
 import { TabBeschriftung } from './TabBeschriftung';

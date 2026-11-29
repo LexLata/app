@@ -14,7 +14,7 @@ import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import type {
   KommentarKontext,
   VerweismarkierungKontext,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { markierungsFensterGesetzLader } from '@/test/markierungen/markierungsFensterGesetzLader';
@@ -34,7 +34,9 @@ export function pruefeMarkierungsFensterFolgelauf(
   const konfliktPfad = 'markierungskonflikte.xml';
   const prueftext =
     'Die Prüfung auf Markierungskonflikte konnte jedoch nicht zuverlässig abgeschlossen werden.';
-  let markierungen: typeof import('@/lib/markierungen/markierungen.index');
+  let eintragsbearbeitung: typeof import('@/lib/markierungen/eintrag/eintrag.index');
+  let hilfsfensterAktionen: typeof import('@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index');
+  let markierungen: typeof import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
   let Fenster: ComponentType;
   let pruefverwaltung: ReturnType<typeof bereiteMarkierungsFensterPruefverwaltungVor>;
   const freigaben: (() => void)[] = [];
@@ -59,7 +61,11 @@ export function pruefeMarkierungsFensterFolgelauf(
       );
     m.dateien.set(konfliktPfad, '<markierungskonflikte pruefstatus="aktuell"/>');
     pruefverwaltung = bereiteMarkierungsFensterPruefverwaltungVor();
-    markierungen = await import('@/lib/markierungen/markierungen.index');
+    eintragsbearbeitung = await import('@/lib/markierungen/eintrag/eintrag.index');
+    hilfsfensterAktionen =
+      await import('@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index');
+    markierungen =
+      await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
     markierungen.initialisiereMarkierungen();
     Fenster = await ladeFenster();
   });
@@ -115,6 +121,8 @@ export function pruefeMarkierungsFensterFolgelauf(
     });
     m.dateien.set(titelPfad, '<defekt');
     await act(async () => knopf('Fertig').click());
+    // Die Zitatinterpretation wird beim ersten Speichern bei Bedarf geladen.
+    await act(async () => vi.dynamicImportSettled());
     await quellenabschluss;
     expect(m.invoke).toHaveBeenCalledWith('pruefvorgang_quelle_abschliessen', expect.anything());
     return { tor, davor };
@@ -199,7 +207,7 @@ export function pruefeMarkierungsFensterFolgelauf(
   });
   async function vorhandeneMarkierungVorbereiten(bearbeiten: boolean) {
     if (istVerweis) {
-      await markierungen.speichereVerweismarkierung(
+      await hilfsfensterAktionen.speichereVerweismarkierung(
         m.kontext! as VerweismarkierungKontext,
         markierungsEinzelzugriffFuerTest,
         eingabe,
@@ -208,7 +216,7 @@ export function pruefeMarkierungsFensterFolgelauf(
         new Map(),
       );
     } else
-      await markierungen.speichereKommentar(
+      await hilfsfensterAktionen.speichereKommentar(
         m.kontext! as KommentarKontext,
         markierungsEinzelzugriffFuerTest,
         eingabe,
@@ -216,7 +224,7 @@ export function pruefeMarkierungsFensterFolgelauf(
       );
     await markierungen.pruefeAlleMarkierungen(() => {});
     if (bearbeiten) {
-      const eintrag = (await markierungen.ladeMarkierungen(m.kontext!.gesetz))[0]!;
+      const eintrag = (await eintragsbearbeitung.ladeMarkierungen(m.kontext!.gesetz))[0]!;
       const gemeinsam = {
         gesetz: m.kontext!.gesetz,
         openerLabel: 'fenster-1',

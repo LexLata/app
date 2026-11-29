@@ -116,7 +116,7 @@ export function erstelleTextMessung(
   // Einträge derselben Spalte gemeinsam linksbündig ausgerichtet werden.
   // Extrahiert aus vormals vier fast identischen Stellen in
   // absatzBausteine.tsx/satzEintragBausteine.tsx
-  // (AbsatzListe, UnterabsatzListe, EintragListe, EintragZeile) – überall
+  // (AbsatzBaum, UnterabsatzListe, EintragListe, EintragZeile) – überall
   // exakt dasselbe "längste finden, dann spaltenBreite()"-Muster, nur mit
   // unterschiedlicher Quelle für die Bezeichnungen-Liste.
   function breiteSpalteFuerBezeichnungen(bezeichnungen: string[], schrift: number): number {

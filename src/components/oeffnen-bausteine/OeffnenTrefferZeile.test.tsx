@@ -1,0 +1,97 @@
+// Prüft die sichtbaren Bezeichnungen der Treffer- und Importangebotszeilen.
+import { renderToStaticMarkup } from 'react-dom/server';
+import { expect, expectTypeOf, it, vi } from 'vitest';
+import type { TrefferZeileProps } from './OeffnenTrefferZeile';
+import { TrefferZeile } from './oeffnen-bausteine.index';
+import type { ComponentProps } from 'react';
+vi.mock('@/hooks/utils/usePlattform', () => ({ usePlattform: () => ({ istMac: false }) }));
+
+const text = (html: string) =>
+  new DOMParser()
+    .parseFromString(html, 'text/html')
+    .documentElement.textContent?.replace(/\s+/g, ' ') ?? '';
+
+it('zeigt Importangebote nie mit Normnummer', () => {
+  const html = renderToStaticMarkup(
+    <TrefferZeile
+      idx={0}
+      treffer={{
+        art: 'index',
+        quelle: 'de-bund',
+        eintrag: { kurztitel: 'GG', langtitel: 'Grundgesetz', abrufkennung: 'gg' },
+      }}
+      markiert={false}
+      artikelNummer="229"
+      onClick={() => {}}
+      onMausBewegung={() => {}}
+    />,
+  );
+  expect(text(html)).toContain('Grundgesetz');
+  expect(text(html)).toContain('↓ gesetze-im-internet.de');
+  expect(text(html)).not.toMatch(/§|Art\.|229/);
+});
+
+it('zeigt bei installierten Treffern die aufgelöste Norm mit Artikelkontext', () => {
+  const html = renderToStaticMarkup(
+    <TrefferZeile
+      idx={0}
+      treffer={{
+        art: 'installiert',
+        gesetzesreferenz: { kurztitel: 'EGBGB', normgeber: 'de-bund' },
+        langtitel: 'Einführungsgesetz',
+      }}
+      markiert={false}
+      zielnorm="§ 3"
+      artikelNummer="229"
+      onClick={() => {}}
+      onMausBewegung={() => {}}
+    />,
+  );
+  expect(text(html)).toContain('Art. 229');
+  expect(text(html)).toContain('§ 3');
+});
+
+it.each([
+  ['32016R0679', 'eur-lex.europa.eu'],
+  ['EMRK_europarat.xml', 'vorinstalliert'],
+])('zeigt für das Europa-Angebot %s die Quelle %s', (link, quelle) => {
+  const html = renderToStaticMarkup(
+    <TrefferZeile
+      idx={0}
+      treffer={{
+        art: 'index',
+        quelle: 'eu',
+        eintrag: { kurztitel: 'G', langtitel: '', abrufkennung: link },
+      }}
+      markiert={false}
+      onClick={() => {}}
+      onMausBewegung={() => {}}
+    />,
+  );
+  expect(html).toContain(`↓ ${quelle}`);
+  expect(html).toContain(`Wird bei Auswahl von ${quelle} importiert`);
+});
+
+it('zeigt die gefundene Alternative statt des Kurztitels', () => {
+  const html = renderToStaticMarkup(
+    <TrefferZeile
+      idx={0}
+      treffer={{
+        art: 'index',
+        quelle: 'eu',
+        eintrag: { kurztitel: 'AI Act', langtitel: '', abrufkennung: '32024R1689' },
+        gefundenUeber: '2. Digital Services Act',
+      }}
+      markiert={false}
+      onClick={() => {}}
+      onMausBewegung={() => {}}
+    />,
+  );
+  expect(text(html)).toContain('2. Digital Services Act');
+  expect(text(html)).not.toContain('Art.');
+  expect(html).not.toContain('AI Act');
+});
+
+it('behält den Komponentenvertrag am öffentlichen Einstieg', () => {
+  expectTypeOf<ComponentProps<typeof TrefferZeile>>().toEqualTypeOf<TrefferZeileProps>();
+});

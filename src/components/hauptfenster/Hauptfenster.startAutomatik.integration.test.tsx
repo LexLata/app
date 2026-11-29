@@ -90,12 +90,6 @@ beforeEach(async () => {
     'gesetze/TestG_de-bund.xml',
     '<gesetz version="1"><infos><normgeber>de-bund</normgeber><kurztitel>TestG</kurztitel><langtitel>Starttestgesetz</langtitel><verarbeitungszeit>2026-10-01T12:00:00Z</verarbeitungszeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><titel>Anwendung</titel><text><absatz><satz>Wiederhergestellter Gesetzestext.</satz></absatz></text></norm></inhalt></gesetz>',
   );
-  for (const normgeber of ['de-bund', 'de-bw']) {
-    nativ.dateien.set(
-      `/ressourcen/resources/praefixstrukturen/${normgeber}.xml`,
-      `<praefixstrukturen version="1"><infos><normgeber>${normgeber}</normgeber><verarbeitungszeit>2026-10-01T00:00:00Z</verarbeitungszeit></infos><inhalt /></praefixstrukturen>`,
-    );
-  }
   nativ.lesen.mockImplementation(async (pfad: string) => {
     if (pfad.endsWith('europaKuratiert.json')) return '[]';
     if (pfad.includes('/importindizes/')) {

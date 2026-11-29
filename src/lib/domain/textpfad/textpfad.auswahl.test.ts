@@ -90,7 +90,7 @@ describe('Auswahl am Anfang des Normtitels', () => {
 });
 
 it('bündelt Unterabsatz, äußeren und inneren Satz und wiederholte Einträge mit UTF-16-Grenzen', () => {
-  const eintraege: import('@/lib/domain/gesetzTypes').TextpfadEintrag[] = [
+  const eintraege: import('@/lib/domain/gesetz/gesetzTypes').TextpfadEintrag[] = [
     { ebene: 'nummer', bezeichnung: '1' },
     { ebene: 'litera', bezeichnung: 'a', wiederholung: 2 },
   ];

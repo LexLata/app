@@ -1,6 +1,6 @@
 // Reine Verlaufsregeln: höchstens 100 Elemente, Nachtragen, Zeiger und Rückkehrmarke.
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
-import type { TabVerlauf, VerlaufEintrag } from '@/lib/domain/appTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { TabVerlauf, VerlaufEintrag } from '@/lib/domain/app/appTypes';
 
 const MAX_VERLAUF_EINTRAEGE = 100;
 

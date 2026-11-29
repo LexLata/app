@@ -9,7 +9,7 @@ const nativ = vi.hoisted(() => ({
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => nativ.plattform }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: nativ.invoke }));
 
-import { alleBannerSchliessen, getSnapshot, meldeDateibefund } from './banner.index';
+import { alleBannerSchliessen, leseBannerStand, meldeDateibefund } from './banner.index';
 import { holePlattform } from '@/lib/plattform/tauriHelpers';
 
 function gesichert(n: number) {
@@ -23,7 +23,7 @@ function gesichert(n: number) {
 }
 
 async function klicke(): Promise<void> {
-  const aktion = getSnapshot().find((b) => b.art === 'dateibefunde')?.aktion;
+  const aktion = leseBannerStand().find((b) => b.art === 'dateibefunde')?.aktion;
   expect(aktion).toBeDefined();
   aktion?.onClick();
   await vi.waitFor(() => expect(nativ.invoke).toHaveBeenCalled());
@@ -47,14 +47,14 @@ it('öffnet bei genau einer Sicherung deren Ordner', async () => {
 it('öffnet bei mehreren Sicherungen den Datenordner', async () => {
   meldeDateibefund(gesichert(1));
   meldeDateibefund(gesichert(2));
-  expect(getSnapshot()).toHaveLength(1);
+  expect(leseBannerStand()).toHaveLength(1);
   await klicke();
   expect(nativ.invoke).toHaveBeenCalledWith('datenordner_oeffnen', {});
 });
 
 it('zeigt ohne Sicherung keinen Knopf', () => {
   meldeDateibefund({ typ: 'fehler', grund: 'nichtLesbar', betroffen: 'a.xml', text: 'a.xml' });
-  expect(getSnapshot()[0]?.aktion).toBeUndefined();
+  expect(leseBannerStand()[0]?.aktion).toBeUndefined();
 });
 
 it('meldet einen Fehler beim Öffnen als Bedienhinweis', async () => {
@@ -62,6 +62,8 @@ it('meldet einen Fehler beim Öffnen als Bedienhinweis', async () => {
   meldeDateibefund(gesichert(1));
   await klicke();
   await vi.waitFor(() =>
-    expect(getSnapshot().some((b) => b.art === 'bedienhinweis' && b.typ === 'fehler')).toBe(true),
+    expect(leseBannerStand().some((b) => b.art === 'bedienhinweis' && b.typ === 'fehler')).toBe(
+      true,
+    ),
   );
 });

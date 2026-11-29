@@ -13,11 +13,11 @@
 // Markieren) – reiner Lese-/Zwischenablage-Vorgang ohne Persistenz.
 
 import { useZitatAbkuerzungen } from '@/hooks/einstellungen/useZitatAbkuerzungen';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { mitArtikelPraefix } from '@/lib/domain/norm/norm.index';
 import type { Textpfad } from '@/lib/domain/textpfad/textpfad.index';
-import type { ZitatEinstellungenWerte } from '@/lib/markierungen/markierungen.index';
-import { formatiereZitat } from '@/lib/markierungen/markierungen.index';
+import type { ZitatEinstellungenWerte } from '@/lib/zitatformatierung/zitatformatierung.index';
+import { formatiereZitat } from '@/lib/zitatformatierung/zitatformatierung.index';
 
 // Norm-/Überschrift-Bezeichnung für die Zitat-Bildung: bei §-Normen in
 // Gliederungsartikel-Gesetzen (z.B. EGBGB) MIT vorangestelltem

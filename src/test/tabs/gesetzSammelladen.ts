@@ -1,5 +1,5 @@
 // Szenariohilfe: orchestriert ausschließlich öffentliche Einzelzugriffe, kein eigener Ladepfad.
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import {
   appDatenOrdnerLesen,

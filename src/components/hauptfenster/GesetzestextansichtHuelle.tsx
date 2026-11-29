@@ -3,9 +3,12 @@
 import { schreibeSpeicherbareNorm } from '@/lib/domain/aktives-element/aktives-element.index';
 import { Activity } from 'react';
 import { Gesetzestextansicht } from '@/components/gesetzestextansicht/gesetzestextansicht.index';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import type { Tab } from '@/lib/domain/appTypes';
-import { gesetzesreferenzSchluessel, istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
+import {
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import { speichereAktivierung } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
 import { istErlaubt, type EinfuehrungsAktion } from '@/lib/domain/einfuehrung/einfuehrung.index';
 import {

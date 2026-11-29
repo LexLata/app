@@ -1,8 +1,8 @@
 // Validiert den gesamten abgeleiteten Dateivertrag und stellt Datumsfelder wieder her.
 import type { Suchverzeichniseintrag, Suchnorm } from '@/lib/domain/app/oeffnen/oeffnen.index';
-import { istGueltigerNormgeber } from '@/lib/domain/gesetzesreferenz';
+import { istGueltigerNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { istRecord } from '@/lib/persistenz/kern/kern.index';
-import { istDateistempel } from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzDateistempel';
+import { istDateistempel } from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzspeicher.index';
 
 const praefixstrukturen = [
   'paragraph',

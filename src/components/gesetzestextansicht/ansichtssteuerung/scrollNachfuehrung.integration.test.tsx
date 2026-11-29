@@ -2,7 +2,7 @@
 // Prüft Nachführung über Hauptansicht, Textansicht, Verlauf und die bestehenden Speicheranschlüsse
 // sowie die Messlauf-Sperre (P5-A2) auf demselben Pfad.
 import {
-  tabFuerTest,
+  tabImTestbestand,
   holeTabGesetzFuerTest,
   bestandszugriffFuerTest,
 } from '@/test/tabs/tabBestandFuerTest';
@@ -18,9 +18,9 @@ import { HauptansichtFixture } from '@/test/hauptfenster/HauptansichtFixture';
 import { useVerlaufSteuerung } from '@/hooks/tabs/useVerlaufSteuerung';
 import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
 import { ladeAktivierungXmlId } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { gesetzDarstellung, gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
-import type { EinklappZustand, Tab } from '@/lib/domain/appTypes';
+import type { EinklappZustand, Tab } from '@/lib/domain/app/appTypes';
 import { richteMesskonsoleEin } from '@/lib/utils/speicherMessung';
 
 const speichern = vi.hoisted(() => ({ favorit: vi.fn(), lesezeichen: vi.fn() }));
@@ -62,7 +62,7 @@ let verlauf: ReturnType<typeof useVerlaufSteuerung>;
 let lesezeichen: ReturnType<typeof useLesezeichenUndFavoriten>;
 let favoritenStatus: ComponentProps<typeof Hauptansicht>['status']['favoritenStatus'];
 let frames: FrameRequestCallback[];
-const tabsRef: { current: Tab[] } = { current: [tabFuerTest({ id: 'tab', gesetz })] };
+const tabsRef: { current: Tab[] } = { current: [tabImTestbestand({ id: 'tab', gesetz })] };
 let einklappZustandRef: { current: Record<string, EinklappZustand> };
 let tabTitelJetzt: Record<string, string>;
 const scrollPositionenRef: { current: Record<string, { index: number; offset: number }> } = {
@@ -127,7 +127,7 @@ async function starten() {
   );
 }
 beforeEach(() => {
-  tabsRef.current = [tabFuerTest({ id: 'tab', gesetz })];
+  tabsRef.current = [tabImTestbestand({ id: 'tab', gesetz })];
   frames = [];
   scrollPositionenRef.current = {};
   einklappZustandRef = {

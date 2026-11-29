@@ -1,12 +1,12 @@
 // Rein lesende Prüfung der nichtamtlichen Titel und gemeinsame Fehlerklassen.
 import { NICHTAMTLICHE_TITEL_SUFFIX } from '@/lib/persistenz/kern/kern.index';
 import type { AktionsMeldung, AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   gesetzesreferenzSchluessel,
   istGleichesGesetz,
   liesNormgeber,
-} from '@/lib/domain/gesetzesreferenz';
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   appDatenExistiert,
   appDatenLesen,
@@ -19,7 +19,7 @@ import { NICHTAMTLICHE_TITEL_ORDNER } from './nichtamtlicheTitelSpeicher';
  *  vereinheitlicht (schützt gegen z.B. doppelte Leerzeichen in händisch
  *  gepflegten nichtamtlicheTitel-Dateien), aber sonst exakter Vergleich
  *  (kein Substring/Fuzzy-Matching). */
-export function normalisiereBezeichnung(bezeichnung: string): string {
+export function bezeichnungVergleichsform(bezeichnung: string): string {
   return bezeichnung.trim().replace(/\s+/g, ' ');
 }
 
@@ -58,7 +58,7 @@ export function pruefeNichtamtlicheTitelXML(xml: string, gesetz: Gesetzesreferen
     const bezeichnung = normEl.querySelector(':scope > bezeichnung')?.textContent?.trim();
     const titel = normEl.querySelector(':scope > titel')?.textContent?.trim();
     if (!bezeichnung || !titel) continue;
-    map.set(normalisiereBezeichnung(bezeichnung), titel);
+    map.set(bezeichnungVergleichsform(bezeichnung), titel);
   }
   return { status: 'gueltig', titel: map };
 }

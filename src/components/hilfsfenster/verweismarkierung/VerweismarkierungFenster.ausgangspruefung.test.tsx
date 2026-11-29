@@ -13,7 +13,7 @@ import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import VerweismarkierungFenster from './VerweismarkierungFenster';
-import type { VerweismarkierungKontext } from '@/lib/markierungen/markierungen.index';
+import type { VerweismarkierungKontext } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 

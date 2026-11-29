@@ -4,7 +4,7 @@ import { act, useState } from 'react';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
 import { AppOverlayHost } from './OverlayHost';
 import { useTastenkuerzel } from '@/hooks/eingabe/useTastenkuerzel';
-import type { AktivesOverlay } from '@/lib/domain/appTypes';
+import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';

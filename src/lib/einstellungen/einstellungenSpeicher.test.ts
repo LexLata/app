@@ -16,8 +16,7 @@ import { pruefeXmlWohlgeformtheit } from '@/test/plattform/xmlPruefung';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   baueEinstellungenXML,
-  einstellungenOhneVerarbeitungszeit,
-  keineEinstellungExplizitGesetzt,
+  vergleicheEinstellungsbestand,
   wendeEinstellungenXMLAn,
   setzeEinstellungenZurueck,
 } from './einstellungen.index';
@@ -104,47 +103,24 @@ describe('baueEinstellungenXML', () => {
   });
 });
 
-describe('keineEinstellungExplizitGesetzt', () => {
-  it('true, wenn kein exportierbarer Key gesetzt ist', () => {
-    expect(keineEinstellungExplizitGesetzt()).toBe(true);
+describe('vergleicheEinstellungsbestand', () => {
+  it('meldet einen leeren Bestand ohne exportierbare Werte', () => {
+    expect(vergleicheEinstellungsbestand('<einstellungen/>')).toBe('leer');
   });
 
-  it('false, sobald ein einziger exportierbarer Key gesetzt ist', () => {
+  it('meldet eine Abweichung bei gesetzter Schriftgröße und leerem Eingang', () => {
     localStorage.setItem(SCHRIFT_KEY, '16');
-    expect(keineEinstellungExplizitGesetzt()).toBe(false);
+    expect(vergleicheEinstellungsbestand('<einstellungen/>')).toBe('abweichend');
   });
 
-  it('localStorage nicht verfügbar (getItem wirft) -> gilt als "nicht gesetzt" (true)', () => {
+  it('behandelt nicht lesbare Einstellungen als ungesetzt', () => {
     globalThis.localStorage = {
       getItem: () => {
         throw new Error('nicht verfügbar');
       },
     } as unknown as Storage;
 
-    expect(keineEinstellungExplizitGesetzt()).toBe(true);
-  });
-});
-
-describe('einstellungenOhneVerarbeitungszeit', () => {
-  it('entfernt den verarbeitungszeit-Tag samt Inhalt', () => {
-    const xml =
-      '<einstellungen>\n    <verarbeitungszeit>2026-08-11T14:23:00Z</verarbeitungszeit>\n    <farbschema>dunkel</farbschema>\n</einstellungen>';
-    expect(einstellungenOhneVerarbeitungszeit(xml)).toBe(
-      '<einstellungen>\n    \n    <farbschema>dunkel</farbschema>\n</einstellungen>',
-    );
-  });
-
-  it('Edge-Case: kein verarbeitungszeit-Tag vorhanden -> Eingabe bleibt unverändert', () => {
-    const xml = '<einstellungen>\n    <farbschema>dunkel</farbschema>\n</einstellungen>';
-    expect(einstellungenOhneVerarbeitungszeit(xml)).toBe(xml);
-  });
-
-  it('entfernt nur den ERSTEN verarbeitungszeit-Tag (kein globales Ersetzen nötig, da verarbeitungszeit nur einmal vorkommt)', () => {
-    const xml =
-      '<a><verarbeitungszeit>1</verarbeitungszeit><verarbeitungszeit>2</verarbeitungszeit></a>';
-    expect(einstellungenOhneVerarbeitungszeit(xml)).toBe(
-      '<a><verarbeitungszeit>2</verarbeitungszeit></a>',
-    );
+    expect(vergleicheEinstellungsbestand('<einstellungen/>')).toBe('leer');
   });
 });
 
@@ -359,7 +335,7 @@ it('liest, überschreibt und entfernt ausschließlich alte Optionsschlüssel nie
   for (const [tag, wert] of Object.entries(ALTE_OPTIONEN))
     localStorage.setItem(`lexlata.${tag}`, wert);
   const lesen = vi.spyOn(localStorage, 'getItem');
-  expect(keineEinstellungExplizitGesetzt()).toBe(true);
+  expect(vergleicheEinstellungsbestand('<einstellungen/>')).toBe('leer');
   expect(baueEinstellungenXML()).not.toMatch(
     /<(markierungenAktiviert|strukturLeisteSkalierung|gesetzestextAkzent|zeilenlaengeBreite)>/,
   );

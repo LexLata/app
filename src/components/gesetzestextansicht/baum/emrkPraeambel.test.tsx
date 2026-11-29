@@ -8,7 +8,7 @@ import {
   TextDarstellungsRahmen,
   useTextDarstellungsModell,
 } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
-import { AbsatzListe } from './absatzBausteine';
+import { AbsatzBaum } from './absatzBausteine';
 afterEach(() => vi.restoreAllMocks());
 it('zeigt Präambel P1 als mehrere Absätze ohne Absatznummernspalte', () => {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -25,7 +25,7 @@ it('zeigt Präambel P1 als mehrere Absätze ohne Absatznummernspalte', () => {
     const modell = useTextDarstellungsModell({});
     return (
       <TextDarstellungsRahmen modell={modell}>
-        <AbsatzListe absaetze={absaetze} schrift={16} satzNeuZeile={false} />
+        <AbsatzBaum absaetze={absaetze} schrift={16} satzNeuZeile={false} />
       </TextDarstellungsRahmen>
     );
   }

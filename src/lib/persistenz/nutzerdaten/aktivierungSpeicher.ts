@@ -12,12 +12,12 @@
 import {
   gesetzesreferenzSchluessel,
   istGesetzesreferenzSchluessel,
-} from '@/lib/domain/gesetzesreferenz';
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import type {
   GesetzDarstellung,
   DarstellungsElement,
   Gesetzesreferenz,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 import { verweisZuXmlId, bezeichnungFuerAktivierung } from '@/lib/domain/norm/norm.index';
 import {
   ladeJSON,

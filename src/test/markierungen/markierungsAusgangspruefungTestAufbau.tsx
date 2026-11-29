@@ -6,7 +6,7 @@ import { vi } from 'vitest';
 import { useEffect } from 'react';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
 import { useMarkierungsAusgangsstellePruefung } from '@/hooks/markierungen/useVerweismarkierungUndKommentarHilfsfenster';
-import type { KommentarKontext } from '@/lib/markierungen/markierungen.index';
+import type { KommentarKontext } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierungsEinzelzugriffFuerTest';

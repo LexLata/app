@@ -24,6 +24,6 @@ pub use datei_sperre::DateiSperren;
 
 // Entwicklerlauf: nur im Entwicklungsbau übersetzt.
 #[cfg(all(desktop, debug_assertions))]
-pub(crate) mod praefixlauf;
+pub(crate) mod entwicklerlauf;
 
 pub(crate) mod startaufgaben;

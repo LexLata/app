@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
 import { GesetzZeile } from './KonfliktListe';
 import type { Auswahl } from './MarkierungskonfliktFenster.helpers';
-import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungen.index';
+import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { oeffneInternesZiel } from '@/hooks/fenster/useInterneNavigation';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 

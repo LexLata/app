@@ -25,7 +25,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   readDir: io.ordner,
 }));
 afterEach(() => vi.unstubAllGlobals());
-let api: typeof import('../import.index');
+let api: typeof import('@/lib/import/importindex/importindex.index');
 beforeEach(async () => {
   vi.resetModules();
   vi.clearAllMocks();
@@ -45,8 +45,6 @@ beforeEach(async () => {
   });
   io.ressourcen.mockImplementation(async (p: string) => {
     if (io.fehler.has(p)) throw Error(p);
-    if (p.includes('praefixstrukturen'))
-      return `<praefixstrukturen version="1"><infos><verarbeitungszeit>2026-10-01T00:00:00Z</verarbeitungszeit><normgeber>${p.endsWith('de-bund.xml') ? 'de-bund' : 'de-bw'}</normgeber></infos><inhalt/></praefixstrukturen>`;
     return europaRessourceFixture(p);
   });
   io.vorhanden.mockImplementation(async (p: string) => !io.fehler.has(`fehlt:${p}`));
@@ -54,7 +52,7 @@ beforeEach(async () => {
     if (io.fehler.has('ordner')) throw Error('Ordnerfehler');
     return [{ name: 'EMRK_europarat.xml', isFile: true }];
   });
-  api = await import('../import.index');
+  api = await import('@/lib/import/importindex/importindex.index');
 });
 
 it('teilt paralleles Laden und bewahrt vollständige Ergebnisse synchron ohne weitere Lesungen', async () => {
@@ -76,10 +74,6 @@ it.each([
   ['Europa-Ordner', ['ordner']],
   ['Europa-Datei', ['resources/europa/EMRK_europarat.xml']],
   ['kuratierte Liste', ['resources/europa/europaKuratiert.json']],
-  ['Bund-Präfixergänzung', ['resources/praefixstrukturen/de-bund.xml']],
-  ['BW-Präfixergänzung', ['resources/praefixstrukturen/de-bw.xml']],
-  ['fehlende Bund-Präfixressource', ['fehlt:resources/praefixstrukturen/de-bund.xml']],
-  ['fehlende BW-Präfixressource', ['fehlt:resources/praefixstrukturen/de-bw.xml']],
 ])(
   'behält verfügbare Einträge bei Fehler in %s, wiederholt erst beim nächsten Aufruf',
   async (_name, fehler) => {
@@ -101,29 +95,24 @@ it.each([
   },
 );
 
-it.each(['de-bund', 'de-bw'])(
-  'merkt keine Formatfehler der Präfixergänzung %s',
-  async (normgeber) => {
-    const lesen =
-      io.ressourcen.getMockImplementation() ??
-      (() => {
-        throw Error('Leser fehlt');
-      });
-    io.ressourcen.mockImplementation((p: string) =>
-      p === `resources/praefixstrukturen/${normgeber}.xml`
-        ? Promise.resolve('<falsch/>')
-        : lesen(p),
-    );
-    const a = await api.sucheKandidatenAlleQuellen();
-    expect(a[normgeber === 'de-bund' ? 'de-bund' : 'de-bw']).toHaveLength(1);
-    expect(api.leseImportindexZwischenspeicher()).toBeUndefined();
-    io.ressourcen.mockImplementation(lesen);
-    expect(await api.sucheKandidatenAlleQuellen()).not.toBe(a);
-    expect(api.leseImportindexZwischenspeicher()).toBeDefined();
-  },
-);
+it('liest keine Präfixstrukturen; ihr Fehlen beeinflusst den Importindex nicht', async () => {
+  for (const normgeber of ['de-bund', 'de-bw']) {
+    io.fehler.add(`resources/praefixstrukturen/${normgeber}.xml`);
+    io.fehler.add(`fehlt:resources/praefixstrukturen/${normgeber}.xml`);
+  }
+  const a = await api.sucheKandidatenAlleQuellen();
+  expect(api.leseImportindexZwischenspeicher()).toBe(a);
+  expect(a['de-bund'].map((e) => e.kurztitel)).toEqual(['BGB']);
+  expect(
+    Object.values(a)
+      .flat()
+      .some((e) => 'praefixstruktur' in e),
+  ).toBe(false);
+  const pfade = [...io.ressourcen.mock.calls, ...io.vorhanden.mock.calls].map(([p]) => String(p));
+  expect(pfade.filter((p) => p.includes('praefixstrukturen'))).toEqual([]);
+});
 
-it('merkt gültige leere Quellen einschließlich leerer Präfixlisten', async () => {
+it('merkt gültige leere Quellen', async () => {
   for (const [datei, quelle] of [
     ['de-bund', 'de-bund'],
     ['de-bw', 'de-bw'],
@@ -160,7 +149,8 @@ it.each(['Standard', 'Dateiübernahme', 'Erstellung', 'Zeitstempelauffrischung']
     if (weg === 'Standard') await api.stelleStandardWieder('de-bund');
     if (weg === 'Dateiübernahme') await api.uebernehmeImportindexDatei(neuerBund());
     if (weg === 'Erstellung' || weg === 'Zeitstempelauffrischung') {
-      const { speichereImportindexAktualisierung } = await import('./importindex.index');
+      const { speichereImportindexAktualisierung } =
+        await import('@/lib/import/intern/importindexbestand/importindexbestand.index');
       await speichereImportindexAktualisierung(
         'de-bund',
         weg === 'Erstellung' ? neuerBund() : europaRessourceFixture('de-bund.xml'),
@@ -183,7 +173,8 @@ it('invalidiert weder beim Lesen noch beim unveränderten Abgleich, Dateiimport 
   const alt = await api.sucheKandidatenAlleQuellen();
   const empfangen = vi.fn();
   api.beiImportindexInvalidiert(empfangen);
-  const { alleImportindexEintraege } = await import('./importindex.index');
+  const { alleImportindexEintraege } =
+    await import('@/lib/import/intern/importindexbestand/importindexbestand.index');
   await alleImportindexEintraege('de-bund');
   await api.synchronisiereStartupImportindizes();
   expect((await api.uebernehmeImportindexDatei(europaRessourceFixture('de-bund.xml'))).aktion).toBe(
@@ -192,7 +183,8 @@ it('invalidiert weder beim Lesen noch beim unveränderten Abgleich, Dateiimport 
   io.fehler.add('schreiben');
   await expect(api.stelleStandardWieder('de-bund')).rejects.toThrow('Schreibfehler');
   await expect(api.uebernehmeImportindexDatei(neuerBund())).rejects.toThrow('Schreibfehler');
-  const { speichereImportindexAktualisierung } = await import('./importindex.index');
+  const { speichereImportindexAktualisierung } =
+    await import('@/lib/import/intern/importindexbestand/importindexbestand.index');
   await expect(speichereImportindexAktualisierung('de-bund', neuerBund())).rejects.toThrow(
     'Schreibfehler',
   );
@@ -218,7 +210,7 @@ it.each([false, true])(
       });
     let erster = true;
     io.ressourcen.mockImplementation(async (p: string) => {
-      if (erster && p === 'resources/praefixstrukturen/de-bund.xml') {
+      if (erster && p === 'resources/europa/EMRK_europarat.xml') {
         erster = false;
         angefangen();
         await sperre;
@@ -229,7 +221,8 @@ it.each([false, true])(
     const b = api.sucheKandidatenAlleQuellen();
     await gestartet;
     await api.uebernehmeImportindexDatei(neuerBund('Zwischenstand'));
-    const { speichereImportindexAktualisierung } = await import('./importindex.index');
+    const { speichereImportindexAktualisierung } =
+      await import('@/lib/import/intern/importindexbestand/importindexbestand.index');
     await speichereImportindexAktualisierung('de-bund', neuerBund('Aktuell'));
     if (teilfehler) io.fehler.add('ordner');
     const c = api.sucheKandidatenAlleQuellen();
@@ -301,13 +294,7 @@ it('aggregiert Bund, BW, kuratierte EU-Angebote und Europa-Dateien', async () =>
   const a = await api.sucheKandidatenAlleQuellen();
   expect(a['de-bund'].map((e) => e.kurztitel)).toEqual(['BGB']);
   expect(a['de-bw'].map((e) => e.kurztitel)).toEqual(['PolG']);
-  expect(a.eu.map((e) => [e.kurztitel, e.praefixstruktur])).toEqual([
-    ['DSGVO', 'artikel'],
-    ['EUV', 'artikel'],
-    ['AEUV', 'artikel'],
-    ['GRCh', 'artikel'],
-    ['EMRK', undefined],
-  ]);
+  expect(a.eu.map((e) => e.kurztitel)).toEqual(['DSGVO', 'EUV', 'AEUV', 'GRCh', 'EMRK']);
 });
 
 it('liefert bei Ausfall aller Quellen leere Kategorien ohne Ablehnung', async () => {
@@ -427,7 +414,7 @@ it.each([false, true])(
   async (teilfehler) => {
     const fenster = new EventTarget();
     vi.stubGlobal('window', fenster);
-    if (teilfehler) io.fehler.add('resources/praefixstrukturen/de-bund.xml');
+    if (teilfehler) io.fehler.add('ordner');
     expect(api.istImportindexSuchbestandAktuell({ 'de-bund': [], 'de-bw': [], eu: [] })).toBe(
       false,
     );

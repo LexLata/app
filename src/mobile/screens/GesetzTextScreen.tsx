@@ -20,9 +20,9 @@ import {
   BLOCKSATZ_DEFAULT,
   SILBENTRENNUNG_DEFAULT,
 } from '@/lib/stil/gesetzTextDarstellung';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { useState } from 'react';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { Gesetzestextansicht } from '@/components/gesetzestextansicht/gesetzestextansicht.index';
 import { verweisZuXmlId } from '@/lib/domain/norm/norm.index';
 import { MobileSeitenleiste } from '@/mobile/components/MobileSeitenleiste';

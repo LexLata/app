@@ -39,8 +39,7 @@
 
 import type { RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import { ausgangsnormKennung } from '@/lib/domain/norm/norm.index';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type {
   AuswahlErgebnis,
   AuswahlFehler,
@@ -49,7 +48,7 @@ import type {
   Textpfad,
 } from '@/lib/domain/textpfad/textpfad.index';
 import { ermittleAuswahl, ermittleMehrfachAuswahl } from '@/lib/domain/textpfad/textpfad.index';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 
 function istEinzeiligeAuswahl(range: Range): boolean {
   const rects = Array.from(range.getClientRects()).filter((r) => r.width > 0 && r.height > 0);
@@ -75,7 +74,7 @@ export interface AuswahlleisteState {
    *  useMarkierungen.ts: markieren()). */
   ueberspannt: boolean;
   /** true = eine bestehende BESTÄNDIGE Markierung ('verweismarkierung'/'kommentar',
-   *  siehe pruefeMarkierungAnStelle) überlappt die Auswahl – das Anlegen
+   *  siehe beurteileMarkierungsauswahl) überlappt die Auswahl – das Anlegen
    *  EINER NEUEN Markierung (jeden Typs) an dieser Stelle ist deshalb
    *  blockiert. Graut wie `ueberspannt` die Hinzufügen-Symbole aus, bleiben
    *  aber ebenso klickbar: die aufgerufenen Handler (markieren() bzw.
@@ -222,29 +221,17 @@ export function useAuswahlleiste({
       }
 
       const gesetzAktuell = gesetzRef.current;
-      const element = gesetzAktuell.elemente.find((el) => el.data.xmlId === auswahl.xmlId);
-      if (!element) {
-        setLeiste(null);
-        return;
-      }
-
-      const kennung = ausgangsnormKennung(gesetzAktuell, element);
-      if (!kennung) {
-        setLeiste(null);
-        return;
-      }
-
-      const bisherige = markierungenNachXmlIdRef.current.get(auswahl.xmlId) ?? [];
-      // Dynamischer Import analog zum übrigen Projekt (siehe useMarkierungen.ts) –
-      // vermeidet, dass markierungSpeicher.ts (Tauri-fs-Zugriffe) im
-      // Haupt-Bundle-Pfad des Text-Renderings landet.
-      (async () => {
-        const { pruefeMarkierungAnStelle } = await import('@/lib/markierungen/markierungen.index');
+      const anzeigestand = markierungenNachXmlIdRef.current;
+      void (async () => {
+        const { beurteileMarkierungsauswahl } =
+          await import('@/lib/markierungen/eintrag/eintrag.index');
         if (beendet || ermittlung !== ermittlungRef.current) return;
-        const { ueberlappende, blockiertNeueMarkierung } = pruefeMarkierungAnStelle(bisherige, {
-          ausgangsstelle: kennung,
-          bezug: { typ: 'bezugstext', textstelle: auswahl.textstelle, bezugstext: '' },
-        });
+        const vorschau = beurteileMarkierungsauswahl(gesetzAktuell, auswahl, anzeigestand);
+        if (!vorschau) {
+          setLeiste(null);
+          return;
+        }
+        const { ueberlappende, blockiertNeueMarkierung } = vorschau;
         setLeiste({
           position,
           selectionRect,

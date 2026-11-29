@@ -11,7 +11,10 @@ import {
   registrierePruefpflichtigeAenderung,
 } from '@/lib/persistenz/kern/kern.index';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
-import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
+import {
+  hinzufuegenMarkierung,
+  ladeMarkierungen,
+} from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import type { KommentarKontext } from './markierungen.hilfsfensterKontext';
 
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';

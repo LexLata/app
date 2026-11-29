@@ -10,13 +10,13 @@ import type {
   Gesetzesreferenz,
   NormDarstellung,
   UeberschriftDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 import type { Textstelle } from '@/lib/domain/textpfad/textpfad.index';
 import type {
   Elementstand,
   VerweisInhalt,
-} from '@/lib/markierungen/gemeinsam/markierungSpeicher.types';
-import type { Ausgangsstelle } from '@/lib/domain/ausgangsstelle';
+} from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
+import type { Ausgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 
 interface MarkierungsAnfrageKontext {
   openerLabel: string;

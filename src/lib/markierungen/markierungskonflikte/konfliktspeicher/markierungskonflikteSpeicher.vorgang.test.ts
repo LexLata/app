@@ -143,7 +143,7 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
   ...(await original<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
   ladeAlleGesetzeFuerPruefung: vi.fn(async () => []),
   ladeGesetzeFuerPruefung: async (
-    referenzen: import('@/lib/domain/gesetzTypes').Gesetzesreferenz[],
+    referenzen: import('@/lib/domain/gesetz/gesetzTypes').Gesetzesreferenz[],
   ) => {
     if (referenzen.length === 0) return [];
     const gesetz = await import('@/lib/persistenz/gesetz/gesetz.index');
@@ -155,16 +155,21 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
   beiSpeicherBatchAbgeschlossen: vi.fn(),
   beiNichtamtlicheTitelGeschrieben: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/eintrag/eintrag.index', async (original) => ({
-  ...(await original<typeof import('@/lib/markierungen/eintrag/eintrag.index')>()),
-  ladeEintraege: vi.fn(async () => []),
-  escapeXML: (await import('@/lib/utils/xmlVerarbeitung')).escapeXML,
-  ladeEintraegeFuerPruefung: vi.fn(async () => []),
-  ermittleGesetzeMitMarkierungen: vi.fn(async () => []),
-  leseMarkierungsXMLFuerPruefung: vi.fn(),
-  beiMarkierungGeaendert: vi.fn(),
-  beiMarkierungenBulkGeaendert: vi.fn(),
-}));
+vi.mock(
+  '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index',
+  async (original) => ({
+    ...(await original<
+      typeof import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index')
+    >()),
+    ladeEintraege: vi.fn(async () => []),
+    escapeXML: (await import('@/lib/utils/xmlVerarbeitung')).escapeXML,
+    ladeEintraegeFuerPruefung: vi.fn(async () => []),
+    ermittleGesetzeMitMarkierungen: vi.fn(async () => []),
+    leseMarkierungsXMLFuerPruefung: vi.fn(),
+    beiMarkierungGeaendert: vi.fn(),
+    beiMarkierungenBulkGeaendert: vi.fn(),
+  }),
+);
 vi.mock('./markierungskonflikteSpeicher.fensterOeffnen', () => ({ planeFensterOeffnen: vi.fn() }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -266,7 +271,7 @@ it('lässt erledigte späte Fehler den aktuellen Stand unverändert', async () =
   expect(zustand.xml).toContain('aktuell');
 });
 
-it.each(['Vollprüfung', 'Anzeige', 'direkte Verifikation'])(
+it.each(['Vollprüfung', 'Anzeige'])(
   'wartet ohne Konfliktsperre auf Quellen und übernimmt frische Erweiterungen: %s',
   async (weg) => {
     const kern = await kanal();
@@ -289,9 +294,7 @@ it.each(['Vollprüfung', 'Anzeige', 'direkte Verifikation'])(
     const voll =
       weg === 'Vollprüfung'
         ? speicher.pruefeAlleMarkierungen()
-        : weg === 'Anzeige'
-          ? anzeige.ladeMarkierungskonflikteFuerAnzeige()
-          : anzeige.verifiziereBekannteKonflikte();
+        : anzeige.ladeMarkierungskonflikteFuerAnzeige();
     await wartet;
     expect(zustand.gehalten).toBe(false);
     expect(zustand.xml).toContain('ausstehend');
@@ -488,7 +491,8 @@ it.each(['selektiv', 'einzeln', 'anzeige'])(
   'baut fehlenden Bestand bei %s vollständig auf',
   async (weg) => {
     zustand.xml = undefined;
-    const eintrag = await import('@/lib/markierungen/eintrag/eintrag.index');
+    const eintrag =
+      await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
     vi.mocked(eintrag.ermittleGesetzeMitMarkierungen).mockResolvedValueOnce([
       gesetzesreferenz({ kurztitel: 'Anderes' }),
     ]);
@@ -514,7 +518,8 @@ it.each(['selektiv', 'einzeln', 'anzeige'])(
   'stellt beschädigten Bestand bei %s einschließlich fremder Gesetze wieder her',
   async (weg) => {
     zustand.xml = '<falsche-wurzel/>';
-    const eintrag = await import('@/lib/markierungen/eintrag/eintrag.index');
+    const eintrag =
+      await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
     vi.mocked(eintrag.ermittleGesetzeMitMarkierungen).mockResolvedValueOnce([
       gesetzesreferenz({ kurztitel: 'Anderes' }),
     ]);
@@ -600,7 +605,8 @@ it('erhält sichtbaren Fehler und Vollbedarf bei zurückgewiesener nativer Über
 });
 
 it('sammelt bei Quellfehlerabschluss ohne ursprünglichen Befund alle Quellen vor der Heilung', async () => {
-  const eintrag = await import('@/lib/markierungen/eintrag/eintrag.index');
+  const eintrag =
+    await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
   const refs = [gesetzesreferenz({ kurztitel: 'A' }), gesetzesreferenz({ kurztitel: 'B' })];
   const defekt = new Set(['A', 'B']);
   vi.mocked(eintrag.ermittleGesetzeMitMarkierungen).mockResolvedValue(refs);
@@ -765,7 +771,8 @@ it('teilt die einmalige Übernahme zwischen zwei unabhängig geladenen Fenstern'
 it.each(['manuell', 'manuell nach Budgetverbrauch', 'erforderlich'])(
   'heilt mehrere bekannte Markierungsquellen außerhalb der Konfliktsperre und prüft frisch vollständig: %s',
   async (auftrag) => {
-    const eintrag = await import('@/lib/markierungen/eintrag/eintrag.index');
+    const eintrag =
+      await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
     const refs = [
       gesetzesreferenz({ kurztitel: 'A' }),
       { kurztitel: 'B', normgeber: 'de-bund' as const },
@@ -799,7 +806,8 @@ it.each(['manuell', 'manuell nach Budgetverbrauch', 'erforderlich'])(
 );
 
 it('heilt Referenzscan-Befunde nach vollständiger Sammlung und übergeht eigene eingereihte Ereignisse', async () => {
-  const eintrag = await import('@/lib/markierungen/eintrag/eintrag.index');
+  const eintrag =
+    await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
   const refs = [gesetzesreferenz({ kurztitel: 'A' }), gesetzesreferenz({ kurztitel: 'B' })];
   const defekt = new Set(['A', 'B']);
   vi.mocked(eintrag.ermittleGesetzeMitMarkierungen).mockResolvedValue(refs);
@@ -828,7 +836,8 @@ it('heilt Referenzscan-Befunde nach vollständiger Sammlung und übergeht eigene
 });
 
 it('lässt neue Beschädigung in frischer Vollprüfung sichtbar, ohne zweite Heilungsrunde', async () => {
-  const eintrag = await import('@/lib/markierungen/eintrag/eintrag.index');
+  const eintrag =
+    await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
   let geheilt = false;
   vi.mocked(eintrag.ermittleGesetzeMitMarkierungen).mockImplementation(async () => [
     gesetzesreferenz({ kurztitel: geheilt ? 'B' : 'A' }),
@@ -869,7 +878,8 @@ it.each(['aktuell', 'ausstehend', 'fehlgeschlagen', 'statuslos', 'kaputt', 'fehl
             : `<markierungskonflikte pruefstatus="${status}"/>`;
     const speicher = await ladeSpeicherMitKette();
     const gesetz = await import('@/test/tabs/gesetzSpeicherTestzugang');
-    const eintrag = await import('@/lib/markierungen/eintrag/eintrag.index');
+    const eintrag =
+      await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
     await Promise.all([
       speicher.bereiteMarkierungsStartPruefungVor(),
       speicher.bereiteMarkierungsStartPruefungVor(),
@@ -972,108 +982,7 @@ it('erhält beim gescheiterten Startlauf Befunde und begrenzt die automatische W
 });
 
 it.each(
-  ['Anzeige', 'direkte Verifikation'].flatMap((weg) =>
-    ['beschädigt', 'repariert', 'entfernt', 'Fremdneuaufbau'].map((quelle) => ({ weg, quelle })),
-  ),
-)(
-  'entscheidet nach neuer Fremdquelle frisch vor der Heilung: $weg / $quelle',
-  async ({ weg, quelle }) => {
-    const fensterA = await ladeSpeicherMitKette();
-    const anzeigeA =
-      await import('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige');
-    vi.resetModules();
-    const fensterB = await ladeSpeicherMitKette();
-    expect(fensterA.reiheInPruefungsKetteEin).not.toBe(fensterB.reiheInPruefungsKetteEin);
-    const gesetz = await import('@/test/tabs/gesetzSpeicherTestzugang');
-    const grundlage = gesetzDarstellung({
-      kurztitel: 'BGB',
-      langtitel: 'BGB',
-      hatGliederungsartikel: false,
-      elemente: [],
-    });
-    let defekt = true;
-    const schaden = new gesetz.BeschaedigteGesetzdateiFehler(
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      'BGB_de-bund',
-      '<kaputt>',
-      'beschaedigt',
-    );
-    vi.mocked(gesetz.ladeAlleGesetzeFuerPruefung).mockImplementation(async () => {
-      if (defekt) throw schaden;
-      return quelle === 'entfernt' ? [] : [grundlage];
-    });
-    vi.mocked(gesetz.pruefeGesetzDatei).mockImplementation(async () =>
-      defekt
-        ? { status: 'ungueltig', dateiBasis: 'BGB_de-bund', inhalt: '<kaputt>' }
-        : quelle === 'entfernt'
-          ? { status: 'fehlt', dateiBasis: 'BGB_de-bund' }
-          : {
-              status: 'gueltig',
-              dateiBasis: 'BGB_de-bund',
-              inhalt: '<gesetz/>',
-              gesetz: grundlage,
-            },
-    );
-    vi.mocked(gesetz.sichereUngueltigeGesetzDatei).mockImplementation(async () => {
-      expect(zustand.gehalten).toBe(false);
-      expect(zustand.verbraucht).toBe(true);
-      expect(zustand.quellen.size).toBe(0);
-      defekt = false;
-      return { status: 'archiviert', sicherungspfad: 'sicherung.xml' };
-    });
-    zustand.xml =
-      '<markierungskonflikte pruefstatus="ausstehend"><gesetz kurztitel="Alt" normgeber="de-bund"><konflikt typ="gesetz-fehlt"/></gesetz></markierungskonflikte>';
-    zustand.quellen.add('erste');
-    let runden = 0;
-    let zweite!: string;
-    zustand.warteQuellen = async () => {
-      if (runden === 2) {
-        expect(zustand.verbraucht).toBe(true);
-        expect(zustand.quellen.size).toBe(0);
-        runden++;
-        return;
-      }
-      // Die ursprüngliche Anzeige hat den Fehler abgeschlossen, aber weder
-      // Budget noch Behandlung übernommen. Fenster B hat eine eigene lokale Queue.
-      expect(zustand.verbraucht).toBe(false);
-      expect(gesetz.sichereUngueltigeGesetzDatei).not.toHaveBeenCalled();
-      if (++runden === 1) {
-        await fensterB.reiheInPruefungsKetteEin(async (token) => {
-          await invoke('pruefvorgang_quelle_abschliessen', { vorgaenge: ['erste'] });
-          zweite = (await invoke('pruefvorgang_registrieren', { konfliktToken: token })) as string;
-        }, true);
-      } else {
-        await fensterB.reiheInPruefungsKetteEin(async () => {
-          await invoke('pruefvorgang_quelle_abschliessen', { vorgaenge: [zweite] });
-          if (quelle !== 'beschädigt') defekt = false;
-        }, true);
-        if (quelle === 'Fremdneuaufbau') await fensterB.pruefeAlleMarkierungen();
-      }
-    };
-    try {
-      if (weg === 'Anzeige')
-        expect(await anzeigeA.ladeMarkierungskonflikteFuerAnzeige()).toMatchObject({
-          pruefstatus: 'aktuell',
-        });
-      else await anzeigeA.verifiziereBekannteKonflikte();
-      expect(runden).toBe(quelle === 'Fremdneuaufbau' ? 2 : 3);
-      expect(gesetz.sichereUngueltigeGesetzDatei).toHaveBeenCalledTimes(
-        quelle === 'beschädigt' ? 1 : 0,
-      );
-      expect(
-        invoke.mock.calls.filter(([b]) => b === 'pruefvorgang_wiederholung_uebernehmen'),
-      ).toHaveLength(quelle === 'Fremdneuaufbau' ? 0 : 1);
-      expect(zustand.xml).toContain('pruefstatus="aktuell"');
-      expect(zustand.vollbedarf).toBe(false);
-    } finally {
-      vi.mocked(gesetz.ladeAlleGesetzeFuerPruefung).mockResolvedValue([]);
-      zustand.warteQuellen = undefined;
-    }
-  },
-);
-
-it.each(
-  ['Anzeige', 'direkte Verifikation', 'manuell'].flatMap((weg) =>
+  ['manuell'].flatMap((weg) =>
     [
       'Erfolg',
       'ohne Fremdneuaufbau',
@@ -1096,7 +1005,8 @@ it.each(
     const fensterB = await ladeSpeicherMitKette();
     expect(fensterA.reiheInPruefungsKetteEin).not.toBe(fensterB.reiheInPruefungsKetteEin);
     const gesetz = await import('@/test/tabs/gesetzSpeicherTestzugang');
-    const eintrag = await import('@/lib/markierungen/eintrag/eintrag.index');
+    const eintrag =
+      await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
     const kern = await import('@/lib/persistenz/kern/kern.index');
     const grundlage = gesetzDarstellung({
       kurztitel: 'BGB',
@@ -1240,9 +1150,7 @@ it.each(
       const auftrag =
         weg === 'Anzeige'
           ? anzeigeA.ladeMarkierungskonflikteFuerAnzeige()
-          : weg === 'manuell'
-            ? fensterA.pruefeAlleMarkierungen()
-            : anzeigeA.verifiziereBekannteKonflikte();
+          : fensterA.pruefeAlleMarkierungen();
       await pruefeErgebnis(auftrag);
       expect(runden).toBe(abschluss === 'neue Quelle' ? 2 : 1);
     } finally {
@@ -1255,14 +1163,17 @@ it.each(
 );
 
 async function ladeSpeicherMitKette() {
-  const [speicher, kette, selektiv] = await Promise.all([
+  const [speicher, kette, selektiv, steuerung] = await Promise.all([
     import('./markierungskonflikteSpeicher'),
     import('./markierungskonflikteSpeicher.pruefkette'),
     import('./markierungskonflikteSpeicher.selektiv'),
+    import('./markierungskonflikteSpeicher.pruefsteuerung'),
   ]);
   return {
     ...speicher,
+    pruefeErforderlicheVollpruefung: steuerung.pruefeErforderlicheVollpruefung,
     reiheInPruefungsKetteEin: kette.reiheInPruefungsKetteEin,
     pruefeEineMarkierungSelektiv: selektiv.pruefeEineMarkierungSelektiv,
+    pruefeMarkierungenSelektiv: selektiv.pruefeMarkierungenSelektiv,
   };
 }

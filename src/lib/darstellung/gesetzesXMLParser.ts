@@ -20,8 +20,8 @@ import type {
   SatzDarstellung,
   UeberschriftDarstellung,
   UnterabsatzDarstellung,
-} from '@/lib/domain/gesetzTypes';
-import { gliederungsebene, ueberschriftXmlId } from '@/lib/domain/gliederungskennzahl';
+} from '@/lib/domain/gesetz/gesetzTypes';
+import { gliederungsebene, ueberschriftXmlId } from '@/lib/domain/gesetz/gliederungskennzahl';
 
 function uid(): string {
   return crypto.randomUUID();

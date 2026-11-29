@@ -2,14 +2,14 @@
 // Reine Zielauflösung und Fehlertexte der sofortigen Gesetzesöffnung
 // (useGesetzOeffnen): Normziel im geladenen Gesetz bestimmen, Importfehler benennen.
 import { TIEFENLINK_ZIEL_HINWEIS } from '@/lib/domain/app/tiefenLink';
-import type { Navigationsziel } from '@/lib/domain/appTypes';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { Navigationsziel } from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   verweisZuXmlId,
   loeseLesezeichenOderFavoritAuf,
   findeFavoritfaehigeNorm,
 } from '@/lib/domain/norm/norm.index';
-import type { ImportFehlerGrund } from '@/lib/import/import.index';
+import type { ImportFehlerGrund } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 
 export function importFehlertext(ziel: Navigationsziel, grund: ImportFehlerGrund): string {
   if (grund === 'nichtVerfuegbar')

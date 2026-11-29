@@ -1,13 +1,16 @@
 // Konfliktaktionen: import; nutzt gemeinsame Helfer ohne eigenen Zustand.
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel, istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import {
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   importiereGesetzesreferenzen,
   type ImportFehler,
   type ImportFehlerGrund,
   type ImportFehlerKategorie,
-} from '@/lib/import/import.index';
+} from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import { pruefeMarkierungenSelektiv } from '@/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.selektiv';
 import { meldePersistenzBefund } from '@/lib/persistenz/kern/kern.index';
 

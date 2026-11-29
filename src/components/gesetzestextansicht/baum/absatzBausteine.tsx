@@ -1,5 +1,5 @@
 // absatzBausteine.tsx
-// Absatz-Ebene der Norminhalt-Render-Bausteine: AbsatzListe, AbsatzBlock und
+// Absatz-Ebene der Norminhalt-Render-Bausteine: AbsatzBaum, AbsatzBlock und
 // UnterabsatzListe. Reicht Markierungen/ausgangsXmlId unverändert nach unten
 // an satzEintragBausteine.tsx durch – siehe dortige
 // Kopfzeile für die Satz-/Eintrag-Ebene und textBlatt.tsx für
@@ -19,8 +19,8 @@ import type {
   AbsatzDarstellung,
   NormZusatztext,
   UnterabsatzDarstellung,
-} from '@/lib/domain/gesetzTypes';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+} from '@/lib/domain/gesetz/gesetzTypes';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 
 // ---------------------------------------------------------------------------
 // Absatz-Liste
@@ -31,7 +31,7 @@ import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
 // dargestellt wird) direkt gerendert. VerlaufOverlay übergibt kein
 // `markierungen`-Prop (Default: leere Liste) – Unterstreichungen werden
 // dort aktuell nicht dargestellt.
-export function AbsatzListe({
+export function AbsatzBaum({
   absaetze,
   zusatztexte = [],
   schrift,

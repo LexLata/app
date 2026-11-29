@@ -1,6 +1,6 @@
 // klappAnker.ts
 // Erfasst den flüchtigen Klappanker und bildet den Auftrag ohne eigenen Zustand.
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import type { KlappAnker, ScrollAnker, ScrollAuftrag, ScrollStand } from './ScrollSteuerung.types';
 import { messeScrollStand } from './messeScrollStand';
 import { SCROLL_MARGIN } from './virtualizer';

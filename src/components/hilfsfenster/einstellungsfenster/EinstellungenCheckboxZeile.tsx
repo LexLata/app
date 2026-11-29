@@ -18,7 +18,7 @@
 //
 // marginTop als expliziter Zahlen-Prop, siehe Begründung in
 // EinstellungenZeile.tsx.
-import { Checkbox } from '@/components/Checkbox';
+import { Checkbox } from '@/components/bedienbausteine/checkbox/checkbox.index';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import { useTextRollen } from '@/hooks/stil/useTextRollen';
 import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';

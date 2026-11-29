@@ -20,7 +20,7 @@ import type {
   NormDarstellung,
   SatzDarstellung,
   UnterabsatzDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 
 // ---------------------------------------------------------------------------
 // Kompakte Test-Factories – bewusst nur die für die Prüfung relevanten

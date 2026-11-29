@@ -24,9 +24,9 @@
 // zu unterdrücken.
 //
 // Labels und IDs bleiben mit menu.rs von Hand abzustimmen. Die gemeinsame
-// Kürzelquelle prüfen scripts/automatisch/tastenkuerzel-katalog.test.ts;
+// Kürzelquelle prüfen scripts/pruefungen/plattform/tastenkuerzel-katalog.test.ts;
 // die vollständige ID-Menge prüft das manuell aufgerufene Werkzeug
-// scripts/werkzeuge/menuIdsAbgleichen.ts (keine Labels oder Kürzel).
+// scripts/werkzeuge/ressourcen/menuIdsAbgleichen.ts (keine Labels oder Kürzel).
 //
 // Jede ID hier muss einer ID in menu.rs entsprechen (icon_fuer/
 // IconMenuItem::with_id) UND das zugehörige "ereignis" oder "befehl" muss

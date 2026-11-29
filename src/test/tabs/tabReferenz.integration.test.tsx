@@ -10,7 +10,7 @@ import {
   geschlossenenTabPoppen,
 } from '@/lib/persistenz/fenster/fenster.index';
 import { kleinesGesetz } from '@/test/gesetz/gesetzFabriken';
-import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
 import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';

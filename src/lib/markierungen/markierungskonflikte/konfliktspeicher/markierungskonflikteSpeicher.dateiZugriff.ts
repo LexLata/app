@@ -18,11 +18,11 @@ import type {
   GespeicherteGesetzKonflikte,
   KonfliktdateiErweiterungen,
   MarkierungskonfliktPruefstatus,
-} from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+} from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import {
   baueMarkierungskonflikteXML,
   liesMarkierungskonflikteXML,
-} from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+} from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 

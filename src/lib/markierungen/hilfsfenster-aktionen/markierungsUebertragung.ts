@@ -4,11 +4,11 @@
 import {
   hoereImEigenenFenster,
   sendeAnFenster,
-  sendeGlobal,
   type HistorienNachricht,
 } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import type { MarkierungsAktion } from '@/lib/markierungen/eintrag/eintrag.index';
+import { meldeMarkierungsaenderungNachBearbeitung } from '@/lib/markierungen/intern/anzeigeaenderung/anzeigeaenderung.index';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import type { MarkierungsAktion } from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 
 export interface MarkierungsUebertragung {
   readonly kennung: string;
@@ -224,9 +224,5 @@ export async function registriereMarkierungsHistorienEmpfang(
 
 /** Anzeige unabhängig vom Historienabschluss; auch hängendes IPC hält ihn nicht auf. */
 export function meldeMarkierungsAnzeigeAenderung(gesetz: Gesetzesreferenz): void {
-  void (async () => {
-    await sendeGlobal('markierungen-geaendert', { gesetz });
-  })().catch((fehler) => {
-    console.error('Änderung der Markierungen konnte nicht gemeldet werden:', fehler);
-  });
+  void meldeMarkierungsaenderungNachBearbeitung(gesetz);
 }

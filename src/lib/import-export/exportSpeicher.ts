@@ -13,9 +13,9 @@
 // Speicher- und Exportabfragen zuständig. exportSpeicher.ts
 // kombiniert die fertigen Dateien für den Sammel-Export.
 
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { writeFile, writeTextFile } from '@tauri-apps/plugin-fs';
-import { appDatenLesen, appDatenOrdnerLesen, dateiBasis } from '@/lib/persistenz/kern/kern.index';
+import { dateiBasis } from '@/lib/persistenz/kern/kern.index';
 import { zipSync, strToU8 } from 'fflate';
 import {
   leseGesetz,
@@ -23,12 +23,12 @@ import {
   ladeGesetzesXML,
   leseNichtamtlicheTitelFuerExport,
 } from '@/lib/persistenz/gesetz/gesetz.index';
-import { MARKIERUNGEN_ORDNER } from '@/lib/markierungen/markierungen.index';
+import { leseMarkierungsXMLFuerExport } from '@/lib/markierungen/dateiaustausch/dateiaustausch.index';
 import { leseGesetzeskurzbefehleFuerExport } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
 import {
   leseImportindizesFuerExport,
   type ImportindexExportDatei,
-} from '@/lib/import/import.index';
+} from '@/lib/import/importindex/importindex.index';
 import { baueEinstellungenXML } from '@/lib/einstellungen/einstellungen.index';
 import { waehleExportZiel } from './exportZiel';
 import { messeAsync } from '@/lib/utils/perfMessung';
@@ -153,26 +153,6 @@ async function sammleGesetzeDateien(
   return dateien;
 }
 
-/** Liest alle .xml-Dateien eines flachen AppData-Ordners für Markierungen. */
-async function sammleOrdnerDateien(ordner: string): Promise<ExportDatei[]> {
-  try {
-    const eintraege = await appDatenOrdnerLesen(ordner);
-    const dateien: ExportDatei[] = [];
-    for (const eintrag of eintraege) {
-      if (!eintrag.name?.endsWith('.xml')) continue;
-      try {
-        const inhalt = await appDatenLesen(`${ordner}/${eintrag.name}`);
-        dateien.push({ name: eintrag.name, inhalt });
-      } catch {
-        /* einzelne Datei nicht lesbar – überspringen */
-      }
-    }
-    return dateien;
-  } catch {
-    return []; // Ordner existiert noch nicht
-  }
-}
-
 /** Anders als alle anderen Kategorien KEIN Datei-Read: die Einstellungen-XML
  *  wird nie auf der Platte gespeichert (siehe einstellungenSpeicher.ts-
  *  Kopfkommentar), sondern hier bei jedem Export frisch aus dem aktuellen
@@ -209,7 +189,7 @@ async function sammleGruppen(
     ['gesetze', sammleGesetzeDateien(kategorien, kontext)],
     ...(vollstaendig || kategorien.has('alleMarkierungen')
       ? [
-          ['markierungen', sammleOrdnerDateien(MARKIERUNGEN_ORDNER)] as [
+          ['markierungen', leseMarkierungsXMLFuerExport()] as [
             GruppenSchluessel,
             Promise<ExportDatei[]>,
           ],

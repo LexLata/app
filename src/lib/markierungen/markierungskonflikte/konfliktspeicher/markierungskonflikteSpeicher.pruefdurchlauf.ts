@@ -3,13 +3,16 @@
 import { meldePersistenzBefund } from '@/lib/persistenz/kern/kern.index';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import { liesQuellenOhneKonfliktsperre } from './markierungskonflikteSpeicher.ungesperrtesLesen';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel, istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import {
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   ermittleGesetzeMitMarkierungen,
   ladeEintraegeFuerPruefung,
   leseMarkierungsXMLFuerPruefung,
-} from '@/lib/markierungen/eintrag/eintrag.index';
+} from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import type { GeladenerPruefstand } from '@/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.dateiZugriff';
 import {
   PruefstandAbschlussfehler,
@@ -26,7 +29,7 @@ import {
 } from '@/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.entscheidung';
 import { planeFensterOeffnen } from '@/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.fensterOeffnen';
 import { existierenNichtamtlicheTitelFuerPruefung } from '@/lib/persistenz/gesetz/gesetz.index';
-import { liesVerweiszielGesetze } from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+import { liesVerweiszielGesetze } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import {
   ladeGesetzeMitBefunden,
   sammleQuellfehler,

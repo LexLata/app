@@ -7,18 +7,18 @@ import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 import { geladenesTabGesetz, tabFuerTest } from '@/test/tabs/tabFabriken';
 import { tabVerlaeufeLesen } from '@/test/hauptfenster/tabVerlaeufeLesen';
 import { normaleNorm } from '@/test/gesetz/gesetzFabriken';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { act, StrictMode } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import fc from 'fast-check';
 import { parseHTML } from 'linkedom';
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event } from '@tauri-apps/api/event';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import type { Tab } from '@/lib/domain/appTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
 import { useAppTabs } from './useAppTabs';
 import { useGesetzVerwaltung } from './useGesetzVerwaltung';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 
 const native = vi.hoisted(() => ({
@@ -42,7 +42,7 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
   ladeAlleGesetze: native.laden,
   leseGesetz: (ref: Gesetzesreferenz) => einzelzugriffFuerTest(ladeGesetzBestand)(ref),
   loescheGesetz: native.loeschen,
-  hatNormenOhneTitel: () => false,
+  ergaenzeMitgelieferteNichtamtlicheTitel: async () => {},
 }));
 vi.mock('@/lib/persistenz/fenster/fenster.index', () => ({
   geschlosseneTabsMenuStatusSynchronisieren: vi.fn(),
@@ -393,7 +393,7 @@ describe('Bestätigte Löschung', () => {
       bw,
     ]);
     expect(zustand().holeTabGesetz(zustand().tabs[0])).toBeUndefined();
-    expect(getSnapshot()).toEqual([
+    expect(leseBannerStand()).toEqual([
       expect.objectContaining({ text: expect.stringContaining('Das Gesetz wurde gelöscht.') }),
     ]);
   });
@@ -411,7 +411,7 @@ describe('Bestätigte Löschung', () => {
       bund,
       bw,
     ]);
-    expect(getSnapshot()).toEqual([
+    expect(leseBannerStand()).toEqual([
       expect.objectContaining({ text: 'Das Gesetz konnte nicht gelöscht werden.' }),
     ]);
   });

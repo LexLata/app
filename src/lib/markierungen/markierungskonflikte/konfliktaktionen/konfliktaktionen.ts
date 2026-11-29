@@ -1,10 +1,8 @@
 // Gemeinsames Nachladen, Fenstersynchronisierung und Abschlussmeldungen der Konfliktaktionen.
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { MarkierungsEintrag } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
-import { ladeEintraege } from '@/lib/markierungen/eintrag/eintrag.index';
-import { identitaetsSchluessel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import { ladeMarkierungsAnzeigeVersand } from '@/lib/markierungen/intern/anzeigeaenderung/anzeigeaenderung.index';
 import type { AnzeigeGesetzKonflikte } from '@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige';
 import { meldePersistenzBefund } from '@/lib/persistenz/kern/kern.index';
 
@@ -15,9 +13,9 @@ export async function synceMarkierungsAenderung(
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
   geaendert = true,
 ): Promise<void> {
-  const { emitTo } = await import('@tauri-apps/api/event');
+  const senden = await ladeMarkierungsAnzeigeVersand();
   try {
-    await emitTo({ kind: 'Any' }, 'markierungen-geaendert', { gesetz });
+    await senden(gesetz);
   } catch (fehler) {
     if (!meldungEmpfangen) throw fehler;
     meldePersistenzBefund(
@@ -44,29 +42,28 @@ export async function pruefeNachLoeschung(
   try {
     await pruefen();
   } catch (fehler) {
-    if (!meldungEmpfangen) throw fehler;
-    meldePersistenzBefund(
-      {
-        text: `${geaendert ? 'Die Markierungen wurden gelöscht. ' : ''}Die Prüfung auf Markierungskonflikte konnte nicht zuverlässig abgeschlossen werden. Bitte „Alle Markierungen neu prüfen“ ausführen.`,
-        typ: 'warnung',
-        art: geaendert ? 'hinweis' : 'fehler',
-        anlass: 'pruefabschluss',
-        aenderungsstand: geaendert ? 'vollstaendig' : 'keine',
-      },
-      meldungEmpfangen,
-    );
+    meldeNachpruefungsfehler(fehler, meldungEmpfangen, geaendert);
   }
 }
 
-/** Lädt die volle MarkierungsEintrag zu einem AnzeigeKonfliktEintrag.schluessel
- *  nach (siehe dort) – Ausgangspunkt für praktisch jede Konfliktaktion. */
-export async function ladeLiveEintrag(
-  gesetz: Gesetzesreferenz,
-  schluessel: string,
+/** Meldet ein Prüfproblem nach einer Löschung als Folgehinweis; ohne
+ * Meldungsempfänger wird der Fehler weitergeworfen. */
+export function meldeNachpruefungsfehler(
+  fehler: unknown,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
-): Promise<MarkierungsEintrag | undefined> {
-  const alle = await ladeEintraege(gesetz, meldungEmpfangen);
-  return alle.find((e) => identitaetsSchluessel(e) === schluessel);
+  geaendert = true,
+): void {
+  if (!meldungEmpfangen) throw fehler instanceof Error ? fehler : new Error(String(fehler));
+  meldePersistenzBefund(
+    {
+      text: `${geaendert ? 'Die Markierungen wurden gelöscht. ' : ''}Die Prüfung auf Markierungskonflikte konnte nicht zuverlässig abgeschlossen werden. Bitte „Alle Markierungen neu prüfen“ ausführen.`,
+      typ: 'warnung',
+      art: geaendert ? 'hinweis' : 'fehler',
+      anlass: 'pruefabschluss',
+      aenderungsstand: geaendert ? 'vollstaendig' : 'keine',
+    },
+    meldungEmpfangen,
+  );
 }
 
 /** Dedupliziert fehlende Ausgangs- und Zielgesetze nach vollständiger Referenz. */

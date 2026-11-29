@@ -1,8 +1,8 @@
-name: gesetze
+name: lexlata
 options:
-  bundleIdPrefix: com.gesetze.app
+  bundleIdPrefix: org.lexlata
   deploymentTarget:
-    iOS: 14.0
+    iOS: "15.0"
 fileGroups: [../../src]
 configs:
   debug: debug
@@ -10,8 +10,8 @@ configs:
 settingGroups:
   app:
     base:
-      PRODUCT_NAME: Gesetze
-      PRODUCT_BUNDLE_IDENTIFIER: com.gesetze.app
+      PRODUCT_NAME: LexLata
+      PRODUCT_BUNDLE_IDENTIFIER: org.lexlata
 targetTemplates:
   app:
     type: application
@@ -24,20 +24,23 @@ targetTemplates:
     settings:
       groups: [app]
 targets:
-  gesetze_iOS:
+  lexlata_iOS:
     type: application
     platform: iOS
     sources:
       - path: Sources
       - path: Assets.xcassets
+      - path: LexLata.icon
+        buildPhase: resources
       - path: Externals
-      - path: gesetze_iOS
+        buildPhase: none
+      - path: lexlata_iOS
       - path: assets
         buildPhase: resources
         type: folder
       - path: LaunchScreen.storyboard
     info:
-      path: gesetze_iOS/Info.plist
+      path: lexlata_iOS/Info.plist
       properties:
         LSRequiresIPhoneOS: true
         UILaunchStoryboardName: LaunchScreen
@@ -51,24 +54,47 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        CFBundleShortVersionString: 0.1.0
-        CFBundleVersion: "0.1.0"
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1.0"
     entitlements:
-      path: gesetze_iOS/gesetze_iOS.entitlements
+      path: lexlata_iOS/lexlata_iOS.entitlements
     scheme:
       environmentVariables:
         RUST_BACKTRACE: full
         RUST_LOG: info
     settings:
       base:
-        ENABLE_BITCODE: false
-        ARCHS: [arm64]
-        VALID_ARCHS: arm64 
-        LIBRARY_SEARCH_PATHS[arch=x86_64]: $(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
-        LIBRARY_SEARCH_PATHS[arch=arm64]: $(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
-        ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: true
-        EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
+      DEVELOPMENT_TEAM: "6C48HCQCM3"
+      CODE_SIGN_STYLE: "Automatic"
+      ASSETCATALOG_COMPILER_APPICON_NAME: LexLata
+      ENABLE_USER_SCRIPT_SANDBOXING: false
+      TARGETED_DEVICE_FAMILY: "1,2"
+      ENABLE_BITCODE: false
+      ARCHS: [arm64]
+      VALID_ARCHS: arm64 
+      LIBRARY_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/Externals/$(CURRENT_ARCH)/$(CONFIGURATION)"
+      LIBRARY_SEARCH_PATHS[arch=x86_64]: $(inherited) $(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+      LIBRARY_SEARCH_PATHS[arch=arm64]: $(inherited) $(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION) $(SDKROOT)/usr/lib/swift $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME) $(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift-5.0/$(PLATFORM_NAME)
+      ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES: true
+      EXCLUDED_ARCHS[sdk=iphoneos*]: x86_64
       groups: [app]
+      configs:
+        debug:
+          ASSETCATALOG_COMPILER_APPICON_NAME: "LexLata"
+          LIBRARY_SEARCH_PATHS: >-
+            $(inherited)
+            $(PROJECT_DIR)/Externals/arm64/debug
+            $(SDKROOT)/usr/lib/swift
+            $(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)
+            $(TOOLCHAIN_DIR)/usr/lib/swift-5.0/$(PLATFORM_NAME)
+        release:
+          ASSETCATALOG_COMPILER_APPICON_NAME: "LexLata"
+          LIBRARY_SEARCH_PATHS: >-
+            $(inherited)
+            $(PROJECT_DIR)/Externals/arm64/release
+            $(SDKROOT)/usr/lib/swift
+            $(TOOLCHAIN_DIR)/usr/lib/swift/$(PLATFORM_NAME)
+            $(TOOLCHAIN_DIR)/usr/lib/swift-5.0/$(PLATFORM_NAME)
     dependencies:
       - framework: libapp.a
         embed: false

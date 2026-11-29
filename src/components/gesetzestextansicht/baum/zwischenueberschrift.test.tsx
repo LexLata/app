@@ -2,19 +2,19 @@
 // Prüft Darstellung und Nummernspalten bei Zwischenüberschriften.
 import { expect, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AbsatzListe } from './absatzBausteine';
+import { AbsatzBaum } from './absatzBausteine';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import {
   useTextDarstellungsModell,
   TextDarstellungsRahmen,
 } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
-import type { AbsatzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { AbsatzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 function Inhalt({ absaetze }: { absaetze: AbsatzDarstellung[] }) {
   const modell = useTextDarstellungsModell({});
   return (
     <TextDarstellungsRahmen modell={modell}>
-      <AbsatzListe absaetze={absaetze} schrift={16} satzNeuZeile={true} />
+      <AbsatzBaum absaetze={absaetze} schrift={16} satzNeuZeile={true} />
     </TextDarstellungsRahmen>
   );
 }

@@ -3,7 +3,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import {
   alleBannerSchliessen,
   bannerSchliessen,
-  getSnapshot,
+  leseBannerStand,
   meldeDateibefund,
   type Vorgangsmeldung,
 } from './banner.index';
@@ -39,7 +39,7 @@ beforeEach(() => {
 it('fasst zehn Dateibefunde in genau einem nach Grund gegliederten Banner ohne Pfad zusammen', () => {
   for (let i = 0; i < 7; i += 1) meldeDateibefund(gesichert(i));
   for (let i = 0; i < 3; i += 1) meldeDateibefund(unlesbar(i));
-  const banner = getSnapshot();
+  const banner = leseBannerStand();
   expect(banner).toHaveLength(1);
   expect(banner[0]).toMatchObject({ art: 'dateibefunde', typ: 'fehler' });
   const gruppen = (banner[0]?.gliederung?.kategorien ?? []).flatMap((k) => k.gruppen);
@@ -62,10 +62,10 @@ it('fasst zehn Dateibefunde in genau einem nach Grund gegliederten Banner ohne P
 it('beginnt nach dem Schließen mit dem nächsten Befund ein neues Banner', () => {
   meldeDateibefund(gesichert(1));
   meldeDateibefund(gesichert(2));
-  const erstes = getSnapshot()[0]?.id ?? '';
+  const erstes = leseBannerStand()[0]?.id ?? '';
   bannerSchliessen(erstes);
   meldeDateibefund(unlesbar(1));
-  const banner = getSnapshot();
+  const banner = leseBannerStand();
   expect(banner).toHaveLength(1);
   expect(banner[0]?.id).not.toBe(erstes);
   const gruppen = (banner[0]?.gliederung?.kategorien ?? []).flatMap((k) => k.gruppen);
@@ -79,7 +79,7 @@ it('führt einen gleichen Befund (Grund und Datei) nur einmal', () => {
   meldeDateibefund(unlesbar(1));
   meldeDateibefund(gesichert(1));
   meldeDateibefund(unlesbar(1));
-  const banner = getSnapshot();
+  const banner = leseBannerStand();
   expect(banner).toHaveLength(1);
   const kategorien = banner[0]?.gliederung?.kategorien ?? [];
   expect(
@@ -101,7 +101,7 @@ it('führt einen Befund ohne Betroffenen bei gleichem Grund und Wortlaut nur ein
   meldeDateibefund(ohneDatei('Ein Ordner konnte nicht gelesen werden.'));
   meldeDateibefund(ohneDatei('Ein Ordner konnte nicht gelesen werden.'));
   meldeDateibefund(ohneDatei('Ein anderer Ordner konnte nicht gelesen werden.'));
-  const banner = getSnapshot();
+  const banner = leseBannerStand();
   expect(banner).toHaveLength(1);
   expect(banner[0]?.text.split('Ein Ordner konnte nicht gelesen werden.')).toHaveLength(2);
   expect(banner[0]?.text).toContain('Ein anderer Ordner konnte nicht gelesen werden.');
@@ -109,10 +109,10 @@ it('führt einen Befund ohne Betroffenen bei gleichem Grund und Wortlaut nur ein
 
 it('nennt den Ort der Sicherungen einmal am Ende, in Singular und Plural', () => {
   meldeDateibefund({ ...gesichert(1), sicherung: 'sicherungen/Datei1.xml' });
-  expect(getSnapshot()[0]?.text.endsWith(sicherungenImDatenordnerSatz(1))).toBe(true);
+  expect(leseBannerStand()[0]?.text.endsWith(sicherungenImDatenordnerSatz(1))).toBe(true);
   meldeDateibefund({ ...gesichert(2), sicherung: 'sicherungen/Datei2.xml' });
   meldeDateibefund(unlesbar(1));
-  const text = getSnapshot()[0]?.text ?? '';
+  const text = leseBannerStand()[0]?.text ?? '';
   expect(text.split(sicherungenImDatenordnerSatz(2))).toHaveLength(2);
   expect(text).not.toContain(sicherungenImDatenordnerSatz(1));
 });

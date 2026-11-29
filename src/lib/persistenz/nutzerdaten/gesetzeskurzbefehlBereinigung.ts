@@ -1,8 +1,11 @@
 // Prüft und bereinigt gespeicherte Gesetzeskurzbefehle, ohne importierte XML-Eingänge zu verändern.
 import { GESETZESKURZBEFEHLE_DATEINAME } from '@/lib/persistenz/kern/kern.index';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { istGueltigerNormgeber, gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import {
+  istGueltigerNormgeber,
+  gesetzesreferenzSchluessel,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import { liesXmlWurzel, xmlKind, xmlKinder, xmlText } from '@/lib/utils/xmlVerarbeitung';
 import {
   EINSTELLUNGEN_ORDNER,

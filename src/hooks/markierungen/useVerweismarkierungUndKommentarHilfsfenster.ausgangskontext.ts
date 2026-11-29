@@ -5,32 +5,30 @@
 // Import hier brachte keinen Chunk-Splitting-Vorteil, nur die
 // Vite-Warnung INEFFECTIVE_DYNAMIC_IMPORT.
 
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { type AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { EinklappZustand, Tab } from '@/lib/domain/appTypes';
+import type { EinklappZustand, Tab } from '@/lib/domain/app/appTypes';
 import type {
   DarstellungsElement,
   GesetzDarstellung,
   Gesetzesreferenz,
   NormDarstellung,
   UeberschriftDarstellung,
-} from '@/lib/domain/gesetzTypes';
-import type {
-  MarkierungsEintrag,
-  VerweismarkierungKontext,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/domain/gesetz/gesetzTypes';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
+import type { VerweismarkierungKontext } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import {
   ausgangsstelleNichtEindeutigMeldung,
   findeElementZuBezeichnung,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/eintrag/eintrag.index';
 import { ausgangsnormKennung } from '@/lib/domain/norm/norm.index';
 import type { Textstelle } from '@/lib/domain/textpfad/textpfad.index';
 import { ermittleAuswahl } from '@/lib/domain/textpfad/textpfad.index';
 import type { GesetzLader } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { type RefObject } from 'react';
 import { oeffneVerweismarkierungFenster } from './useVerweismarkierungUndKommentarHilfsfenster.oeffnen';
-import type { Ausgangsstelle } from '@/lib/domain/ausgangsstelle';
-import { bezeichnungAusgangsstelle } from '@/lib/domain/ausgangsstelle';
+import type { Ausgangsstelle } from '@/lib/domain/app/ausgangsstelle';
+import { bezeichnungAusgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 
 type AuswahlFeld = {
   textstelle: Textstelle;
@@ -171,26 +169,18 @@ async function zeigeUeberspanntBanner() {
   });
 }
 
-/** Prüft die Konkurrenz-Regel (siehe markierungSpeicher.hinzufuegen.ts:
- *  pruefeMarkierungAnStelle) für einen neuen Verweismarkierung/Kommentar MIT
- *  Textbezug: ein bestehender 'verweismarkierung'/'kommentar' an der Auswahl
- *  blockiert das Öffnen des Hilfsfensters komplett und zeigt in diesem
- *  Fall selbst das Banner. Ohne Textbezug (auswahl undefined) kann nichts
- *  überlappen. Gibt true zurück, wenn blockiert wurde (Aufrufer bricht dann ab). */
+/** Meldet eine Überlappung und verhindert in diesem Fall das Öffnen des Hilfsfensters. */
 async function pruefeKonkurrenzUndZeigeBanner(
   gesetz: GesetzDarstellung,
   auswahl: AuswahlFeld | undefined,
   ausgangsstelle: Ausgangsstelle,
 ): Promise<boolean> {
   if (!auswahl) return false;
-  const { ladeMarkierungen, pruefeMarkierungAnStelle, zeigeUeberlappungsBanner } =
-    await import('@/lib/markierungen/markierungen.index');
-  const bisherige = await ladeMarkierungen(gesetz);
-  const { blockiertNeueMarkierung } = pruefeMarkierungAnStelle(bisherige, {
-    ausgangsstelle,
-    bezug: { typ: 'bezugstext', textstelle: auswahl.textstelle, bezugstext: '' },
-  });
-  if (!blockiertNeueMarkierung) return false;
+  const { istMarkierungsvorschauBlockiert, zeigeUeberlappungsBanner } =
+    await import('@/lib/markierungen/eintrag/eintrag.index');
+  if (!(await istMarkierungsvorschauBlockiert(gesetz, ausgangsstelle, auswahl.textstelle))) {
+    return false;
+  }
   await zeigeUeberlappungsBanner();
   return true;
 }
@@ -207,7 +197,7 @@ export async function loeseAusgangsBezeichnungAuf(
   meldungEmpfangen: AktionsMeldungEmpfaenger,
 ): Promise<string | undefined> {
   try {
-    const { findeElementZuBezeichnung } = await import('@/lib/markierungen/markierungen.index');
+    const { findeElementZuBezeichnung } = await import('@/lib/markierungen/eintrag/eintrag.index');
     const { vollstaendigeBezeichnung } = await import('@/lib/domain/norm/norm.index');
     const ergebnis = await ladeGesetz(gesetz, meldungEmpfangen);
     const gefundenesGesetz = ergebnis.status === 'geladen' ? ergebnis.gesetz : undefined;

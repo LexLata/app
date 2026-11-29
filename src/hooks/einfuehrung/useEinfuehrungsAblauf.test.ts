@@ -1,6 +1,6 @@
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 // @vitest-environment jsdom
-import { tabFuerTest, holeTabGesetzFuerTest } from '@/test/tabs/tabBestandFuerTest';
+import { tabImTestbestand, holeTabGesetzFuerTest } from '@/test/tabs/tabBestandFuerTest';
 
 import { useLeistenTauschen } from '@/hooks/einstellungen/useLeistenTauschen';
 import { act, createElement, useEffect } from 'react';
@@ -9,11 +9,15 @@ import { useEinfuehrungsAblauf } from './useEinfuehrungsAblauf';
 import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { gesetzDarstellung, normaleNorm } from '@/test/gesetz/gesetzFabriken';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { ladeFavoriten } from '@/lib/persistenz/nutzerdaten/favoritenSpeicher';
 import { ladeLesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
-import type { EinklappZustand, AktivesOverlay, ElementOeffnenParams } from '@/lib/domain/appTypes';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
+import type {
+  EinklappZustand,
+  AktivesOverlay,
+  ElementOeffnenParams,
+} from '@/lib/domain/app/appTypes';
 const dom = domTestWurzel();
 const gesetz = gesetzDarstellung({
   kurztitel: 'GG',
@@ -33,7 +37,7 @@ const gesetz = gesetzDarstellung({
     { typ: 'norm', data: normaleNorm({ id: 'b', xmlId: 'a2', bezeichnung: 'Art. 2' }) },
   ],
 });
-const tabsRef = { current: [tabFuerTest({ id: 'tab', gesetz })] };
+const tabsRef = { current: [tabImTestbestand({ id: 'tab', gesetz })] };
 const aktiverTabIdRef = { current: 'tab' };
 const schluessel = 'tab-' + gesetzesreferenzSchluessel(gesetz);
 const einklappZustandRef: { current: Record<string, EinklappZustand> } = { current: {} };
@@ -91,7 +95,7 @@ async function bisLesezeichen() {
 }
 beforeEach(async () => {
   nativeAttrappeZuruecksetzen();
-  tabsRef.current = [tabFuerTest({ id: 'tab', gesetz })];
+  tabsRef.current = [tabImTestbestand({ id: 'tab', gesetz })];
   alleBannerSchliessen();
   localStorage.clear();
   vi.spyOn(console, 'error').mockImplementation(() => {});
@@ -177,7 +181,7 @@ it.each(['favorit', 'lesezeichen'] as const)(
     await norm('u');
     await act(async () => speichern());
     expect(ablauf.einfuehrungTeilaktion).toBe(teilaktion);
-    expect(getSnapshot().at(-1)?.text).toContain('Überschriften können nicht');
+    expect(leseBannerStand().at(-1)?.text).toContain('Überschriften können nicht');
     await norm('b');
     await act(async () => speichern());
     expect(ablauf.einfuehrungTeilaktion).toBe(teilaktion + 1);
@@ -387,7 +391,7 @@ it.each(['favorit', 'lesezeichen'] as const)(
       await start;
     });
     const anderesGesetz = { ...gesetz, normgeber: 'de-bw' };
-    tabsRef.current = [tabFuerTest({ id: 'tab', gesetz: anderesGesetz })];
+    tabsRef.current = [tabImTestbestand({ id: 'tab', gesetz: anderesGesetz })];
     einklappZustandRef.current['tab-' + gesetzesreferenzSchluessel(anderesGesetz)] = {
       aktivesElementId: 'a',
       ueberschriften: new Set(),
@@ -406,7 +410,7 @@ it.each(['favorit', 'lesezeichen'] as const)(
       expect(datei).toContain('normgeber="de-bund"');
       expect(datei).not.toContain('normgeber="de-bw"');
     } finally {
-      tabsRef.current = [tabFuerTest({ id: 'tab', gesetz })];
+      tabsRef.current = [tabImTestbestand({ id: 'tab', gesetz })];
     }
   },
 );

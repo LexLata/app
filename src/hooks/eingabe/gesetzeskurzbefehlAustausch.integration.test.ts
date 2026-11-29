@@ -66,7 +66,7 @@ vi.mock('@/lib/persistenz/kern/dateizugriff/dateizugriff.index', async (importOr
   appDatenLoeschen: (pfad: string) => loeschen(pfad),
 }));
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import * as l from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import * as k from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
@@ -84,16 +84,9 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
   leseNichtamtlicheTitelRohtext: vi.fn(),
   ersetzeNichtamtlicheTitelDatei: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
-  zusammenfuehrenMarkierungen: vi.fn(),
-  leseMarkierungenRohtext: vi.fn(),
-  ersetzeMarkierungenDatei: vi.fn(),
-}));
 vi.mock('@/lib/einstellungen/einstellungen.index', async (original) => ({
   ...(await original<typeof import('@/lib/einstellungen/einstellungen.index')>()),
-  baueEinstellungenXML: vi.fn(),
-  einstellungenOhneVerarbeitungszeit: vi.fn(),
-  keineEinstellungExplizitGesetzt: vi.fn(),
+  vergleicheEinstellungsbestand: vi.fn(),
   wendeEinstellungenXMLAn: vi.fn(),
 }));
 
@@ -108,8 +101,8 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   readTextFile: async (pfad: string) => dateien.get(pfad) ?? exportText.mock.calls[0]![1],
   readFile: async () => (exportZip.mock.calls[0]![1] as Uint8Array).slice(),
 }));
-vi.mock('@/lib/import/import.index', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/import/import.index')>()),
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/import/gesetzesimport/gesetzesimport.index')>()),
   mitGesetzDateiImport: async (aktion: () => Promise<unknown>) => aktion(),
 }));
 

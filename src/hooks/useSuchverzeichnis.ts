@@ -15,11 +15,11 @@ export function useSuchverzeichnisAbgleich(startAbgeschlossen: boolean) {
   }, [startAbgeschlossen]);
 }
 
+// Platzhalter bis zum ersten Lesen; unterscheidet „noch unbekannt“ von „leer“.
+const UNGELESEN: Suchverzeichnis = { abgeglichen: false, eintraege: [] };
+
 export function useSuchverzeichnis(startAbgeschlossen = true) {
-  const [verzeichnis, setVerzeichnis] = useState<Suchverzeichnis>({
-    abgeglichen: false,
-    eintraege: [],
-  });
+  const [verzeichnis, setVerzeichnis] = useState<Suchverzeichnis>(UNGELESEN);
   const [wirdAktualisiert, setWirdAktualisiert] = useState(true);
   const [fortschritt, setFortschritt] = useState(holeSuchverzeichnisFortschritt);
   useEffect(() => {
@@ -66,6 +66,8 @@ export function useSuchverzeichnis(startAbgeschlossen = true) {
   );
   return {
     eintraege: verzeichnis.eintraege,
+    /** Ob der Bestand mindestens einmal gelesen wurde; vorher ist eintraege nur Platzhalter. */
+    gelesen: verzeichnis !== UNGELESEN,
     wirdAktualisiert,
     wirdVorbereitet: !verzeichnis.abgeglichen,
     vorbereitungsText: fortschritt

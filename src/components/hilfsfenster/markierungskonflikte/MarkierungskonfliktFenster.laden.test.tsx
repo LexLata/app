@@ -9,7 +9,6 @@ import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 
 const mocks = vi.hoisted(() => ({
   laden: vi.fn(),
-  moeglichkeit: vi.fn(),
   titel: vi.fn(),
   neuLaden: undefined as (() => void) | undefined,
 }));
@@ -51,9 +50,15 @@ vi.mock('react', async (original) => ({
     if (erstmals) effekte.push(effekt);
   },
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
+vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', async () => ({
+  // Reine Zeilenauffächerung ohne Dateizugriff bleibt echt.
+  ...(await (await import('@/test/markierungen/konfliktzeilenEcht')).konfliktzeilenEcht()),
   ladeMarkierungskonflikteFuerAnzeige: mocks.laden,
-  ermittleAktuelleVerknuepfungsMoeglichkeit: mocks.moeglichkeit,
+  bietetSammelverknuepfungAn: (
+    await vi.importActual<
+      typeof import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index')
+    >('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index')
+  ).bietetSammelverknuepfungAn,
 }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn(async (_name: string, callback: () => void) => {
@@ -99,7 +104,6 @@ function texte(knoten: unknown): string[] {
 }
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.moeglichkeit.mockReset().mockResolvedValue({ moeglich: false, fehler: [] });
   mocks.titel.mockReset().mockResolvedValue(undefined);
   werte = new Map();
   index = 0;

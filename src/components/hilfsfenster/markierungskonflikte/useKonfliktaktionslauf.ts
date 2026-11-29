@@ -1,24 +1,31 @@
 // Aktionssperre, Import, Vollprüfung und Löschen der Konfliktseitenleiste.
 import type { Auswahl } from '@/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type {
   AnzeigeGesetzKonflikte,
   ImportBerichtEintrag,
-} from '@/lib/markierungen/markierungen.index';
+  Loeschauftrag,
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import {
   ermittleFehlendeGesetze,
   importFehlenderNormen,
   loescheAlleMitKonflikten,
+  loescheAusgewaehlt,
   pruefeAlleMarkierungen,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { nativeBestaetigung } from '@/lib/plattform/tauriHelpers';
 import { useRef, useState } from 'react';
 import { erzeugeAktionsMeldungsSammlung, schliesseKonfliktMeldungenAb } from './konfliktMeldungen';
+import { formatiereAuswahlLoeschung, formatiereSammelloeschung } from './konfliktTexte';
 
 import type { Dispatch, SetStateAction } from 'react';
+
+const alsFehler = (fehler: unknown) =>
+  fehler instanceof Error ? fehler : new Error(String(fehler));
 export function useKonfliktaktionslauf({
   auswahl,
+  auswahlvorgang,
   gesetze,
   wirdGeladen,
   aktionsAbschlussOffen,
@@ -34,6 +41,8 @@ export function useKonfliktaktionslauf({
   setHilfeOffen,
 }: {
   auswahl: Auswahl | null;
+  /** Zählt die Auswahlen durch den Nutzer; fortgeschriebene Auswahlen zählen nicht. */
+  auswahlvorgang: number;
   gesetze: AnzeigeGesetzKonflikte[];
   wirdGeladen: boolean;
   aktionsAbschlussOffen: boolean;
@@ -81,6 +90,19 @@ export function useKonfliktaktionslauf({
     bereich: 'auswahl' | 'alle';
     auswahlIdentitaet: string | null;
   } | null>(null);
+  // Rückmeldung bei abweichendem Löschergebnis; gilt bis zur nächsten Aktion.
+  // Nicht an die Auswahlidentität gebunden, weil diese nach der Löschung
+  // fortgeschrieben wird; eine neue Auswahl durch den Nutzer blendet die
+  // Auswahlrückmeldung aus.
+  const [loeschRueckmeldung, setLoeschRueckmeldung] = useState<{
+    text: string;
+    bereich: 'auswahl' | 'alle';
+  } | null>(null);
+  const [letzterAuswahlvorgang, setLetzterAuswahlvorgang] = useState(auswahlvorgang);
+  if (letzterAuswahlvorgang !== auswahlvorgang) {
+    setLetzterAuswahlvorgang(auswahlvorgang);
+    if (loeschRueckmeldung?.bereich === 'auswahl') setLoeschRueckmeldung(null);
+  }
 
   // Deselektiert NICHT selbst nach Abschluss der Aktion: das würde die
   // blaue Hervorhebung sofort verschwinden lassen, während die Zeile selbst
@@ -114,6 +136,7 @@ export function useKonfliktaktionslauf({
       if (!verknuepfungsMeldung && !verknuepfungsFehler) setAllgemeineRueckmeldung(false);
       setHilfeOffen(false);
       setAktionsFehler(null);
+      setLoeschRueckmeldung(null);
       setLaeuft(true);
       const sammlung = erzeugeAktionsMeldungsSammlung();
       let erfolgreich = false;
@@ -192,7 +215,22 @@ export function useKonfliktaktionslauf({
     }
   }
 
+  /** Auswahllöschung mit Rückmeldung anhand des tatsächlichen Ergebnisses. */
+  async function loescheAuswahl(
+    auftrag: Loeschauftrag,
+    meldungEmpfangen: AktionsMeldungEmpfaenger,
+  ): Promise<boolean> {
+    const ergebnis = await loescheAusgewaehlt(auftrag, meldungEmpfangen);
+    if (ergebnis.status === 'fehlgeschlagen') throw alsFehler(ergebnis.fehler);
+    const text = formatiereAuswahlLoeschung(auftrag, ergebnis);
+    if (text) setLoeschRueckmeldung({ text, bereich: 'auswahl' });
+    return ergebnis.status === 'geloescht';
+  }
+
   async function alleMarkierungenLoeschen() {
+    // Ursprünglich gemeinter Umfang; leerer Umfang ohne Bestätigung.
+    const umfang = gesetze;
+    if (!gibtKonflikteZumLoeschen) return;
     await ausfuehren(async (meldungEmpfangen) => {
       const bestaetigt = await nativeBestaetigung(
         'Achtung: Wirklich alle Markierungen mit Konflikten unwiderruflich löschen?',
@@ -204,7 +242,11 @@ export function useKonfliktaktionslauf({
         },
       );
       if (!bestaetigt) return;
-      return loescheAlleMitKonflikten(gesetze, meldungEmpfangen);
+      const ergebnis = await loescheAlleMitKonflikten(umfang, meldungEmpfangen);
+      const text = formatiereSammelloeschung(ergebnis);
+      if (text) setLoeschRueckmeldung({ text, bereich: 'alle' });
+      if (ergebnis.fehler !== undefined) throw alsFehler(ergebnis.fehler);
+      return ergebnis.geloescht > 0 || ergebnis.datensaetzeGeloescht.length > 0;
     }, 'alle');
   }
 
@@ -224,5 +266,7 @@ export function useKonfliktaktionslauf({
     importAlleFehlenden,
     alleMarkierungenNeuPruefen,
     alleMarkierungenLoeschen,
+    loescheAuswahl,
+    loeschRueckmeldung,
   };
 }

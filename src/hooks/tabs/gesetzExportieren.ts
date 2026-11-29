@@ -1,6 +1,6 @@
 // Exportiert ein Gesetz über seine Referenz am nativen Datei-Dialog.
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { referenzVon } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { dateiBasis } from '@/lib/persistenz/kern/kern.index';
 
 export async function exportiereGesetz(gesetz: Gesetzesreferenz) {

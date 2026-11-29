@@ -10,7 +10,7 @@ import {
   kuratierteEuropaFixture,
 } from '@/test/import/europaImportFixtures';
 import { berechneTreffer } from './oeffnen.index';
-import { sucheKandidatenAlleQuellen } from '@/lib/import/import.index';
+import { sucheKandidatenAlleQuellen } from '@/lib/import/importindex/importindex.index';
 const io = vi.hoisted(() => ({
   ordner: '',
   lesen: vi.fn(),

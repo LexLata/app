@@ -7,20 +7,21 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   aktualisiereAusgangsVerknuepfungMitErgebnis,
-  hinzufuegenMarkierung,
-  ladeMarkierungen,
   ladeMarkierungskonflikteFuerAnzeige,
   pruefeAlleMarkierungen,
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
+import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
+import {
   registriereMarkierungsHistorienEmpfang,
   speichereVerweismarkierung,
   speichereKommentar,
-  type MarkierungsEintrag,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
+import { type MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import {
   MarkierungCtx,
   VerweisSuperscript,
@@ -214,14 +215,14 @@ async function pruefeTeilladen() {
   const sicherungen = [...aufbau.native.texte.entries()].filter(([pfad]) => pfad.endsWith('.bak'));
   expect(sicherungen).toHaveLength(1);
   expect(sicherungen[0]?.[1]).toBe(teildefekt);
-  expect(getSnapshot()).toHaveLength(1);
+  expect(leseBannerStand()).toHaveLength(1);
   // Gruppe „bereinigt“; die Anzahl entfernter Einträge bleibt als Detail sichtbar.
-  const [bereinigt] = getSnapshot()[0]?.gliederung?.kategorien.flatMap((k) => k.gruppen) ?? [];
+  const [bereinigt] = leseBannerStand()[0]?.gliederung?.kategorien.flatMap((k) => k.gruppen) ?? [];
   expect(bereinigt?.schluessel).toBe('bereinigt');
   expect(bereinigt?.namen[0]?.detail).toMatch(/^1 /);
-  expect(getSnapshot()[0]?.text).toContain(bereinigt?.namen[0]?.detail ?? '–');
+  expect(leseBannerStand()[0]?.text).toContain(bereinigt?.namen[0]?.detail ?? '–');
   expect(await ladeMarkierungen(referenz)).toHaveLength(4);
-  expect(getSnapshot()).toHaveLength(1);
+  expect(leseBannerStand()).toHaveLength(1);
   expect(aufbau.native.texte.get(markierungspfad)).not.toContain('Ohne Elementstand');
 }
 beforeEach(() => {

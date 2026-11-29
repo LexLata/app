@@ -249,7 +249,8 @@ export function startaufgabenGrenze() {
           })),
     }));
     const persistenz = await import('@/lib/persistenz/gesetz/gesetz.index');
-    const markierungen = await import('@/lib/markierungen/markierungen.index');
+    const markierungen =
+      await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
     const start = await import('@/hooks/app-start/startaufgaben');
     const laden = await import('@/lib/gesetz-laden/gesetz-laden.index');
     markierungen.initialisiereMarkierungen();

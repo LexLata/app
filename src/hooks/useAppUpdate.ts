@@ -23,8 +23,8 @@ import {
 import {
   bannerAktualisieren,
   bannerSchliessen,
-  getSnapshot,
-  subscribe,
+  leseBannerStand,
+  abonniereBannerStand,
   zeigeBanner,
 } from '@/lib/banner/banner.index';
 import type { BannerTyp } from '@/lib/banner/banner.index';
@@ -192,7 +192,7 @@ export function useAppUpdate(params: UseAppUpdateParams): void {
         return;
       }
       const { text, typ, aktion } = inhalt;
-      const offen = bannerId && getSnapshot().some((b) => b.id === bannerId);
+      const offen = bannerId && leseBannerStand().some((b) => b.id === bannerId);
       const id = offen && bannerId ? bannerId : zeigeBanner({ art: 'vorgangsfortschritt', text });
       bannerId = id;
       bannerAktualisieren(id, {
@@ -206,8 +206,8 @@ export function useAppUpdate(params: UseAppUpdateParams): void {
     }
 
     // Schließt der Nutzer das Update-Banner, gilt das für alle Hauptfenster.
-    const abmeldenBanner = subscribe(() => {
-      if (!bannerId || getSnapshot().some((b) => b.id === bannerId)) return;
+    const abmeldenBanner = abonniereBannerStand(() => {
+      if (!bannerId || leseBannerStand().some((b) => b.id === bannerId)) return;
       bannerId = undefined;
       void rufeBefehl('app_update_ausblenden').catch((fehler) => {
         console.error('Update-Banner konnte nicht ausgeblendet werden:', fehler);

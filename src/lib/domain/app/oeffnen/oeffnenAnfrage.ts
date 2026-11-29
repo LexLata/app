@@ -1,8 +1,8 @@
 // oeffnenAnfrage.ts
 // Zerlegung der Suchanfrage und Abgrenzung bekannter Kurztitel.
 
-import { kurztitelVergleichsform } from '@/lib/domain/kurztitelVergleich';
-/** Zerlegte Eingabe; Norm-/Artikelnummer oder Erwägungsgrund und optionale Gesetzesangabe. */
+import { kurztitelVergleichsform } from '@/lib/domain/gesetz/kurztitelVergleich';
+/** Zerlegte Eingabe; Norm-/Artikelnummer oder Erwägungsgrund und optionale Gesetzeseingabe. */
 export interface Suchanfrage {
   /** Vollständige Eingabe für die Abgrenzung eines exakten Kurztitels von Normangaben. */
   suchtext?: string;
@@ -30,7 +30,7 @@ export function parseSuchanfrage(suchtext: string): Suchanfrage {
 
 function zerlegeSuchanfrage(suchtext: string): Suchanfrage {
   // Artikel-Präfix nur vor einer durch Leerraum getrennten Zahl entfernen:
-  // „Art115V“ und „Artikel“ bleiben Gesetzesangaben.
+  // „Art115V“ und „Artikel“ bleiben Gesetzeseingaben.
   const artikelPraefix = /^(?:Art\.?|Artikel)\s+(?=\d)/i.test(suchtext.trim());
   const q = suchtext.trim().replace(/^(?:Art\.?|Artikel)\s+(?=\d)/i, '');
   const hatParagraphzeichen = q.startsWith('§');

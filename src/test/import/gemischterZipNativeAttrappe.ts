@@ -1,7 +1,7 @@
 // Native Datei- und Prüfvorgangsgrenzen der gemischten ZIP-Gesamtabnahme.
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 import { vi } from 'vitest';
-const io = vi.hoisted(() => ({
+const gemischterZipNativ = vi.hoisted(() => ({
   listener: new Map<string, (event: { payload: unknown }) => void>(),
   dateien: new Map<string, string>(),
   archive: new Map<string, Uint8Array>(),
@@ -14,12 +14,15 @@ const io = vi.hoisted(() => ({
   ereignisfehler: '',
   nummer: 0,
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: io.invoke, isTauri: () => false }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: gemischterZipNativ.invoke,
+  isTauri: () => false,
+}));
 vi.mock('@tauri-apps/api/event', () => ({
-  emitTo: io.emit,
+  emitTo: gemischterZipNativ.emit,
   listen: async (name: string, callback: (event: { payload: unknown }) => void) => {
-    io.listener.set(name, callback);
-    return () => io.listener.delete(name);
+    gemischterZipNativ.listener.set(name, callback);
+    return () => gemischterZipNativ.listener.delete(name);
   },
 }));
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
@@ -37,29 +40,31 @@ vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: 'ma
 vi.mock('@tauri-apps/api/webview', () => ({
   getCurrentWebview: () => ({
     listen: async (name: string, callback: (event: { payload: unknown }) => void) => {
-      io.listener.set(name, callback);
-      return () => io.listener.delete(name);
+      gemischterZipNativ.listener.set(name, callback);
+      return () => gemischterZipNativ.listener.delete(name);
     },
   }),
 }));
 const relativ = (pfad: string) => pfad.replace('/daten/LexLata/', '');
 vi.mock('@tauri-apps/plugin-fs', () => ({
-  writeFile: async (pfad: string, inhalt: Uint8Array) => io.archive.set(pfad, inhalt),
-  writeTextFile: async (pfad: string, inhalt: string) => io.dateien.set(relativ(pfad), inhalt),
+  writeFile: async (pfad: string, inhalt: Uint8Array) =>
+    gemischterZipNativ.archive.set(pfad, inhalt),
+  writeTextFile: async (pfad: string, inhalt: string) =>
+    gemischterZipNativ.dateien.set(relativ(pfad), inhalt),
   readTextFile: async (pfad: string) => {
-    const xml = io.dateien.get(relativ(pfad));
+    const xml = gemischterZipNativ.dateien.get(relativ(pfad));
     if (xml === undefined) throw Error(`Datei fehlt: ${pfad}`);
     return xml;
   },
   readFile: async (pfad: string) => {
-    const zip = io.archive.get(pfad);
+    const zip = gemischterZipNativ.archive.get(pfad);
     if (!zip) throw Error('Archiv fehlt');
     return zip;
   },
-  exists: async (pfad: string) => io.dateien.has(relativ(pfad)),
+  exists: async (pfad: string) => gemischterZipNativ.dateien.has(relativ(pfad)),
   mkdir: async () => {},
   readDir: async (pfad: string) =>
-    [...io.dateien.keys()]
+    [...gemischterZipNativ.dateien.keys()]
       .filter(
         (p) =>
           p.startsWith(relativ(pfad) + '/') && !p.slice(relativ(pfad).length + 1).includes('/'),
@@ -67,51 +72,52 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
       .map((p) => ({ name: p.slice(relativ(pfad).length + 1), isFile: true })),
 }));
 function aktualisiereVorgang(name: string, id: string) {
-  if (name === 'pruefvorgang_quelle_abschliessen' && io.quellen.delete(id)) io.pruefungen.add(id);
-  if (name === 'pruefvorgang_teilpruefung_abschliessen') io.pruefungen.delete(id);
-  if (name === 'pruefvorgang_abbrechen') io.quellen.delete(id);
+  if (name === 'pruefvorgang_quelle_abschliessen' && gemischterZipNativ.quellen.delete(id))
+    gemischterZipNativ.pruefungen.add(id);
+  if (name === 'pruefvorgang_teilpruefung_abschliessen') gemischterZipNativ.pruefungen.delete(id);
+  if (name === 'pruefvorgang_abbrechen') gemischterZipNativ.quellen.delete(id);
   if (name === 'pruefvorgang_fehler') {
-    io.quellen.delete(id);
-    io.pruefungen.delete(id);
-    io.vollbedarf = true;
+    gemischterZipNativ.quellen.delete(id);
+    gemischterZipNativ.pruefungen.delete(id);
+    gemischterZipNativ.vollbedarf = true;
   }
 }
 function pruefvorgang(name: string, vorgaenge: string[]) {
   if (name === 'pruefvorgang_registrieren') {
-    const id = `v-${++io.nummer}`;
-    io.quellen.add(id);
+    const id = `v-${++gemischterZipNativ.nummer}`;
+    gemischterZipNativ.quellen.add(id);
     return id;
   }
   for (const id of vorgaenge) aktualisiereVorgang(name, id);
-  if (name === 'pruefvorgang_vollbedarf') io.vollbedarf = true;
+  if (name === 'pruefvorgang_vollbedarf') gemischterZipNativ.vollbedarf = true;
   if (name === 'pruefvorgang_vollpruefung_abschliessen') {
-    io.pruefungen.clear();
-    io.vollbedarf = false;
+    gemischterZipNativ.pruefungen.clear();
+    gemischterZipNativ.vollbedarf = false;
   }
   if (name === 'pruefvorgang_wiederholung_uebernehmen') return false;
   return {
-    offeneQuellen: io.quellen.size,
-    offenePruefungen: io.pruefungen.size,
-    vollbedarf: io.vollbedarf,
+    offeneQuellen: gemischterZipNativ.quellen.size,
+    offenePruefungen: gemischterZipNativ.pruefungen.size,
+    vollbedarf: gemischterZipNativ.vollbedarf,
   };
 }
 export function vorbereiten() {
   vi.clearAllMocks();
-  io.listener.clear();
-  io.dateien.clear();
-  io.archive.clear();
-  io.quellen.clear();
-  io.pruefungen.clear();
-  io.vollbedarf = false;
-  io.nummer = 0;
-  io.schreibfehler = '';
-  io.ereignisfehler = '';
+  gemischterZipNativ.listener.clear();
+  gemischterZipNativ.dateien.clear();
+  gemischterZipNativ.archive.clear();
+  gemischterZipNativ.quellen.clear();
+  gemischterZipNativ.pruefungen.clear();
+  gemischterZipNativ.vollbedarf = false;
+  gemischterZipNativ.nummer = 0;
+  gemischterZipNativ.schreibfehler = '';
+  gemischterZipNativ.ereignisfehler = '';
   localStorage.clear();
-  io.emit.mockImplementation(async (_ziel, name, payload) => {
-    io.listener.get(name)?.({ payload });
-    if (name === io.ereignisfehler) throw Error('Broadcast verweigert');
+  gemischterZipNativ.emit.mockImplementation(async (_ziel, name, payload) => {
+    gemischterZipNativ.listener.get(name)?.({ payload });
+    if (name === gemischterZipNativ.ereignisfehler) throw Error('Broadcast verweigert');
   });
-  io.invoke.mockImplementation(
+  gemischterZipNativ.invoke.mockImplementation(
     async (
       name: string,
       args: {
@@ -122,21 +128,22 @@ export function vorbereiten() {
       },
     ) => {
       const pfad = args?.relativerPfad ?? '';
-      if (name === 'gesetz_dateistempel_lesen') return gesetzDateistempelAttrappe(io.dateien);
+      if (name === 'gesetz_dateistempel_lesen')
+        return gesetzDateistempelAttrappe(gemischterZipNativ.dateien);
       if (name === 'atomar_datei_schreiben') {
-        if (pfad === io.schreibfehler) throw Error('Schreiben verweigert');
-        io.dateien.set(pfad, args.inhalt ?? '');
+        if (pfad === gemischterZipNativ.schreibfehler) throw Error('Schreiben verweigert');
+        gemischterZipNativ.dateien.set(pfad, args.inhalt ?? '');
         return;
       }
       if (name === 'archiviere_beschaedigte_datei') {
-        if (io.dateien.get(pfad) !== args.erwarteterInhalt)
+        if (gemischterZipNativ.dateien.get(pfad) !== args.erwarteterInhalt)
           return { status: 'veraendert', sicherungspfad: null };
-        io.dateien.set(pfad + '.sicherung', args.erwarteterInhalt ?? '');
-        io.dateien.delete(pfad);
+        gemischterZipNativ.dateien.set(pfad + '.sicherung', args.erwarteterInhalt ?? '');
+        gemischterZipNativ.dateien.delete(pfad);
         return { status: 'archiviert', sicherungspfad: pfad + '.sicherung' };
       }
       if (name === 'datei_sperre_erwerben' || name === 'import_aktualisierung_starten')
-        return `token-${++io.nummer}`;
+        return `token-${++gemischterZipNativ.nummer}`;
       if (
         name === 'gesetz_import_sperre_versuchen_zu_erhalten' ||
         name === 'datei_sperre_fortsetzen'
@@ -158,4 +165,4 @@ export function vorbereiten() {
   );
 }
 
-export { io };
+export { gemischterZipNativ };

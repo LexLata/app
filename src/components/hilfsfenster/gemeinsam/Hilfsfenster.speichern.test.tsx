@@ -27,7 +27,7 @@ vi.mock('react', async (original) => ({
     ];
   },
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
+vi.mock('@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index', () => ({
   speichereVerweismarkierung: speichern,
   speichereKommentar: speichern,
   wiederholeMarkierungsUebertragung: vi.fn(),

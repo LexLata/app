@@ -1,8 +1,8 @@
 // Bindet Lebensdauer und Tabschutz an den alleinigen Fensterbestand.
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
-import type { Tab } from '@/lib/domain/appTypes';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import type { Tab } from '@/lib/domain/app/appTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { useGeladeneGesetze } from './useGeladeneGesetze';
 type Bestand = ReturnType<typeof erzeugeGeladeneGesetze>;

@@ -11,8 +11,10 @@ import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
 import { useAppAktionen } from '@/hooks/useAppAktionen';
 import { useTastenkuerzel } from '@/hooks/eingabe/useTastenkuerzel';
 import { useMenueEvents } from '@/hooks/eingabe/useMenueEvents';
-import type { AktivesOverlay } from '@/lib/domain/appTypes';
-import { referenzVon } from '@/lib/domain/gesetzesreferenz';
+import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
+import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
+import { exportiereGesetz } from '@/hooks/tabs/gesetzExportieren';
+import { save } from '@tauri-apps/plugin-dialog';
 
 const dom = domTestWurzel();
 const nichts = () => {};
@@ -20,7 +22,9 @@ const gesetzA = gesetzMitNormen(['§ 1'], { kurztitel: 'A' });
 const gesetzB = gesetzMitNormen(['§ 1'], { kurztitel: 'B' });
 const gesetzC = gesetzMitNormen(['§ 1'], { kurztitel: 'C' });
 const gesetze = [gesetzA, gesetzB, gesetzC];
-const exportieren = vi.fn(async () => {});
+const exportieren = vi.fn<(referenz: ReturnType<typeof referenzVon>) => Promise<void>>(
+  async () => {},
+);
 function Probe() {
   const [overlay, setOverlay] = useState<AktivesOverlay | null>('uebersicht');
   const exportAktionRef = useRef<(() => void) | null>(null);
@@ -39,11 +43,11 @@ function Probe() {
     verlaufNavigieren: nichts,
     gesetzesreferenzOeffnen: () => nichts,
     gesetzInfoInTabsPatchen: nichts,
-    aktivesOverlay: overlay,
     setAktivesOverlay: setOverlay,
   });
   const eingabe = {
     ...aktionen,
+    handleDateiImportAnfrage: async () => {},
     erstelleLeerenTab: nichts,
     tabWiederherstellen: nichts,
     tabsRef,
@@ -173,3 +177,36 @@ it('verwirft die Auswahl beim Abwählen, Filtern und Schließen und öffnet dana
     await klick('Übersicht öffnen');
   }
 });
+
+it.each(['Gesetzesübersicht', 'allgemeines Export-Overlay'])(
+  'behält %s bei Dialogabbruch offen und schreibt beim nächsten Versuch die gewählte Datei',
+  async (weg) => {
+    const inhaltA = '<gesetz><kurztitel>A</kurztitel></gesetz>';
+    const inhaltB = '<gesetz><kurztitel>B</kurztitel></gesetz>';
+    io.dateien.set('gesetze/A_de-bund.xml', inhaltA);
+    io.dateien.set('gesetze/B_de-bund.xml', inhaltB);
+    const ausUebersicht = weg === 'Gesetzesübersicht';
+    if (ausUebersicht) {
+      await auswaehlen('B');
+      exportieren.mockImplementationOnce(exportiereGesetz).mockImplementationOnce(exportiereGesetz);
+    } else {
+      await exportTaste();
+    }
+
+    const starten = ausUebersicht ? exportTaste : () => klick('Exportieren');
+    vi.mocked(save).mockResolvedValueOnce(null).mockResolvedValueOnce('/daten/Export.xml');
+
+    await starten();
+    await vi.waitFor(() => expect(io.save).toHaveBeenCalledTimes(1));
+    expect(io.dateien.has('/daten/Export.xml')).toBe(false);
+    expect(dom.host.querySelector('output')?.textContent).toBe(
+      ausUebersicht ? 'uebersicht' : 'export',
+    );
+
+    await starten();
+    await vi.waitFor(() =>
+      expect(io.dateien.get('/daten/Export.xml')).toBe(ausUebersicht ? inhaltB : inhaltA),
+    );
+    expect(dom.host.querySelector('output')?.textContent).toBe(ausUebersicht ? 'uebersicht' : '');
+  },
+);

@@ -13,7 +13,7 @@ import type {
   GesetzDarstellung,
   DarstellungsElement,
   NormDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 
 export function gesetz(kurztitel: string, elemente: DarstellungsElement[] = []): GesetzDarstellung {
   return gesetzDarstellung({
@@ -24,7 +24,7 @@ export function gesetz(kurztitel: string, elemente: DarstellungsElement[] = []):
   });
 }
 
-export function normDarstellung(
+export function normMitXmlId(
   xmlId: string,
   absaetze: NormDarstellung['absaetze'] = [],
 ): NormDarstellung {
@@ -35,5 +35,5 @@ export function norm(
   xmlId: string,
   absaetze: NormDarstellung['absaetze'] = [],
 ): DarstellungsElement {
-  return { typ: 'norm', data: normDarstellung(xmlId, absaetze) };
+  return { typ: 'norm', data: normMitXmlId(xmlId, absaetze) };
 }

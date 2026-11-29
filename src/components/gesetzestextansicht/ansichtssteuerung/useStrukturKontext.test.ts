@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { assert, describe, it, expect, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
@@ -8,7 +8,7 @@ import {
   type VirtualItemAusschnitt,
 } from './useStrukturKontext.helpers';
 import { useStrukturKontext } from './useStrukturKontext';
-import type { UeberschriftDarstellung } from '@/lib/domain/gesetzTypes';
+import type { UeberschriftDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 // zeilenHoehe für schrift=16, siehe geschaetzteEintragHoehe (privat):
 // Math.round(16 * 0.85 * 1.2) + 4 = 20
@@ -287,6 +287,83 @@ it('berechnet nur bei Messstand, Struktur, Schrift, Skalierung oder Auftragswech
       expect(params.setKontextPfad).toHaveBeenCalledTimes(vorher + (params.auftragAktiv ? 0 : 1));
     }
     expect(params.onFirstVisible).toHaveBeenLastCalledWith(0, -10);
+  } finally {
+    await act(async () => root.unmount());
+    vi.unstubAllGlobals();
+  }
+});
+
+it('Klappauftrag hält Pfad und Höhe und ignoriert fehlende oder lückenhafte Messstände', async () => {
+  const { window } = parseHTML('<html><body><div></div></body></html>');
+  vi.stubGlobal('window', window);
+  vi.stubGlobal('document', window.document);
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const host = window.document.body.firstElementChild;
+  assert(host);
+  const root = createRoot(host);
+  const erste = eintrag('a', 1, 0).ueberschrift;
+  const zweite = eintrag('b', 1, 1).ueberschrift;
+  assert(erste);
+  assert(zweite);
+  const elemente = [
+    { typ: 'ueberschrift' as const, data: erste },
+    { typ: 'ueberschrift' as const, data: zweite },
+  ];
+  const echteHoeheRef = { current: 60 };
+  const setKontextPfad = vi.fn();
+  let auftragAktiv = false;
+  let stand: Parameters<typeof useStrukturKontext>[0]['stand'] = {
+    scrollTop: 0,
+    viewportHoehe: 400,
+    benutzerscrollen: false,
+    sichtbarkeitsliste: [],
+    zeilen: [item(0, 0, 100), item(1, 100, 100)],
+  };
+  let kontext!: ReturnType<typeof useStrukturKontext>;
+  function Probe() {
+    kontext = useStrukturKontext({
+      stand,
+      sichtbareElemente: elemente,
+      schrift: 16,
+      scrollMargin: 40,
+      echteHoeheRef,
+      gemesseneHoehe: echteHoeheRef.current,
+      auftragAktiv,
+      setKontextPfad,
+    });
+    return null;
+  }
+  const rendern = () => act(async () => root.render(createElement(Probe)));
+  try {
+    await rendern();
+    expect(kontext.effektiveHoehe).toBe(60);
+    setKontextPfad.mockClear();
+    auftragAktiv = true;
+    echteHoeheRef.current = 120;
+    await rendern();
+    expect(kontext.effektiveHoehe).toBe(60);
+    expect(setKontextPfad).not.toHaveBeenCalled();
+    // Der alte Messstand ist nach der Strukturänderung ungültig geworden.
+    auftragAktiv = false;
+    stand = null;
+    await rendern();
+    echteHoeheRef.current = 80;
+    await rendern();
+    expect(setKontextPfad).not.toHaveBeenCalled();
+    // Renderbereich des Virtualizers liegt noch unter der tatsächlichen Lesestelle.
+    echteHoeheRef.current = 60;
+    stand = {
+      scrollTop: 0,
+      viewportHoehe: 400,
+      benutzerscrollen: false,
+      sichtbarkeitsliste: [],
+      zeilen: [item(1, 100, 100)],
+    };
+    await rendern();
+    expect(setKontextPfad).not.toHaveBeenCalled();
+    stand = { ...stand, zeilen: [item(0, 0, 100), item(1, 100, 100)] };
+    await rendern();
+    expect(setKontextPfad).toHaveBeenCalledTimes(1);
   } finally {
     await act(async () => root.unmount());
     vi.unstubAllGlobals();

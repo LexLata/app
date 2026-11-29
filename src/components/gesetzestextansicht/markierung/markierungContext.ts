@@ -10,7 +10,7 @@
 
 import type { VerweisKlickziel } from '@/lib/darstellung/darstellung.index';
 import { createContext } from 'react';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 
 export interface MarkierungState {
   /** xmlId → Liste der Unterstreichungen dieser Norm/Überschrift. */

@@ -3,23 +3,20 @@ import {
   erzeugeAktionsMeldungsWeiterleitung,
   type AktionsMeldungEmpfaenger,
 } from '@/lib/domain/app/aktionsMeldung';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
-  hatNormenOhneTitel,
+  ergaenzeMitgelieferteNichtamtlicheTitel,
   synchronisiereEinNichtamtlicheTitel,
-  synchronisiereNichtamtlicheTitelFuerGesetze,
-  ladeNichtamtlicheTitel,
-  wendeNichtamtlicheTitelAn,
 } from '@/lib/persistenz/gesetz/gesetz.index';
 import { meldePersistenzBefund } from '@/lib/persistenz/kern/kern.index';
-import { getSnapshot, zeigeBanner } from '@/lib/banner/banner.index';
+import { leseBannerStand, zeigeBanner } from '@/lib/banner/banner.index';
 function titelabgleichFehlertext(gesetz: Gesetzesreferenz) {
   return `Die nichtamtlichen Titel für „${gesetz.kurztitel}“ konnten nicht abgeglichen werden. Das Gesetz bleibt ohne diese Ergänzungen nutzbar.`;
 }
 function meldeGlobalenTitelabgleichFehler(gesetz: Gesetzesreferenz) {
   const text = titelabgleichFehlertext(gesetz);
   const lesefehler = `Die Titeldatei für „${gesetz.kurztitel}“ konnte nicht gelesen werden. Ihre Titel werden derzeit nicht angezeigt.`;
-  if (!getSnapshot().some((b) => b.text === text || b.text === lesefehler))
+  if (!leseBannerStand().some((b) => b.text === text || b.text === lesefehler))
     zeigeBanner({ art: 'systemfehler', typ: 'fehler', text });
 }
 /** Optionale Titelkopie für Referenzen, ohne das Gesetz selbst zu laden. */
@@ -36,17 +33,13 @@ export async function gleicheGesetzTitelAb(
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
   hatLokaleEmpfaenger = () => !!meldungEmpfangen,
 ) {
-  if (!hatNormenOhneTitel(gesetz)) return;
   let gemeldet = false;
   const empfangen = erzeugeAktionsMeldungsWeiterleitung(meldungEmpfangen, (meldung) => {
     gemeldet = true;
     meldePersistenzBefund(meldung, meldungEmpfangen);
   });
   try {
-    if (await synchronisiereNichtamtlicheTitelFuerGesetze([gesetz], empfangen)) {
-      const titel = await ladeNichtamtlicheTitel(gesetz, empfangen);
-      if (titel) wendeNichtamtlicheTitelAn(gesetz, titel);
-    }
+    await ergaenzeMitgelieferteNichtamtlicheTitel(gesetz, empfangen);
   } catch {
     const text = titelabgleichFehlertext(gesetz);
     if (meldungEmpfangen && hatLokaleEmpfaenger()) {

@@ -1,9 +1,9 @@
 // Liest Inline-Text, Fortsetzungen und getaggte Verweise für die Strukturpipeline.
 
-import { liesNormgeber } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz, GetaggterVerweis } from '@/lib/domain/gesetzTypes';
+import { liesNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz, GetaggterVerweis } from '@/lib/domain/gesetz/gesetzTypes';
 
-import type { TextpfadEintrag } from '@/lib/domain/gesetzTypes';
+import type { TextpfadEintrag } from '@/lib/domain/gesetz/gesetzTypes';
 import { liesTextpfadEintraege, type Textpfad } from '@/lib/domain/textpfad/textpfad.index';
 
 /** Zwischenstand beim rekursiven Aufbau eines Normtextpfads. */

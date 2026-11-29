@@ -1,5 +1,5 @@
 import { richteNativeEreignisgrenzeEin } from '@/test/start/nativeEreignisgrenze';
-import { referenzVon } from '@/lib/domain/gesetzesreferenz';
+import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {}, emitTo: async () => {} }));
 // useGesetzOeffnen.uebertragung.test.tsx
 // Echte Tabs, Resolver, Ladeabschlüsse und Referenzimporte durch beide
@@ -14,15 +14,15 @@ import { act, createElement, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import type { TabUebertragung } from '@/lib/domain/appTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import type { TabUebertragung } from '@/lib/domain/app/appTypes';
 import { useAppTabs } from './useAppTabs';
 import { useGesetzOeffnen } from './useGesetzOeffnen';
 import { useFensterUebertragung } from '@/hooks/fenster/useFensterUebertragung';
 import { useFensterstartInitialisierung } from '@/hooks/useFensterstartInitialisierung';
 import { ladeGesetzBestand } from '@/test/tabs/gesetzBestandAbschluss';
 
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 
 const mocks = vi.hoisted(() => ({
@@ -32,8 +32,9 @@ const mocks = vi.hoisted(() => ({
   empfaenger: null as (() => Promise<void>) | null,
   uebertragung: null as TabUebertragung | null,
 }));
-vi.mock('@/lib/import/import.index', async (importOriginal) => {
-  const echt = await importOriginal<typeof import('@/lib/import/import.index')>();
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', async (importOriginal) => {
+  const echt =
+    await importOriginal<typeof import('@/lib/import/gesetzesimport/gesetzesimport.index')>();
   return {
     ...echt,
     synchronisiereStartupImportindizes: async () => {},
@@ -91,11 +92,10 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
   ...(await original<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
   ladeAlleGesetze: mocks.lesen,
   leseGesetz: (ref: Gesetzesreferenz) => einzelzugriffFuerTest(ladeGesetzBestand)(ref),
-  hatNormenOhneTitel: () => false,
-  synchronisiereNichtamtlicheTitelFuerGesetze: async () => false,
+  ergaenzeMitgelieferteNichtamtlicheTitel: async () => {},
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
-  pruefeMarkierungenBeimStart: async () => {},
+vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', () => ({
+  pruefeMarkierungenNachQuellenaktualisierung: async () => {},
 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mocks.invoke }));
 vi.mock('@/lib/plattform/tauriHelpers', async (original) => ({
@@ -309,7 +309,7 @@ it.each(['bestehend', 'neu'] as const)(
     expect(downloads).toBe(1);
     await importAbschliessen();
     expect(quelle.tabs.tabsRef.current[0]?.initialNorm).toBe('n1');
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   },
 );
 it.each(['bestehend', 'neu'] as const)(
@@ -341,7 +341,7 @@ it.each(['bestehend', 'neu'] as const)(
     // Der Import läuft trotzdem zu Ende.
     expect(downloads).toBe(1);
     expect(dateien).toContain(ziel);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   },
 );
 it.each(['navigation', 'schliessen'] as const)(
@@ -387,7 +387,7 @@ it.each(['navigation', 'schliessen'] as const)(
     expect(empfaenger.tabs.tabsRef.current).toEqual(tabstand);
     expect(tabVerlaeufeLesen(empfaenger.tabs)).toEqual(stand);
     expect(tabVerlaeufeLesen(quelle.tabs)).toEqual({});
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
     expect(downloads).toBe(1);
   },
 );
@@ -397,12 +397,12 @@ it('wiederholt nach regulärem Ladebefund im Ausgangstab ohne erneuten Import', 
   await schritt(() => quelle.navigation.handleLesezeichenOeffnen('§ 9', ziel));
   lesefehler = true;
   await importAbschliessen();
-  expect(getSnapshot()[0]).toMatchObject({
+  expect(leseBannerStand()[0]).toMatchObject({
     laedt: false,
     text: 'Das Gesetz konnte nicht verlässlich geladen werden.',
   });
   expect(quelle.tabs.holeTabGesetz(quelle.tabs.tabsRef.current[0])).toBe(ausgang);
-  const wiederholen = getSnapshot()[0]!.aktion!.onClick;
+  const wiederholen = leseBannerStand()[0]!.aktion!.onClick;
   lesefehler = false;
   await schritt(wiederholen);
   expect(quelle.tabs.tabsRef.current.find((t) => t.id === id)).toMatchObject({
@@ -410,7 +410,7 @@ it('wiederholt nach regulärem Ladebefund im Ausgangstab ohne erneuten Import', 
     initialNorm: 'n1',
   });
   expect(downloads).toBe(1);
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });
 it('ignoriert den wiederholten Klick während verspäteter Prüfung und importiert einmal (E4)', async () => {
   const quelle = await starten('quelle');
@@ -457,23 +457,23 @@ it.each(['ordner', 'ziel', 'wurf'] as const)(
     expect(mocks.importauftrag).not.toHaveBeenCalled();
     expect(quelle.tabs.holeTabGesetz(quelle.tabs.tabsRef.current[0])).toBe(ausgang);
     expect(tabVerlaeufeLesen(quelle.tabs)).toEqual({});
-    expect(getSnapshot()[0]).toMatchObject({
+    expect(leseBannerStand()[0]).toMatchObject({
       laedt: false,
       text: 'Das Gesetz konnte nicht verlässlich geladen werden.',
     });
-    expect(getSnapshot()[0]?.aktion?.label).toBe('Erneut versuchen');
+    expect(leseBannerStand()[0]?.aktion?.label).toBe('Erneut versuchen');
     const frisch = gesetz('de-bund', ['§ 9']);
     mocks.lesen.mockImplementation(async (melden) => {
       melden?.([]);
       return [frisch];
     });
-    await schritt(() => getSnapshot()[0]!.aktion!.onClick());
+    await schritt(() => leseBannerStand()[0]!.aktion!.onClick());
     expect(quelle.tabs.tabsRef.current[0]).toMatchObject({
       gesetzesreferenz: referenzVon(frisch),
       initialNorm: 'n0',
     });
     expect(mocks.importauftrag).not.toHaveBeenCalled();
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   },
 );
 
@@ -486,8 +486,8 @@ it('öffnet das importierte Gesetz und meldet das fehlende Normziel', async () =
   expect(quelle.tabs.holeTabGesetz(tab)).toBe(ziel);
   expect(tab.initialNorm).toBe('n0');
   expect(dateien).toContain(ziel);
-  expect(getSnapshot()[0]).toMatchObject({ text: 'Norm nicht gefunden.', laedt: false });
-  expect(getSnapshot()[0]?.aktion).toBeUndefined();
+  expect(leseBannerStand()[0]).toMatchObject({ text: 'Norm nicht gefunden.', laedt: false });
+  expect(leseBannerStand()[0]?.aktion).toBeUndefined();
 });
 
 it('übergibt bei Übertragung während der Prüfung nur den Tab, nicht die laufende Öffnung (E2)', async () => {
@@ -508,7 +508,7 @@ it('übergibt bei Übertragung während der Prüfung nur den Tab, nicht die lauf
   expect(uebernommen()?.initialNorm).toBe('n0');
   expect(quelle.tabs.holeTabGesetz(quelle.tabs.tabsRef.current[0])).toBeUndefined();
   expect(mocks.importauftrag).not.toHaveBeenCalled();
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });
 
 it('öffentlicher Referenzauftrag verwendet den echten Import- und Ladevertrag', async () => {
@@ -544,11 +544,11 @@ it('nicht unterstützter Normgeber wechselt im echten Referenzimport keine Quell
     ),
   );
   expect(mocks.importauftrag).not.toHaveBeenCalled();
-  expect(getSnapshot()[0]).toMatchObject({
+  expect(leseBannerStand()[0]).toMatchObject({
     text: '‚TestG‘ ist für den Import nicht verfügbar.',
     laedt: false,
   });
-  expect(getSnapshot()[0]?.aktion).toBeUndefined();
+  expect(leseBannerStand()[0]?.aktion).toBeUndefined();
   expect(fenster.tabs.tabsRef.current).toHaveLength(1);
   expect(fenster.tabs.holeTabGesetz(fenster.tabs.tabsRef.current[0])).toBe(ausgang);
 });
@@ -568,7 +568,7 @@ it.each(['bestehend', 'neu'] as const)(
       ),
     );
     expect(quelle.tabs.tabsRef.current).toHaveLength(1);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
     const frisch = gesetz('de-bund', ['§ 9']);
     dateien = [frisch];
     const empfaenger = await uebernehmen(quelle, art, vorher);
@@ -583,7 +583,7 @@ it.each(['bestehend', 'neu'] as const)(
       { gesetzesreferenz: { kurztitel: 'TestG', normgeber: 'de-bund' }, xmlId: 'n0' },
     ]);
     expect(mocks.importauftrag).not.toHaveBeenCalled();
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   },
 );
 
@@ -611,7 +611,7 @@ describe('Fehlerbanner nach Wegfall des Ausgangstabs', () => {
     );
     lesefehler = true;
     await importAbschliessen();
-    expect(getSnapshot().map((b) => b.aktion?.label)).toEqual(['Erneut versuchen']);
+    expect(leseBannerStand().map((b) => b.aktion?.label)).toEqual(['Erneut versuchen']);
     return { quelle, ausgangsTabId };
   }
   async function ausgangstabEntfernen(
@@ -633,7 +633,7 @@ describe('Fehlerbanner nach Wegfall des Ausgangstabs', () => {
     async (weg) => {
       const { quelle, ausgangsTabId } = await fehlerbannerNachOeffnung(false);
       await ausgangstabEntfernen(quelle, ausgangsTabId, weg);
-      expect(getSnapshot()).toEqual([]);
+      expect(leseBannerStand()).toEqual([]);
     },
   );
 
@@ -642,16 +642,16 @@ describe('Fehlerbanner nach Wegfall des Ausgangstabs', () => {
     async (weg) => {
       const { quelle, ausgangsTabId } = await fehlerbannerNachOeffnung(true);
       await ausgangstabEntfernen(quelle, ausgangsTabId, weg);
-      expect(getSnapshot().map((b) => b.aktion?.label)).toEqual(['Erneut versuchen']);
+      expect(leseBannerStand().map((b) => b.aktion?.label)).toEqual(['Erneut versuchen']);
       // Die Wiederholung öffnet weiterhin einen neuen Tab in diesem Fenster.
       lesefehler = false;
-      const wiederholen = getSnapshot()[0]?.aktion?.onClick;
+      const wiederholen = leseBannerStand()[0]?.aktion?.onClick;
       assert(wiederholen);
       await schritt(wiederholen);
       expect(quelle.tabs.tabsRef.current.some((t) => quelle.tabs.holeTabGesetz(t) === ziel)).toBe(
         true,
       );
-      expect(getSnapshot()).toEqual([]);
+      expect(leseBannerStand()).toEqual([]);
     },
   );
 });

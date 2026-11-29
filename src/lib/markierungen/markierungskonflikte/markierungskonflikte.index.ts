@@ -1,30 +1,32 @@
-// markierungskonflikte.index.ts
-//
-// Fassade des markierungskonflikte-Submoduls. Wird ausschließlich von
-// markierungen.index.ts konsumiert – kein anderer markierungen-Unterordner
-// greift hierher zurück. Die Fassade bündelt die öffentlichen Einstiegspunkte.
-//
-// REGEL (durchgesetzt über dependency-cruiser, siehe
-// scripts/automatisch/modulgrenzen.cjs): Code außerhalb von
-// src/lib/markierungen/markierungskonflikte/** darf ausschließlich aus DIESER
-// Datei importieren, nie direkt aus den Unterdateien. Die automatische
-// Prüfung wird ausdrücklich über initialisiereMarkierungen() angemeldet.
+// Prüfung, Anzeige und Bearbeitung von Markierungskonflikten.
 
 export {
   initialisiereMarkierungen,
   bereiteMarkierungsStartPruefungVor,
-  pruefeMarkierungenBeimStart,
-  pruefeErforderlicheVollpruefung,
   pruefeAlleMarkierungen,
-  pruefeMarkierungenSelektiv,
 } from '@/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher';
+export { pruefeMarkierungenNachQuellenaktualisierung } from './konfliktspeicher/markierungskonflikteSpeicher.startaufgabe';
 
 export type {
   MarkierungskonfliktAnzeigeErgebnis,
   AnzeigeGesetzKonflikte,
   AnzeigeKonfliktEintrag,
 } from '@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige';
+export {
+  baueKonfliktVorschau,
+  baueKonfliktDetail,
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikteAufbereitung';
+export {
+  konfliktzeilenVonEintrag,
+  vergleicheKonfliktzeilen,
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikteZeilen';
+export type { Zeilenart } from '@/lib/markierungen/markierungskonflikte/markierungskonflikteZeilen';
 export { ladeMarkierungskonflikteFuerAnzeige } from '@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige';
+export { pruefeKonfliktDetail } from '@/lib/markierungen/markierungskonflikte/markierungskonflikteDetail';
+export type {
+  KonfliktDetailErgebnis,
+  MarkierungsAuswahl,
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikteDetail';
 
 export { ermittleFehlendeGesetze } from '@/lib/markierungen/markierungskonflikte/konfliktaktionen/konfliktaktionen';
 export { importFehlenderNormen } from '@/lib/markierungen/markierungskonflikte/konfliktaktionen/konfliktaktionen.import';
@@ -35,12 +37,15 @@ export {
 export {
   aktualisiereVerknuepfungMitErgebnis,
   aktualisiereAusgangsVerknuepfungMitErgebnis,
-  ladeAktuelleMarkierung,
-  ermittleAktuelleVerknuepfungsMoeglichkeit,
+  bietetSammelverknuepfungAn,
   verknuepfeMitAktuellenNormen,
 } from '@/lib/markierungen/markierungskonflikte/konfliktaktionen/konfliktaktionen.verknuepfen';
 export type { ImportBerichtEintrag } from '@/lib/markierungen/markierungskonflikte/konfliktaktionen/konfliktaktionen.import';
-export type { MarkierungsAuswahl } from '@/lib/markierungen/markierungskonflikte/konfliktaktionen/konfliktaktionen.loeschen';
+export type {
+  AuswahlLoeschErgebnis,
+  Loeschauftrag,
+  SammelloeschErgebnis,
+} from '@/lib/markierungen/markierungskonflikte/konfliktaktionen/konfliktaktionen.loeschen';
 export type { VerknuepfungsBericht } from '@/lib/markierungen/markierungskonflikte/konfliktaktionen/konfliktaktionen.verknuepfen';
 
 export type { VerknuepfungsZahlen } from './konfliktaktionen/markierungskonflikteAktionen';

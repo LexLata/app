@@ -265,7 +265,7 @@ fn hintergrund_fenster_erzeugen(
 pub async fn lade_gesetz_html_bw(app: tauri::AppHandle, kuerzel: String) -> Result<String, String> {
     // Schrittdiagnose gibt es nur für den Entwicklerlauf im Entwicklungsbau.
     #[cfg(debug_assertions)]
-    let diagnose = crate::commands::praefixlauf::beobachte_bw(&kuerzel);
+    let diagnose = crate::commands::entwicklerlauf::beobachte_bw(&kuerzel);
     let melde = |_schritt: &str| {
         #[cfg(debug_assertions)]
         if let Some(d) = &diagnose {

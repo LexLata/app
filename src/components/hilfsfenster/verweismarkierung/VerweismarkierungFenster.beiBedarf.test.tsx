@@ -7,10 +7,8 @@ import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
-import {
-  ladeMarkierungen,
-  registriereMarkierungsHistorienEmpfang,
-} from '@/lib/markierungen/markierungen.index';
+import { ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
+import { registriereMarkierungsHistorienEmpfang } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import VerweismarkierungFenster from './VerweismarkierungFenster';
 const dom = domTestWurzel();
 const quelle = { kurztitel: 'BGB', normgeber: 'de-bund' };

@@ -11,7 +11,7 @@ import {
   type ScrollVorgang,
 } from './ScrollVorgang';
 import type { Virtualizer } from '@tanstack/react-virtual';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import { SCROLL_MARGIN, schaetzeTitelUnten, type HoehenKontext } from './virtualizer';
 import {
   berechneRestoreZiel,
@@ -215,21 +215,33 @@ export function useGesetzSprung({
       const rest = virtualizer.getTotalSize() + SCROLL_MARGIN - oben;
       const obenErreichbar =
         modus === 'flush-oben' && hoehe !== null && rest >= container.clientHeight - hoehe - 4;
+      const uebernehmeZielpfad = () => {
+        leisteHoeheRef.current = hoehe ?? 0;
+        zielUebernehmen?.(element.data.id, hoehe ?? 0);
+      };
+      // Nicht animiertes Klappen: Zielkontext und echte Höhe vor der Platzierung
+      // übernehmen. Messcommit und Scrollschreiben bleiben vor demselben Paint.
+      // Am Dokumentanfang/-ende bleibt dagegen der erreichte Ausschnitt maßgeblich.
+      const vorabUebernommen =
+        unmittelbar &&
+        obenErreichbar &&
+        ziel >= 0 &&
+        ziel <= container.scrollHeight - container.clientHeight;
       const uebernehmen = () => {
         if (!vorgang.istGueltig()) return;
         const obererZielpfad = obenErreichbar && Math.abs(container.scrollTop - ziel) <= 1;
         uebernehmeRenderstand(() => {
-          if (obererZielpfad) {
-            leisteHoeheRef.current = hoehe ?? 0;
-            zielUebernehmen?.(element.data.id, hoehe ?? 0);
-          }
+          if (obererZielpfad && !vorabUebernommen) uebernehmeZielpfad();
+          // Bei Positionslandung das alte Polster vor der abschließenden
+          // Standmeldung entfernen, nicht nachher mit einer alten Closure.
+          if (!obererZielpfad && unmittelbar) positionsKontextUebernehmen();
           springeAktivRef.current = false;
           kontextAktualisieren();
           fertig?.();
         });
-        // Der Abschluss hat den erreichten Positionskontext samt echter Höhe
-        // übernommen. Erst jetzt dessen Polster entfernen, ohne Zielpfadpin.
-        if (!obererZielpfad && vorgang.istGueltig())
+        // Bei animierten Sprüngen kann die echte Höhe erst nach dem Commit
+        // des Positionskontexts zurückgesetzt werden.
+        if (!obererZielpfad && !unmittelbar && vorgang.istGueltig())
           uebernehmeRenderstand(positionsKontextUebernehmen);
         // Erst das native Scrollereignis übergibt den Renderbereich an den
         // Virtualizer. Bis dahin bleiben die örtlichen Zielzeilen erhalten.
@@ -241,6 +253,7 @@ export function useGesetzSprung({
       if (kurz && animieren)
         animiereScrollTo(container, Math.max(0, ziel), laufendeAnimationRef, uebernehmen, vorgang);
       else {
+        if (vorabUebernommen) uebernehmeZielpfad();
         schreibeScrollPosition(container, Math.max(0, ziel), 'sprung-ziel');
         uebernehmen();
       }

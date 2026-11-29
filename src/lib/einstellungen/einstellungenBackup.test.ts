@@ -229,7 +229,7 @@ describe.each([false, true])('Konkurrenz mit getrennten Fensterkontexten: %s', (
   );
 });
 
-it('erhält über die öffentliche Modulschnittstelle die Sperre bis nach der synchronen Löschaktion', async () => {
+it('erhält über loescheEinstellungenBackup die Sperre bis nach der synchronen Löschaktion', async () => {
   const { loescheEinstellungenBackup } = await import('./einstellungenBackup');
   await loescheEinstellungenBackup(() => {
     expect(ablauf).toEqual(['erwerben', 'loeschen']);

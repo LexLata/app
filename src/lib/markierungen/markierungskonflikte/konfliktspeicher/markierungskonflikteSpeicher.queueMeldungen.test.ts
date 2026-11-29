@@ -617,7 +617,8 @@ it.each(['einzel', 'bulk', 'titel'] as const)(
     const gate = wartenderLauf();
     const davor = speicher.reiheInPruefungsKetteEin(async () => gate.warten);
     io.unlesbar.add(gesetzdatei);
-    const eintraege = await import('@/lib/markierungen/eintrag/eintrag.index');
+    const eintraege =
+      await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
     const gesetz = await import('@/test/tabs/gesetzSpeicherTestzugang');
     if (art === 'titel') {
       io.dateien.set(titeldatei, '<defekt');
@@ -706,7 +707,8 @@ it.each(['vormerkung', 'quellabschluss', 'pruefstandschreiben', 'pruefstandabsch
   async (phase) => {
     const speicher = await pruefer();
     speicher.initialisiereMarkierungen();
-    const { baueXML } = await import('@/lib/markierungen/markierungs-xml/markierungs-xml.index');
+    const { baueXML } =
+      await import('@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index');
     const { importierePfade } = await import('@/test/import/dateiImportTesthilfe');
     io.dateien.delete(markierungsdatei);
     const xml = baueXML(ref, [
@@ -762,14 +764,17 @@ it.each(['vormerkung', 'quellabschluss', 'pruefstandschreiben', 'pruefstandabsch
 );
 
 async function ladeSpeicherMitKette() {
-  const [speicher, kette, selektiv] = await Promise.all([
+  const [speicher, kette, selektiv, steuerung] = await Promise.all([
     import('./markierungskonflikteSpeicher'),
     import('./markierungskonflikteSpeicher.pruefkette'),
     import('./markierungskonflikteSpeicher.selektiv'),
+    import('./markierungskonflikteSpeicher.pruefsteuerung'),
   ]);
   return {
     ...speicher,
+    pruefeErforderlicheVollpruefung: steuerung.pruefeErforderlicheVollpruefung,
     reiheInPruefungsKetteEin: kette.reiheInPruefungsKetteEin,
     pruefeEineMarkierungSelektiv: selektiv.pruefeEineMarkierungSelektiv,
+    pruefeMarkierungenSelektiv: selektiv.pruefeMarkierungenSelektiv,
   };
 }

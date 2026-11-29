@@ -7,7 +7,10 @@ import { parseHTML } from 'linkedom';
 import { expect, it, vi } from 'vitest';
 import { useMarkierungenAnzeige } from './useMarkierungenAnzeige';
 
-vi.mock('@/lib/markierungen/markierungen.index', () => ({ ladeMarkierungen: async () => [] }));
+vi.mock('@/lib/markierungen/eintrag/eintrag.index', async (original) => ({
+  ...(await original<typeof import('@/lib/markierungen/eintrag/eintrag.index')>()),
+  ladeMarkierungenNachXmlId: async () => new Map(),
+}));
 it('räumt StrictMode auf und registriert den neu gestarteten Effekt', async () => {
   const invoke = vi.fn().mockResolvedValue(1);
   const abmelden = vi.fn();

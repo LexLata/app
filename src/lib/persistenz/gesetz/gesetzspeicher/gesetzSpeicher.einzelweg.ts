@@ -1,5 +1,5 @@
 // Einzelzugriff mit strenger Referenzauflösung und denselben Befunden wie Sammelladen.
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import {
   dateiBasis,
@@ -25,17 +25,14 @@ export async function pruefeGesetzExistenz(
     return 'unbekannt';
   }
 }
-/** `bekannteNamen`: Dateinamen dieser Referenz aus einer soeben gelesenen
- * Ordnerauflistung des Aufrufers; erspart eine weitere Auflistung. */
+/** Liest ein Gesetz anhand seiner Referenz und meldet Ladebefunde an den optionalen Empfänger. */
 export async function leseGesetz(
   referenz: Gesetzesreferenz,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
-  bekannteNamen?: readonly string[],
 ): Promise<GesetzLeseErgebnis> {
   let namen: readonly string[];
   try {
     namen =
-      bekannteNamen ??
       gruppiereDateinamen(await leseGesetzDateistempel()).get(normalisierteDateiBasis(referenz)) ??
       [];
   } catch (fehler) {
@@ -43,6 +40,15 @@ export async function leseGesetz(
     meldeGesetzBefundeAnEmpfaenger(befunde, meldungEmpfangen);
     return { status: 'nicht-lesbar', befunde };
   }
+  return leseGesetzAusOrdnerauflistung(referenz, namen, meldungEmpfangen);
+}
+
+/** Liest anhand der bereits aufgelisteten Dateinamen dieser Referenz, ohne den Ordner erneut aufzulisten. */
+export async function leseGesetzAusOrdnerauflistung(
+  referenz: Gesetzesreferenz,
+  namen: readonly string[],
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<GesetzLeseErgebnis> {
   if (!namen.length) return { status: 'fehlt', befunde: [] };
   let ergebnis: GesetzLeseErgebnis;
   if (namen.length > 1) {

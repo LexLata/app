@@ -4,8 +4,8 @@ import type {
   GesetzDarstellung,
   Gesetzesreferenz,
   NormDarstellung,
-} from '@/lib/domain/gesetzTypes';
-import type { GesetzInfos } from '@/lib/domain/gesetzInfos';
+} from '@/lib/domain/gesetz/gesetzTypes';
+import type { GesetzInfos } from '@/lib/domain/gesetz/gesetzInfos';
 
 type MitNormgeber<T> = T & { normgeber: string };
 

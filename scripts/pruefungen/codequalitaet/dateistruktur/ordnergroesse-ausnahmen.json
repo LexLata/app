@@ -1,0 +1,14 @@
+{
+  "ausnahmen": [
+    {
+      "ordner": "src/components/gesetzestextansicht/ansichtssteuerung/scrollen",
+      "anzahl": 23,
+      "begruendung": "Zusammenhängendes Modul der Scrollsteuerung mit eigenem Interface; eine Gliederung (Anker, Gesetzsprung, Messung) erst bei der nächsten größeren Änderung am Scrollen prüfen."
+    },
+    {
+      "ordner": "src/hooks/einstellungen",
+      "anzahl": 23,
+      "begruendung": "Je Einstellung ein gleichartiger Hook; die flache, alphabetische Liste ist übersichtlicher als eine künstliche Untergliederung."
+    }
+  ]
+}

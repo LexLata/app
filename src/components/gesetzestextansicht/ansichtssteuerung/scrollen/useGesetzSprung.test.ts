@@ -44,6 +44,7 @@ async function render(
   const container = document.createElement('div');
   Object.defineProperties(container, {
     clientHeight: { value: 400 },
+    scrollHeight: { value: 6000 },
     scrollTop: {
       get: () => top,
       set(wert: number) {
@@ -159,7 +160,9 @@ it('eine ausgebliebene Messantwort führt einmal bestmöglich weiter und die sp�
 
 it('P3-A6/A8: nicht animierte Landung übernimmt die gemessene Zielhöhe sofort und positioniert danach nicht erneut', async () => {
   let antwort: ((hoehe: number) => void) | undefined;
-  const zielUebernehmen = vi.fn();
+  const zielUebernehmen = vi.fn(() => {
+    expect(positionen).toEqual([]);
+  });
   const { springe, positionen, params } = await render(false, {
     zielMessen: (_id, bestaetigen) => {
       antwort = bestaetigen;
@@ -173,11 +176,34 @@ it('P3-A6/A8: nicht animierte Landung übernimmt die gemessene Zielhöhe sofort 
   await act(async () => antwort?.(120));
   expect(positionen).toEqual([1872]);
   expect(params.leisteHoeheRef.current).toBe(120);
-  expect(zielUebernehmen).toHaveBeenCalledWith('1', 120);
+  expect(zielUebernehmen).toHaveBeenCalledExactlyOnceWith('1', 120);
   expect(fertig).toHaveBeenCalledTimes(1);
   await tick();
   antwort?.(180);
   expect(positionen).toEqual([1872]);
+});
+
+it('nicht erreichbare obere Landung übernimmt nur den erreichten Positionskontext', async () => {
+  let antwort: ((hoehe: number) => void) | undefined;
+  const zielUebernehmen = vi.fn();
+  const fertig = vi.fn();
+  const positionsKontextUebernehmen = vi.fn(() => {
+    expect(fertig).not.toHaveBeenCalled();
+  });
+  const { springe, positionen } = await render(false, {
+    zielMessen: (_id, bestaetigen) => {
+      antwort = bestaetigen;
+      return () => {};
+    },
+    zielUebernehmen,
+    positionsKontextUebernehmen,
+  });
+  springe(0, fertig, 0, 0, true, 'flush-oben', false);
+  await act(async () => antwort?.(120));
+  expect(positionen).toEqual([0]);
+  expect(zielUebernehmen).not.toHaveBeenCalled();
+  expect(positionsKontextUebernehmen).toHaveBeenCalledTimes(1);
+  expect(fertig).toHaveBeenCalledTimes(1);
 });
 
 it('der verdeckte Erstaufbau behält die Frame-Fortsetzung nach bestätigter Zielhöhe', async () => {

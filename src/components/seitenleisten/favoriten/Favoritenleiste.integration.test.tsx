@@ -32,7 +32,7 @@ import {
   ladeLesezeichen,
   umschaltenLesezeichen,
 } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
-import { BannerHost } from '@/components/hauptfenster/BannerHost';
+import { BannerHost } from '@/components/hauptfenster/meldungsanzeige/meldungsanzeige.index';
 import { zeigeBanner, alleBannerSchliessen } from '@/lib/banner/banner.index';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 const dom = domTestWurzel();

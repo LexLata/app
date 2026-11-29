@@ -7,7 +7,7 @@ import { act } from 'react';
 import { assert, expect, it, vi } from 'vitest';
 import { umschaltenLesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import {
-  gesetz,
+  einfuehrungsgesetz,
   dom,
   tabs,
   einfuehrung,
@@ -111,7 +111,7 @@ it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])(
   'P6-A2: Lesezeicheneinträge beachten Teilaktion %s',
   async (t) => {
     await act(async () => {
-      await umschaltenLesezeichen(gesetz, '2');
+      await umschaltenLesezeichen(einfuehrungsgesetz, '2');
     });
     await hauptansichtBis(t);
     const vorher = aktiveNorm();
@@ -189,7 +189,7 @@ it.each(['Favorit', 'Lesezeichen'])(
   async (art) => {
     if (art === 'Lesezeichen')
       await act(async () => {
-        await umschaltenLesezeichen(gesetz, '2');
+        await umschaltenLesezeichen(einfuehrungsgesetz, '2');
       });
     await hauptansichtBis(0);
     await act(async () => einfuehrung.einfuehrungBeenden());

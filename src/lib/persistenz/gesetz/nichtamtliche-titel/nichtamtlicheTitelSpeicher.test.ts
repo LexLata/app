@@ -4,7 +4,7 @@
 // analog zu gesetzSpeicher.test.ts), '@tauri-apps/plugin-fs'/'@tauri-apps/api/path'
 // (Resource-Bundle-Zugriff, analog zu importindexVorinstallation.test.ts) sowie
 // markierungskonflikteSpeicher (über gesetzSpeicherEreignisse.ts; nur der
-// Aufruf/das Argument von meldeNichtamtlicheTitelGeschrieben interessiert
+// die Referenz aus dem Titelereignis interessiert
 // hier, nicht die Logik dahinter – die ist bereits in
 // markierungskonflikteSpeicher.test.ts abgedeckt).
 // Real bleibt: normAufloesung.vollstaendigeBezeichnung (reine, bereits
@@ -15,7 +15,7 @@
 import { normaleNorm, gesetzesreferenz, gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fc from 'fast-check';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 
 // Die Quellintegration prüft native Sperren separat; diese Fachtests behalten
 // ihre gezielten Archivierungsantworten und ersetzen ausschließlich die Sperre.
@@ -92,11 +92,9 @@ const leseFehlerMock = vi.fn();
 const existenzFehlerMock = vi.fn();
 const ordnerLesenMock = vi.fn<(ordner: string) => Promise<Array<{ name?: string }>>>();
 
-const meldeNichtamtlicheTitelGeschriebenMock = vi.fn((_gesetz: Gesetzesreferenz) => {});
-vi.mock('@/lib/persistenz/gesetz/gesetzspeicher/gesetzSpeicherEreignisse', () => ({
-  meldeNichtamtlicheTitelGeschrieben: (kurztitel: Gesetzesreferenz) =>
-    meldeNichtamtlicheTitelGeschriebenMock(kurztitel),
-}));
+import { beiNichtamtlicheTitelGeschrieben } from './nichtamtliche-titel.index';
+const titelGeaendert = vi.fn((_gesetz: Gesetzesreferenz) => {});
+let titelereignisAbmelden: () => void;
 
 import { pruefeNichtamtlicheTitelXML } from './nichtamtlicheTitelSpeicher.pruefen';
 import {
@@ -108,7 +106,6 @@ import {
   leseNichtamtlicheTitelRohtext,
   ersetzeNichtamtlicheTitelDatei,
   synchronisiereEinNichtamtlicheTitel,
-  synchronisiereNichtamtlicheTitelFuerGesetze,
 } from './nichtamtlicheTitelSpeicher.synchronisieren';
 import { leseNichtamtlicheTitelFuerExport } from './nichtamtlicheTitelSpeicher';
 
@@ -137,10 +134,14 @@ beforeEach(() => {
         .filter((pfad) => pfad.startsWith(`${ordner}/`))
         .map((pfad) => ({ name: pfad.slice(ordner.length + 1) })),
     );
-  meldeNichtamtlicheTitelGeschriebenMock.mockClear();
+  titelGeaendert.mockClear();
+  titelereignisAbmelden = beiNichtamtlicheTitelGeschrieben((gesetz) => titelGeaendert(gesetz));
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  titelereignisAbmelden();
+  vi.restoreAllMocks();
+});
 
 describe('leseNichtamtlicheTitelFuerExport', () => {
   it('liest nur XML-Dateien mit unverändertem Namen und Rohtext', async () => {
@@ -303,7 +304,7 @@ describe('Titeldateien sichern und melden', () => {
     });
     expect(appDatenSpeicher.get(`${APPDATA_DATEINAME('GG')}.sicherung`)).toBe(inhalt);
     expect(appDatenSpeicher.has(APPDATA_DATEINAME('GG'))).toBe(false);
-    expect(meldeNichtamtlicheTitelGeschriebenMock).toHaveBeenCalledExactlyOnceWith({
+    expect(titelGeaendert).toHaveBeenCalledExactlyOnceWith({
       kurztitel: 'GG',
       normgeber: 'de-bund',
     });
@@ -344,7 +345,7 @@ describe('Titeldateien sichern und melden', () => {
     );
     expect(invokeMock).toHaveBeenCalledTimes(1);
     expect(zeigeBannerMock).not.toHaveBeenCalled();
-    expect(meldeNichtamtlicheTitelGeschriebenMock).not.toHaveBeenCalled();
+    expect(titelGeaendert).not.toHaveBeenCalled();
   });
 
   it.each(['<falsch/>', xml('BGB', [])])(
@@ -357,7 +358,7 @@ describe('Titeldateien sichern und melden', () => {
       expect(text).toContain(inhalt === '<falsch/>' ? 'war beschädigt' : 'passte nicht zum Gesetz');
       expect(text).toContain('nicht gesichert');
       expect(appDatenSpeicher.get(APPDATA_DATEINAME('GG'))).toBe(inhalt);
-      expect(meldeNichtamtlicheTitelGeschriebenMock).not.toHaveBeenCalled();
+      expect(titelGeaendert).not.toHaveBeenCalled();
     },
   );
 
@@ -378,7 +379,7 @@ describe('Titeldateien sichern und melden', () => {
         grund: 'gesichertNichtEntfernt',
         sicherung: 'sicherung.xml',
       });
-      expect(meldeNichtamtlicheTitelGeschriebenMock).not.toHaveBeenCalled();
+      expect(titelGeaendert).not.toHaveBeenCalled();
     },
   );
 
@@ -433,7 +434,7 @@ describe('Titeldateien sichern und melden', () => {
     });
     expect(await ladeNichtamtlicheTitel({ kurztitel: 'GG', normgeber: 'de-bund' })).toBeNull();
     expect(zeigeBannerMock.mock.calls[0]?.[0].grund).not.toMatch(/Gesichert|NichtEntfernt/);
-    expect(meldeNichtamtlicheTitelGeschriebenMock).not.toHaveBeenCalled();
+    expect(titelGeaendert).not.toHaveBeenCalled();
     expect(appDatenSpeicher.has(APPDATA_DATEINAME('GG'))).toBe(true);
   });
 
@@ -452,7 +453,7 @@ describe('Titeldateien sichern und melden', () => {
     expect(text).toContain('war beschädigt');
     expect(text).toContain('nicht gesichert');
     expect(text).not.toMatch(/unverändert|liegen|Sicherung liegt/);
-    expect(meldeNichtamtlicheTitelGeschriebenMock).not.toHaveBeenCalled();
+    expect(titelGeaendert).not.toHaveBeenCalled();
   });
 
   it('archiviert leere Dateien und akzeptiert gültige leere Titel-Maps', async () => {
@@ -460,7 +461,7 @@ describe('Titeldateien sichern und melden', () => {
     expect(await ladeNichtamtlicheTitel({ kurztitel: 'GG', normgeber: 'de-bund' })).toBeNull();
     expect(appDatenSpeicher.get(`${APPDATA_DATEINAME('GG')}.sicherung`)).toBe('  ');
     expect(appDatenSpeicher.has(APPDATA_DATEINAME('GG'))).toBe(false);
-    expect(meldeNichtamtlicheTitelGeschriebenMock).toHaveBeenCalled();
+    expect(titelGeaendert).toHaveBeenCalled();
     invokeMock.mockClear();
     appDatenSpeicher.set(APPDATA_DATEINAME('GG'), xml('GG', []));
     expect(await ladeNichtamtlicheTitel({ kurztitel: 'GG', normgeber: 'de-bund' })).toEqual(
@@ -493,7 +494,7 @@ describe('Titeldateien sichern und melden', () => {
     invokeMock.mockResolvedValueOnce({ status: 'fehlt', sicherungspfad: null });
     expect(await ladeNichtamtlicheTitel({ kurztitel: 'GG', normgeber: 'de-bund' })).toBeNull();
     expect(zeigeBannerMock).not.toHaveBeenCalled();
-    expect(meldeNichtamtlicheTitelGeschriebenMock).not.toHaveBeenCalled();
+    expect(titelGeaendert).not.toHaveBeenCalled();
   });
 
   it('stellt mitgelieferte Titel nach Archivierung erst durch Resource-Sync und Reload wieder her', async () => {
@@ -506,9 +507,7 @@ describe('Titeldateien sichern und melden', () => {
     expect(await ladeNichtamtlicheTitel({ kurztitel: 'GG', normgeber: 'de-bund' })).toBeNull();
     expect(resolveResourceAufrufe).toEqual([]);
     expect(
-      await synchronisiereNichtamtlicheTitelFuerGesetze([
-        { kurztitel: 'GG', normgeber: 'de-bund' },
-      ]),
+      await synchronisiereEinNichtamtlicheTitel({ kurztitel: 'GG', normgeber: 'de-bund' }),
     ).toBe(true);
     const titel = await ladeNichtamtlicheTitel({ kurztitel: 'GG', normgeber: 'de-bund' });
     expect(titel).toEqual(new Map([['Art. 1', 'Mitgeliefert']]));
@@ -524,9 +523,7 @@ describe('Titeldateien sichern und melden', () => {
     appDatenSpeicher.set(APPDATA_DATEINAME('GG'), inhalt);
     await ladeNichtamtlicheTitel({ kurztitel: 'GG', normgeber: 'de-bund' });
     expect(
-      await synchronisiereNichtamtlicheTitelFuerGesetze([
-        { kurztitel: 'GG', normgeber: 'de-bund' },
-      ]),
+      await synchronisiereEinNichtamtlicheTitel({ kurztitel: 'GG', normgeber: 'de-bund' }),
     ).toBe(false);
     expect(await ladeNichtamtlicheTitel({ kurztitel: 'GG', normgeber: 'de-bund' })).toBeNull();
     expect(appDatenSpeicher.get(`${APPDATA_DATEINAME('GG')}.sicherung`)).toBe(inhalt);
@@ -686,7 +683,7 @@ describe('ersetzeNichtamtlicheTitelDatei', () => {
 
   it('meldet den Schreibvorgang über meldeNichtamtlicheTitelGeschrieben für genau dieses Gesetz', async () => {
     await ersetzeNichtamtlicheTitelDatei({ kurztitel: 'GG', normgeber: 'de-bund' }, xml('GG', []));
-    expect(meldeNichtamtlicheTitelGeschriebenMock).toHaveBeenCalledWith({
+    expect(titelGeaendert).toHaveBeenCalledWith({
       kurztitel: 'GG',
       normgeber: 'de-bund',
     });
@@ -716,7 +713,7 @@ describe('synchronisiereEinNichtamtlicheTitel', () => {
 
     expect(ergebnis).toBe(true);
     expect(appDatenSpeicher.get(APPDATA_DATEINAME('GG'))).toContain('Art. 1');
-    expect(meldeNichtamtlicheTitelGeschriebenMock).toHaveBeenCalledWith({
+    expect(titelGeaendert).toHaveBeenCalledWith({
       kurztitel: 'GG',
       normgeber: 'de-bund',
     });
@@ -732,7 +729,7 @@ describe('synchronisiereEinNichtamtlicheTitel', () => {
         xml('GG', [{ bezeichnung: 'Art. 1', titel: 'Würde' }]),
       );
       expect(await ladeNichtamtlicheTitel(gesetz)).toBeNull();
-      expect(await synchronisiereNichtamtlicheTitelFuerGesetze([gesetz])).toBe(true);
+      expect(await synchronisiereEinNichtamtlicheTitel(gesetz)).toBe(true);
       expect(await ladeNichtamtlicheTitel(gesetz)).toEqual(new Map([['Art. 1', 'Würde']]));
       expect(appDatenSpeicher.get(`${APPDATA_DATEINAME('GG')}.sicherung`)).toBe(leer);
     },
@@ -752,7 +749,7 @@ describe('synchronisiereEinNichtamtlicheTitel', () => {
 
     expect(ergebnis).toBe(false);
     expect(appDatenSpeicher.get(APPDATA_DATEINAME('GG'))).toBe('vorhandener Inhalt');
-    expect(meldeNichtamtlicheTitelGeschriebenMock).not.toHaveBeenCalled();
+    expect(titelGeaendert).not.toHaveBeenCalled();
   });
 
   it('liefert false, wenn keine mitgelieferte Resource-Datei für dieses Gesetz existiert', async () => {
@@ -763,48 +760,7 @@ describe('synchronisiereEinNichtamtlicheTitel', () => {
 
     expect(ergebnis).toBe(false);
     expect(appDatenSpeicher.has(APPDATA_DATEINAME('UNBEKANNT'))).toBe(false);
-    expect(meldeNichtamtlicheTitelGeschriebenMock).not.toHaveBeenCalled();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// synchronisiereNichtamtlicheTitelFuerGesetze
-// ---------------------------------------------------------------------------
-
-describe('synchronisiereNichtamtlicheTitelFuerGesetze', () => {
-  it('liefert false, wenn für keines der Gesetze eine Resource-Datei existiert', async () => {
-    expect(
-      await synchronisiereNichtamtlicheTitelFuerGesetze([
-        { kurztitel: 'GG', normgeber: 'de-bund' },
-        { kurztitel: 'BGB', normgeber: 'de-bund' },
-      ]),
-    ).toBe(false);
-  });
-
-  it('liefert true, sobald für mindestens ein Gesetz tatsächlich kopiert wurde', async () => {
-    resourcenDateien.set(RESOURCE_DATEINAME('GG'), xml('GG', []));
-
-    expect(
-      await synchronisiereNichtamtlicheTitelFuerGesetze([
-        { kurztitel: 'BGB', normgeber: 'de-bund' },
-        { kurztitel: 'GG', normgeber: 'de-bund' },
-      ]),
-    ).toBe(true);
-  });
-
-  it('synchronisiert alle übergebenen Gesetze einzeln (Fehler-Isolation: eines ohne Resource-Datei blockiert die anderen nicht)', async () => {
-    resourcenDateien.set(RESOURCE_DATEINAME('GG'), xml('GG', []));
-    resourcenDateien.set(RESOURCE_DATEINAME('EGBGB'), xml('EGBGB', []));
-
-    await synchronisiereNichtamtlicheTitelFuerGesetze([
-      { kurztitel: 'GG', normgeber: 'de-bund' },
-      { kurztitel: 'BGB', normgeber: 'de-bund' },
-      { kurztitel: 'EGBGB', normgeber: 'de-bund' },
-    ]);
-
-    expect(appDatenSpeicher.has(APPDATA_DATEINAME('GG'))).toBe(true);
-    expect(appDatenSpeicher.has(APPDATA_DATEINAME('BGB'))).toBe(false);
-    expect(appDatenSpeicher.has(APPDATA_DATEINAME('EGBGB'))).toBe(true);
+    expect(titelGeaendert).not.toHaveBeenCalled();
   });
 });
 

@@ -10,8 +10,8 @@
 // Nach einem Abbruch der Anfrage wird wieder laufend gespeichert.
 import { useCallback, useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
-import { referenzVon } from '@/lib/domain/gesetzesreferenz';
-import type { Tab } from '@/lib/domain/appTypes';
+import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Tab } from '@/lib/domain/app/appTypes';
 import {
   speichereFensterZustand,
   hauptFensterGeometrieFuerRustSpeichern,

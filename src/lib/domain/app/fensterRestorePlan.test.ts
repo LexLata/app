@@ -1,8 +1,8 @@
 import { gesetzesreferenz, gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
-import { istGleichesGesetz, referenzVon } from '@/lib/domain/gesetzesreferenz';
+import { istGleichesGesetz, referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { describe, expect, it } from 'vitest';
 import { fensterRestorePlanErstellen, type FensterRestorePlanEingabe } from './fensterRestorePlan';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type {
   FensterGeometrie,
   GespeichertesFenster,

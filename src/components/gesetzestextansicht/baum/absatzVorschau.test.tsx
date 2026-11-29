@@ -6,7 +6,7 @@ import {
 } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
 import { describe, expect, it, vi, afterEach } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { AbsatzListe as AbsatzBaum } from './absatzBausteine';
+import { AbsatzBaum } from './absatzBausteine';
 
 import { testAbsaetze as absaetze } from '@/test/gesetz/testDarstellung';
 afterEach(() => vi.unstubAllGlobals());

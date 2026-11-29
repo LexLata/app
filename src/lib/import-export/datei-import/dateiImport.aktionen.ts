@@ -10,11 +10,11 @@
 // unberührt.
 // Favoriten, Lesezeichen und Gesetzeskurzbefehle melden Änderungen selbst;
 // Meldungsfehler warnen nach erfolgreicher Speicherung. meldeAenderung
-// übernimmt hier ausschließlich Markierungen und nichtamtliche Titel.
+// übernimmt hier die nichtamtlichen Titel.
 
 import { ImportAbschlussFehler } from './dateiImport.types';
 import {
-  erzeugeAktionsMeldungsWeiterleitung,
+  ergaenzeFolgefehler,
   type AktionsMeldung,
   type AktionsMeldungEmpfaenger,
 } from '@/lib/domain/app/aktionsMeldung';
@@ -30,13 +30,7 @@ import {
   pruefeLesezeichenImport,
   ersetzeLesezeichenDatei,
 } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
-import {
-  beurteileMarkierungsImport,
-  istMarkierungsImportUnveraendert,
-  leseMarkierungenRohtext,
-  zusammenfuehrenMarkierungen,
-  ersetzeMarkierungenDatei,
-} from '@/lib/markierungen/markierungen.index';
+import { wendeMarkierungsImportEntscheidungAn } from '@/lib/markierungen/dateiaustausch/dateiaustausch.index';
 import {
   zusammenfuehrenGesetzeskurzbefehle,
   pruefeGesetzeskurzbefehleImport,
@@ -47,7 +41,6 @@ import {
   meldeAenderung,
   erzeugeImportAbschluss,
   importiereEinstellungen,
-  ohneZeitstempel,
   ergaenzeImportFehler,
 } from '@/lib/import-export/datei-import/dateiImport.einfach';
 import type {
@@ -95,7 +88,7 @@ export async function loeseImportKonflikt(
   }
   if (konflikt.art === 'einstellungen') return loeseEinstellungenKonflikt(konflikt);
   if (konflikt.art === 'markierung')
-    return loeseMarkierungsKonflikt(konflikt, aktion, behalteBestehendeBeiKonflikt);
+    return loeseMarkierungsDateiKonflikt(konflikt, aktion, behalteBestehendeBeiKonflikt);
   const meldungen: AktionsMeldung[] = [...(konflikt.meldungen ?? [])];
   const abschluss =
     konflikt.art === 'gesetz' || konflikt.art === 'nichtamtlicheTitel'
@@ -141,6 +134,29 @@ export async function loeseImportKonflikt(
     name:
       konflikt.art === 'gesetz' ? konflikt.kurztitel : (konflikt.kurztitel ?? konflikt.anzeigename),
   };
+}
+
+/** Übernimmt den fachlichen Befund in den allgemeinen Importbericht. */
+async function loeseMarkierungsDateiKonflikt(
+  konflikt: DateiKonflikt,
+  aktion: ImportAktion,
+  behalteBestehendeBeiKonflikt: boolean,
+): Promise<BerichtEintrag> {
+  const ergebnis = await wendeMarkierungsImportEntscheidungAn(
+    konflikt.importInhalt,
+    aktion,
+    behalteBestehendeBeiKonflikt,
+  );
+  const quelle = konflikt.quelle ? { quelle: konflikt.quelle } : {};
+  if ('fehler' in ergebnis) {
+    if (!ergebnis.bericht) throw ergebnis.fehler;
+    throw new ImportAbschlussFehler(ergebnis.fehler, {
+      ...ergebnis.bericht,
+      kategorie: 'markierung',
+      ...quelle,
+    });
+  }
+  return { ...ergebnis, kategorie: 'markierung', ...quelle };
 }
 
 /** Vor bestätigter Speicherung bleibt die Konfliktentscheidung offen. */
@@ -230,86 +246,6 @@ async function speichereImportKonflikt(
   return true;
 }
 
-/** Gleiche Eingangsdiagnose für beide Overlayaktionen; Nullübernahme schreibt niemals. */
-async function loeseMarkierungsKonflikt(
-  konflikt: DateiKonflikt,
-  aktion: ImportAktion,
-  behalteBestehende: boolean,
-): Promise<BerichtEintrag> {
-  const gesetz = konflikt.gesetz!;
-  const gelesen = beurteileMarkierungsImport(konflikt.importInhalt, gesetz);
-  const meldungen = [...gelesen.meldungen];
-  const bericht: BerichtEintrag = {
-    kategorie: 'markierung',
-    aktion: 'nichtUebernommen',
-    name: gesetz.kurztitel,
-    ...(konflikt.quelle ? { quelle: konflikt.quelle } : {}),
-    ...(gelesen.ausgeschlossen
-      ? { meldungen, ausgeschlosseneMarkierungen: gelesen.ausgeschlossen }
-      : {}),
-  };
-  if (gelesen.ausgeschlossen && gelesen.eintraege.length === 0) return bericht;
-  const bestehend = await leseMarkierungenRohtext(gesetz, (meldung) => {
-    (bericht.meldungen ??= meldungen).push(meldung);
-  });
-  if (
-    bestehend !== null &&
-    (gelesen.ausgeschlossen
-      ? istMarkierungsImportUnveraendert(gesetz, bestehend, gelesen.eintraege)
-      : ohneZeitstempel(bestehend, 'markierung') ===
-        ohneZeitstempel(konflikt.importInhalt, 'markierung'))
-  )
-    return { ...bericht, aktion: 'unveraendert' };
-  const abschluss = erzeugeImportAbschluss(meldungen);
-  const empfangen = erzeugeAktionsMeldungsWeiterleitung(abschluss.meldungEmpfangen, (meldung) => {
-    if (meldung.anlass !== 'import') abschluss.meldungEmpfangen(meldung);
-  });
-  let geschrieben = false;
-  let geaendert: boolean;
-  const bestaetigeSchreiben = () => {
-    geschrieben = true;
-  };
-  try {
-    geaendert =
-      aktion === 'ersetzen'
-        ? await ersetzeMarkierungenDatei(
-            gesetz,
-            konflikt.importInhalt,
-            empfangen,
-            bestaetigeSchreiben,
-          )
-        : await zusammenfuehrenMarkierungen(
-            gesetz,
-            gelesen.eintraege,
-            behalteBestehende,
-            empfangen,
-            bestaetigeSchreiben,
-          );
-    if (geaendert) {
-      geschrieben = true;
-      await meldeAenderung('markierung', gesetz);
-    }
-  } catch (fehler) {
-    if (!geschrieben) {
-      await abschluss.warte();
-      throw ergaenzeImportFehler(
-        fehler,
-        meldungen,
-        abschluss.hatOffeneFolgelaeufe() ? { ...bericht, meldungen, abschluss } : undefined,
-      );
-    }
-    geaendert = true;
-    ergaenzeFolgefehler(meldungen, fehler);
-  }
-  void abschluss.warte();
-  return {
-    ...bericht,
-    abschluss,
-    meldungen,
-    aktion: erfolgsAktion(aktion, geaendert),
-  };
-}
-
 /** Wiederholt dieselbe schreibfreie Diagnose vor einer späteren Entscheidung. */
 async function pruefeKonfliktEingang(
   konflikt: ImportKonflikt,
@@ -328,19 +264,6 @@ async function pruefeKonfliktEingang(
     case 'nichtamtlicheTitel':
       return undefined;
   }
-}
-
-/** Derselbe empfangene Befund und seine Ausnahme ergeben eine gemeinsame Zeile. */
-function ergaenzeFolgefehler(meldungen: AktionsMeldung[], fehler: unknown): void {
-  const grund = fehler instanceof Error ? fehler.message : String(fehler);
-  if (meldungen.some((m) => m.text.includes(grund))) return;
-  meldungen.push({
-    typ: 'fehler',
-    art: 'hinweis',
-    anlass: 'synchronisation',
-    aenderungsstand: 'vollstaendig',
-    text: `Die Zieldatei wurde gespeichert. Beim anschließenden Abschluss: ${grund}`,
-  });
 }
 
 /** Einheitliche Aktionsbezeichnung für die beiden bestätigten Speicherwege. */

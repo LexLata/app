@@ -1,13 +1,13 @@
 // Strikt lesender Prüfbestand der Gesetz- und Titelquellen.
 import { NICHTAMTLICHE_TITEL_SUFFIX } from '@/lib/persistenz/kern/kern.index';
 import { type AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   hatNormenOhneTitel,
   wendeNichtamtlicheTitelAn,
-} from '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher.laden';
-import { NICHTAMTLICHE_TITEL_ORDNER } from '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher';
-import { ladeNichtamtlicheTitelFuerPruefung } from '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher.pruefen';
+  NICHTAMTLICHE_TITEL_ORDNER,
+  ladeNichtamtlicheTitelFuerPruefung,
+} from '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtliche-titel.index';
 import {
   appDatenExistiert,
   appDatenLesen,
@@ -72,6 +72,18 @@ export async function ladeGesetzFuerVerknuepfung(
   titelquelle?: { pfad: string; token: string },
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<GesetzDarstellung | null> {
+  return (await ladeGesetzquelleUnterSperre(ref, quelle, titelquelle, meldungEmpfangen)).gesetz;
+}
+
+/** Wie ladeGesetzFuerVerknuepfung; meldet zusätzlich, ob die gehaltene Titelquelle
+ * eine nichtamtliche Titeldatei enthält (bestätigtes Vorhandensein, kein Lesefehler).
+ * Ohne Titelquelle ist `nichtamtlicheTitelVorhanden` stets false. */
+export async function ladeGesetzquelleUnterSperre(
+  ref: Gesetzesreferenz,
+  quelle: { pfad: string; token: string },
+  titelquelle?: { pfad: string; token: string },
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<{ gesetz: GesetzDarstellung | null; nichtamtlicheTitelVorhanden: boolean }> {
   if (!quelle.token) throw new Error('Für die Gesetzquelle fehlt der Sperr-Token.');
   const dateiBasis = quelle.pfad.slice(GESETZE_ORDNER.length + 1, -4);
   const dateiRef = referenzAusDateiBasis(dateiBasis);
@@ -83,33 +95,40 @@ export async function ladeGesetzFuerVerknuepfung(
   )
     throw new Error('Die gesperrte Quelle gehört nicht zur Gesetzesreferenz.');
   const gesetz = await leseGesetzFuerPruefung(dateiBasis, quelle.pfad, meldungEmpfangen);
-  if (titelquelle) {
-    const erwartet = await ermittleGesetzDateipfad(
-      ref,
-      NICHTAMTLICHE_TITEL_ORDNER,
-      NICHTAMTLICHE_TITEL_SUFFIX,
-    );
-    if (!titelquelle.token || titelquelle.pfad !== erwartet)
-      throw new Error('Die gesperrte Titelquelle gehört nicht zur Gesetzesreferenz.');
-    const fehler: unknown[] = [];
-    await ergaenzeTitelFuerPruefung(ref, gesetz, fehler, meldungEmpfangen);
-    if (fehler.length) throw new GesetzquellenPruefungFehler(fehler);
-  }
-  return gesetz;
+  if (!titelquelle) return { gesetz, nichtamtlicheTitelVorhanden: false };
+  const erwartet = await ermittleGesetzDateipfad(
+    ref,
+    NICHTAMTLICHE_TITEL_ORDNER,
+    NICHTAMTLICHE_TITEL_SUFFIX,
+  );
+  if (!titelquelle.token || titelquelle.pfad !== erwartet)
+    throw new Error('Die gesperrte Titelquelle gehört nicht zur Gesetzesreferenz.');
+  const fehler: unknown[] = [];
+  const nichtamtlicheTitelVorhanden = await ergaenzeTitelFuerPruefung(
+    ref,
+    gesetz,
+    fehler,
+    meldungEmpfangen,
+  );
+  if (fehler.length) throw new GesetzquellenPruefungFehler(fehler);
+  return { gesetz, nichtamtlicheTitelVorhanden };
 }
 
+/** true: Titeldatei vorhanden. Fehler werden gesammelt, nicht als Fehlen gewertet. */
 async function ergaenzeTitelFuerPruefung(
   ref: Gesetzesreferenz,
   gesetz: GesetzDarstellung | null,
   fehler: unknown[],
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
-): Promise<void> {
+): Promise<boolean> {
   // Auch für beschädigte Gesetze und Gesetze mit amtlichen Titeln prüfen.
   try {
     const titel = await ladeNichtamtlicheTitelFuerPruefung(ref, meldungEmpfangen);
     if (gesetz && titel && hatNormenOhneTitel(gesetz)) wendeNichtamtlicheTitelAn(gesetz, titel);
+    return titel !== null;
   } catch (befund) {
     fehler.push(befund);
+    return false;
   }
 }
 

@@ -15,7 +15,7 @@
 // nächsten Test hinüberläuft.
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import fc from 'fast-check';
 import {
@@ -23,8 +23,6 @@ import {
   istSpeicherBatchRuhig,
   warteAufSpeicherBatchAbschluss,
   nachSpeichernPruefen,
-  beiNichtamtlicheTitelGeschrieben,
-  meldeNichtamtlicheTitelGeschrieben,
 } from './gesetzSpeicherEreignisse';
 
 const NACHLAUF_MS = 200;
@@ -333,66 +331,6 @@ describe('warteAufSpeicherBatchAbschluss', () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// beiNichtamtlicheTitelGeschrieben / meldeNichtamtlicheTitelGeschrieben
-// ---------------------------------------------------------------------------
-//
-// Eigener, unabhängiger Subscriber-Kanal (siehe Kopfkommentar in der
-// Quelldatei) – KEIN Batch/Debounce, jede Meldung geht sofort synchron an
-// alle Subscriber.
-
-describe('beiNichtamtlicheTitelGeschrieben', () => {
-  it('benachrichtigt einen angemeldeten Subscriber sofort und synchron', () => {
-    const fn = vi.fn();
-    const abmelden = beiNichtamtlicheTitelGeschrieben(fn);
-    meldeNichtamtlicheTitelGeschrieben(gesetzesreferenz({ kurztitel: 'BGB' }));
-    expect(fn).toHaveBeenCalledExactlyOnceWith(gesetzesreferenz({ kurztitel: 'BGB' }));
-    abmelden();
-  });
-
-  it('meldet eine Titelarchivierung sofort, ohne den Gesetzbestand-Batch auszulösen', async () => {
-    const titelFn = vi.fn();
-    const { fn: gesetzFn } = subscriber();
-    abmeldungen.push(beiNichtamtlicheTitelGeschrieben(titelFn));
-    // Derselbe Kanal wird nach bestätigtem Schreiben oder Entfernen verwendet.
-    meldeNichtamtlicheTitelGeschrieben(gesetzesreferenz({ kurztitel: 'GG' }));
-    expect(titelFn).toHaveBeenCalledExactlyOnceWith(gesetzesreferenz({ kurztitel: 'GG' }));
-    expect(istSpeicherBatchRuhig()).toBe(true);
-    await vi.advanceTimersByTimeAsync(NACHLAUF_MS);
-    expect(gesetzFn).not.toHaveBeenCalled();
-  });
-
-  it('mehrere Subscriber werden unabhängig voneinander benachrichtigt', () => {
-    const fn1 = vi.fn();
-    const fn2 = vi.fn();
-    const abmelden1 = beiNichtamtlicheTitelGeschrieben(fn1);
-    const abmelden2 = beiNichtamtlicheTitelGeschrieben(fn2);
-
-    meldeNichtamtlicheTitelGeschrieben(gesetzesreferenz({ kurztitel: 'GG' }));
-
-    expect(fn1).toHaveBeenCalledExactlyOnceWith(gesetzesreferenz({ kurztitel: 'GG' }));
-    expect(fn2).toHaveBeenCalledExactlyOnceWith(gesetzesreferenz({ kurztitel: 'GG' }));
-    abmelden1();
-    abmelden2();
-  });
-
-  it('die zurückgegebene Abmeldefunktion verhindert weitere Aufrufe des Subscribers', () => {
-    const fn = vi.fn();
-    const abmelden = beiNichtamtlicheTitelGeschrieben(fn);
-    abmelden();
-
-    meldeNichtamtlicheTitelGeschrieben(gesetzesreferenz({ kurztitel: 'BGB' }));
-
-    expect(fn).not.toHaveBeenCalled();
-  });
-
-  it('meldeNichtamtlicheTitelGeschrieben ohne jeden Subscriber wirft nicht', () => {
-    expect(() =>
-      meldeNichtamtlicheTitelGeschrieben(gesetzesreferenz({ kurztitel: 'BGB' })),
-    ).not.toThrow();
-  });
-});
-
 it('trennt namengleiche Normgeber und fasst Schreibweisen derselben Referenz zusammen', async () => {
   const fn = vi.fn();
   abmeldungen.push(beiSpeicherBatchAbgeschlossen(fn));
@@ -424,17 +362,6 @@ it('führt Vorgangsverweise verschiedener Änderungen im Batch zusammen', async 
     ['v1', 'v2'],
   );
 });
-it('ordnet ein Titelereignis seinem vorgemerkten Vorgang zu', () => {
-  const fn = vi.fn();
-  const abmelden = beiNichtamtlicheTitelGeschrieben(fn);
-  try {
-    meldeNichtamtlicheTitelGeschrieben(gesetzesreferenz({ kurztitel: 'BGB' }), 'v1');
-    expect(fn).toHaveBeenCalledExactlyOnceWith(gesetzesreferenz({ kurztitel: 'BGB' }), 'v1');
-  } finally {
-    abmelden();
-  }
-});
-
 it.each(['synchron', 'asynchron'] as const)(
   'ordnet %s abgelehnte Batchbenachrichtigung den vorab registrierten Besitzern zu',
   async (art) => {
@@ -469,40 +396,5 @@ it.each(['synchron', 'asynchron'] as const)(
         }),
       ]);
     expect(nachbar.fn).toHaveBeenCalledTimes(1);
-  },
-);
-
-it.each(['synchron', 'asynchron'] as const)(
-  'meldet %s abgelehnte Titelbenachrichtigung nur ihrem Besitzer',
-  async (art) => {
-    const { erzeugeAktionsMeldungsSammlung } = await import('@/lib/domain/app/aktionsMeldung');
-    const a = erzeugeAktionsMeldungsSammlung();
-    const b = erzeugeAktionsMeldungsSammlung();
-    const nachbar = vi.fn();
-    abmeldungen.push(
-      beiNichtamtlicheTitelGeschrieben((gesetz) => {
-        if (gesetz.kurztitel !== 'BGB') return;
-        if (art === 'synchron') throw Error('Titeltransport');
-        return Promise.reject(Error('Titeltransport'));
-      }),
-      beiNichtamtlicheTitelGeschrieben(nachbar),
-    );
-    meldeNichtamtlicheTitelGeschrieben(
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      'a',
-      a.meldungEmpfangen,
-    );
-    meldeNichtamtlicheTitelGeschrieben(
-      gesetzesreferenz({ kurztitel: 'HGB' }),
-      'b',
-      b.meldungEmpfangen,
-    );
-    await a.warteAufAbschluss(1000);
-    await b.warteAufAbschluss(1000);
-    expect(a.meldungen()).toEqual([
-      expect.objectContaining({ text: expect.stringContaining('Titeltransport') }),
-    ]);
-    expect(b.meldungen()).toEqual([]);
-    expect(nachbar).toHaveBeenCalledTimes(2);
   },
 );

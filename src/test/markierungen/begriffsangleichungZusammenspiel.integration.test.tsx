@@ -13,7 +13,7 @@ import { unzipSync } from 'fflate';
 import { useAppTabs } from '@/hooks/tabs/useAppTabs';
 import { AbsatzListe } from '@/components/gesetzestextansicht/gesetzestextansicht.index';
 import { behandleGesetzeskurzbefehl } from '@/hooks/eingabe/useTastenkuerzel.helpers';
-import type { NormDarstellung } from '@/lib/domain/gesetzTypes';
+import type { NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { exportiere } from '@/lib/import-export/import-export.index';
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
@@ -24,12 +24,9 @@ import {
   speichereGesetzeskurzbefehl,
 } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
 import { aktuellerTextAnPfad, ermittleAuswahl } from '@/lib/domain/textpfad/textpfad.index';
-import {
-  hinzufuegenMarkierung,
-  ladeMarkierungen,
-  pruefeAlleMarkierungen,
-  type MarkierungsEintrag,
-} from '@/lib/markierungen/markierungen.index';
+import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
+import { pruefeAlleMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
+import { type MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 
 const fenster = new Map<string, ReturnType<typeof useAppTabs>>();

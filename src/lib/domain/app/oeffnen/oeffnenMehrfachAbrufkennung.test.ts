@@ -3,7 +3,7 @@
 // werden deshalb nicht als Importangebot geführt; Listenschlüssel bleiben eindeutig.
 import { expect, it } from 'vitest';
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
-import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW, NORMGEBER_EU } from '@/lib/domain/normgeber';
+import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW, NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
 import { berechneTreffer, trefferSchluessel, type SucheTreffer } from './oeffnen.index';
 
 const bw = [

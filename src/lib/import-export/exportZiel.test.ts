@@ -61,3 +61,17 @@ it('erhält den ausgewählten Pfad auch ohne Pfadauflösung oder verfügbare Ein
   );
   expect(api.save).toHaveBeenCalledWith(expect.objectContaining({ defaultPath: 'Art. 1.xml' }));
 });
+it('schlägt einen bereits gemerkten Exportordner vor', async () => {
+  api.get.mockReturnValue('/Bisheriger Export');
+  api.save.mockResolvedValue(null);
+  await expect(
+    waehleExportZiel('Gesetz.xml', { name: 'XML', extensions: ['xml'] }),
+  ).resolves.toBeNull();
+  expect(api.get).toHaveBeenCalledWith('lexlata.letzterExportOrdner');
+  expect(api.save).toHaveBeenCalledWith(
+    expect.objectContaining({
+      defaultPath: '/Bisheriger Export/Gesetz.xml',
+    }),
+  );
+  expect(api.download).not.toHaveBeenCalled();
+});

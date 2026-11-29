@@ -2,14 +2,14 @@
 // Rechtsklick muss den tatsächlichen gespeicherten Eintrag erreichen.
 
 import { getaggterVerweis } from '@/test/gesetz/textauszeichnungFabrik';
-import type { GetaggterVerweis } from '@/lib/domain/gesetzTypes';
+import type { GetaggterVerweis } from '@/lib/domain/gesetz/gesetzTypes';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 import { normtextPfad } from '@/test/gesetz/textpfadFabrik';
 import { verweisziel } from '@/test/markierungen/verweiszielFabrik';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { FunctionComponent, ReactElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { TextBlatt as OriginalTextBlatt } from './textBlatt';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 

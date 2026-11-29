@@ -1,6 +1,6 @@
 // Verwaltet Kurzbefehle und Dateiaktionen; Gesetze liegen ausschließlich im Fensterbestand.
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import { referenzVon, gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { referenzVon, gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { exportiereGesetz } from './gesetzExportieren';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import type { GesetzLoeschErgebnis } from '@/lib/persistenz/gesetz/gesetz.index';
@@ -8,7 +8,7 @@ import {
   bereiteSuchverzeichnisVor,
   pruefeGesetzdateienNachImport,
 } from '@/lib/gesetz-laden/gesetz-laden.index';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { entferneAktivierung } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
 import {
   type Gesetzeskurzbefehl,

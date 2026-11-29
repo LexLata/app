@@ -31,7 +31,7 @@
 import { useCallback } from 'react';
 import type { RefObject } from 'react';
 import type { Virtualizer } from '@tanstack/react-virtual';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import { SCROLL_MARGIN } from './virtualizer';
 
 export interface ObersteSichtbareZeile {

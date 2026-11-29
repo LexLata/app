@@ -17,13 +17,10 @@ import {
   textAnTextpfad,
   type Textpfad,
 } from '@/lib/domain/textpfad/textpfad.index';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { TextBlatt } from './textBlatt';
+import * as TextDarstellung from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
 import { SaetzeListe } from './satzEintragBausteine';
-import {
-  TextDarstellungsRahmen,
-  useTextDarstellungsModell,
-} from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
 import { NormBlock } from './normBlock';
 import { UeberschriftZeile } from './ueberschriftZeile';
 import { EinklappCtx } from '@/components/gesetzestextansicht/Gesetzestextansicht.context';
@@ -33,8 +30,12 @@ import { useZitatKopieren } from '@/components/gesetzestextansicht/auswahl/auswa
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 
 function TestRahmen({ children }: { children: ReactElement }) {
-  const modell = useTextDarstellungsModell({});
-  return <TextDarstellungsRahmen modell={modell}>{children}</TextDarstellungsRahmen>;
+  const modell = TextDarstellung.useTextDarstellungsModell({});
+  return (
+    <TextDarstellung.TextDarstellungsRahmen modell={modell}>
+      {children}
+    </TextDarstellung.TextDarstellungsRahmen>
+  );
 }
 
 const dom = domTestWurzel();
@@ -119,6 +120,10 @@ it.each(
   const blatt = dom.host.querySelector('[data-leaf]')!;
   expect(blatt.textContent).toBe(anzeige);
   expect(blatt.textContent.length).toBe(text.length);
+  const normangabe = [...blatt.querySelectorAll('span')].find(
+    (span) => span.style.whiteSpace === 'nowrap' && span.textContent === '§\u00a09999',
+  );
+  expect(normangabe).toBeDefined();
   // Sowohl die markierten Einzelzeichen als auch eine Auswahl über sämtliche
   // dekorativen Grenzen ergeben unveränderte UTF-16-Positionen.
   for (const [start, ende] of [
@@ -241,9 +246,9 @@ it('erhält den vollständigen Eintragspfad und inneren Satz mit Emoji', async (
     '<satz zahl="1">Liste:<nummer zahl="1">Gruppe:<litera buchstabe="a"><satz zahl="2">😀 § 9999 Abs. 1 danach</satz></litera></nummer></satz>',
   );
   function Anzeige() {
-    const modell = useTextDarstellungsModell({});
+    const modell = TextDarstellung.useTextDarstellungsModell({});
     return (
-      <TextDarstellungsRahmen modell={modell}>
+      <TextDarstellung.TextDarstellungsRahmen modell={modell}>
         <div data-xml-id="n1">
           <SaetzeListe
             saetze={norm.absaetze[0]!.saetze}
@@ -255,7 +260,7 @@ it('erhält den vollständigen Eintragspfad und inneren Satz mit Emoji', async (
             markierungen={[]}
           />
         </div>
-      </TextDarstellungsRahmen>
+      </TextDarstellung.TextDarstellungsRahmen>
     );
   }
   await act(async () => dom.root.render(<Anzeige />));
@@ -315,9 +320,9 @@ it.each(['satz', 'eintrag'] as const)(
       },
     });
     function Anzeige() {
-      const modell = useTextDarstellungsModell({});
+      const modell = TextDarstellung.useTextDarstellungsModell({});
       return (
-        <TextDarstellungsRahmen modell={modell}>
+        <TextDarstellung.TextDarstellungsRahmen modell={modell}>
           <div data-xml-id="n1">
             <SaetzeListe
               saetze={norm.absaetze[0]!.saetze}
@@ -329,7 +334,7 @@ it.each(['satz', 'eintrag'] as const)(
               markierungen={[markierung]}
             />
           </div>
-        </TextDarstellungsRahmen>
+        </TextDarstellung.TextDarstellungsRahmen>
       );
     }
     await act(async () => dom.root.render(<Anzeige />));
@@ -446,7 +451,7 @@ it.each([
   const rechts = vi.fn();
   const kommentar = vi.fn();
   const klappen = vi.fn();
-  const eingang = vi.spyOn(MarkierungAnzeige, 'geschuetzterBlatttext');
+  const eingang = vi.spyOn(TextDarstellung, 'GeschuetzterBlattinhalt');
   await act(async () =>
     dom.root.render(
       <TestRahmen>
@@ -482,7 +487,7 @@ it.each([
     ),
   );
   const blatt = dom.host.querySelector(`[data-bereich="${bereich}"]`)!;
-  expect(eingang).toHaveBeenCalledWith(norm.titel);
+  expect(eingang.mock.calls.map(([{ text }]) => text)).toContain(norm.titel);
   expect(blatt.querySelectorAll('[data-zitatanhang]')).toHaveLength(1);
   expect(blatt.textContent).toBe('😀 §\u00a09999 Abs.\u00a01ⓘ I 2 danach');
   const gruppe = [...blatt.querySelectorAll<HTMLElement>('span')].find(

@@ -61,7 +61,8 @@ beforeEach(async () => {
     '<markierungen version="1"><infos><gesetz normgeber="de-bund">BGB</gesetz></infos><inhalt><kommentar><bezeichnung>§ 1</bezeichnung><elementstand><textlaenge>99</textlaenge></elementstand><kommentartext>Kommentar</kommentartext></kommentar></inhalt></markierungen>',
   );
   m.dateien.set('markierungskonflikte.xml', '<markierungskonflikte pruefstatus="aktuell"/>');
-  const markierungen = await import('@/lib/markierungen/markierungen.index');
+  const markierungen =
+    await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
   markierungen.initialisiereMarkierungen();
   await markierungen.pruefeAlleMarkierungen(() => {});
 });
@@ -133,6 +134,9 @@ it.each(['nativ', 'gerichtet', 'Escape'])(
   async (weg) => {
     const annahme = tor();
     m.dateien.set('gesetze/BGB_de-bund.xml', '<defekt>');
+    // Die reguläre Übersicht liest keine Quellen; erst der erforderliche
+    // Neuaufbau eines fehlenden Prüfstands sichert die defekte Quelle.
+    m.dateien.delete('markierungskonflikte.xml');
     m.hinweise.mockImplementation(() => annahme.wartet);
     const Fenster = (await import('./MarkierungskonfliktFenster')).default;
     await act(async () => dom.root.render(<Fenster />));
@@ -162,7 +166,7 @@ it('erhält den Hinweis einer schließenden Konfliktaktion bis zum geweckten Hau
       return;
     if (befehl === 'hauptfenster_hinweise_lesen') return [...uebergaben];
     if (befehl === 'hauptfenster_hinweis_bestaetigen') {
-      expect(banner.getSnapshot()).toHaveLength(1);
+      expect(banner.leseBannerStand()).toHaveLength(1);
       uebergaben.splice(0);
       return;
     }
@@ -195,11 +199,11 @@ it('erhält den Hinweis einer schließenden Konfliktaktion bis zum geweckten Hau
     await act(async () => annahme.freigeben());
     await vi.waitFor(() => expect(n.destroy).toHaveBeenCalledOnce());
     expect(uebergaben).toHaveLength(1);
-    expect(banner.getSnapshot()).toHaveLength(0);
+    expect(banner.leseBannerStand()).toHaveLength(0);
     await act(async () =>
       m.empfang.get('hauptfenster-hinweise-verfuegbar')!({ payload: undefined }),
     );
-    await vi.waitFor(() => expect(banner.getSnapshot()).toHaveLength(1));
+    await vi.waitFor(() => expect(banner.leseBannerStand()).toHaveLength(1));
     expect(uebergaben).toHaveLength(0);
   } finally {
     empfang.abmelden();

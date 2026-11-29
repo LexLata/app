@@ -19,11 +19,14 @@ import type {
   OeffnenModus,
   Navigationsziel,
   TabVerlauf,
-} from '@/lib/domain/appTypes';
-import { istGleichesGesetz, gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/app/appTypes';
+import {
+  istGleichesGesetz,
+  gesetzesreferenzSchluessel,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { zeigeBanner, bannerAktualisieren, bannerSchliessen } from '@/lib/banner/banner.index';
-import { importiereGesetzesreferenz } from '@/lib/import/import.index';
+import { importiereGesetzesreferenz } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import { geschlossenenTabPoppen } from '@/lib/persistenz/fenster/fenster.index';
 
 type Oeffnungsfehler = 'nicht-lesbar' | 'fehlt' | 'normziel' | 'abgebrochen';

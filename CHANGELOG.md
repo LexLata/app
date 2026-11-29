@@ -1,5 +1,11 @@
 # Änderungsprotokoll
 
+## 0.1.1 – 2026-11-29
+
+- macOS-App signiert und von Apple notarisiert.
+- Fehler bei der Erstinstallation behoben.
+- Performance beim Öffnen des Markierungskonfliktfensters verbessert.
+
 ## 0.1.0 – 2026-11-24
 
 Erste öffentliche Alpha von LexLata für macOS, Windows und Linux.

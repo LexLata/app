@@ -1,14 +1,14 @@
 // oeffnenTitel.ts
 // Gemeinsamer Titelabgleich und Relevanzsortierung für installierte und angebotene Gesetze.
 
-import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW, NORMGEBER_EU } from '@/lib/domain/normgeber';
+import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW, NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
 
-// Ausnahmen gelten für die vollständige Gesetzesangabe nach dem Anfrage-Parsing.
+// Ausnahmen gelten für die vollständige Gesetzeseingabe nach dem Anfrage-Parsing.
 const NORMGEBER_VORRANG: ReadonlyMap<string, readonly string[]> = new Map([
   ['euv', [NORMGEBER_EU, NORMGEBER_DE_BUND, NORMGEBER_DE_BW]],
 ]);
 
-/** Gemeinsame Rangfolge namensgleicher Treffer mit kuratierten Ausnahmen nach Gesetzesangabe. */
+/** Gemeinsame Rangfolge namensgleicher Treffer mit kuratierten Ausnahmen nach Gesetzeseingabe. */
 export function vergleicheSuchNormgeber(a: string, b: string, gesetzQuery = ''): number {
   const rangfolge = NORMGEBER_VORRANG.get(gesetzQuery.trim().toLowerCase()) ?? [
     NORMGEBER_DE_BUND,
@@ -50,6 +50,8 @@ export function filtereUndSortiereNachTitel<T>(
   titel: (t: T) => { kurz: string; lang: string },
   tieBreak?: (a: T, b: T) => number,
   anzeige?: (a: T, b: T) => number,
+  /** Optionaler Vergleich innerhalb derselben Stufe vor dem alphabetischen Schlüssel. */
+  rang?: (a: T, b: T) => number,
 ): T[] {
   // EG-Prefix/-Suffix normalisieren (z. B. „egstgb" ↔ „stgbeg")
   let egVariante: string | null = null;
@@ -74,6 +76,8 @@ export function filtereUndSortiereNachTitel<T>(
     if (sa.tier !== sb.tier) return sa.tier - sb.tier;
     const anzeigeVergleich = anzeige?.(a, b) ?? 0;
     if (anzeigeVergleich !== 0) return anzeigeVergleich;
+    const rangVergleich = rang?.(a, b) ?? 0;
+    if (rangVergleich !== 0) return rangVergleich;
     const schluesselVergleich = sa.schluessel.localeCompare(sb.schluessel, 'de');
     if (schluesselVergleich !== 0) return schluesselVergleich;
     return tieBreak ? tieBreak(a, b) : 0;

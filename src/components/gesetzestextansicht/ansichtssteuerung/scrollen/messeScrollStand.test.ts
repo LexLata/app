@@ -3,7 +3,7 @@
 import { parseHTML } from 'linkedom';
 import { describe, expect, it } from 'vitest';
 import { normaleNorm } from '@/test/gesetz/gesetzFabriken';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import { SCROLL_MARGIN } from './virtualizer';
 import { messeScrollStand } from './messeScrollStand';
 

@@ -4,7 +4,10 @@
 // für Bund, BW oder GesetzesXML angestoßen wird. EUR-Lex-HTML hat kein eigenes
 // Format mehr und ergibt „unbekannt“.
 
-import { erkenneGesetzDateiFormat, istHtmlDatei } from '@/lib/import/import.index';
+import {
+  erkenneGesetzDateiFormat,
+  istHtmlDatei,
+} from '@/lib/import/gesetzesimport/gesetzesimport.index';
 //
 // Erkennungsreihenfolge: zuerst Dateiendung (zuverlässig für HTML, da wir
 // den Dialog-Filter selbst setzen), danach Root-Tag-Sniffing für die beiden

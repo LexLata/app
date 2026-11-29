@@ -3,7 +3,7 @@
 // öffentlichen Typen (Konflikte, Berichtseinträge, Fehler, Gesamtergebnis)
 // und die Gliederung des Importberichts (gliedereImportbericht). Beides wird
 // sowohl intern von dateiImport.ts (Klassifizierung schreibt BerichtEintrag
-// und ImportFehler) als auch von DateiImportOverlay.tsx (rendert die
+// und DateiImportFehler) als auch von DateiImportOverlay.tsx (rendert die
 // Gliederung, nutzt die Konflikt-Typen) gebraucht – daher als gemeinsame,
 // reine Typ-/Gliederungs-Datei ohne I/O.
 
@@ -25,7 +25,7 @@ import {
   type Gliederungskategorie,
   type Meldungsgliederung,
 } from '@/lib/domain/app/meldungsgliederung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { normalisierteDateiBasis, referenzAusDateiBasis } from '@/lib/persistenz/kern/kern.index';
 
 /** Ordnet eine Meldung über `betroffen` genau einem übernommenen Gesetz zu:
@@ -46,7 +46,7 @@ export function betroffenesGesetz<T extends { referenz: Gesetzesreferenz }>(
 
 /** Meldung ohne Ergebnis als Importfehler `meldung`; mit Grund bildet die
  *  Gliederung den Satz, sonst bleibt der Rohtext. */
-export function meldungAlsImportFehler(m: AktionsMeldung, datei?: string): ImportFehler {
+export function meldungAlsDateiImportFehler(m: AktionsMeldung, datei?: string): DateiImportFehler {
   return {
     grund: 'meldung',
     ...(datei ? { datei } : {}),
@@ -155,10 +155,10 @@ export interface DateiImportErgebnis {
   berichtEintraege: BerichtEintrag[];
   /** Dateien, die nicht verarbeitet werden konnten, und Abbruch des ganzen
    *  Vorgangs – getrennt von den kategorisierten Ergebnissen. */
-  fehler: ImportFehler[];
+  fehler: DateiImportFehler[];
 }
 
-type ImportFehlerGrund =
+type DateiImportFehlerGrund =
   | 'formatUnbekannt'
   | 'zipVerschachtelt'
   | 'lesefehler'
@@ -168,8 +168,8 @@ type ImportFehlerGrund =
   | 'importAbgebrochen';
 
 /** Strukturierter Fehler des Datei-Imports; die Anzeige gruppiert nach `grund`. */
-export interface ImportFehler {
-  grund: ImportFehlerGrund;
+export interface DateiImportFehler {
+  grund: DateiImportFehlerGrund;
   /** Herkunft der Datei (wie `quelle`); fehlt nur bei `importAbgebrochen`. */
   datei?: string;
   gesetz?: string;
@@ -292,7 +292,7 @@ const BERICHT_SCHWELLE = 5;
 const FEHLER_KATEGORIE = 'fehler';
 
 const FEHLER_UEBERSCHRIFT: Record<
-  Exclude<ImportFehlerGrund, 'meldung' | 'importAbgebrochen'>,
+  Exclude<DateiImportFehlerGrund, 'meldung' | 'importAbgebrochen'>,
   string
 > = {
   formatUnbekannt: 'Dateiformat nicht erkannt',
@@ -332,7 +332,7 @@ const FEHLER_GRUENDE = Object.keys(FEHLER_UEBERSCHRIFT).filter(
   (g): g is keyof typeof FEHLER_UEBERSCHRIFT => g in FEHLER_UEBERSCHRIFT,
 );
 
-function fehlerKategorie(fehler: readonly ImportFehler[]): Gliederungskategorie {
+function fehlerKategorie(fehler: readonly DateiImportFehler[]): Gliederungskategorie {
   const gruppen: Gliederungsgruppe[] = FEHLER_GRUENDE.map((grund) => ({
     schluessel: grund,
     ueberschrift: () => FEHLER_UEBERSCHRIFT[grund],
@@ -390,7 +390,7 @@ function hinweiseUndDetail(
   };
 }
 
-function fehlerEintrag(f: ImportFehler): Gliederungseintrag {
+function fehlerEintrag(f: DateiImportFehler): Gliederungseintrag {
   const name = f.datei ? anzeigeDateiname(f.datei) : (f.gesetz ?? '');
   if (f.grund === 'importAbgebrochen')
     return { satz: `Der Datei-Import wurde abgebrochen${f.detail ? `: ${f.detail}` : '.'}` };
@@ -409,7 +409,7 @@ function fehlerEintrag(f: ImportFehler): Gliederungseintrag {
  *  ersten Eintrags, an dessen Meldungen eine Sicherung hängt. */
 function sicherungsHinweis(
   eintraege: readonly BerichtEintrag[],
-  fehler: readonly ImportFehler[],
+  fehler: readonly DateiImportFehler[],
 ): Gliederungseintrag[] {
   const fehlerMitSicherung = fehler.flatMap((f) =>
     f.grund === 'meldung'
@@ -441,7 +441,7 @@ function sicherungsHinweis(
  */
 export function gliedereImportbericht(
   eintraege: readonly BerichtEintrag[],
-  fehler: readonly ImportFehler[],
+  fehler: readonly DateiImportFehler[],
 ): Meldungsgliederung {
   const namenJeGruppe = new Map<string, Set<string>>();
   for (const e of eintraege) {

@@ -1,6 +1,6 @@
 // Übersetzt bestehende Szenarioeingaben auf den Einzelzugriffsvertrag der Öffnungssteuerung.
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { type GesetzLadeabschluss } from '@/lib/persistenz/gesetz/gesetz.index';
 import { istGesetzVerlaesslichPruefbar } from '@/test/tabs/gesetzBestandAbschluss';
 

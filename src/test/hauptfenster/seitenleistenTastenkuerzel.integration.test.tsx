@@ -52,13 +52,13 @@ function Probe() {
     ...t,
     ...n,
     fensterSchliessen: nichts,
-    aktivesOverlay: null,
     setAktivesOverlay: nichts,
   });
   useTastenkuerzel({
     ...t,
     ...n,
     ...aktionen,
+    handleDateiImportAnfrage: async () => {},
     seitenleistenTastenkuerzel,
     gesetzeskurzbefehle: {},
     gesetze: [],

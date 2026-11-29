@@ -38,15 +38,16 @@ import type {
   GesetzDarstellung,
   Gesetzesreferenz,
   NormDarstellung,
-} from '@/lib/domain/gesetzTypes';
-import type { MarkierungsEintrag, Verweisziel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
-import { identitaetsSchluessel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+} from '@/lib/domain/gesetz/gesetzTypes';
+import type {
+  MarkierungsEintrag,
+  Verweisziel,
+} from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
+import { identitaetsSchluessel } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
 import { appDatenOrdnerLesen, appDatenSchreiben } from '@/lib/persistenz/kern/kern.index';
+import { pruefeMarkierungenSelektiv } from './markierungskonflikteSpeicher.selektiv';
 import { initialisiereMarkierungen } from './markierungskonflikteSpeicher';
-import {
-  pruefeEineMarkierungSelektiv,
-  pruefeMarkierungenSelektiv,
-} from './markierungskonflikteSpeicher.selektiv';
+import { pruefeEineMarkierungSelektiv } from './markierungskonflikteSpeicher.selektiv';
 import { pruefeAlleMarkierungen } from './markierungskonflikteSpeicher.pruefsteuerung';
 import { reiheInPruefungsKetteEin } from './markierungskonflikteSpeicher.pruefkette';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
@@ -127,14 +128,19 @@ const ladeEintraegeSpeicher = new Map<string, MarkierungsEintrag[]>();
 const ladeEintraege = vi.fn((gesetz: Gesetzesreferenz) =>
   Promise.resolve(ladeEintraegeSpeicher.get(gesetz.kurztitel) ?? []),
 );
-vi.mock('@/lib/markierungen/eintrag/eintrag.index', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/markierungen/eintrag/eintrag.index')>();
-  return {
-    ...actual,
-    ladeEintraegeFuerPruefung: (kurztitel: Gesetzesreferenz) => ladeEintraege(kurztitel),
-    MARKIERUNGEN_ORDNER: 'markierungen',
-  };
-});
+vi.mock(
+  '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index')
+      >();
+    return {
+      ...actual,
+      ladeEintraegeFuerPruefung: (kurztitel: Gesetzesreferenz) => ladeEintraege(kurztitel),
+    };
+  },
+);
 
 const existierenNichtamtlicheTitelFuerPruefung = vi.fn<
   (k: Gesetzesreferenz[]) => Promise<Set<string>>
@@ -594,16 +600,7 @@ describe('vollständige Prüfung mit Ladebefunden', () => {
   );
 });
 
-vi.mock('@/lib/import/import.index', () => ({ importiereGesetze: vi.fn() }));
-vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige', () => ({
-  verifiziereBekannteKonflikte: vi.fn(),
-}));
-vi.mock(
-  '@/lib/markierungen/markierungskonflikte/konfliktaktionen/markierungskonflikteAktionen',
-  () => ({
-    loescheMarkierungsDatei: vi.fn(() => Promise.resolve()),
-  }),
-);
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({ importiereGesetze: vi.fn() }));
 
 it('reicht beim Sammellöschen den Fehler der Konfliktdatei weiter und erlaubt einen erneuten Versuch', async () => {
   const { loescheAlleMitKonflikten } =
@@ -611,6 +608,7 @@ it('reicht beim Sammellöschen den Fehler der Konfliktdatei weiter und erlaubt e
   const { appDatenSchreiben } = await import('@/lib/persistenz/kern/kern.index');
   const original = bestehenderBlock('BGB');
   appDatenSpeicher.set(DATEI, original);
+  appDatenSpeicher.set('markierungen/BGB_de-bund-markierungen.xml', '<markierungen/>');
   const fehler = new Error('Statusschreiben verweigert');
   const gesetze = [
     {
@@ -624,11 +622,23 @@ it('reicht beim Sammellöschen den Fehler der Konfliktdatei weiter und erlaubt e
       throw fehler;
     },
     async () => {
-      await expect(loescheAlleMitKonflikten(gesetze)).rejects.toBe(fehler);
+      // Der Abbruch erscheint im tatsächlichen Ergebnis, ohne Teilfortschritt.
+      await expect(loescheAlleMitKonflikten(gesetze)).resolves.toMatchObject({
+        geloescht: 0,
+        datensaetzeGeloescht: [],
+        fehler,
+      });
     },
   );
   expect(appDatenSpeicher.get(DATEI)).toBe(original);
-  await expect(loescheAlleMitKonflikten(gesetze)).resolves.toBe(true);
+  await expect(loescheAlleMitKonflikten(gesetze)).resolves.toEqual({
+    geloescht: 0,
+    datensaetzeGeloescht: [gesetzesreferenz({ kurztitel: 'BGB' })],
+    konfliktfrei: 0,
+    nichtVorhanden: 0,
+    gesetzVorhanden: [],
+    titeldateiVorhanden: [],
+  });
   expect(appDatenSpeicher.get(DATEI)).toContain('pruefstatus=');
   expect(appDatenSpeicher.get(DATEI)).not.toContain('<gesetz ');
 });
@@ -750,7 +760,7 @@ it('sammelt Gesetz-, Titel- und alle Markierungsbefunde vor dem Abbruch der Voll
   const { BeschaedigteGesetzdateiFehler, BeschaedigteTiteldateiFehler } =
     await import('@/test/tabs/gesetzSpeicherTestzugang');
   const { BeschaedigteMarkierungsdateiFehler } =
-    await import('@/lib/markierungen/eintrag/eintrag.index');
+    await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
   const gesetzFehler = new BeschaedigteGesetzdateiFehler(
     gesetzesreferenz({ kurztitel: 'BGB' }),
     'BGB.xml',

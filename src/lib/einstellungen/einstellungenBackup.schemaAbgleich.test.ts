@@ -1,7 +1,7 @@
 // Gemeinsame Fälle prüfen die lokale Backup-Prüfung gegen das unveränderte RelaxNG-Schema.
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
-import { pruefeSchema } from '@/../scripts/automatisch/schema-hilfe';
+import { pruefeSchema } from '@/../scripts/pruefungen/fachlogik/schema/schema-hilfe';
 import { istEinstellungenBackupGueltig } from '@/lib/einstellungen/einstellungenBackup';
 import {
   baueEinstellungenXML,

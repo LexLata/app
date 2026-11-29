@@ -6,8 +6,8 @@ import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useAppTabs } from './useAppTabs';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import type { TabUebertragung } from '@/lib/domain/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type { TabUebertragung } from '@/lib/domain/app/appTypes';
 
 vi.mock('@/lib/persistenz/nutzerdaten/aktivierungSpeicher', () => ({
   ladeAktivierungXmlId: () => null,

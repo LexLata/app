@@ -2,7 +2,7 @@
 // Beschreibt die Aktionen, die Menü und Tastenkürzel gemeinsam auslösen.
 
 import type { Dispatch, SetStateAction } from 'react';
-import type { AktivesOverlay } from '@/lib/domain/appTypes';
+import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
 
 /** Aktionen, die natives Menü und Tastenkürzel gemeinsam auslösen. */
 export interface MenueUndTastenAktionen {

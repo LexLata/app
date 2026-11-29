@@ -6,7 +6,7 @@
 
 import { normDarstellung, gesetzDarstellung, gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   entferneAktivierung,
   ladeAktivierungXmlId,
@@ -16,7 +16,7 @@ import type {
   DarstellungsElement,
   GesetzDarstellung,
   NormDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 import { ueberschriftAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 
 beforeEach(() => {

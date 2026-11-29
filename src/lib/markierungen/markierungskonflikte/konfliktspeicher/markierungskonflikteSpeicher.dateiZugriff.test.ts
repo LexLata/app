@@ -11,7 +11,7 @@
 // reales Round-Trip-Verhalten mit.
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { pruefeXmlWohlgeformtheit } from '@/test/plattform/xmlPruefung';
 
@@ -51,7 +51,7 @@ import {
   ladePruefstand,
   schreibeGesetzKonflikte,
 } from './markierungskonflikteSpeicher.dateiZugriff';
-import { liesMarkierungskonflikteXML } from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+import { liesMarkierungskonflikteXML } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 
 const DATEI = 'markierungskonflikte.xml';
 
@@ -285,7 +285,7 @@ it('protokolliert auch einen fehlgeschlagenen dynamischen Benachrichtigungsimpor
   try {
     const modul = await import('./markierungskonflikteSpeicher.dateiZugriff');
     // Nach resetModules gehören gespeicherte Werte zum neu geladenen Modulstand.
-    const xml = await import('@/lib/markierungen/markierungs-xml/markierungs-xml.index');
+    const xml = await import('@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index');
     const gesetzKonflikte = xml.liesMarkierungskonflikteXML(
       '<markierungskonflikte><gesetz kurztitel="BGB" normgeber="de-bund"/></markierungskonflikte>',
     ).gesetzKonflikte;

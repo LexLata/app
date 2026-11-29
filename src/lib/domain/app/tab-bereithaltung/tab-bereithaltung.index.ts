@@ -1,5 +1,5 @@
 // tab-bereithaltung.index.ts
-// Öffentliche Schnittstelle der Regel der Bereithaltung von Gesetzestextansichten.
+// Interface der Regel der Bereithaltung von Gesetzestextansichten.
 
 /**
  * bereitzuhaltendeAnsichten: entscheidet, welche bereits benutzten Gesetzestextansichten eines

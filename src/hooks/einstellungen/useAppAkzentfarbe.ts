@@ -19,12 +19,12 @@
 // KommentarFenster.tsx, MarkierungskonfliktFenster.tsx) – siehe dortige
 // Aufrufstellen.
 
-import { APP_AKZENTFARBE_KEY } from '@/lib/einstellungen/einstellungen.index';
+import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
 import { useFarbwahlEinstellung } from '@/hooks/einstellungen/useFarbwahlEinstellung';
 
 export function useAppAkzentfarbe() {
   const [appAkzentfarbe, setAppAkzentfarbe] = useFarbwahlEinstellung(
-    APP_AKZENTFARBE_KEY,
+    einstellungen.appAkzentfarbe,
     'data-app-akzent',
   );
   return { appAkzentfarbe, setAppAkzentfarbe };

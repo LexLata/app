@@ -13,7 +13,7 @@ import type {
   DateiImportFortschrittEmpfaenger,
   RohDatei,
   DateiImportErgebnis,
-  ImportFehler,
+  DateiImportFehler,
 } from '@/lib/import-export/datei-import/dateiImport.types';
 
 /** Liest ausgewählte oder gedroppte Pfade (ZIP binär, andere als Text) und
@@ -48,7 +48,7 @@ export async function importierePfade(
   fortschritt?: DateiImportFortschrittEmpfaenger,
 ): Promise<DateiImportErgebnis> {
   const dateien: RohDatei[] = [];
-  const leseFehler: ImportFehler[] = [];
+  const leseFehler: DateiImportFehler[] = [];
 
   for (const [index, pfad] of pfadListe.entries()) {
     const dateiname = pfad.split(/[/\\]/).pop() ?? pfad;
@@ -76,7 +76,7 @@ export async function importierePfade(
 
 /** Öffnet einen nativen Datei-Dialog mit Mehrfachauswahl (XML/HTML/ZIP).
  * Liefert die gewählten Pfade oder null bei Abbruch; gelesen wird nichts. */
-export async function waehleImportDateien(): Promise<string[] | null> {
+export async function oeffneImportDateiDialog(): Promise<string[] | null> {
   const pfade = await nativeDateiOeffnen({
     multiple: true,
     filters: [{ name: 'Gesetzesdatei', extensions: ['xml', 'html', 'htm', 'zip'] }],

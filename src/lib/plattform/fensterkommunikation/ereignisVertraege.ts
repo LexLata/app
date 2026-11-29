@@ -1,7 +1,7 @@
 // ereignisVertraege.ts
 // Technische Reichweiten mit bestehenden Fachtypen; keine fachliche Zustandsquelle.
-import type { ImportindexKategorie } from '@/lib/domain/normgeber';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { ImportindexKategorie } from '@/lib/domain/gesetz/normgeber';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { AppUpdateMeldung } from '@/lib/domain/app/appUpdate';
 
 /** Technischer Umschlag. Das zuständige Fachmodul setzt hier seinen bestehenden

@@ -4,7 +4,7 @@ import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeich
 import { act, StrictMode, useEffect } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { useHintergrundAktualisierung } from './useHintergrundAktualisierung';
 
 const nativ = vi.hoisted(() => ({ invoke: vi.fn(), listener: new Map<string, () => void>() }));

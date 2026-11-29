@@ -4,7 +4,7 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 import { normtextPfad } from '@/test/gesetz/textpfadFabrik';
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { MarkierungsAktion } from '@/lib/markierungen/eintrag/eintrag.index';
+import type { MarkierungsAktion } from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import * as modul from './markierungsUebertragung';
 import * as speichern from './kommentarAktionen';
 import { speichereVerweismarkierung, speichereKommentar } from './hilfsfenster-aktionen.index';
@@ -33,14 +33,20 @@ vi.mock('@tauri-apps/api/webview', () => ({
 }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: ipc.label }) }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({ ladeAlleGesetze: ipc.ladeGesetze }));
-vi.mock('@/lib/import/import.index', () => ({
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
   ladeGesetzeskandidaten: ipc.kandidaten,
   importiereGesetzesreferenz: ipc.importieren,
   baueAktualisierungsNachricht: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/eintrag/eintrag.index', () => ({
-  hinzufuegenMarkierung: ipc.schreiben,
-}));
+vi.mock(
+  '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index',
+  async (original) => ({
+    ...(await original<
+      typeof import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index')
+    >()),
+    hinzufuegenMarkierung: ipc.schreiben,
+  }),
+);
 type Empfang = (event: { payload: Record<string, unknown> }) => void;
 let empfaenger: Map<string, Empfang[]>;
 let abmelden: ReturnType<typeof vi.fn>[];

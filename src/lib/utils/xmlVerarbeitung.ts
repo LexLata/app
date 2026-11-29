@@ -116,3 +116,24 @@ export function xmlKind(el: Element | undefined | null, tag: string): Element | 
 export function xmlText(el: Element | undefined | null, tag: string): string | undefined {
   return xmlKind(el, tag)?.textContent ?? undefined;
 }
+
+/** Blendet nur den direkten Zeitstempel unter den Wurzel-infos aus.
+ * Nutztext und verschachtelte fachliche Datumstags bleiben vergleichbar. */
+export function xmlOhneZeitstempel(xml: string, tag: 'geaendert' | 'verarbeitungszeit'): string {
+  return xml.replace(
+    /^((?:<\?xml[^>]*>\s*)?<[^!?][^>]*>\s*<infos>)([\s\S]*?)(<\/infos>)/,
+    (_block, anfang: string, infos: string, ende: string) => {
+      let tiefe = 0;
+      for (const token of infos.matchAll(/<[^>]*>/g)) {
+        if (tiefe === 0 && token[0] === `<${tag}>`) {
+          const rest = infos.slice(token.index);
+          const zeit = rest.match(new RegExp(`^<${tag}>[^<]*</${tag}>`));
+          if (zeit) return anfang + infos.slice(0, token.index) + rest.slice(zeit[0].length) + ende;
+        }
+        if (token[0].startsWith('</')) tiefe--;
+        else if (!token[0].endsWith('/>') && !token[0].startsWith('<!')) tiefe++;
+      }
+      return anfang + infos + ende;
+    },
+  );
+}

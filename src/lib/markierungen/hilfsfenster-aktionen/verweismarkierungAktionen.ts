@@ -1,79 +1,55 @@
-// verweismarkierungAktionen.ts
-//
-// Kernlogik von speichern()/importVersuchen() aus VerweismarkierungFenster.tsx
-// ausgelagert (500-Zeilen-Richtwert) – als Funktionen mit explizit
-// übergebenem Kontext statt Closures über Komponenten-State (analog zum
-// bereits etablierten Muster in konfliktaktionen.ts). Die
-// Komponente selbst bleibt für State-Updates (setLaeuft/setFehler/…)
-// zuständig und ruft diese Funktionen nur noch auf – siehe dortige
-// Wrapper-Funktionen speichern()/importVersuchen().
-//
-// speichereVerweismarkierung ist bewusst nur noch ein dünner Orchestrator: die
-// eigentliche Fachlogik steckt in zwei ausgelagerten Dateien (Cognitive-
-// Complexity-Refactor, ursprünglich eine einzige ~370-Zeilen-Funktion mit
-// Complexity 68) –
-//   - verweismarkierungAktionen.zitatAufloesung.ts: Ambiguitäten- und
-//     Zielnormen-Auflösung (Zitat-Text → Verweisziel[]/ZitatFehler[]).
-//   - verweismarkierungAktionen.persistieren.ts: Textbezug/Elementstand-
-//     Berechnung sowie das eigentliche Persistieren (Bearbeiten eines
-//     bestehenden Verweises ODER Anlegen eines neuen). Definiert dort auch
-//     SpeichernErgebnisVerweismarkierung (hier nur re-exportiert) – so bleibt die Import-
-//     richtung einseitig (kein Kreis für dependency-cruiser: no-circular).
-// Beide Dateien bekommen die dynamisch importierten Domain-Funktionen
-// explizit als Parameter (Parameter-Injektion statt eigener Importe,
-// analog zu versucheAktualisierung/versucheNeuImport unten) – dadurch sind
-// sie ohne vi.mock() direkt testbar.
-
+// Verbindet die Verweismarkierungsbearbeitung und den Zielgesetzimport mit dem Hilfsfenster.
 import {
   erzeugeAktionsMeldungsWeiterleitung,
   type AktionsMeldung,
   type AktionsMeldungEmpfaenger,
 } from '@/lib/domain/app/aktionsMeldung';
-import { schliesseGespeicherteMarkierungsAktionAb } from './markierungsUebertragung';
-
-import { gesetzesreferenzSchluessel, istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { meldePersistenzBefund } from '@/lib/persistenz/kern/kern.index';
-import { type GesetzLader } from '@/lib/gesetz-laden/gesetz-laden.index';
-import { ersetzeUnzulaessigeXmlZeichen } from '@/lib/utils/xmlVerarbeitung';
-import { type GesetzLadeabschluss } from '@/lib/persistenz/gesetz/gesetz.index';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import type { VerweismarkierungKontext } from '@/lib/markierungen/hilfsfenster-aktionen/markierungen.hilfsfensterKontext';
-import type { VerweisInhalt } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+import type { GesetzLader } from '@/lib/gesetz-laden/gesetz-laden.index';
+import type { GesetzLadeabschluss } from '@/lib/persistenz/gesetz/gesetz.index';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   baueAktualisierungsNachricht,
   type AktualisierungsKategorie,
   type AktualisierungsErgebnis,
   type GesetzesreferenzImportErgebnis,
   type ImportEinzelErgebnis,
-} from '@/lib/import/import.index';
+} from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import {
-  loeseAmbiguitaeten,
-  loeseVerweiszieleAuf,
-  loeseZielgesetzAuf,
-} from './verweismarkierungAktionen.zitatAufloesung';
-import {
-  baueTextbezugUndElementstand,
-  findeMarkierungsAusgangselement,
-  ladeGesetzeMitGepruefterAusgangsquelle,
-  persistiereBearbeiten,
-  persistiereNeuenVerweis,
-  type SpeichernErgebnisVerweismarkierung,
-  type PersistierenErgebnis,
-} from './verweismarkierungAktionen.persistieren';
-export type { SpeichernErgebnisVerweismarkierung } from './verweismarkierungAktionen.persistieren';
+  speichereVerweismarkierungsEintrag,
+  type VerweismarkierungBefund,
+} from '@/lib/markierungen/intern/eintragsbearbeitung/eintragsbearbeitung.index';
+import type { VerweismarkierungKontext } from './markierungen.hilfsfensterKontext';
+import { schliesseHilfsfensterSpeicherungAb } from './speicherAbschluss';
+import type { MarkierungsSpeicherAbschluss } from './markierungsUebertragung';
 
-function uebernehmeGespeicherteZiele(
-  kontext: VerweismarkierungKontext,
-  text: string,
-  gewaehlt: Map<string, Gesetzesreferenz>,
-): void {
-  if (text === kontext.bearbeiten?.zitatText.trim()) {
-    for (const ziel of kontext.bearbeiten.vorher.verweisinhalt.verweisziele) {
-      if (!gewaehlt.has(String(ziel.verweistextZeichenbereich[0]))) {
-        gewaehlt.set(String(ziel.verweistextZeichenbereich[0]), ziel.gesetz ?? kontext.gesetz);
-      }
-    }
-  }
+export type SpeichernErgebnisVerweismarkierung =
+  VerweismarkierungBefund | MarkierungsSpeicherAbschluss;
+
+/** Speichert und wartet bei einer Änderung auf die bestätigte Historienübernahme. */
+export async function speichereVerweismarkierung(
+  { gesetz, ausgangsstelle, auswahl, bearbeiten, openerLabel }: VerweismarkierungKontext,
+  ladeGesetz: GesetzLader,
+  zitatText: string,
+  textbezug: boolean,
+  ohneElementstand: boolean,
+  fehlgeschlageneImports: ReadonlyMap<string, string | undefined>,
+  gewaehlt = new Map<string, Gesetzesreferenz>(),
+  signal?: AbortSignal,
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<SpeichernErgebnisVerweismarkierung> {
+  const befund = await speichereVerweismarkierungsEintrag(
+    { gesetz, ausgangsstelle, auswahl, bearbeiten },
+    ladeGesetz,
+    zitatText,
+    textbezug,
+    ohneElementstand,
+    fehlgeschlageneImports,
+    gewaehlt,
+    meldungEmpfangen,
+  );
+  return schliesseHilfsfensterSpeicherungAb(befund, openerLabel, signal);
 }
 
 /** Erfolgsantworten gelten ausschließlich für genau die angeforderte Referenz. */
@@ -85,201 +61,6 @@ function importFehler(
   return istGleichesGesetz(ergebnis.gesetz, gesetz)
     ? undefined
     : 'Das angeforderte Gesetz konnte nicht importiert werden.';
-}
-
-// ---------------------------------------------------------------------------
-// speichereVerweismarkierung – Kern von speichern() (Parsen, Auflösen, Persistieren)
-// ---------------------------------------------------------------------------
-
-/**
- * Parst zitatText, löst jede erkannte Normzahl auf und persistiert das
- * Ergebnis (Bearbeiten-Modus: aktualisiereZielnorm; sonst:
- * hinzufuegenMarkierung) – inkl. Undo-Historie-Meldung ans Aufrufer-Fenster,
- * 'markierungen-geaendert'-Broadcast und selektiver Markierungskonflikt-Prüfung.
- * `fehlgeschlageneImports` (normalisierter Referenzschlüssel → konkreter Fehlertext,
- * z.B. FEHLERTEXT_KEINE_VERBINDUNG) wird NUR gelesen – Mutation bleibt beim
- * Aufrufer (fehlgeschlageneImportsRef in der Komponente).
- */
-export async function speichereVerweismarkierung(
-  kontext: VerweismarkierungKontext,
-  ladeGesetz: GesetzLader,
-  zitatText: string,
-  textbezug: boolean,
-  ohneElementstand: boolean,
-  fehlgeschlageneImports: ReadonlyMap<string, string | undefined>,
-  gewaehlt = new Map<string, Gesetzesreferenz>(),
-  signal?: AbortSignal,
-  meldungEmpfangen?: AktionsMeldungEmpfaenger,
-): Promise<SpeichernErgebnisVerweismarkierung> {
-  const alle = await ladeGesetzeMitGepruefterAusgangsquelle(
-    kontext.gesetz,
-    ladeGesetz,
-    meldungEmpfangen,
-  );
-  const { verweisZuXmlId, vollstaendigeBezeichnung } = await import('@/lib/domain/norm/norm.index');
-  const { berechneElementstand, gesetzNormen } =
-    await import('@/lib/domain/gesetzDarstellungAuswertung');
-  const { parseZitat, analysiereZitatZiele } = await import('@/lib/markierungen/zitat/zitat.index');
-  const { pruefeZusatzangabe, pruefeZusatzangabeMitKette } =
-    await import('@/lib/domain/norm/norm.index');
-
-  const text = ersetzeUnzulaessigeXmlZeichen(zitatText).trim();
-  const { ladeGesetzeskandidaten } = await import('@/lib/import/import.index');
-  const kandidaten = await ladeGesetzeskandidaten(meldungEmpfangen, kontext.gesetz);
-  const vorlaeufig = analysiereZitatZiele(text, kandidaten);
-  uebernehmeGespeicherteZiele(kontext, text, gewaehlt);
-  const auswahl = { kandidaten, gewaehlt };
-  // Vorläufige Kandidaten können andere Gesetzesangaben als der endgültige
-  // Parse enthalten. Ihre Profilabfrage darf keine bindende Auswahl hinterlegen.
-  const profilAuswahl = { kandidaten, gewaehlt: new Map(gewaehlt) };
-  // Nur tatsächlich im Zitat bestimmte Zielreferenzen benötigen ihren Text.
-  // Der profilfreie Vorlauf kennt auch Canon-Ziele vor der endgültigen Grammatik.
-  const geladen = new Set(alle.map((gesetz) => gesetzesreferenzSchluessel(gesetz)));
-  for (const zitat of vorlaeufig) {
-    const ziel = loeseZielgesetzAuf(zitat, alle, kontext.gesetz, profilAuswahl).referenz;
-    if (!ziel || geladen.has(gesetzesreferenzSchluessel(ziel))) continue;
-    geladen.add(gesetzesreferenzSchluessel(ziel));
-    const ergebnis = await ladeGesetz(ziel, meldungEmpfangen);
-    if (ergebnis.status === 'geladen') alle.push(ergebnis.gesetz);
-  }
-  const verweiszieleFns = {
-    verweisZuXmlId,
-    gesetzNormen,
-    vollstaendigeBezeichnung,
-    berechneElementstand,
-  };
-  // Bei einem bekannten, noch nicht geladenen Canon-Ziel fehlt auch das
-  // Profil. Zunächst den Gesetzesfehler melden, damit nach dem Import mit
-  // bekanntem Profil erneut geparst wird; keine vorläufigen Ziele speichern.
-  const fehlendeCanonZiele = vorlaeufig.filter((zitat) => {
-    if (zitat.gesetzRoh === undefined || zitat.praefix?.[0] !== 'Can.') return false;
-    const ziel = loeseZielgesetzAuf(zitat, alle, kontext.gesetz, profilAuswahl);
-    return ziel.referenz !== undefined && ziel.gefunden === undefined;
-  });
-  const { zitate: roh, ambiguitaeten } = parseZitat(
-    text,
-    (zitat) => loeseZielgesetzAuf(zitat, alle, kontext.gesetz, profilAuswahl).gefunden?.normpraefix,
-    kandidaten,
-  );
-
-  if (roh.length === 0) {
-    return {
-      art: 'fehler' as const,
-      fehler: [{ art: 'sonst' as const, text: 'Es konnte keine Norm erkannt werden.' }],
-    };
-  }
-
-  const zitate = loeseAmbiguitaeten(
-    roh,
-    ambiguitaeten,
-    alle,
-    kontext.gesetz,
-    {
-      verweisZuXmlId,
-      gesetzNormen,
-      pruefeZusatzangabe,
-      pruefeZusatzangabeMitKette,
-    },
-    auswahl,
-  );
-
-  const { fehlerListe: fehlendeCanonFehler } = loeseVerweiszieleAuf(
-    ohneElementstand ? [] : fehlendeCanonZiele,
-    alle,
-    kontext.gesetz,
-    false,
-    fehlgeschlageneImports,
-    verweiszieleFns,
-    profilAuswahl,
-  );
-  // Innerhalb eines noch unbekannten Canon-Profils ist die endgültige
-  // Grammatik nicht bestimmbar. Dort den Gesetzesfehler statt Fehlern aus
-  // einzelnen Fragmenten melden; alle übrigen Zitate weiterhin prüfen.
-  const zitateFuerAufloesung = ohneElementstand
-    ? zitate
-    : zitate.filter(
-        (zitat) =>
-          !fehlendeCanonZiele.some(
-            (fehlend) => zitat.textStart >= fehlend.textStart && zitat.textStart < fehlend.textEnde,
-          ),
-      );
-  const { fehlerListe, verweisziele } = loeseVerweiszieleAuf(
-    zitateFuerAufloesung,
-    alle,
-    kontext.gesetz,
-    ohneElementstand,
-    fehlgeschlageneImports,
-    verweiszieleFns,
-    auswahl,
-  );
-
-  const fehler = [
-    ...fehlendeCanonFehler,
-    ...fehlerListe.filter(
-      (f) =>
-        f.art !== 'gesetz' ||
-        !fehlendeCanonFehler.some((canon) =>
-          canon.gesetz && f.gesetz ? istGleichesGesetz(canon.gesetz, f.gesetz) : false,
-        ),
-    ),
-  ];
-  if (fehler.length > 0) {
-    return { art: 'fehler' as const, fehler };
-  }
-
-  const verweisinhalt: VerweisInhalt = { verweistext: text, verweisziele: verweisziele };
-
-  // Eine Zielauswahl kann auf Nutzerinteraktion warten. Vor der Ableitung
-  // der Ausgangsdaten deshalb erneut laden; niemals den Formularkontext nutzen.
-  const { findeElementZuBezeichnung, ausgangsstelleNichtEindeutigMeldung } =
-    await import('@/lib/markierungen/gemeinsam/gemeinsam.index');
-  const { aktuellerTextAnPfad } = await import('@/lib/domain/textpfad/textpfad.index');
-
-  const aktuellerBestand = await ladeGesetzeMitGepruefterAusgangsquelle(
-    kontext.gesetz,
-    ladeGesetz,
-    meldungEmpfangen,
-  );
-  if (!kontext.bearbeiten && !findeMarkierungsAusgangselement(kontext, aktuellerBestand)) {
-    return {
-      art: 'fehler',
-      fehler: [{ art: 'sonst', text: ausgangsstelleNichtEindeutigMeldung }],
-      ablehnungsgrund: 'ausgangsstelle-nicht-eindeutig',
-    };
-  }
-
-  const { neuerTextbezug, elementstand } = baueTextbezugUndElementstand(
-    kontext,
-    textbezug,
-    aktuellerBestand,
-    { findeElementZuBezeichnung, aktuellerTextAnPfad, berechneElementstand },
-  );
-
-  let ergebnis: PersistierenErgebnis;
-  if (kontext.bearbeiten) {
-    const { aktualisiereZielnorm } = await import('@/lib/markierungen/eintrag/eintrag.index');
-    ergebnis = await persistiereBearbeiten(
-      { ...kontext, bearbeiten: kontext.bearbeiten },
-      verweisinhalt,
-      neuerTextbezug,
-      elementstand,
-      aktualisiereZielnorm,
-      meldungEmpfangen,
-    );
-  } else {
-    const { hinzufuegenMarkierung } = await import('@/lib/markierungen/eintrag/eintrag.index');
-    ergebnis = await persistiereNeuenVerweis(
-      kontext,
-      verweisinhalt,
-      neuerTextbezug,
-      elementstand,
-      hinzufuegenMarkierung,
-      meldungEmpfangen,
-    );
-  }
-
-  if (ergebnis.art !== 'erfolg' || !ergebnis.aktion) return ergebnis;
-  return schliesseGespeicherteMarkierungsAktionAb(ergebnis.aktion, kontext.openerLabel, signal);
 }
 
 // ---------------------------------------------------------------------------
@@ -356,7 +137,7 @@ export async function versucheFehlendeGesetzeImportieren(
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<ImportVersuchErgebnis> {
   const { importiereGesetzesreferenz, aktualisiereGesetz } =
-    await import('@/lib/import/import.index');
+    await import('@/lib/import/gesetzesimport/gesetzesimport.index');
   // Originalbefunde bleiben beim jeweiligen Arbeitsabschluss. Die Weiterleitung
   // erhält insbesondere die Folgelaufregistrierung; Anzeige und Deduplizierung
   // entscheidet ausschließlich die Ergebnisaufbereitung im Hilfsfenster.

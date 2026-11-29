@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // Reale XML-Leser und Pfadimport bis zur nativen Dateigrenze.
-import { io, vorbereiten } from './gemischterZipNativeAttrappe';
+import { gemischterZipNativ, vorbereiten } from './gemischterZipNativeAttrappe';
 import { beforeEach, expect, it } from 'vitest';
-import { initialisiereMarkierungen } from '@/lib/markierungen/markierungen.index';
+import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
 import { leseGesetzInfos } from '@/lib/persistenz/gesetz/gesetz.index';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
@@ -17,15 +17,17 @@ it.each([' de-bund', 'de-bund ', '\nde-bund', 'de-bund\n'])(
   'weist Randzeichen in %j auch beim tatsächlichen Dateiimport ohne Speicherung zurück',
   async (code) => {
     const inhalt = xml(code);
-    io.dateien.set('/import/TestG.xml', inhalt);
+    gemischterZipNativ.dateien.set('/import/TestG.xml', inhalt);
     const ergebnis = await importierePfade(['/import/TestG.xml']);
     expect(ergebnis.berichtEintraege).toHaveLength(1);
     expect(ergebnis.berichtEintraege[0]?.aktion).toBe('nichtUebernommen');
     const meldungen = ergebnis.berichtEintraege[0]?.meldungen?.map((m) => m.text).join(' ');
     expect(meldungen).toContain('de-bund');
     expect(meldungen).toContain('höchstens 20');
-    expect([...io.dateien.keys()].filter((p) => p.startsWith('gesetze/'))).toEqual([]);
-    expect(io.dateien.get('/import/TestG.xml')).toBe(inhalt);
+    expect([...gemischterZipNativ.dateien.keys()].filter((p) => p.startsWith('gesetze/'))).toEqual(
+      [],
+    );
+    expect(gemischterZipNativ.dateien.get('/import/TestG.xml')).toBe(inhalt);
   },
 );
 it.each([' de-bund', 'de-bund ', '\nde-bund', 'de-bund\n'])(
@@ -39,12 +41,14 @@ it.each(['de-bund', 'at-bund'])(
   'erhält gültiges %s über Leser und tatsächlichen Dateiimport',
   async (code) => {
     const inhalt = xml(code);
-    io.dateien.set('/import/TestG.xml', inhalt);
+    gemischterZipNativ.dateien.set('/import/TestG.xml', inhalt);
     expect(leseGesetzInfos(inhalt)?.normgeber).toBe(code);
     expect(parseGesetzesXML(inhalt)?.normgeber).toBe(code);
     const bericht = await importierePfade(['/import/TestG.xml']);
     expect(bericht.fehler).toEqual([]);
-    expect(io.dateien.get(`gesetze/TestG_${code}.xml`)).toContain(`<normgeber>${code}</normgeber>`);
+    expect(gemischterZipNativ.dateien.get(`gesetze/TestG_${code}.xml`)).toContain(
+      `<normgeber>${code}</normgeber>`,
+    );
   },
 );
 it.each(['aus', 'saetze', 'verweise', 'saetze-und-verweise'])(
@@ -63,10 +67,10 @@ it.each(['aus', 'saetze', 'verweise', 'saetze-und-verweise'])(
     </infos>
     <inhalt/>
 </gesetz>`;
-    io.dateien.set('/import/CIC 1917_vatikan.xml', inhalt);
+    gemischterZipNativ.dateien.set('/import/CIC 1917_vatikan.xml', inhalt);
     const bericht = await importierePfade(['/import/CIC 1917_vatikan.xml']);
     expect(bericht.fehler).toEqual([]);
-    expect(io.dateien.get('gesetze/CIC 1917_vatikan.xml')).toContain(
+    expect(gemischterZipNativ.dateien.get('gesetze/CIC 1917_vatikan.xml')).toContain(
       '<normgeber>vatikan</normgeber>',
     );
   },

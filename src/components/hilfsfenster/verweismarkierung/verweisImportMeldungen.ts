@@ -4,8 +4,11 @@
 import { uebergebeMarkierungsFensterHinweise } from '@/components/hilfsfenster/gemeinsam/markierungsHinweise';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
 import { sicherungsHinweis } from '@/lib/domain/app/meldungsgruppen';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { ImportVersuchErgebnis, ZitatFehler } from '@/lib/markierungen/markierungen.index';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type {
+  ImportVersuchErgebnis,
+  ZitatFehler,
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 function meldungsSchluessel(meldung: AktionsMeldung) {
   return JSON.stringify([

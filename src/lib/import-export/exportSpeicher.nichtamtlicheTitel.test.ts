@@ -21,11 +21,10 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
   leseGesetzInfos: vi.fn(),
   leseNichtamtlicheTitelFuerExport: () => titelLesen(),
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({ MARKIERUNGEN_ORDNER: 'markierungen' }));
 vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', () => ({
   leseGesetzeskurzbefehleFuerExport: vi.fn(async () => []),
 }));
-vi.mock('@/lib/import/import.index', () => ({
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
   importindexDateiPfad: vi.fn(),
   IMPORTINDEX_BUNDESRECHT_DATEINAME: 'de-bund.xml',
   IMPORTINDEX_LANDESRECHT_BW_DATEINAME: 'de-bw.xml',

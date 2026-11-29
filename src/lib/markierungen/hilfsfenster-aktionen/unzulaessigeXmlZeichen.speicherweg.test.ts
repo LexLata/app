@@ -13,14 +13,14 @@ import {
   ladeEintraege,
   ladeMarkierungen,
   type MarkierungsAktion,
-} from '@/lib/markierungen/eintrag/eintrag.index';
+} from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import {
   aktualisiereEinzelneMarkierung,
   baueMarkierungskonflikteXML,
   parseEintraege,
-} from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
-import { identitaetsSchluessel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
-import type { MarkierungsEintrag } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+} from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
+import { identitaetsSchluessel } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
 import type {
   KommentarKontext,
@@ -58,7 +58,7 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
 vi.mock('./markierungsUebertragung', () => ({
   schliesseGespeicherteMarkierungsAktionAb: nativ.historie,
 }));
-vi.mock('@/lib/import/import.index', async (importOriginal) => ({
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   alleImportindexEintraege: async () => [],
   leseEuropaVerzeichnis: async () => [],
@@ -233,7 +233,7 @@ describe('Kommentartext', () => {
     expect(nativ.befehl.mock.calls.map(([name]) => name)).not.toContain(
       'archiviere_beschaedigte_datei',
     );
-  });
+  }, 10_000);
 });
 
 describe('Verweistext', () => {

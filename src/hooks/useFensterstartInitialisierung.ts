@@ -17,8 +17,8 @@ import type { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
 import type { useFensterRestore } from '@/hooks/fenster/useFensterRestore';
 import type { useTiefenLinks } from '@/hooks/useTiefenLinks.ts';
 import type { OeffentlichesLinkZiel } from '@/lib/domain/app/tiefenLink';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import type { Tab, TabUebertragung } from '@/lib/domain/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type { Tab, TabUebertragung } from '@/lib/domain/app/appTypes';
 import {
   bestaetigeTabUebertragung,
   istTabUebertragungAbgelaufen,

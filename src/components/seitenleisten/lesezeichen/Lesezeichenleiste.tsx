@@ -12,8 +12,11 @@ import {
   Seitenleiste,
   type SeitenleistenRahmenProps,
 } from '@/components/seitenleisten/Seitenleiste';
-import { gesetzesreferenzSchluessel, istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import {
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { Lesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import { usePlattform } from '@/hooks/utils/usePlattform';
 interface LesezeichenleisteProps extends SeitenleistenRahmenProps {

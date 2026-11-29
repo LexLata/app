@@ -1,5 +1,5 @@
 // Vollständige Dateistempelliste ausschließlich für den festen Gesetzesordner.
-use std::{fs, path::Path, time::SystemTime};
+use std::{fs, io::ErrorKind, path::Path, time::SystemTime};
 
 #[derive(Debug, serde::Serialize)]
 pub struct Dateistempel {
@@ -19,8 +19,13 @@ fn zeittext(zeit: SystemTime) -> String {
 }
 fn lese_in_basis(basis: &Path) -> Result<Vec<Gesetzdatei>, String> {
     super::pruefe_eltern_ohne_symbolische_links(basis, Path::new("gesetze/datei"))?;
+    let eintraege = match fs::read_dir(basis.join("gesetze")) {
+        Ok(eintraege) => eintraege,
+        Err(fehler) if fehler.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(fehler) => return Err(fehler.to_string()),
+    };
     let mut dateien = Vec::new();
-    for eintrag in fs::read_dir(basis.join("gesetze")).map_err(|e| e.to_string())? {
+    for eintrag in eintraege {
         let eintrag = eintrag.map_err(|e| e.to_string())?;
         let name = eintrag
             .file_name()
@@ -54,7 +59,25 @@ pub async fn gesetz_dateistempel_lesen(app: tauri::AppHandle) -> Result<Vec<Gese
 
 #[cfg(test)]
 mod tests {
+    use super::super::tests::TestOrdner;
     use super::*;
+
+    #[test]
+    fn fehlender_gesetzesordner_ergibt_leeren_bestand_ohne_ordner_anlegen() {
+        let testordner = TestOrdner::neu();
+        let basis = testordner.0.join("LexLata");
+        let gesetzesordner = basis.join("gesetze");
+
+        assert!(lese_in_basis(&basis).unwrap().is_empty());
+        assert!(!basis.exists());
+        fs::create_dir(&basis).unwrap();
+        assert!(lese_in_basis(&basis).unwrap().is_empty());
+        assert!(!gesetzesordner.exists());
+
+        fs::write(&gesetzesordner, "Datei statt Ordner").unwrap();
+        assert!(lese_in_basis(&basis).is_err());
+    }
+
     #[test]
     fn erhaelt_groesse_zeittext_und_grossgeschriebene_xml_endungen() {
         let basis = std::env::temp_dir().join(format!(
@@ -77,7 +100,6 @@ mod tests {
         fs::create_dir(basis.join("gesetze/ordner.xml")).unwrap();
         assert!(lese_in_basis(&basis).is_err());
         fs::remove_dir_all(&basis).unwrap();
-        assert!(lese_in_basis(&basis).is_err());
         assert_eq!(
             zeittext(SystemTime::UNIX_EPOCH - std::time::Duration::new(1, 100)),
             "-1000000100"

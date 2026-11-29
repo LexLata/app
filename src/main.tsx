@@ -7,7 +7,7 @@
 import {
   initialisiereMarkierungen,
   bereiteMarkierungsStartPruefungVor,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { messeAsync } from '@/lib/utils/perfMessung';
 import { richteMesskonsoleEin } from '@/lib/utils/speicherMessung';
 import React from 'react';
@@ -134,11 +134,12 @@ async function starte() {
   // Entwicklerlauf nur im Entwicklungsbau; der Produktionsbau enthält weder
   // Startabfrage noch den nachgeladenen Code.
   if (import.meta.env.DEV) {
-    const { holePraefixlaufAuftrag } = await import('@/lib/plattform/praefixlaufAuftrag');
-    const auftrag = await holePraefixlaufAuftrag();
+    const { holeEntwicklerlaufAuftrag } = await import('@/lib/plattform/entwicklerlaufAuftrag');
+    const auftrag = await holeEntwicklerlaufAuftrag();
     if (auftrag) {
-      const { startePraefixlauf } = await import('@/lib/import/import.index');
-      await startePraefixlauf(auftrag);
+      const { starteEntwicklerlauf } =
+        await import('@/lib/import/entwicklerlauf/entwicklerlauf.index');
+      await starteEntwicklerlauf(auftrag);
       return;
     }
   }

@@ -15,7 +15,7 @@
 // mit Bestätigung an das aufrufende Fenster und meldet die Anzeigeänderung
 // allen Hauptfenstern → schließt nach bestätigtem Abschluss.
 import { useGeladeneGesetze } from '@/hooks/tabs/useGeladeneGesetze';
-import { kommentarKontextAbholen } from '@/lib/markierungen/markierungen.index';
+import { kommentarKontextAbholen } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -31,12 +31,12 @@ import type {
   KommentarKontext,
   MarkierungsUebertragung,
   SpeichernErgebnisKommentar,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import {
   speichereKommentar,
   wiederholeMarkierungsUebertragung,
   verwerfeMarkierungsUebertragung,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 import { useAppAkzentfarbe } from '@/hooks/einstellungen/useAppAkzentfarbe';
 import { useFensterSichtbarMachen } from '@/hooks/fenster/useFensterSichtbarMachen';

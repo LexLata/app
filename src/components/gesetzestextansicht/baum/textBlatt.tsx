@@ -1,5 +1,5 @@
 // TextBlatt ordnet geschützten Blatttext seinen Markierungen und Segmentdarstellungen zu.
-// Das Blatt schützt den vollständigen Darstellungstext und verteilt ihn auf
+// Das Blatt erhält vorbereitete Ausschnitte und verteilt sie auf
 // die Renderer in textBlattSegmente.tsx. Alle Daten kommen
 // über Props; auf EinklappCtx wird hier nicht zugegriffen.
 //
@@ -23,15 +23,12 @@ import type { Textauszeichnung } from '@/lib/darstellung/darstellung.index';
 import { useContext, type CSSProperties } from 'react';
 import { pfadGleich } from '@/lib/domain/textpfad/textpfad.index';
 import type { Textpfad } from '@/lib/domain/textpfad/textpfad.index';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
+import { MarkierungCtx } from '@/components/gesetzestextansicht/markierung/markierung.index';
 import {
-  MarkierungCtx,
+  GeschuetzterBlattinhalt,
   mitFixierterLeerzeichenbreite,
-  mitUmbruchschutz,
-  geschuetzterBlatttext,
-  segmentiereDarstellungstext,
-  teileDarstellungssegment,
-} from '@/components/gesetzestextansicht/markierung/markierung.index';
+} from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
 
 import { UnterstreichungsSegment, VerweisSegment, KommentarSegment } from './textBlattSegmente';
 
@@ -110,22 +107,6 @@ export function TextBlatt({
       },
     ];
   });
-  // Schutz und Gruppen entstehen am vollständigen Blatt, bevor dekorative
-  // Grenzen eingeführt werden. Die Transformation ersetzt ausschließlich 1:1.
-  const anzeigeText = geschuetzterBlatttext(text);
-  const segmente = segmentiereDarstellungstext(anzeigeText, passende, true);
-
-  // Laufender Zeichen-Offset jedes Segments innerhalb von `text` (versatz-
-  // bereinigt, wie bei m.textstelle.zeichenbereichStart/-Ende in `passende` oben) – wird für
-  // den Rechtsklick-Handler unten gebraucht, um bei MEHREREN Verweismarkierungen
-  // im selben Textpfad (z.B. zwei Verweise im selben Satz) das tatsächlich
-  // angeklickte Segment von den anderen zu unterscheiden.
-  let laufenderOffset = 0;
-  const segmentOffsets: number[] = [];
-  for (const seg of segmente) {
-    segmentOffsets.push(laufenderOffset);
-    laufenderOffset += seg.text.text.length;
-  }
 
   return (
     <span
@@ -144,17 +125,10 @@ export function TextBlatt({
       data-bereich={pfad.bereich}
       data-zeichen-versatz={versatz > 0 ? String(versatz) : undefined}
     >
-      {/* eslint-disable-next-line lexlata/textanzeige-verbindlich -- Bereits geschützt: TextBlatt gibt geschuetzterBlatttext über mitUmbruchschutz und geschützte Segmente aus; textBlatt.auswahl.test.tsx prüft UTF-16-Positionen. */}
-      {mitUmbruchschutz(anzeigeText, (gruppe, gruppenStart) =>
-        segmente.map((original, i) => {
-          const segStart = segmentOffsets[i]!;
-          const segEnde = segStart + original.text.text.length;
-          const von = Math.max(gruppenStart, segStart);
-          const bis = Math.min(gruppenStart + gruppe.text.length, segEnde);
-          if (bis <= von) return null;
-          const seg = teileDarstellungssegment(original, von - segStart, bis - segStart);
-          // Handler behalten den vollständigen Segmentbereich; nur die
-          // Darstellung wird geteilt. Anhänge stehen allein am Originalende.
+      <GeschuetzterBlattinhalt
+        text={text}
+        bereiche={passende}
+        renderSegment={({ seg, segStart, segEnde, amAnfang, amEnde, index }) => {
           const gemeinsam = {
             seg,
             segStart,
@@ -168,20 +142,20 @@ export function TextBlatt({
           if (seg.typ === 'unterstreichung' || seg.typ === 'hervorhebung') {
             return (
               <UnterstreichungsSegment
-                key={i}
+                key={index}
                 {...gemeinsam}
                 onMarkierungRechtsklick={onMarkierungRechtsklick}
-                markierungAnfang={von === segStart}
-                markierungEnde={bis === segEnde}
+                markierungAnfang={amAnfang}
+                markierungEnde={amEnde}
               />
             );
           }
           if (seg.typ === 'verweismarkierung' || seg.typ === 'getaggterVerweis') {
             return (
               <VerweisSegment
-                key={i}
+                key={index}
                 {...gemeinsam}
-                zeigeAnhang={bis === segEnde}
+                zeigeAnhang={amEnde}
                 onVerweisKlick={onVerweisKlick}
                 onMarkierungRechtsklick={onMarkierungRechtsklick}
               />
@@ -190,22 +164,22 @@ export function TextBlatt({
           if (seg.typ === 'kommentar') {
             return (
               <KommentarSegment
-                key={i}
+                key={index}
                 {...gemeinsam}
-                zeigeAnhang={bis === segEnde}
+                zeigeAnhang={amEnde}
                 onKommentarKlick={onKommentarKlick}
                 onMarkierungRechtsklick={onMarkierungRechtsklick}
               />
             );
           }
           return (
-            <span key={i}>
+            <span key={index}>
               {/* eslint-disable-next-line lexlata/textanzeige-verbindlich -- Bereits geschützt: TextBlatt gibt seg.text über mitFixierterLeerzeichenbreite aus; textBlatt.auswahl.test.tsx prüft Originalpositionen. */}
               {mitFixierterLeerzeichenbreite(seg.text)}
             </span>
           );
-        }),
-      )}
+        }}
+      />
     </span>
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Echte Dateiimporte, Konfliktentscheidungen und Prüfnachläufe mit abweichenden Bestandsversionen.
-import { io, vorbereiten } from '@/test/import/gemischterZipNativeAttrappe';
+import { gemischterZipNativ, vorbereiten } from '@/test/import/gemischterZipNativeAttrappe';
 import { beforeEach, expect, it } from 'vitest';
 import {
   type DateiImportErgebnis,
@@ -27,24 +27,24 @@ function ersterKonflikt(ergebnis: DateiImportErgebnis) {
 }
 
 it('berichtet Bestandsquelle und tatsächliche Schemaversion beim Vergleich und frischen Zusammenführen', async () => {
-  io.dateien.set(pfad, favoriten('999'));
-  io.dateien.set('/import/BGB.xml', favoriten('1'));
+  gemischterZipNativ.dateien.set(pfad, favoriten('999'));
+  gemischterZipNativ.dateien.set('/import/BGB.xml', favoriten('1'));
   const ergebnis = await importierePfade(['/import/BGB.xml']);
   expect(ergebnis.konflikte).toHaveLength(1);
   expect(ersterKonflikt(ergebnis).meldungen).toEqual(
     expect.arrayContaining([schemahinweis(pfad, '999')]),
   );
   expect(JSON.stringify(ersterKonflikt(ergebnis).meldungen)).not.toContain(pfad);
-  io.dateien.set(pfad, favoriten('998'));
+  gemischterZipNativ.dateien.set(pfad, favoriten('998'));
   const bericht = await loeseImportKonflikt(ersterKonflikt(ergebnis), 'zusammenfuehren');
   expect(bericht.meldungen).toEqual(expect.arrayContaining([schemahinweis(pfad, '998')]));
-  expect(io.emit).not.toHaveBeenCalledWith('main', 'schemaversion-abweichend');
+  expect(gemischterZipNativ.emit).not.toHaveBeenCalledWith('main', 'schemaversion-abweichend');
 });
 
 it('behält die Schemaanzeige ohne Importempfänger bei', async () => {
-  io.dateien.set(pfad, favoriten('999'));
+  gemischterZipNativ.dateien.set(pfad, favoriten('999'));
   await appDatenLesen(pfad);
-  expect(io.emit).toHaveBeenCalledWith('main', 'schemaversion-abweichend');
+  expect(gemischterZipNativ.emit).toHaveBeenCalledWith('main', 'schemaversion-abweichend');
 });
 
 it.each([
@@ -71,8 +71,8 @@ it.each([
 ])(
   'berichtet Bestandsversion bei %s ohne den Eingang als unvollständig zu kennzeichnen',
   async (bestandsPfad, xml) => {
-    io.dateien.set(bestandsPfad, xml.replace('version="1"', 'version="999"'));
-    io.dateien.set('/import/Datei.xml', xml);
+    gemischterZipNativ.dateien.set(bestandsPfad, xml.replace('version="1"', 'version="999"'));
+    gemischterZipNativ.dateien.set('/import/Datei.xml', xml);
     const ergebnis = await importierePfade(['/import/Datei.xml']);
     expect(ergebnis.fehler).toEqual([]);
     expect(ergebnis.konflikte).toHaveLength(1);
@@ -80,24 +80,25 @@ it.each([
     expect(ergebnis.konflikte[0]?.meldungen).toEqual(
       expect.arrayContaining([schemahinweis(bestandsPfad, '999')]),
     );
-    expect(io.emit).not.toHaveBeenCalledWith('main', 'schemaversion-abweichend');
+    expect(gemischterZipNativ.emit).not.toHaveBeenCalledWith('main', 'schemaversion-abweichend');
   },
 );
 
 it('nimmt Schemahinweise aus Bestandsquellen des echten importbedingten Prüfnachlaufs auf', async () => {
-  const { initialisiereMarkierungen } = await import('@/lib/markierungen/markierungen.index');
+  const { initialisiereMarkierungen } =
+    await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
   initialisiereMarkierungen();
   const gesetzPfad = 'gesetze/BGB_de-bund.xml';
   const titelPfad = 'nichtamtliche-titel/BGB_de-bund-nichtamtliche-titel.xml';
-  io.dateien.set(
+  gemischterZipNativ.dateien.set(
     gesetzPfad,
     '<gesetz version="997"><infos><normgeber>de-bund</normgeber><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text><absatz>Text</absatz></text></norm></inhalt></gesetz>',
   );
-  io.dateien.set(
+  gemischterZipNativ.dateien.set(
     titelPfad,
     '<nichtamtlicheTitel version="996"><infos><gesetz normgeber="de-bund">BGB</gesetz></infos><inhalt/></nichtamtlicheTitel>',
   );
-  io.dateien.set(
+  gemischterZipNativ.dateien.set(
     '/import/Markierungen.xml',
     '<markierungen version="1"><infos><gesetz normgeber="de-bund">BGB</gesetz></infos><inhalt><kommentar><bezeichnung>§ 1</bezeichnung><elementstand><textlaenge>0</textlaenge></elementstand><kommentartext>Kommentar</kommentartext></kommentar></inhalt></markierungen>',
   );
@@ -112,24 +113,24 @@ it('nimmt Schemahinweise aus Bestandsquellen des echten importbedingten Prüfnac
   ] as const) {
     expect(bericht?.meldungen).toEqual(expect.arrayContaining([schemahinweis(quelle, version)]));
   }
-  expect(io.emit).not.toHaveBeenCalledWith('main', 'schemaversion-abweichend');
+  expect(gemischterZipNativ.emit).not.toHaveBeenCalledWith('main', 'schemaversion-abweichend');
 });
 
 it('berichtet die erst beim geschützten Wiederholungslesen vorhandene Bestandsversion', async () => {
-  io.dateien.set(pfad, favoriten('999'));
-  io.dateien.set('/import/BGB.xml', favoriten('1'));
+  gemischterZipNativ.dateien.set(pfad, favoriten('999'));
+  gemischterZipNativ.dateien.set('/import/BGB.xml', favoriten('1'));
   const ergebnis = await importierePfade(['/import/BGB.xml']);
-  io.dateien.set(pfad, '<defekt/>');
-  const nativ = io.invoke.getMockImplementation();
+  gemischterZipNativ.dateien.set(pfad, '<defekt/>');
+  const nativ = gemischterZipNativ.invoke.getMockImplementation();
   if (!nativ) throw new Error('Die native Testimplementierung fehlt.');
-  io.invoke.mockImplementation(async (name, args) => {
+  gemischterZipNativ.invoke.mockImplementation(async (name, args) => {
     if (name === 'archiviere_beschaedigte_datei' && args.relativerPfad === pfad) {
-      io.dateien.set(pfad, favoriten('997'));
+      gemischterZipNativ.dateien.set(pfad, favoriten('997'));
       return { status: 'veraendert', sicherungspfad: null };
     }
     return nativ(name, args);
   });
   const bericht = await loeseImportKonflikt(ersterKonflikt(ergebnis), 'zusammenfuehren');
   expect(bericht.meldungen).toEqual(expect.arrayContaining([schemahinweis(pfad, '997')]));
-  expect(io.emit).not.toHaveBeenCalledWith('main', 'schemaversion-abweichend');
+  expect(gemischterZipNativ.emit).not.toHaveBeenCalledWith('main', 'schemaversion-abweichend');
 });

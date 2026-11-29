@@ -4,8 +4,8 @@ import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungN
 import { act } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import { initialisiereMarkierungen } from '@/lib/markierungen/markierungen.index';
-import { OeffnenOverlay } from '@/components/overlays/overlays.index';
+import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
+import { OeffnenOverlay } from '@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
 import { useSuchverzeichnisAbgleich } from '@/hooks/useSuchverzeichnis';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { leseSuchverzeichnis } from '@/lib/persistenz/gesetz/gesetz.index';
@@ -19,7 +19,7 @@ import {
   loeseNormzielNachImportAuf,
   bereiteSuchverzeichnisVor,
 } from '@/lib/gesetz-laden/gesetz-laden.index';
-import { alleBannerSchliessen, getSnapshot, meldeDateibefund } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand, meldeDateibefund } from '@/lib/banner/banner.index';
 import { berechneTreffer } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { suchtrefferOeffnenFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
 
@@ -53,6 +53,20 @@ beforeEach(() => {
   io.dateien.set('gesetze/Erste_de-bund.xml', gesetzXML('Erste'));
   io.dateien.set('gesetze/Zweite_de-bund.xml', gesetzXML('Zweite'));
 });
+
+it('beendet die Vorbereitung beim Start ohne installierte Gesetze', async () => {
+  io.dateien.delete('gesetze/Erste_de-bund.xml');
+  io.dateien.delete('gesetze/Zweite_de-bund.xml');
+  await act(async () => dom.root.render(<Probe startAbgeschlossen={false} />));
+  expect(dom.host.textContent).toContain('Gesetzesliste wird vorbereitet');
+  await act(async () => dom.root.render(<Probe startAbgeschlossen />));
+  await act(async () => {
+    await vi.waitFor(async () => expect((await leseSuchverzeichnis()).abgeglichen).toBe(true));
+  });
+  expect(dom.host.textContent).not.toContain('Gesetzesliste wird vorbereitet');
+  expect((await leseSuchverzeichnis()).eintraege).toEqual([]);
+});
+
 it('beginnt erst nach dem Fensterstart, zeigt Fortschritt und liefert erste Treffer vor Abschluss', async () => {
   let freigeben!: () => void;
   const warten = new Promise<void>((resolve) => {
@@ -98,7 +112,7 @@ it('zeigt einen bereits sichtbaren Titeldateifehler einmal und einen anderen Que
   };
   await act(async () => bereiteSuchverzeichnisVor());
   // Der bereits gemeldete Befund wird nicht erneut geführt; der neue erweitert das Banner.
-  const banner = getSnapshot();
+  const banner = leseBannerStand();
   expect(banner).toHaveLength(1);
   expect(
     banner[0]?.gliederung?.kategorien.flatMap((k) =>
@@ -130,14 +144,14 @@ it.each([
     );
     if (zuvorGeladen)
       await erzeugeGeladeneGesetze().ladeGesetz({ kurztitel: 'Probe', normgeber: 'de-bund' });
-    const vorher = getSnapshot();
+    const vorher = leseBannerStand();
     if (zuvorGeladen) expect(vorher).toHaveLength(1);
     await act(async () => bereiteSuchverzeichnisVor());
-    expect(getSnapshot()).toHaveLength(1);
-    expect(getSnapshot().map((banner) => banner.aktion?.label)).toEqual([
+    expect(leseBannerStand()).toHaveLength(1);
+    expect(leseBannerStand().map((banner) => banner.aktion?.label)).toEqual([
       status === 'reparierbar' ? 'Alle aktualisieren' : undefined,
     ]);
-    if (zuvorGeladen) expect(getSnapshot()).toEqual(vorher);
+    if (zuvorGeladen) expect(leseBannerStand()).toEqual(vorher);
   },
 );
 
@@ -160,5 +174,5 @@ it('verwendet einen stempelbestätigten Eintrag auch bei noch nicht abgeschlosse
     return undefined;
   };
   expect(await loeseNormzielNachImportAuf(gesetz, parseSuchanfrage('1 Erste'))).toBe('p1');
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });

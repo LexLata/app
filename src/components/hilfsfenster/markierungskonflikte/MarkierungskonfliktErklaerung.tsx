@@ -2,19 +2,15 @@
 // Die Sichtbarkeit wird beim Öffnen festgelegt; ein Reset wirkt beim nächsten Öffnen.
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
-import { useLocalStorageState } from '@/hooks/einstellungen/useLocalStorageState';
-import { MARKIERUNGSKONFLIKT_ERKLAERUNG_GELESEN_KEY } from '@/lib/einstellungen/einstellungen.index';
+import { useEinstellung } from '@/hooks/einstellungen/useEinstellung';
+import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
 import { useTextRollen } from '@/hooks/stil/useTextRollen';
 import { useButtonRollen } from '@/hooks/stil/useButtonRollen';
 import { useAbstandRollen } from '@/hooks/stil/useAbstandRollen';
 import { useRadiusRollen } from '@/hooks/stil/useRadiusRollen';
 
 export function MarkierungskonfliktErklaerung({ children }: { children?: ReactElement }) {
-  const [gelesen, setGelesen] = useLocalStorageState(
-    MARKIERUNGSKONFLIKT_ERKLAERUNG_GELESEN_KEY,
-    false,
-    { parse: (roh) => roh === 'true' },
-  );
+  const [gelesen, setGelesen] = useEinstellung(einstellungen.markierungskonfliktErklaerungGelesen);
   const [sichtbar, setSichtbar] = useState(!gelesen);
   const button = useRef<HTMLButtonElement>(null);
   const text = useTextRollen();

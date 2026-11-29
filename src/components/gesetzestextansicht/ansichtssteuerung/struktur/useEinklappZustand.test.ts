@@ -5,7 +5,7 @@ import type {
   DarstellungsElement,
   NormDarstellung,
   UeberschriftDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 
 function gliederungsartikel(
   id: string,

@@ -4,7 +4,7 @@ import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungN
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { OeffnenOverlay } from '@/components/overlays/overlays.index';
+import { OeffnenOverlay } from '@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
 import { useImportindizesBereithalten } from '@/hooks/useImportindizesBereithalten';
 import { suchverzeichnisTestdatei } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 import { importindexFixture } from './europaImportFixtures';
@@ -56,11 +56,6 @@ it('zeigt installierte Gesetze sofort, ausstehende Importangebote ausdrücklich 
           : '',
       ),
     );
-    if (name !== 'eu')
-      io.dateien.set(
-        `resources/praefixstrukturen/${name}.xml`,
-        `<praefixstrukturen version="1"><infos><verarbeitungszeit>2026-10-01T00:00:00Z</verarbeitungszeit><normgeber>${name}</normgeber></infos><inhalt/></praefixstrukturen>`,
-      );
   }
   io.dateien.set('resources/europa/europaKuratiert.json', '[]');
   let weiter = () => {};

@@ -1,9 +1,9 @@
 // gesetzestextansicht.index.ts
 //
-// Öffentliche Schnittstelle des components/gesetzestextansicht-Moduls.
+// Interface des components/gesetzestextansicht-Moduls.
 //
 // REGEL (durchgesetzt über dependency-cruiser, siehe
-// scripts/automatisch/modulgrenzen.cjs, Regel
+// scripts/pruefungen/architektur/module/modulgrenzen.cjs, Regel
 // 'nur-gesetzestextansicht-index-darf-von-aussen-genutzt-werden'): Code
 // außerhalb von src/components/gesetzestextansicht/** darf ausschließlich aus
 // DIESER Datei importieren, nie direkt aus den Unterordnern (ansichtssteuerung/,
@@ -32,7 +32,7 @@ export { Gesetzestextansicht } from '@/components/gesetzestextansicht/Gesetzeste
  *  für den Vorher/Nachher-Vergleich im Verlauf. Explizite Textwerte oder
  *  zentrale Defaults und eigene Messung gelten lokal; keine Ansichtssteuerung
  *  erforderlich. Aufrufer:
- *  overlays/standard/VerlaufOverlay.tsx. */
+ *  hauptfenster/verlauf/VerlaufOverlay.tsx. */
 export { AbsatzListe } from '@/components/gesetzestextansicht/baum/baum.index';
 export type {
   GesetzestextansichtProps,

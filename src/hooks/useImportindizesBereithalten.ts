@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   sucheKandidatenAlleQuellen,
   leseImportindexZwischenspeicher,
-} from '@/lib/import/import.index';
+} from '@/lib/import/importindex/importindex.index';
 import { messeAsync } from '@/lib/utils/perfMessung';
 import { meldeSpeicherauskunft } from '@/lib/utils/speicherMessung';
 

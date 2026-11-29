@@ -9,11 +9,11 @@ import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
 import type {
   KommentarKontext,
   VerweismarkierungKontext,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import { nativesMarkierungsfensterOeffnen } from '@/lib/plattform/tauriHelpers';
 import { FENSTER_AUSSEN_ROH } from '@/lib/stil/paddingRollen';
-import type { Ausgangsstelle } from '@/lib/domain/ausgangsstelle';
-import { bezeichnungAusgangsstelle } from '@/lib/domain/ausgangsstelle';
+import type { Ausgangsstelle } from '@/lib/domain/app/ausgangsstelle';
+import { bezeichnungAusgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 
 /** Deterministische Schätzung der Fenster-Starthöhe aus den festen
  *  Layout-Werten von VerweismarkierungFormular.tsx/KommentarFenster.

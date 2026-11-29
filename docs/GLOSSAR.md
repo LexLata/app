@@ -6,6 +6,8 @@ Weitere Begriffe nach Thema in `docs/glossar/`; bei Arbeit im Thema zusätzlich 
 - `oeffnen-und-import.md`: Suchtreffer, Importangebote, Quelldateien, EU-Rechtsbegriffe
 - `navigation.md`: Verlauf (Sprung, Schritt, Nachtragen), Normzeile, Klappen
 - `laden-und-tabs.md`: Laden bei Bedarf, Suchverzeichnisabgleich, App-Start, Fensterstart, Tabs
+- `veroeffentlichung.md`: Codesignierung, Notarisierung und Updatesignatur
+- siehe [mod](/.agents/skills/mod/SKILL.md) zu Architektur- und Modulbegriffen
 
 ## Rechtstext und Struktur
 

@@ -8,9 +8,15 @@ vi.mock('@/lib/persistenz/kern/kern.index', async (original) => ({
   ...(await original<typeof import('@/lib/persistenz/kern/kern.index')>()),
   appDatenSchreiben: speicher.schreiben,
 }));
-vi.mock('./konfliktaktionen/markierungskonflikteAktionen', () => ({
-  loescheMarkierungsDatei: speicher.loeschen,
-}));
+vi.mock(
+  '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index',
+  async (original) => ({
+    ...(await original<
+      typeof import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index')
+    >()),
+    loescheMarkierungsDateiOhneGesetz: speicher.loeschen,
+  }),
+);
 vi.mock('./konfliktspeicher/markierungskonflikteSpeicher.pruefkette', () => ({
   reiheInPruefungsKetteEin: async (vorgang: () => Promise<void>) => vorgang(),
 }));
@@ -22,7 +28,7 @@ let empfaenger: Map<number, { fenster: string; event: string; callback: Empfang 
 beforeEach(() => {
   vi.clearAllMocks();
   speicher.schreiben.mockResolvedValue(undefined);
-  speicher.loeschen.mockResolvedValue(undefined);
+  speicher.loeschen.mockResolvedValue({ status: 'geaendert', ergebnis: 'geloescht' });
   fenster = 'sender';
   naechsteId = 0;
   empfaenger = new Map();
@@ -102,7 +108,7 @@ it('L√∂schen per Konfliktaktion benachrichtigt beide Hauptfenster nach dem tats√
   const empfang = await zweiFenster('markierungen-geaendert');
   const gesetz = { kurztitel: 'BGB', normgeber: 'de-bund' };
   await loescheAusgewaehlt({ art: 'datensatz', gesetz });
-  expect(speicher.loeschen).toHaveBeenCalledExactlyOnceWith(gesetz);
+  expect(speicher.loeschen).toHaveBeenCalledExactlyOnceWith(gesetz, undefined);
   expect(empfang.a).toHaveBeenCalledExactlyOnceWith({ payload: { gesetz } });
   expect(empfang.b).toHaveBeenCalledExactlyOnceWith({ payload: { gesetz } });
   await empfang.abmelden();

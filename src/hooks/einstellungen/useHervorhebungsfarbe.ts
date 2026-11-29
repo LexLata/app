@@ -13,12 +13,12 @@
 // (Blau ist einfach die Standard-Option in der Liste). Details zur
 // Persistenz siehe useFarbwahlEinstellung.ts.
 
-import { HERVORHEBUNGSFARBE_KEY } from '@/lib/einstellungen/einstellungen.index';
+import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
 import { useFarbwahlEinstellung } from '@/hooks/einstellungen/useFarbwahlEinstellung';
 
 export function useHervorhebungsfarbe() {
   const [hervorhebungsfarbe, setHervorhebungsfarbe] = useFarbwahlEinstellung(
-    HERVORHEBUNGSFARBE_KEY,
+    einstellungen.hervorhebungsfarbe,
     'data-markierungsfarbe',
   );
   return { hervorhebungsfarbe, setHervorhebungsfarbe };

@@ -2,7 +2,7 @@
 // Tatsächlicher Suchabschluss nach technischen Fehlern der nativen Startanmeldung.
 import { expect, it, vi } from 'vitest';
 import { startaufgabenGrenze } from './startaufgabenNativeGrenze';
-import type { SuchOverlayVorbelegung } from '@/lib/domain/appTypes';
+import type { SuchOverlayVorbelegung } from '@/lib/domain/app/appTypes';
 async function richteStartfehlerEin(n: ReturnType<typeof startaufgabenGrenze>, befehl: string) {
   let abgelehnt = false;
   let uebernehmen = false;

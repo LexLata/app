@@ -1,6 +1,6 @@
 // Gültige Elementstände und Ausgangsstellen für Markierungstests.
 
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 
 type Elementstand = Extract<MarkierungsEintrag['bezug'], { typ: 'pauschal' }>['elementstand'];
 

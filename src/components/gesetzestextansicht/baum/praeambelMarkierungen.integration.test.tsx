@@ -18,20 +18,22 @@ import {
 } from '@/components/gesetzestextansicht/markierung/markierung.index';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
-import {
-  hinzufuegenMarkierung,
-  ladeMarkierungen,
-  type MarkierungsEintrag,
-} from '@/lib/markierungen/markierungen.index';
+import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
+import { type MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import {
   pruefeAlleMarkierungen,
   ladeMarkierungskonflikteFuerAnzeige,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { ausgangsnormKennung } from '@/lib/domain/norm/norm.index';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
-import { DateiImportOverlay } from '@/components/overlays/overlays.index';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { DateiImportOverlay } from '@/components/hauptfenster/dateiaustausch-bedienung/dateiaustausch-bedienung.index';
+import {
+  leseDateiImportZustand,
+  starteDateiImport,
+  verwerfeDateiImportErgebnis,
+} from '@/lib/import-export/import-export.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 
 function Anzeige({ gesetz }: { gesetz: GesetzDarstellung }) {
   const { markierungenNachXmlId } = useMarkierungenAnzeige(gesetz);
@@ -93,6 +95,7 @@ beforeEach(() => {
 });
 afterEach(async () => {
   await aufbau.raeumeTestFensterAuf(wurzeln);
+  verwerfeDateiImportErgebnis();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -195,9 +198,12 @@ it('übernimmt die Präambel per Dateiimport und nach echter Overlayentscheidung
     .replace('<bezugstext>Dieser</bezugstext>', '<bezugstext>Text</bezugstext>');
   expect(importXML).not.toBe(gespeichert);
   aufbau.native.texte.set('/import/Praeambelmarkierungen.xml', importXML);
-  const markierungsImport = await importierePfade(['/import/Praeambelmarkierungen.xml']);
-  expect(markierungsImport.fehler).toEqual([]);
-  expect(markierungsImport.konflikte).toEqual([
+  starteDateiImport(['/import/Praeambelmarkierungen.xml']);
+  await vi.waitFor(() => expect(leseDateiImportZustand().art).toBe('fertig'));
+  const importZustand = leseDateiImportZustand();
+  if (importZustand.art !== 'fertig') throw Error('Datei-Import ist noch nicht abgeschlossen');
+  expect(importZustand.ergebnis.fehler).toEqual([]);
+  expect(importZustand.ergebnis.konflikte).toEqual([
     expect.objectContaining({ art: 'markierung', quelle: 'Praeambelmarkierungen.xml' }),
   ]);
   expect(aufbau.native.texte.get(markierungsPfad)).toBe(gespeichert);
@@ -206,13 +212,7 @@ it('übernimmt die Präambel per Dateiimport und nach echter Overlayentscheidung
   const root = createRoot(host);
   wurzeln.push(root);
   await act(async () =>
-    root.render(
-      <DateiImportOverlay
-        zustand={{ art: 'fertig', ergebnis: markierungsImport }}
-        onSchliessen={() => {}}
-        onNeuLaden={async () => {}}
-      />,
-    ),
+    root.render(<DateiImportOverlay onSchliessen={() => {}} onNeuLaden={async () => {}} />),
   );
   expect(host.textContent).toContain('Praeambelmarkierungen.xml');
   const ersetzen = [...host.querySelectorAll('button')].find((b) => b.textContent === 'Ersetzen');
@@ -224,5 +224,5 @@ it('übernimmt die Präambel per Dateiimport und nach echter Overlayentscheidung
   expect(host.textContent).toContain('G ersetzt');
   expect(aufbau.native.texte.get(markierungsPfad)).toContain('<bezugstext>Text</bezugstext>');
   await frischPruefen('Text');
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });

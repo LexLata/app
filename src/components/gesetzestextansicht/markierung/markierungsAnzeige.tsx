@@ -14,7 +14,7 @@ import {
   VerweisAnzeige,
   KommentarSymbol,
 } from '@/components/gesetzestextansicht/markierung/markierungsBausteine';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 
 /** Ordnet jeden gültigen Markierungsfall der pauschalen oder textbezogenen Anzeige zu. */
 function istPauschal(eintrag: MarkierungsEintrag): boolean {

@@ -1,7 +1,7 @@
 // Einführung verbindet echte Suche, Navigation, Speicherhandler und Gesetzestextbedienung.
 import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
 import { nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { act, createElement } from 'react';
 import { EinfuehrungBedienungProbe } from './EinfuehrungBedienungProbe';
 import type { useAppTabs } from '@/hooks/tabs/useAppTabs';
@@ -18,7 +18,7 @@ vi.mock('@tanstack/react-virtual', async () => ({
 const { abruf } = vi.hoisted(() => ({ abruf: vi.fn() }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: abruf }));
 const dom = domTestWurzel();
-const gesetz = gesetzDarstellung({
+const einfuehrungsgesetz = gesetzDarstellung({
   kurztitel: 'GG',
   elemente: [
     {
@@ -76,7 +76,7 @@ let hauptansichtTest = false;
 beforeEach(async () => {
   document.body.append(dom.host);
   nativeAttrappeZuruecksetzen();
-  setzeSuchverzeichnisTestdaten([gesetz]);
+  setzeSuchverzeichnisTestdaten([einfuehrungsgesetz]);
   localStorage.clear();
   frames = [];
   aktivesElementId = undefined;
@@ -88,7 +88,7 @@ beforeEach(async () => {
     frames.push(fn);
     return frames.length;
   });
-  await umschaltenFavorit(gesetz, '2');
+  await umschaltenFavorit(einfuehrungsgesetz, '2');
   await act(async () => dom.root.render(zeichneProbe()));
   await act(async () => vi.dynamicImportSettled());
 });
@@ -172,7 +172,7 @@ export function aktiviereNachfuehrungTest() {
 export {
   abruf,
   dom,
-  gesetz,
+  einfuehrungsgesetz,
   tabs,
   einfuehrung,
   aktivesElementId,
@@ -193,7 +193,7 @@ export function entnehmeFrames() {
 
 export function zeichneProbe() {
   return createElement(EinfuehrungBedienungProbe, {
-    gesetz,
+    gesetz: einfuehrungsgesetz,
     nachfuehrungTest,
     hauptansichtTest,
     onStand: (tabsteuerung, ablauf) => {

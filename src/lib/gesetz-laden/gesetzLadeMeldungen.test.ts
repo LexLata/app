@@ -2,13 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   alleBannerSchliessen,
   bannerSchliessen,
-  getSnapshot,
+  leseBannerStand,
   type Banner,
 } from '@/lib/banner/banner.index';
 import type { GesetzLadeBefund } from '@/lib/persistenz/gesetz/gesetz.index';
 
 const mocks = vi.hoisted(() => ({ repariere: vi.fn(), warte: vi.fn() }));
-vi.mock('@/lib/import/import.index', () => ({ repariereGesetze: mocks.repariere }));
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
+  repariereGesetze: mocks.repariere,
+}));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
   warteAufSpeicherBatchAbschluss: mocks.warte,
@@ -34,7 +36,7 @@ function gruppen(banner: Banner | undefined): Record<string, string[]> {
 
 /** Sichtbares Banner an Position `nr`; fehlt es, scheitert der Test verständlich. */
 function sichtbar(nr = 0): Banner {
-  const banner = getSnapshot()[nr];
+  const banner = leseBannerStand()[nr];
   if (!banner) throw new Error(`Banner ${nr} fehlt.`);
   return banner;
 }
@@ -80,8 +82,8 @@ describe('Gesetz-Sammelmeldungen', () => {
       ],
       { current: 0 },
     );
-    expect(getSnapshot()).toHaveLength(2);
-    expect(getSnapshot()[0]).toMatchObject({
+    expect(leseBannerStand()).toHaveLength(2);
+    expect(leseBannerStand()[0]).toMatchObject({
       art: 'nichtGeladeneGesetze',
       aktion: { label: 'Alle aktualisieren' },
     });
@@ -106,7 +108,7 @@ describe('Gesetz-Sammelmeldungen', () => {
   it('meldet während einer laufenden Reparatur und für leere Befunde nichts', () => {
     meldeGesetzLadeBefunde(befunde, { current: 1 });
     meldeGesetzLadeBefunde([], { current: 0 });
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
 
   it('hält Ladezustand und Ref bis nach dem Speichernachlauf und verhindert Doppelklicks', async () => {
@@ -131,11 +133,11 @@ describe('Gesetz-Sammelmeldungen', () => {
     await vi.waitFor(() => expect(mocks.warte).toHaveBeenCalledOnce());
     expect(mocks.repariere).toHaveBeenCalledOnce();
     expect(ref.current).toBe(1);
-    expect(getSnapshot()).toHaveLength(1);
+    expect(leseBannerStand()).toHaveLength(1);
     beenden();
     await lauf;
     expect(ref.current).toBe(0);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
 
   it('behält endgültige Teilprobleme, während nur Verbindungsfehler erneut versucht werden', async () => {
@@ -148,7 +150,7 @@ describe('Gesetz-Sammelmeldungen', () => {
     meldeGesetzLadeBefunde(befunde, { current: 0 });
     const id = sichtbar().id;
     await klicke();
-    expect(gruppen(getSnapshot()[0])).toEqual({
+    expect(gruppen(leseBannerStand()[0])).toEqual({
       keineVerbindung: ['BGB (Landesrecht BW)'],
       gesichertNichtEntfernt: ['BGB (Bund)'],
     });
@@ -174,14 +176,14 @@ describe('Gesetz-Sammelmeldungen', () => {
     const id = sichtbar().id;
     await klicke();
     expect(ref.current).toBe(0);
-    expect(getSnapshot()).toHaveLength(1);
-    expect(getSnapshot()[0]).toMatchObject({ id, laedt: false });
+    expect(leseBannerStand()).toHaveLength(1);
+    expect(leseBannerStand()[0]).toMatchObject({ id, laedt: false });
     expect(sichtbar().text).toContain('Download abgebrochen');
     expect(sichtbar().text).not.toContain('Verbindungsfehler');
     expect(sichtbar().aktion?.label).toBe('Alle aktualisieren');
     await klicke();
     expect(mocks.repariere.mock.calls[1]![0]).toEqual([ziel]);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
 
   it('bietet ein beschäftigtes Ziel erneut an', async () => {
@@ -199,7 +201,7 @@ describe('Gesetz-Sammelmeldungen', () => {
     expect(sichtbar().text).toContain('anderweitig');
     expect(sichtbar().aktion).toBeDefined();
     await klicke();
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
 
   it('beendet bei unerwarteter Ausnahme den Ladezustand ohne erfundenen Erfolg und erhält frühere Teilprobleme', async () => {
@@ -215,7 +217,7 @@ describe('Gesetz-Sammelmeldungen', () => {
     await klicke();
     expect(ref.current).toBe(0);
     expect(sichtbar().laedt).toBe(false);
-    expect(gruppen(getSnapshot()[0])).toMatchObject({
+    expect(gruppen(leseBannerStand()[0])).toMatchObject({
       sicherungFehlgeschlagen: ['BGB (Bund)'],
       keineVerbindung: ['BGB (Landesrecht BW)'],
     });
@@ -253,7 +255,7 @@ describe('Gesetz-Sammelmeldungen', () => {
     ]);
     meldeGesetzLadeBefunde(befunde, { current: 0 });
     await klicke();
-    expect(gruppen(getSnapshot()[0])).toEqual({
+    expect(gruppen(leseBannerStand()[0])).toEqual({
       aktualisierungFehlgeschlagen: ['BGB (Bund)', 'BGB (Landesrecht BW)'],
     });
     expect(sichtbar().aktion).toBeDefined();
@@ -279,14 +281,14 @@ describe('Gesetz-Sammelmeldungen', () => {
     ]);
     meldeGesetzLadeBefunde([befunde[0]!], { current: 0 });
     await klicke();
-    expect(gruppen(getSnapshot()[0])).toEqual({ [grund]: ['BGB (Bund)'] });
+    expect(gruppen(leseBannerStand()[0])).toEqual({ [grund]: ['BGB (Bund)'] });
     expect(sichtbar().text).not.toContain('gesetze/sicherung');
     expect(sichtbar().aktion).toBeUndefined();
   });
 
   it('führt 10 reparierbare Befunde in einem gegliederten Banner und erweitert es um weitere', () => {
     meldeGesetzLadeBefunde(reparierbar(10), { current: 0 });
-    expect(getSnapshot()).toHaveLength(1);
+    expect(leseBannerStand()).toHaveLength(1);
     const banner = sichtbar();
     expect(banner).toMatchObject({
       art: 'nichtGeladeneGesetze',
@@ -299,9 +301,9 @@ describe('Gesetz-Sammelmeldungen', () => {
 
     // Weitere (und bereits bekannte) Befunde erweitern dasselbe Banner.
     meldeGesetzLadeBefunde([...reparierbar(12), ...reparierbar(3)], { current: 0 });
-    expect(getSnapshot()).toHaveLength(1);
+    expect(leseBannerStand()).toHaveLength(1);
     expect(sichtbar().id).toBe(banner.id);
-    expect(Object.values(gruppen(getSnapshot()[0]))[0]).toHaveLength(12);
+    expect(Object.values(gruppen(leseBannerStand()[0]))[0]).toHaveLength(12);
     expect(sichtbar().aktion?.label).toBe('Alle aktualisieren');
   });
 
@@ -315,7 +317,7 @@ describe('Gesetz-Sammelmeldungen', () => {
     meldeGesetzLadeBefunde(reparierbar(2), { current: 0 });
     bannerSchliessen(sichtbar().id);
     meldeGesetzLadeBefunde([{ status: 'reparierbar', ...ziel }], { current: 0 });
-    expect(getSnapshot()).toHaveLength(1);
+    expect(leseBannerStand()).toHaveLength(1);
     expect(sichtbar().text).toContain('BGB (Bund)');
     expect(sichtbar().text).not.toContain('G0');
   });
@@ -355,7 +357,7 @@ describe('Gesetz-Sammelmeldungen', () => {
       })),
     );
     await klicke();
-    expect(gruppen(getSnapshot()[0])).toEqual({
+    expect(gruppen(leseBannerStand()[0])).toEqual({
       aktualisierungFehlgeschlagen: ['G0 (Bund)', 'G1 (Bund)', 'G2 (Bund)', 'G3 (Bund)'],
     });
     expect(sichtbar().aktion).toBeUndefined();

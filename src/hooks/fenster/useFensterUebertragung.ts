@@ -7,7 +7,7 @@ import {
 } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 import { useEffect, useEffectEvent, useRef } from 'react';
 import { getCurrentWindow } from '@tauri-apps/api/window';
-import type { TabUebertragung } from '@/lib/domain/appTypes';
+import type { TabUebertragung } from '@/lib/domain/app/appTypes';
 import { fensterVordergrundHolen } from '@/lib/plattform/tauriHelpers';
 import {
   bestaetigeTabUebertragung,

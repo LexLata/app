@@ -205,3 +205,72 @@ export function erzeugeAktionsMeldungsSammlung(meldungen: AktionsMeldung[] = [])
     },
   };
 }
+
+/** Flüchtiger Besitzer je Dateiaktion; erst außerhalb des Speicherwegs warten. */
+export function erzeugeImportAbschluss(
+  meldungen: AktionsMeldung[],
+  abhilfe = 'Bitte vollständig neu prüfen.',
+) {
+  const sammlung = erzeugeAktionsMeldungsSammlung(meldungen);
+  const empfangen: AktionsMeldungEmpfaenger = (meldung) => {
+    if (!meldungen.some((m) => JSON.stringify(m) === JSON.stringify(meldung)))
+      sammlung.meldungEmpfangen(meldung);
+  };
+  empfangen.folgelaufErfassen = sammlung.meldungEmpfangen.folgelaufErfassen;
+  let fristbefund: AktionsMeldung | undefined;
+  sammlung.abonnieren(() => {
+    if (!fristbefund || sammlung.hatOffeneFolgelaeufe()) return;
+    const index = meldungen.indexOf(fristbefund);
+    if (index >= 0) meldungen.splice(index, 1);
+    fristbefund = undefined;
+  });
+  return {
+    ...sammlung,
+    meldungEmpfangen: empfangen,
+    async warte(fristMs = 30_000): Promise<void> {
+      if ((await sammlung.warteAufAbschluss(fristMs)) === 'abgeschlossen') return;
+      fristbefund = {
+        typ: 'warnung',
+        art: 'hinweis',
+        anlass: 'pruefabschluss',
+        aenderungsstand: 'keine',
+        text: `Der nachgelagerte Abschluss ist nach ${Math.round(fristMs / 1000)} Sekunden nicht bestätigt. Der bestätigte Speicherstand bleibt erhalten. ${abhilfe}`,
+      };
+      sammlung.meldungEmpfangen(fristbefund);
+    },
+  };
+}
+
+/** Derselbe empfangene Befund und seine Ausnahme ergeben eine gemeinsame Zeile. */
+export function ergaenzeFolgefehler(meldungen: AktionsMeldung[], fehler: unknown): void {
+  const grund = fehler instanceof Error ? fehler.message : String(fehler);
+  if (meldungen.some((m) => m.text.includes(grund))) return;
+  meldungen.push({
+    typ: 'fehler',
+    art: 'hinweis',
+    anlass: 'synchronisation',
+    aenderungsstand: 'vollstaendig',
+    text: `Die Zieldatei wurde gespeichert. Beim anschließenden Abschluss: ${grund}`,
+  });
+}
+
+/** Hält beim Abbruch den bisherigen Meldungsstand und die Fehlerursache fest. */
+export function beschreibeImportFehler(
+  fehler: unknown,
+  meldungen: readonly AktionsMeldung[],
+  berichtsmeldungen?: AktionsMeldung[],
+): Error {
+  const grund = fehler instanceof Error ? fehler.message : String(fehler);
+  const texte = meldungen.map((m) => m.text);
+  if (!texte.some((text) => text.includes(grund))) texte.push(grund);
+  const importfehler = new Error(texte.join(' '), { cause: fehler });
+  if (!meldungen.some((m) => m.text.includes(grund)))
+    berichtsmeldungen?.push({
+      text: grund,
+      typ: 'fehler',
+      art: 'fehler',
+      anlass: 'import',
+      aenderungsstand: 'keine',
+    });
+  return importfehler;
+}

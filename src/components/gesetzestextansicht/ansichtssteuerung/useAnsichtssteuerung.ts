@@ -77,7 +77,13 @@ export function useAnsichtssteuerung(optionen: AnsichtssteuerungOptionen): Ansic
   const randInline = optionen.randInline ?? STANDARD_RAND_INLINE;
   const [kontextPfad, setKontextPfad] = useKontextPfadZustand();
   const [zielmessung, setZielmessung] = useState<KontextLeistenModell['messung']>();
-  const [stand, setStand] = useState<ScrollStand | null>(null);
+  const [messstand, setMessstand] = useState<{
+    stand: ScrollStand;
+    elemente: typeof struktur.sichtbareElemente;
+  } | null>(null);
+  // Zeilenindizes und Sichtbarkeit gelten ausschließlich für die gemessene Liste.
+  // Insbesondere beim Klappen darf kein alter Stand auf neue Indizes treffen.
+  const stand = messstand?.elemente === struktur.sichtbareElemente ? messstand.stand : null;
   const [leisteHoehe, setLeisteHoehe] = useState<number | null>(null);
   const leisteHoeheRef = useRef(-1);
   const [zielauftrag, setZielauftrag] = useState<Zielauftrag | null>(null);
@@ -88,6 +94,7 @@ export function useAnsichtssteuerung(optionen: AnsichtssteuerungOptionen): Ansic
     skalierung: optionen.strukturKontextLeisteGroesse,
     scrollMargin: SCROLL_MARGIN,
     echteHoeheRef: leisteHoeheRef,
+    gemesseneHoehe: leisteHoehe,
     auftragAktiv: zielauftrag !== null,
     setKontextPfad,
   });
@@ -159,7 +166,6 @@ export function useAnsichtssteuerung(optionen: AnsichtssteuerungOptionen): Ansic
     },
     onPositionsKontextUebernehmen() {
       kontext.polsterZuruecksetzen();
-      kontext.kontextAktualisieren();
     },
     onZielVorbereiten(elementId) {
       const index = struktur.sichtbareElemente.findIndex((el) => el.data.id === elementId);
@@ -167,7 +173,7 @@ export function useAnsichtssteuerung(optionen: AnsichtssteuerungOptionen): Ansic
       kontext.polsterZuruecksetzen();
     },
     onScrollStandGeaendert(stand) {
-      setStand(stand);
+      setMessstand({ stand, elemente: struktur.sichtbareElemente });
       nachfuehrungRef.current.vormerken(stand);
     },
     onBenutzerscrollen() {
@@ -422,15 +428,11 @@ export function useAnsichtssteuerung(optionen: AnsichtssteuerungOptionen): Ansic
       onNormTextKlick,
     ],
   );
-  const hoehenAktualisierenRef = useRef(kontext.kontextAktualisieren);
-  useLayoutEffect(() => {
-    hoehenAktualisierenRef.current = kontext.kontextAktualisieren;
-  });
   const meldeGemesseneHoehe = useCallback((hoehe: number) => {
-    const vorher = leisteHoeheRef.current;
+    // Der Layout-Effekt des Kontextmoduls verarbeitet die neue Höhe mit dem
+    // zugehörigen Renderstand; kein Rückruf in eine ältere Effekt-Closure.
     leisteHoeheRef.current = hoehe;
     setLeisteHoehe(hoehe);
-    if (hoehe > vorher) hoehenAktualisierenRef.current();
   }, []);
   const kontextLeiste: KontextLeistenModell = {
     pfad: kontextPfad,

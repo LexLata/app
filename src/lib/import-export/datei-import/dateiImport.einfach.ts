@@ -1,14 +1,15 @@
 // Klassifiziert Nutzerdaten samt nichtamtlichen Titeln und Einstellungen.
-// Speicherwege bestätigen die Speicherung; meldeAenderung meldet Markierungen/Titel.
+// Speicherwege bestätigen die Speicherung; meldeAenderung meldet nichtamtliche Titel.
 
 import {
-  erzeugeAktionsMeldungsSammlung,
+  erzeugeImportAbschluss,
+  beschreibeImportFehler,
   type AktionsMeldung,
   type AktionsMeldungEmpfaenger,
 } from '@/lib/domain/app/aktionsMeldung';
-import { liesPflichtNormgeber } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { liesXmlWurzel, xmlKind } from '@/lib/utils/xmlVerarbeitung';
+import { liesPflichtNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { liesXmlWurzel, xmlKind, xmlOhneZeitstempel } from '@/lib/utils/xmlVerarbeitung';
 import {
   zusammenfuehrenFavoriten,
   pruefeFavoritenImport,
@@ -23,22 +24,14 @@ import {
   pruefeLesezeichenImport,
   leseLesezeichenRohtext,
 } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
-import {
-  beurteileMarkierungsImport,
-  istMarkierungsImportUnveraendert,
-  zusammenfuehrenMarkierungen,
-  leseMarkierungenRohtext,
-  liesMarkierungsGesetz,
-} from '@/lib/markierungen/markierungen.index';
+import { klassifiziereMarkierungsDatei } from '@/lib/markierungen/dateiaustausch/dateiaustausch.index';
 import {
   zusammenfuehrenGesetzeskurzbefehle,
   pruefeGesetzeskurzbefehleImport,
   leseGesetzeskurzbefehleRohtext,
 } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
 import {
-  baueEinstellungenXML,
-  einstellungenOhneVerarbeitungszeit,
-  keineEinstellungExplizitGesetzt,
+  vergleicheEinstellungsbestand,
   wendeEinstellungenXMLAn,
 } from '@/lib/einstellungen/einstellungen.index';
 
@@ -48,25 +41,12 @@ import type {
   DateiKonflikt,
 } from '@/lib/import-export/datei-import/dateiImport.types';
 
-/** Blendet nur den direkten Zeitstempel unter den Wurzel-infos aus.
- * Nutztext und verschachtelte fachliche Datumstags bleiben vergleichbar. */
+export { erzeugeImportAbschluss };
+
 export function ohneZeitstempel(xml: string, kategorie: EinfacheKategorie): string {
-  const tag = kategorie === 'nichtamtlicheTitel' ? 'geaendert' : 'verarbeitungszeit';
-  return xml.replace(
-    /^((?:<\?xml[^>]*>\s*)?<[^!?][^>]*>\s*<infos>)([\s\S]*?)(<\/infos>)/,
-    (_block, anfang: string, infos: string, ende: string) => {
-      let tiefe = 0;
-      for (const token of infos.matchAll(/<[^>]*>/g)) {
-        if (tiefe === 0 && token[0] === `<${tag}>`) {
-          const rest = infos.slice(token.index);
-          const zeit = rest.match(new RegExp(`^<${tag}>[^<]*</${tag}>`));
-          if (zeit) return anfang + infos.slice(0, token.index) + rest.slice(zeit[0].length) + ende;
-        }
-        if (token[0].startsWith('</')) tiefe--;
-        else if (!token[0].endsWith('/>') && !token[0].startsWith('<!')) tiefe++;
-      }
-      return anfang + infos + ende;
-    },
+  return xmlOhneZeitstempel(
+    xml,
+    kategorie === 'nichtamtlicheTitel' ? 'geaendert' : 'verarbeitungszeit',
   );
 }
 
@@ -86,20 +66,13 @@ export type EinfacheKategorie =
   | 'nichtamtlicheTitel'
   | 'einstellungen';
 
-/** Meldet Markierungs-/Titeländerungen; Nutzerdatenspeicher melden selbst. */
+/** Meldet Änderungen an nichtamtlichen Titeln. */
 export async function meldeAenderung(
-  kategorie: 'markierung' | 'nichtamtlicheTitel',
+  _kategorie: 'nichtamtlicheTitel',
   gesetz?: Gesetzesreferenz,
 ): Promise<void> {
   const { emitTo } = await import('@tauri-apps/api/event');
-  switch (kategorie) {
-    case 'markierung':
-      await emitTo({ kind: 'Any' }, 'markierungen-geaendert', { gesetz });
-      break;
-    case 'nichtamtlicheTitel':
-      await emitTo('*', 'gesetze-geaendert', gesetz ? [gesetz] : []);
-      break;
-  }
+  await emitTo('*', 'gesetze-geaendert', gesetz ? [gesetz] : []);
 }
 
 /** Formatabhängiger Bestandsvergleich; Einstellungen verwenden localStorage. */
@@ -246,20 +219,8 @@ export function ergaenzeImportFehler(
   meldungen: readonly AktionsMeldung[],
   bericht?: BerichtEintrag,
 ): Error {
-  const grund = fehler instanceof Error ? fehler.message : String(fehler);
-  const texte = meldungen.map((m) => m.text);
-  if (!texte.some((text) => text.includes(grund))) texte.push(grund);
-  const importfehler = new Error(texte.join(' '), { cause: fehler });
-  if (!bericht) return importfehler;
-  if (!meldungen.some((m) => m.text.includes(grund)))
-    bericht.meldungen?.push({
-      text: grund,
-      typ: 'fehler',
-      art: 'fehler',
-      anlass: 'import',
-      aenderungsstand: 'keine',
-    });
-  return new ImportAbschlussFehler(importfehler, bericht);
+  const importfehler = beschreibeImportFehler(fehler, meldungen, bericht?.meldungen);
+  return bericht ? new ImportAbschlussFehler(importfehler, bericht) : importfehler;
 }
 
 const EINFACHE_FORMAT_KONFIGURATION: Record<
@@ -337,144 +298,40 @@ export async function verarbeiteEinfacheDatei(
     >)
   | DateiKonflikt
 > {
-  if (format === 'markierung-xml') return klassifiziereMarkierungsDatei(inhalt);
+  if (format === 'markierung-xml') {
+    const ergebnis = await klassifiziereMarkierungsDatei(inhalt);
+    if (ergebnis.art === 'fehler') {
+      if (!ergebnis.bericht) throw ergebnis.fehler;
+      throw new ImportAbschlussFehler(ergebnis.fehler, {
+        ...ergebnis.bericht,
+        kategorie: 'markierung',
+      });
+    }
+    if (ergebnis.art === 'abweichend') {
+      const { art: _art, gesetz, ...befunde } = ergebnis;
+      return {
+        art: 'markierung',
+        anzeigename: `${gesetz.kurztitel} Markierungen`,
+        kurztitel: gesetz.kurztitel,
+        gesetz,
+        importInhalt: inhalt,
+        ...befunde,
+      };
+    }
+    return { ...ergebnis, kategorie: 'markierung' };
+  }
   if (format === 'einstellungen-xml') {
-    if (keineEinstellungExplizitGesetzt()) {
+    const vergleich = vergleicheEinstellungsbestand(inhalt);
+    if (vergleich === 'leer') {
       const { aktion, ...bericht } = await importiereEinstellungen(inhalt, 'neu');
       return { art: aktion, ...bericht, kategorie: 'einstellungen' };
     }
-    const aktuelleXML = baueEinstellungenXML();
-    if (
-      einstellungenOhneVerarbeitungszeit(aktuelleXML) === einstellungenOhneVerarbeitungszeit(inhalt)
-    ) {
+    if (vergleich === 'gleich') {
       return { art: 'unveraendert', kategorie: 'einstellungen', name: 'Einstellungen' };
     }
     return { art: 'einstellungen', anzeigename: 'Einstellungen', importInhalt: inhalt };
   }
   return klassifiziereEinfacheDatei(inhalt, EINFACHE_FORMAT_KONFIGURATION[format]);
-}
-
-/** Eingangsdiagnose geht jedem Vergleich und jedem schreibenden Aufruf voraus. */
-async function klassifiziereMarkierungsDatei(inhalt: string) {
-  const gesetz = liesMarkierungsGesetz(inhalt);
-  const name = gesetz.kurztitel;
-  const basis = { kategorie: 'markierung' as const, name };
-  const gelesen = beurteileMarkierungsImport(inhalt, gesetz);
-  const befunde = () => ({
-    ...(gelesen.meldungen.length ? { meldungen: gelesen.meldungen } : {}),
-    ...(gelesen.ausgeschlossen ? { ausgeschlosseneMarkierungen: gelesen.ausgeschlossen } : {}),
-  });
-  if (gelesen.ausgeschlossen && gelesen.eintraege.length === 0)
-    return { art: 'nichtUebernommen' as const, ...basis, ...befunde() };
-  const bestehend = await leseMarkierungenRohtext(gesetz, (meldung) =>
-    gelesen.meldungen.push(meldung),
-  );
-  if (bestehend === null) {
-    const abschluss = await uebernehmeNeueMarkierungen(gesetz, gelesen);
-    return {
-      art: 'neu' as const,
-      abschluss,
-      ...basis,
-      ...befunde(),
-      meldungen: gelesen.meldungen,
-    };
-  }
-  if (
-    gelesen.ausgeschlossen
-      ? istMarkierungsImportUnveraendert(gesetz, bestehend, gelesen.eintraege)
-      : ohneZeitstempel(bestehend, 'markierung') === ohneZeitstempel(inhalt, 'markierung')
-  )
-    return { art: 'unveraendert' as const, ...basis, ...befunde() };
-  return {
-    art: 'markierung' as const,
-    anzeigename: `${name} Markierungen`,
-    kurztitel: name,
-    gesetz,
-    importInhalt: inhalt,
-    ...befunde(),
-  };
-}
-
-/** Speicherbestätigung bleibt auch bei anschließender Ereignisablehnung erhalten. */
-async function uebernehmeNeueMarkierungen(
-  gesetz: Gesetzesreferenz,
-  gelesen: ReturnType<typeof beurteileMarkierungsImport>,
-) {
-  const abschluss = erzeugeImportAbschluss(gelesen.meldungen);
-  let geschrieben = false;
-  try {
-    await zusammenfuehrenMarkierungen(
-      gesetz,
-      gelesen.eintraege,
-      true,
-      abschluss.meldungEmpfangen,
-      () => {
-        geschrieben = true;
-      },
-    );
-    await meldeAenderung('markierung', gesetz);
-  } catch (fehler) {
-    if (!geschrieben) {
-      await abschluss.warte();
-      throw ergaenzeImportFehler(
-        fehler,
-        gelesen.meldungen,
-        abschluss.hatOffeneFolgelaeufe()
-          ? {
-              kategorie: 'markierung',
-              aktion: 'nichtUebernommen',
-              name: gesetz.kurztitel,
-              meldungen: gelesen.meldungen,
-              abschluss,
-            }
-          : undefined,
-      );
-    }
-    abschluss.meldungEmpfangen({
-      typ: 'fehler',
-      art: 'hinweis',
-      anlass: 'synchronisation',
-      aenderungsstand: 'vollstaendig',
-      text: `Die Markierungen wurden gespeichert. Beim anschließenden Abschluss: ${fehler instanceof Error ? fehler.message : String(fehler)}`,
-    });
-  }
-  await abschluss.warte();
-  return abschluss;
-}
-
-/** Flüchtiger Besitzer je Dateiaktion; erst außerhalb des Speicherwegs warten. */
-export function erzeugeImportAbschluss(
-  meldungen: AktionsMeldung[],
-  abhilfe = 'Bitte vollständig neu prüfen.',
-) {
-  const sammlung = erzeugeAktionsMeldungsSammlung(meldungen);
-  const empfangen: AktionsMeldungEmpfaenger = (meldung) => {
-    if (!meldungen.some((m) => JSON.stringify(m) === JSON.stringify(meldung)))
-      sammlung.meldungEmpfangen(meldung);
-  };
-  empfangen.folgelaufErfassen = sammlung.meldungEmpfangen.folgelaufErfassen;
-  let fristbefund: AktionsMeldung | undefined;
-  sammlung.abonnieren(() => {
-    if (!fristbefund || sammlung.hatOffeneFolgelaeufe()) return;
-    const index = meldungen.indexOf(fristbefund);
-    if (index >= 0) meldungen.splice(index, 1);
-    fristbefund = undefined;
-  });
-  return {
-    ...sammlung,
-    meldungEmpfangen: empfangen,
-    async warte(fristMs = 30_000): Promise<void> {
-      if ((await sammlung.warteAufAbschluss(fristMs)) === 'abgeschlossen') return;
-      fristbefund = {
-        typ: 'warnung',
-        art: 'hinweis',
-        anlass: 'pruefabschluss',
-        aenderungsstand: 'keine',
-        text: `Der nachgelagerte Abschluss ist nach ${Math.round(fristMs / 1000)} Sekunden nicht bestätigt. Der bestätigte Speicherstand bleibt erhalten. ${abhilfe}`,
-      };
-      sammlung.meldungEmpfangen(fristbefund);
-    },
-  };
 }
 
 /** Übernahme und Backup gehören demselben Bericht; ihr Ergebnis bleibt getrennt. */

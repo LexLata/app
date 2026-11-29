@@ -6,17 +6,20 @@ const lesezeichen = vi.fn(async () => [{ name: 'lesezeichen.xml', inhalt: 'Lesez
 const gesetzeskurzbefehle = vi.fn(async () => [
   { name: 'gesetzeskurzbefehle.xml', inhalt: 'Gesetzeskurzbefehle roh' },
 ]);
-const writeFile = vi.fn();
+const writeFile = vi.fn<(pfad: string, inhalt: Uint8Array) => void>();
 const writeTextFile = vi.fn();
 const rohLesen = vi.fn();
-vi.mock('@tauri-apps/plugin-fs', () => ({
-  writeFile: (...args: unknown[]) => writeFile(...args),
+const ordnerLesen = vi.fn();
+vi.mock('@tauri-apps/plugin-fs', async (original) => ({
+  ...(await original<typeof import('@tauri-apps/plugin-fs')>()),
+  writeFile: (...args: Parameters<typeof writeFile>) => writeFile(...args),
   writeTextFile: (...args: unknown[]) => writeTextFile(...args),
+  readTextFile: (...args: unknown[]) => rohLesen(...args),
+  readDir: (...args: unknown[]) => ordnerLesen(...args),
 }));
-vi.mock('@tauri-apps/api/path', () => ({ join: async (...teile: string[]) => teile.join('/') }));
-vi.mock('@/lib/persistenz/kern/kern.index', () => ({
-  appDatenLesen: (...args: unknown[]) => rohLesen(...args),
-  appDatenOrdnerLesen: vi.fn(),
+vi.mock('@tauri-apps/api/path', () => ({
+  join: async (...teile: string[]) => teile.join('/'),
+  localDataDir: async () => '/daten',
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
   ladeAlleGesetze: vi.fn(),
@@ -24,7 +27,6 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
   leseGesetzInfos: vi.fn(),
   leseNichtamtlicheTitelFuerExport: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({ MARKIERUNGEN_ORDNER: 'markierungen' }));
 vi.mock('@/lib/persistenz/nutzerdaten/favoritenSpeicher', () => ({
   leseFavoritenFuerExport: () => favoriten(),
 }));
@@ -34,12 +36,21 @@ vi.mock('@/lib/persistenz/nutzerdaten/lesezeichenSpeicher', () => ({
 vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', () => ({
   leseGesetzeskurzbefehleFuerExport: () => gesetzeskurzbefehle(),
 }));
-vi.mock('@/lib/import/import.index', () => ({ leseImportindizesFuerExport: vi.fn() }));
+vi.mock('@/lib/import/importindex/importindex.index', () => ({
+  leseImportindizesFuerExport: vi.fn(),
+}));
 vi.mock('@/lib/einstellungen/einstellungen.index', async (original) => ({
   ...(await original<typeof import('@/lib/einstellungen/einstellungen.index')>()),
   baueEinstellungenXML: vi.fn(),
 }));
 import { exportiere } from './exportSpeicher';
+
+function exportiertesZip() {
+  const inhalt = writeFile.mock.lastCall?.[1];
+  if (!inhalt) throw new Error('ZIP-Datei erwartet.');
+  return unzipSync(inhalt);
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
 });
@@ -47,7 +58,7 @@ it('übernimmt rohe Inhalte und bisherige ZIP-Namen über die drei Speicherabfra
   await expect(
     exportiere(new Set(['alleFavoriten', 'lesezeichen', 'gesetzeskurzbefehle']), {}),
   ).resolves.toBe('exportiert');
-  const zip = unzipSync(writeFile.mock.calls[0]![1] as Uint8Array);
+  const zip = exportiertesZip();
   expect(
     Object.fromEntries(Object.entries(zip).map(([name, inhalt]) => [name, strFromU8(inhalt)])),
   ).toEqual({
@@ -79,3 +90,42 @@ vi.mock('@/test/tabs/gesetzSpeicherTestzugang', async (original) => ({
   ...(await original<typeof import('@/test/tabs/gesetzSpeicherTestzugang')>()),
   ladeAlleGesetze: vi.fn(),
 }));
+
+it('exportiert lesbare MarkierungsXML unter ihren gespeicherten Namen und überspringt die übrigen Dateien', async () => {
+  const erste = '<markierungen>\n  <eintrag />\n</markierungen>\n';
+  const zweite = '<markierungen />\n';
+  ordnerLesen.mockResolvedValueOnce([
+    { name: 'BGB-markierungen.xml' },
+    { name: 'SGB-markierungen.xml' },
+    { name: 'GG-markierungen.xml' },
+    { name: 'hinweis.txt' },
+  ]);
+  rohLesen
+    .mockResolvedValueOnce(erste)
+    .mockRejectedValueOnce(new Error('Datei nicht lesbar'))
+    .mockResolvedValueOnce(zweite);
+
+  await expect(exportiere(new Set(['alleMarkierungen']), {})).resolves.toBe('exportiert');
+
+  const zip = exportiertesZip();
+  expect(
+    Object.fromEntries(Object.entries(zip).map(([name, inhalt]) => [name, strFromU8(inhalt)])),
+  ).toEqual({
+    'Markierungen/BGB-markierungen.xml': erste,
+    'Markierungen/GG-markierungen.xml': zweite,
+  });
+  expect(rohLesen.mock.calls.map(([pfad]) => pfad)).toEqual([
+    '/daten/LexLata/markierungen/BGB-markierungen.xml',
+    '/daten/LexLata/markierungen/SGB-markierungen.xml',
+    '/daten/LexLata/markierungen/GG-markierungen.xml',
+  ]);
+});
+
+it('behandelt einen fehlenden Markierungsordner als leere Exportkategorie', async () => {
+  ordnerLesen.mockRejectedValueOnce(new Error('Ordner fehlt'));
+
+  await expect(exportiere(new Set(['alleMarkierungen']), {})).resolves.toBe('keineDaten');
+  expect(rohLesen).not.toHaveBeenCalled();
+  expect(writeFile).not.toHaveBeenCalled();
+  expect(writeTextFile).not.toHaveBeenCalled();
+});

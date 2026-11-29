@@ -3,7 +3,7 @@
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import { sendeGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 const referenz = { kurztitel: 'A', normgeber: 'de-bund' };
 beforeEach(() => {
@@ -44,7 +44,7 @@ it.each([false, true])(
       expect(danach).toHaveBeenCalledOnce();
       expect(danach.mock.calls[0]?.[0].text).toContain('ist leer');
       expect(zuerst).toHaveBeenCalledTimes(lokal ? 1 : 0);
-      expect(getSnapshot()).toEqual([]);
+      expect(leseBannerStand()).toEqual([]);
     } finally {
       bestand.beenden();
     }
@@ -62,7 +62,7 @@ it('erhält lokale Teilnehmer im entwerteten Nachfolgelauf', async () => {
     expect(await lauf).toMatchObject({ status: 'nicht-lesbar' });
     expect(empfangen).toHaveBeenCalledOnce();
     expect(empfangen.mock.calls[0]?.[0].text).toContain('ist leer');
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   } finally {
     bestand.beenden();
   }
@@ -77,5 +77,5 @@ it('meldet nach Bestandsende keine verspäteten lokalen oder globalen Befunde', 
   halten.freigeben();
   await lauf;
   expect(empfangen).not.toHaveBeenCalled();
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });

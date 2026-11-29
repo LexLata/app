@@ -113,7 +113,7 @@ it('zeigt nach dem Restorefehler die vorhandene Gesetzesliste ohne einen erfolgr
     });
     expect(startAbgeschlossen).toBe(false);
     expect(callbacks).toHaveLength(0);
-    expect(a.banner.getSnapshot().some((b) => b.text.includes('nicht wiederhergestellt'))).toBe(
+    expect(a.banner.leseBannerStand().some((b) => b.text.includes('nicht wiederhergestellt'))).toBe(
       true,
     );
   } finally {

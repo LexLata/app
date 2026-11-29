@@ -115,6 +115,7 @@ it.each([true, false])(
 );
 it('wartet vor der Kurzbefehlbereinigung auf den wirklichen Abschluss der strengen Markierungsprüfung', async () => {
   const n = startaufgabenGrenze();
+  n.dateien.set('gesetze/Probe_de-bund.xml', xml('Probe'));
   n.dateien.set(kurzbefehlpfad, kurzbefehle);
   const erreicht = sperre();
   const weiter = sperre();
@@ -141,6 +142,7 @@ it.each([true, false])(
   'bestätigt einen technisch fehlgeschlagenen Abgleich nicht und setzt ihn nach Besitzerwechsel fort (anderes Fenster offen: %s)',
   async (offen) => {
     const n = startaufgabenGrenze();
+    n.dateien.set('gesetze/Probe_de-bund.xml', xml('Probe'));
     n.dateien.set(kurzbefehlpfad, kurzbefehle);
     let gesperrt = true;
     n.vorBefehl((_label, name) => {
@@ -365,7 +367,7 @@ it.each(['A', 'B'])(
         n.dateien.get(`nichtamtliche-titel/${anderer}_de-bund-nichtamtliche-titel.xml`),
       ).toContain(`Titel ${anderer}`);
       expect(
-        a.banner.getSnapshot().filter((b) => b.text.includes(`Titel für „${fehlerName}“`)),
+        a.banner.leseBannerStand().filter((b) => b.text.includes(`Titel für „${fehlerName}“`)),
       ).toHaveLength(1);
     } finally {
       weiter.fertig();

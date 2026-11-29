@@ -1,6 +1,6 @@
 // StrukturZustand.types.ts
 // DOM-freier Vertrag für strukturelle Bedienoperationen.
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 
 /** IDs sind die bisherigen IDs des geparsten Ansichtsmodells.
  * Keine zweite persistierte Identität; Momentaufnahmen dienen Tab-Restore. */

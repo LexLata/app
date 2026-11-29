@@ -1,28 +1,10 @@
-// useMarkierungenDeaktiviert.ts
-//
-// Verwaltet die Einstellung "Markierungen deaktivieren" (Einstellungen.tsx)
-// inkl. localStorage-Persistenz über useLocalStorageState.ts. Bei
-// deaktiviert: Unterstreichungen, Hervorhebungen, Verweise und
-// Kommentare werden weder angezeigt (siehe Gesetzestextansicht.tsx →
-// useMarkierungenAnzeige.ts: liefert dann eine leere Map, OHNE die
-// gespeicherten Einträge zu löschen) noch können neue hinzugefügt werden
-// (siehe useMarkierungen.ts: markieren/handleVerweismarkierungAnfrage/
-// handleKommentarAnfrage).
-//
-// Der Ref-Spiegel (markierungenDeaktiviertRef) wird von useMarkierungen.ts
-// gebraucht, da dessen Handler (⌘U etc.) über den etablierten
-// Ref-Spiegel-Zugriff auf aktuelle Werte zugreifen (siehe tabsRef/
-// aktiverTabIdRef, gleiches Prinzip gegen stale closures bei einmalig
-// registrierten Listenern).
-
-import { MARKIERUNGEN_DEAKTIVIERT_KEY as DEAKTIVIERT_KEY } from '@/lib/einstellungen/einstellungen.index';
-import { useLocalStorageState } from '@/hooks/einstellungen/useLocalStorageState';
+// Bindet die Markierungseinstellung an die Oberfläche und hält sie für Tastaturaktionen aktuell.
+import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
+import { useEinstellung } from '@/hooks/einstellungen/useEinstellung';
 
 export function useMarkierungenDeaktiviert() {
   const [markierungenDeaktiviert, setMarkierungenDeaktiviert, markierungenDeaktiviertRef] =
-    useLocalStorageState<boolean>(DEAKTIVIERT_KEY, false, {
-      parse: (roh) => roh === 'true',
-    });
+    useEinstellung(einstellungen.markierungenDeaktiviert);
 
   return { markierungenDeaktiviert, markierungenDeaktiviertRef, setMarkierungenDeaktiviert };
 }

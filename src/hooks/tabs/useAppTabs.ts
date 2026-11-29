@@ -16,9 +16,9 @@
 // nutzen elementOeffnen in App.tsx, das intern gesetzOeffnen delegiert.
 import { starteTabwechselMessung } from '@/lib/utils/perfMessung';
 
-import { referenzVon } from '@/lib/domain/gesetzesreferenz';
+import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { useTabGesetzBestand } from './useTabGesetzBestand';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   useCallback,
   useEffect,
@@ -27,7 +27,7 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react';
-import type { EinklappZustand, ScrollPosition, Tab } from '@/lib/domain/appTypes';
+import type { EinklappZustand, TabScrollPosition, Tab } from '@/lib/domain/app/appTypes';
 import { useVerlaufSteuerung } from './useVerlaufSteuerung';
 import { geschlosseneTabsMenuStatusSynchronisieren } from '@/lib/persistenz/fenster/fenster.index';
 import { useTabOeffnen } from './useTabOeffnen';
@@ -130,7 +130,7 @@ export function useAppTabs() {
   }, [aktiverTabId]);
 
   // Präzise In-Session-Scroll-Position je Tab (tabId-Referenzschlüssel → index + offset).
-  const scrollPositionenRef = useRef<Record<string, ScrollPosition>>({});
+  const scrollPositionenRef = useRef<Record<string, TabScrollPosition>>({});
   // Einklapp-Zustand (Gliederung/Normen) je Tab – bleibt beim Tab-Wechsel
   // erhalten, wird aber NICHT über App-Neustarts gespeichert.
   const einklappZustandRef = useRef<Record<string, EinklappZustand>>({});

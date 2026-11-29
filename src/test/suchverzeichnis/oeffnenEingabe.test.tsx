@@ -6,15 +6,15 @@ import { suchverzeichnisTestdatei } from '@/test/suchverzeichnis/suchverzeichnis
 import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { artikelkontextGesetz } from '@/test/gesetz/artikelkontext';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { useAppTabs } from '@/hooks/tabs/useAppTabs';
 import { act, useEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { OeffnenOverlay } from '@/components/overlays/overlays.index';
+import { OeffnenOverlay } from '@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
 import { OeffnenScreen } from '@/mobile/screens/OeffnenScreen';
 import { useTastenkuerzel } from '@/hooks/eingabe/useTastenkuerzel';
-import type { AktivesOverlay } from '@/lib/domain/appTypes';
+import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
 import { gesetzDarstellung, normaleNorm, gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import { suchtrefferOeffnenFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
 
@@ -35,8 +35,6 @@ vi.mock('@tauri-apps/plugin-fs', async () => {
     readTextFile: async (pfad: string) => {
       if (pfad.endsWith('/cache/suchverzeichnis.json'))
         return suchverzeichnisTestdatei(suchbestand);
-      if (pfad.includes('praefixstrukturen'))
-        return `<praefixstrukturen version="1"><infos><verarbeitungszeit>2026-10-01T00:00:00Z</verarbeitungszeit><normgeber>${pfad.endsWith('de-bund.xml') ? 'de-bund' : 'de-bw'}</normgeber></infos><inhalt/></praefixstrukturen>`;
       return europaRessourceFixture(pfad);
     },
   };

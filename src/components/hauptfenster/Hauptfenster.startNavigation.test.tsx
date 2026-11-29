@@ -8,8 +8,8 @@ import { useAppTabs } from '@/hooks/tabs/useAppTabs';
 import { useFensterstartInitialisierung } from '@/hooks/useFensterstartInitialisierung';
 import { useInterneNavigation } from '@/hooks/fenster/useInterneNavigation';
 import type { useFensterRestore } from '@/hooks/fenster/useFensterRestore';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import type { ElementOeffnenParams } from '@/lib/domain/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type { ElementOeffnenParams } from '@/lib/domain/app/appTypes';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 
 const nativ = vi.hoisted(() => ({
@@ -36,15 +36,14 @@ vi.mock('@/lib/persistenz/fenster/fenster.index', () => ({
   geschlosseneTabsMenuStatusSynchronisieren: () => {},
   FensterUebernahmeFehler: class extends Error {},
 }));
-vi.mock('@/lib/import/import.index', () => ({
+vi.mock('@/lib/import/importindex/importindex.index', () => ({
   synchronisiereStartupImportindizes: async () => {},
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
-  pruefeMarkierungenBeimStart: async () => {},
+vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', () => ({
+  pruefeMarkierungenNachQuellenaktualisierung: async () => {},
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
-  hatNormenOhneTitel: () => false,
-  synchronisiereNichtamtlicheTitelFuerGesetze: async () => false,
+  ergaenzeMitgelieferteNichtamtlicheTitel: async () => {},
 }));
 const dom = domTestWurzel();
 const gesetz: GesetzDarstellung = gesetzMitNormen(['§ 1', '§ 2'], {

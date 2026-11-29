@@ -23,7 +23,7 @@ import { arch, cpus, platform, totalmem } from 'node:os';
 import type * as ReactVirtual from '@tanstack/react-virtual';
 import { verteilung } from '@/lib/utils/messlaufKennzahlen';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 
 export const VOLLE_MESSUNG = process.env.LEXLATA_MESSUNG === 'voll';

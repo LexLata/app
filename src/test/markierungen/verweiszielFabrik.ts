@@ -1,7 +1,7 @@
 // verweiszielFabrik.ts
 // Erhält den konkreten Verweiszielfall beim Aufbau gemeinsamer Testdaten.
 
-import type { MarkierungsEintrag, Verweisziel } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag, Verweisziel } from '@/lib/markierungen/markierungsmodell.types';
 
 type Elementstand = Extract<MarkierungsEintrag['bezug'], { typ: 'pauschal' }>['elementstand'];
 
@@ -12,7 +12,7 @@ export function verweisziel<const T extends Verweisziel>(daten: T): T {
 /** Gemeinsame Fabrik für Normziele mit optionalem gespeichertem Vergleichsmaßstab. */
 export function zielnormTestdaten(daten: {
   bezeichnung: string;
-  gesetz?: import('@/lib/domain/gesetzTypes').Gesetzesreferenz;
+  gesetz?: import('@/lib/domain/gesetz/gesetzTypes').Gesetzesreferenz;
   elementstand?: Elementstand;
   verweistextZeichenbereich?: [number, number];
 }): Exclude<Verweisziel, { typ: 'ganzesGesetz' }> {

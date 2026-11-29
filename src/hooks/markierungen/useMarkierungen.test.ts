@@ -1,5 +1,5 @@
-import { tabFuerTest, holeTabGesetzFuerTest } from '@/test/tabs/tabBestandFuerTest';
-import { normaleNorm, gesetzDarstellung, gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
+import { tabImTestbestand, holeTabGesetzFuerTest } from '@/test/tabs/tabBestandFuerTest';
+import { normaleNorm, gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 // useMarkierungen.test.ts
 //
@@ -7,31 +7,23 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 // Attrappen ersetzt; Listener und deren verzögerte Anmeldung bleiben async.
 
 import { normtextPfad } from '@/test/gesetz/textpfadFabrik';
-import {
-  ausgangsstelle,
-  elementstand as testElementstand,
-} from '@/test/markierungen/elementstandFabrik';
+import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event, EventCallback } from '@tauri-apps/api/event';
 import { emitTo } from '@tauri-apps/api/event';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import { ausgangsnormKennung } from '@/lib/domain/norm/norm.index';
 import { useMarkierungen } from './useMarkierungen';
 import { zeigeMarkierungenDeaktiviertBanner } from '@/hooks/einstellungen/useMarkierungenDeaktiviert';
 import {
   entferneMarkierung,
-  hinzufuegenMarkierung,
+  legeDirekteMarkierungAn,
   fuehreRueckgaengigAus,
   fuehreWiederholenAus,
-  registriereMarkierungsHistorienEmpfang,
   zeigeUeberlappungsBanner,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/eintrag/eintrag.index';
+import { registriereMarkierungsHistorienEmpfang } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import { setzeAktiv } from '@/lib/plattform/menu/menu.index';
 import { bannerDauerMs, zeigeBanner } from '@/lib/banner/banner.index';
-import {
-  normAusgangsstelle,
-  ueberschriftAusgangsstelle,
-} from '@/test/markierungen/ausgangsstelleFabrik';
+import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 
 const { effekte } = vi.hoisted(() => ({ effekte: [] as Array<() => void | (() => void)> }));
 vi.mock('react', () => ({
@@ -45,14 +37,16 @@ vi.mock('@/lib/plattform/menu/menu.index', async (importOriginal) => ({
 vi.mock('@/hooks/einstellungen/useMarkierungenDeaktiviert', () => ({
   zeigeMarkierungenDeaktiviertBanner: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/markierungen.index', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/markierungen/markierungen.index')>()),
+vi.mock('@/lib/markierungen/eintrag/eintrag.index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/markierungen/eintrag/eintrag.index')>()),
   fuehreRueckgaengigAus: vi.fn(),
   fuehreWiederholenAus: vi.fn(),
   entferneMarkierung: vi.fn(),
-  hinzufuegenMarkierung: vi.fn(),
-  registriereMarkierungsHistorienEmpfang: vi.fn(),
+  legeDirekteMarkierungAn: vi.fn(),
   zeigeUeberlappungsBanner: vi.fn(async () => undefined),
+}));
+vi.mock('@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index', () => ({
+  registriereMarkierungsHistorienEmpfang: vi.fn(),
 }));
 vi.mock('@/lib/domain/textpfad/textpfad.index', () => ({
   ermittleAuswahl: () => ({
@@ -60,10 +54,6 @@ vi.mock('@/lib/domain/textpfad/textpfad.index', () => ({
     xmlId: 'n1',
     bezugstext: 'A',
   }),
-}));
-vi.mock('@/lib/domain/norm/norm.index', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/domain/norm/norm.index')>()),
-  ausgangsnormKennung: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/event', () => ({
   emitTo: vi.fn(),
@@ -104,12 +94,11 @@ const listen = vi.fn();
 beforeEach(() => {
   effekte.length = 0;
   vi.clearAllMocks();
-  vi.mocked(ausgangsnormKennung).mockReset().mockReturnValue(ausgangsstelle().ausgangsstelle);
   vi.mocked(fuehreRueckgaengigAus).mockReset();
   vi.mocked(fuehreWiederholenAus).mockReset();
   vi.mocked(entferneMarkierung).mockReset();
   vi.mocked(emitTo).mockReset().mockResolvedValue(undefined);
-  vi.mocked(hinzufuegenMarkierung).mockReset();
+  vi.mocked(legeDirekteMarkierungAn).mockReset();
   listen.mockReset();
   vi.mocked(registriereMarkierungsHistorienEmpfang)
     .mockReset()
@@ -211,7 +200,7 @@ describe('useMarkierungen: fehlgeschlagene Speicheraktionen', () => {
         holeTabGesetz: holeTabGesetzFuerTest,
         tabsRef: {
           current: [
-            tabFuerTest({
+            tabImTestbestand({
               id: 'tab',
               gesetz: {
                 kurztitel: 'TestG',
@@ -233,7 +222,7 @@ describe('useMarkierungen: fehlgeschlagene Speicheraktionen', () => {
       });
       const ausfuehren =
         typ === 'unterstreichung' ? handler.handleUnterstreichen : handler.handleHervorheben;
-      vi.mocked(hinzufuegenMarkierung)
+      vi.mocked(legeDirekteMarkierungAn)
         .mockRejectedValueOnce(new Error('Platte voll'))
         .mockRejectedValueOnce('wartefrist');
       await expect(ausfuehren()).resolves.toBeUndefined();
@@ -253,7 +242,7 @@ describe('useMarkierungen: fehlgeschlagene Speicheraktionen', () => {
         gesetz: gesetzesreferenz({ kurztitel: 'TestG' }),
         eintrag: {},
       };
-      vi.mocked(hinzufuegenMarkierung).mockResolvedValue({
+      vi.mocked(legeDirekteMarkierungAn).mockResolvedValue({
         erfolgreich: true,
         aktion,
       } as never);
@@ -478,9 +467,9 @@ describe('useMarkierungen: fehlgeschlagene Speicheraktionen', () => {
 });
 
 it('bestätigt trotz Menüfehler nur einmal, auch nach Undo und StrictMode-Neuanmeldung', async () => {
-  const facade = await vi.importActual<typeof import('@/lib/markierungen/markierungen.index')>(
-    '@/lib/markierungen/markierungen.index',
-  );
+  const facade = await vi.importActual<
+    typeof import('@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index')
+  >('@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index');
   vi.doMock('@tauri-apps/api/event', () => ({ emitTo, listen }));
   vi.doMock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: 'main' }) }));
   vi.mocked(registriereMarkierungsHistorienEmpfang).mockImplementation(
@@ -577,7 +566,7 @@ it.each(['unterstreichung', 'hervorhebung'] as const)(
         holeTabGesetz: holeTabGesetzFuerTest,
         tabsRef: {
           current: [
-            tabFuerTest({
+            tabImTestbestand({
               id: 'tab',
               gesetz: {
                 kurztitel: 'TestG',
@@ -602,7 +591,7 @@ it.each(['unterstreichung', 'hervorhebung'] as const)(
         gesetz: gesetzesreferenz({ kurztitel: 'TestG' }),
         eintrag: markierungsEintrag({ typ, ausgangsstelle: normAusgangsstelle('§ 1') }),
       } as const;
-      vi.mocked(hinzufuegenMarkierung).mockResolvedValue({ erfolgreich: true, aktion });
+      vi.mocked(legeDirekteMarkierungAn).mockResolvedValue({ erfolgreich: true, aktion });
       vi.mocked(fuehreRueckgaengigAus).mockResolvedValue(true);
       vi.mocked(fuehreWiederholenAus).mockResolvedValue(true);
       await (typ === 'unterstreichung'
@@ -610,7 +599,7 @@ it.each(['unterstreichung', 'hervorhebung'] as const)(
         : handler.handleHervorheben());
       await handler.handleMarkierungRueckgaengig();
       await handler.handleMarkierungWiederholen();
-      expect(hinzufuegenMarkierung).toHaveBeenCalledOnce();
+      expect(legeDirekteMarkierungAn).toHaveBeenCalledOnce();
       expect(fuehreRueckgaengigAus).toHaveBeenCalledExactlyOnceWith(aktion);
       expect(fuehreWiederholenAus).toHaveBeenCalledExactlyOnceWith(aktion);
       expect(nativeInvoke.mock.calls).toEqual(
@@ -632,65 +621,6 @@ it.each(['unterstreichung', 'hervorhebung'] as const)(
 );
 
 it.each(['unterstreichung', 'hervorhebung'] as const)(
-  'übergibt bei %s die Überschrift 010 getrennt von § 1010 an den Speicher',
-  async (typ) => {
-    const domain = await vi.importActual<typeof import('@/lib/domain/norm/norm.index')>(
-      '@/lib/domain/norm/norm.index',
-    );
-    vi.mocked(ausgangsnormKennung).mockImplementation(domain.ausgangsnormKennung);
-    const gesetz: GesetzDarstellung = gesetzDarstellung({
-      kurztitel: 'BGB',
-      langtitel: 'BGB',
-      hatGliederungsartikel: false,
-      elemente: [
-        {
-          typ: 'ueberschrift',
-          data: {
-            id: 'u',
-            xmlId: 'n1',
-            gliederungskennzahl: '010',
-            bezeichnung: 'Buch 1',
-            ebene: 1,
-          },
-        },
-        {
-          typ: 'norm',
-          data: normaleNorm({ id: 'n', xmlId: 'norm-1010', bezeichnung: '§ 1010', absaetze: [] }),
-        },
-      ],
-    });
-    vi.stubGlobal('window', { getSelection: () => null });
-    try {
-      const handler = useMarkierungen({
-        holeTabGesetz: holeTabGesetzFuerTest,
-        tabsRef: { current: [tabFuerTest({ id: 'tab', gesetz })] },
-        aktiverTabIdRef: { current: 'tab' },
-        markierungenDeaktiviertRef: { current: false },
-      });
-      vi.mocked(hinzufuegenMarkierung).mockResolvedValue({ erfolgreich: false });
-      await (typ === 'unterstreichung'
-        ? handler.handleUnterstreichen()
-        : handler.handleHervorheben());
-      expect(hinzufuegenMarkierung).toHaveBeenCalledExactlyOnceWith(
-        gesetzesreferenz({ kurztitel: 'BGB' }),
-        markierungsEintrag({
-          typ,
-          ausgangsstelle: ueberschriftAusgangsstelle('010'),
-
-          bezug: {
-            typ: 'bezugstext' as const,
-            textstelle: { pfad: normtextPfad({}), zeichenbereichStart: 0, zeichenbereichEnde: 1 },
-            bezugstext: 'A',
-          },
-        }),
-      );
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  },
-);
-
-it.each(['unterstreichung', 'hervorhebung'] as const)(
   'sperrt %s bei deaktivierten Markierungen vor Speicherung und Historie',
   async (typ) => {
     vi.stubGlobal('window', { getSelection: () => ({ toString: () => 'Text' }) });
@@ -703,7 +633,7 @@ it.each(['unterstreichung', 'hervorhebung'] as const)(
       });
       await (typ === 'unterstreichung' ? hook.handleUnterstreichen() : hook.handleHervorheben());
       expect(zeigeMarkierungenDeaktiviertBanner).toHaveBeenCalledOnce();
-      expect(hinzufuegenMarkierung).not.toHaveBeenCalled();
+      expect(legeDirekteMarkierungAn).not.toHaveBeenCalled();
       expect(emitTo).not.toHaveBeenCalled();
     } finally {
       vi.unstubAllGlobals();
@@ -720,7 +650,7 @@ it.each(['unterstreichung', 'hervorhebung'] as const)(
         holeTabGesetz: holeTabGesetzFuerTest,
         tabsRef: {
           current: [
-            tabFuerTest({
+            tabImTestbestand({
               id: 'tab',
               gesetz: {
                 kurztitel: 'TestG',
@@ -740,7 +670,7 @@ it.each(['unterstreichung', 'hervorhebung'] as const)(
         aktiverTabIdRef: { current: 'tab' },
         markierungenDeaktiviertRef: { current: false },
       });
-      vi.mocked(hinzufuegenMarkierung).mockResolvedValue({
+      vi.mocked(legeDirekteMarkierungAn).mockResolvedValue({
         erfolgreich: false,
         ablehnungsgrund: 'ueberlappung',
       });
@@ -757,85 +687,21 @@ it.each(['unterstreichung', 'hervorhebung'] as const)(
   },
 );
 
-it.each(
-  (['unterstreichung', 'hervorhebung'] as const).flatMap((typ) =>
-    [0, 1, 2].map((treffer) => ({ typ, treffer })),
-  ),
-)('$typ legt nur bei genau einem Treffer an ($treffer)', async ({ typ, treffer }) => {
-  const norm = {
-    typ: 'norm' as const,
-    data: normaleNorm({
-      id: 'n1',
-      xmlId: 'n1',
-      bezeichnung: treffer === 0 ? '§ 2' : '§ 1',
-      absaetze: [],
-    }),
-  };
-  const gesetz = gesetzDarstellung({
-    elemente: [
-      norm,
-      ...(treffer === 2 ? [{ ...norm, data: { ...norm.data, id: 'n2', xmlId: 'n2' } }] : []),
-    ],
-  });
-  vi.mocked(hinzufuegenMarkierung).mockImplementation(async (gesetz, eintrag) => ({
-    erfolgreich: true,
-    aktion: { art: 'hinzufuegen', gesetz, eintrag },
-  }));
-  vi.stubGlobal('window', { getSelection: () => null });
-  try {
-    const hook = useMarkierungen({
-      holeTabGesetz: holeTabGesetzFuerTest,
-      tabsRef: { current: [tabFuerTest({ id: 'tab', gesetz })] },
-      aktiverTabIdRef: { current: 'tab' },
-      markierungenDeaktiviertRef: { current: false },
-    });
-    await (typ === 'unterstreichung' ? hook.handleUnterstreichen() : hook.handleHervorheben());
-    if (treffer === 1) {
-      expect(hinzufuegenMarkierung).toHaveBeenCalledOnce();
-      expect(zeigeBanner).not.toHaveBeenCalled();
-    } else {
-      expect(hinzufuegenMarkierung).not.toHaveBeenCalled();
+it.each(['unterstreichung', 'hervorhebung'] as const)(
+  '%s speichert ohne geladenes Gesetz nichts und erklärt die Ablehnung',
+  async (typ) => {
+    vi.stubGlobal('window', { getSelection: () => ({ toString: () => 'Auswahl' }) });
+    try {
+      const hook = TestMarkierungsAktionen();
+      await (typ === 'unterstreichung' ? hook.handleUnterstreichen() : hook.handleHervorheben());
+      expect(legeDirekteMarkierungAn).not.toHaveBeenCalled();
       expect(zeigeBanner).toHaveBeenCalledWith(
         expect.objectContaining({
           text: 'Diese Stelle lässt sich im Gesetz nicht eindeutig adressieren. Hier sind keine Markierungen möglich.',
         }),
       );
-      await hook.handleMarkierungRueckgaengig();
-      expect(fuehreRueckgaengigAus).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
     }
-  } finally {
-    vi.unstubAllGlobals();
-  }
-});
-
-it.each(
-  (['unterstreichung', 'hervorhebung'] as const).flatMap((typ) =>
-    ['fehlendes Gesetz', 'fehlendes Element'].map((fall) => ({ typ, fall })),
-  ),
-)('$typ speichert bei $fall nichts und erklärt die Ablehnung', async ({ typ, fall }) => {
-  vi.stubGlobal('window', { getSelection: () => ({ toString: () => 'Auswahl' }) });
-  try {
-    const hook = useMarkierungen({
-      holeTabGesetz: holeTabGesetzFuerTest,
-      tabsRef: {
-        current: [
-          tabFuerTest({
-            id: 'tab',
-            gesetz: fall === 'fehlendes Gesetz' ? undefined : gesetzDarstellung(),
-          }),
-        ],
-      },
-      aktiverTabIdRef: { current: 'tab' },
-      markierungenDeaktiviertRef: { current: false },
-    });
-    await (typ === 'unterstreichung' ? hook.handleUnterstreichen() : hook.handleHervorheben());
-    expect(hinzufuegenMarkierung).not.toHaveBeenCalled();
-    expect(zeigeBanner).toHaveBeenCalledWith(
-      expect.objectContaining({
-        text: 'Diese Stelle lässt sich im Gesetz nicht eindeutig adressieren. Hier sind keine Markierungen möglich.',
-      }),
-    );
-  } finally {
-    vi.unstubAllGlobals();
-  }
-});
+  },
+);

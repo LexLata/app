@@ -1,4 +1,4 @@
-import { ueberschriftXmlId } from '@/lib/domain/gliederungskennzahl';
+import { ueberschriftXmlId } from '@/lib/domain/gesetz/gliederungskennzahl';
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // @vitest-environment jsdom
 import { nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
@@ -99,7 +99,6 @@ async function starten() {
       ...tabs,
       ...navigation,
       fensterSchliessen: nichts,
-      aktivesOverlay: null,
       setAktivesOverlay: nichts,
     });
     const lesezeichen = useLesezeichenUndFavoriten(tabs);
@@ -107,6 +106,7 @@ async function starten() {
       ...tabs,
       ...navigation,
       ...aktionen,
+      handleDateiImportAnfrage: async () => {},
       gesetzeskurzbefehle: {},
       gesetze: alsSuchverzeichniseintraege(gesetze),
       lesezeichenEintraege: [],

@@ -1,7 +1,7 @@
 // textanzeige.attribute.ts
 // Gemeinsame interne Erzeugung intrinsischer Elemente mit geschützten Textattributen.
 import { createElement } from 'react';
-import { schuetzeLeerzeichen } from '@/lib/domain/basis/textNachbearbeitung';
+import { schuetzeLeerzeichen } from '@/lib/domain/gesetz/darstellung/textNachbearbeitung';
 import type { TextElement } from './textanzeige.types';
 
 const TEXTATTRIBUTE = new Set(['title', 'placeholder', 'aria-label', 'alt']);

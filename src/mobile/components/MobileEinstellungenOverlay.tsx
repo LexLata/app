@@ -4,7 +4,7 @@
 // State kommt komplett von außen (useMobileEinstellungen in MobileApp.tsx) –
 // gleiches Prinzip wie Einstellungen.tsx am Desktop.
 
-import { Checkbox } from '@/components/Checkbox';
+import { Checkbox } from '@/components/bedienbausteine/checkbox/checkbox.index';
 import { TextAnzeige, TextAttributElement } from '@/components/textanzeige/textanzeige.index';
 import {
   RAND_MAX,

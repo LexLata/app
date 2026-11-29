@@ -3,7 +3,7 @@
 import { act, useContext, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { beforeAll, afterAll, it, expect, vi } from 'vitest';
-import { baueGesetzesXML } from '@/lib/import/basis/basis.index';
+import { baueGesetzesXML } from '@/lib/import/intern/gesetzesxml-erzeugung/gesetzesxml-erzeugung.index';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { EinklappCtx } from '@/components/gesetzestextansicht/Gesetzestextansicht.context';
 import { UeberschriftZeile } from '@/components/gesetzestextansicht/baum/ueberschriftZeile';

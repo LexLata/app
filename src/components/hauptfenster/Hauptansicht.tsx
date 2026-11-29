@@ -1,7 +1,7 @@
 // Zeigt Tableiste, Lesezeichen und Gesetzestext; verbindet sie mit bestehenden App-Aktionen.
 import { TabAnsicht } from './GesetzestextansichtHuelle';
 import { useTabBereithaltung, type BereiteAnsicht } from '@/hooks/tabs/useTabBereithaltung';
-import type { Tab } from '@/lib/domain/appTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
 import { Seitenleistenanordnung } from '@/components/seitenleisten/seitenleisten.index';
 import { verlaufPfeilzustaende } from '@/lib/domain/app/tabVerlauf';
 import { useEffect } from 'react';
@@ -170,9 +170,13 @@ export function Hauptansicht(props: HauptansichtProps) {
             ) : (
               <Willkommensansicht
                 titel={ladefehlerTitel(aktiverTab?.gesetzesreferenz && aktiverTab.ladezustand)}
-                onOeffnenOverlayOeffnen={() => {
-                  if (!einfuehrungAktiv) onOeffnenOverlayUmschalten();
-                }}
+                onOeffnenOverlayOeffnen={
+                  einfuehrungAktiv && teilaktion === 0
+                    ? undefined
+                    : () => {
+                        if (!einfuehrungAktiv) onOeffnenOverlayUmschalten();
+                      }
+                }
               />
             ))}
         </div>

@@ -1,8 +1,8 @@
 // Öffnet bereits geladene Gesetze in Tabs auf dem Zustand von useAppTabs.
 import type { Dispatch, RefObject, SetStateAction } from 'react';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import type { OeffnenModus, Tab } from '@/lib/domain/appTypes';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type { OeffnenModus, Tab } from '@/lib/domain/app/appTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { startelementFuerGesetz } from './startelementFuerGesetz';
 
 /** Bezugspunkt einer verzögert abgeschlossenen Öffnung (siehe useGesetzOeffnen). */

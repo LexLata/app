@@ -5,7 +5,7 @@ import * as dateisystem from '@tauri-apps/plugin-fs';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { ladeGesetzBestand } from '@/test/tabs/gesetzBestandAbschluss';
 
-import { importiereGesetzesreferenz } from '@/lib/import/import.index';
+import { importiereGesetzesreferenz } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 const referenz = { kurztitel: 'A', normgeber: 'de-bund' };
 beforeEach(() => nativeAttrappeZuruecksetzen());
 it('erhält die vollständigen Befunde im Bestandsweg und beschränkt den Import auf die betroffene Datei', async () => {

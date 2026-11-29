@@ -1,6 +1,6 @@
 // Unterscheidet gespeicherte Markierungen und aus dem Gesetz-XML abgeleitete Verweise.
-import type { GetaggterVerweis } from '@/lib/domain/gesetzTypes';
-import type { MarkierungsEintrag, Verweisziel } from '@/lib/markierungen/markierungen.index';
+import type { GetaggterVerweis } from '@/lib/domain/gesetz/gesetzTypes';
+import type { MarkierungsEintrag, Verweisziel } from '@/lib/markierungen/markierungsmodell.types';
 
 export type Textauszeichnung =
   | { typ: 'markierung'; markierung: MarkierungsEintrag }

@@ -1,7 +1,7 @@
 // Gesetzestextansicht.context.ts
 // Einklapp-Kontext: wird von Gesetzestextansicht bereitgestellt, damit UeberschriftZeile/NormBlock
 // per Klick ein-/ausklappen können, ohne dass jede Zwischen-
-// komponente (AbsatzListe, AbsatzBlock, …) die Props durchschleifen muss.
+// komponente (AbsatzBaum, AbsatzBlock, …) die Props durchschleifen muss.
 
 import { createContext } from 'react';
 

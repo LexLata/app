@@ -11,8 +11,10 @@ Ergänzt `docs/GLOSSAR.md` (Öffnen-Overlay, Importindex, Präfixstruktur).
 - Normeingabe = Teil der Suchanfrage, der die Norm bezeichnet, z. B. 433, 229 3 oder e25
 - Hauptnorm = Norm mit Normpräfix (§, Art., Can., Regel, Nr.). Sie wird über ihre ganze Normzahl gefunden. Abgrenzung: Nebennorm, Erwägungsgrund
 - Nebennorm = Norm ohne Normpräfix, zB Anlage 1, Anhang 1 oder Muster 1. Sie wird nur über die erste Zahl ihrer Bezeichnung gefunden. Abgrenzung = Hauptnorm, Erwägungsgrund
-- Gesetzeseingabe = Teil der Suchanfrage, der das Gesetz bezeichnet (Kurz- oder Langtitel oder ein Teil davon), z. B. bgb
-- PräfixstrukturXML = enthält für einen Normgeber die Präfixstruktur geprüfter Gesetze
+- Gesetzeseingabe = Teil der Suchanfrage, der das Gesetz bezeichnet (Kurz- oder Langtitel oder ein Teil davon), z. B. bgb; Abgrenzung: Gesetzesangabe
+- Zahlentitel = Gesetzestitel, der aus Zahlen besteht oder mit Zahlen beginnt, z. B. „2004/38/EG“; wird durch den Importindex als Gesetz identifiziert
+- Gesetzesrangliste = redaktionell festgelegte Liste wichtiger Gesetze, die hauptsächlich die Reihenfolge der Importangebote bestimmt
+- PräfixstrukturXML = enthält für einen Normgeber die Präfixstruktur geprüfter Gesetze; von der App aktuell nicht genutzt
 - Öffnen-Link = öffentlicher Link lexlata://oeffnen/<Text>, der auf Desktop dieselbe Auflösung wie das Öffnen-Overlay auslöst
 
 ## Import

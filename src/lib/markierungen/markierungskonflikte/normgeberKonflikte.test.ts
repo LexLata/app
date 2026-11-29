@@ -1,7 +1,7 @@
 // Prüft den Pflicht-Normgeber an der externen XML-Grenze.
 
 import { expect, it } from 'vitest';
-import { liesMarkierungskonflikteXML } from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+import { liesMarkierungskonflikteXML } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 
 const gelesen = (gesetz: string) => [
   ...liesMarkierungskonflikteXML(

@@ -13,7 +13,7 @@
 // label-ReactNode ab, ohne dass diese eine Zeile aus dem gemeinsamen Muster
 // herausfallen müsste (siehe Absprache).
 
-import { Checkbox } from '@/components/Checkbox';
+import { Checkbox } from '@/components/bedienbausteine/checkbox/checkbox.index';
 import type {
   Schriftart,
   Randbreite,

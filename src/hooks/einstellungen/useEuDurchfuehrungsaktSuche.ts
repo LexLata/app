@@ -1,15 +1,10 @@
-// useEuDurchfuehrungsaktSuche.ts
-// Synchronisiert die EU-Einstellung über den bestehenden localStorage-Hook.
-import { EU_DURCHFUEHRUNGSAKT_SUCHE_KEY } from '@/lib/einstellungen/einstellungen.index';
-import {
-  parseEuDurchfuehrungsaktSuche,
-  type EuDurchfuehrungsaktSuche,
-} from '@/lib/einstellungen/einstellungen.index';
-import { useLocalStorageState } from './useLocalStorageState';
+// Bindet die Einstellung zur Einbeziehung von Durchführungsakten bei der EU-Suche an die Oberfläche.
+import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
+import { useEinstellung } from '@/hooks/einstellungen/useEinstellung';
+
 export function useEuDurchfuehrungsaktSuche() {
-  const [euDurchfuehrungsaktSuche, setEuDurchfuehrungsaktSuche] =
-    useLocalStorageState<EuDurchfuehrungsaktSuche>(EU_DURCHFUEHRUNGSAKT_SUCHE_KEY, false, {
-      parse: parseEuDurchfuehrungsaktSuche,
-    });
+  const [euDurchfuehrungsaktSuche, setEuDurchfuehrungsaktSuche] = useEinstellung(
+    einstellungen.euDurchfuehrungsaktSuche,
+  );
   return { euDurchfuehrungsaktSuche, setEuDurchfuehrungsaktSuche };
 }

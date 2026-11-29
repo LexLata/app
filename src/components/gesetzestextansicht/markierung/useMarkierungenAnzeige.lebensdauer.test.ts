@@ -4,7 +4,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 
 function spaeter<T>() {
   let fertig!: (wert: T) => void;
@@ -16,16 +16,13 @@ function spaeter<T>() {
   return { promise, fertig, ablehnen };
 }
 let aufraeumen: () => Promise<void>;
-const { laden, ereignis } = vi.hoisted(() => ({
-  laden: vi.fn().mockResolvedValue([]),
-  ereignis: { importiert: Promise.resolve(), listen: vi.fn() },
+const laden = vi.hoisted(() => vi.fn().mockResolvedValue(new Map()));
+vi.mock('@/lib/markierungen/eintrag/eintrag.index', async (original) => ({
+  ...(await original<typeof import('@/lib/markierungen/eintrag/eintrag.index')>()),
+  ladeMarkierungenNachXmlId: laden,
 }));
-vi.mock('@tauri-apps/api/event', async () => {
-  await ereignis.importiert;
-  return { listen: (...args: unknown[]) => ereignis.listen(...args) };
-});
-vi.mock('@/lib/markierungen/markierungen.index', () => ({ ladeMarkierungen: laden }));
 beforeEach(() => {
+  vi.doUnmock('@tauri-apps/api/event');
   vi.resetModules();
   vi.clearAllMocks();
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
@@ -49,9 +46,12 @@ async function render(markierungenDeaktiviert = false) {
     registrierungen.push({ callback, ende });
     return ende.promise;
   });
-  ereignis.importiert = importiert.promise;
-  ereignis.listen = listen;
   const { useMarkierungenAnzeige } = await import('./useMarkierungenAnzeige');
+  // Nur der verzögerte Import im Effekt wartet auf den kontrollierten Abschluss.
+  vi.doMock('@tauri-apps/api/event', async () => {
+    await importiert.promise;
+    return { listen };
+  });
   const root = createRoot(document.getElementById('root')!);
   const entfernen = vi.fn();
   window.getSelection = () => ({ removeAllRanges: entfernen }) as unknown as Selection;

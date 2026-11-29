@@ -34,7 +34,7 @@ vi.mock('@/components/hilfsfenster/hilfsfenster.index', async (original) => ({
   ...(await original<typeof import('@/components/hilfsfenster/hilfsfenster.index')>()),
   ladeHilfsfensterWurzel: start.laden,
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
+vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', () => ({
   initialisiereMarkierungen: start.initialisieren,
   bereiteMarkierungsStartPruefungVor: start.vorbereiten,
 }));
@@ -149,9 +149,9 @@ it.each(['kommentar-1', 'verweismarkierung-1', 'einstellungen', 'markierungskonf
   'startet %s mit echter gemeinsamer Markierungsinitialisierung ohne verdeckten Dateilese-/Bannerweg',
   async (label) => {
     start.label = label;
-    const echt = await vi.importActual<typeof import('@/lib/markierungen/markierungen.index')>(
-      '@/lib/markierungen/markierungen.index',
-    );
+    const echt = await vi.importActual<
+      typeof import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index')
+    >('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
     start.initialisieren.mockImplementationOnce(echt.initialisiereMarkierungen);
     start.vorbereiten.mockImplementationOnce(echt.bereiteMarkierungsStartPruefungVor);
     start.laden.mockResolvedValueOnce(() => <div>Hilfsfenster bereit</div>);
@@ -163,9 +163,11 @@ it.each(['kommentar-1', 'verweismarkierung-1', 'einstellungen', 'markierungskonf
       'fenster_farbschema_anwenden',
       'system_theme_melden',
     ]);
-    const { getSnapshot } = await import('@/lib/banner/banner.index');
-    expect(getSnapshot()).toEqual([]);
+    const { leseBannerStand } = await import('@/lib/banner/banner.index');
+    expect(leseBannerStand()).toEqual([]);
   },
 );
 
-vi.mock('@/lib/plattform/praefixlaufAuftrag', () => ({ holePraefixlaufAuftrag: async () => null }));
+vi.mock('@/lib/plattform/entwicklerlaufAuftrag', () => ({
+  holeEntwicklerlaufAuftrag: async () => null,
+}));

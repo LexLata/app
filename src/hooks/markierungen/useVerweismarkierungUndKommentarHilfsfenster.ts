@@ -10,16 +10,16 @@ import {
   erzeugeAktionsMeldungsSammlung,
   type AktionsMeldung,
 } from '@/lib/domain/app/aktionsMeldung';
-import type { EinklappZustand, Tab } from '@/lib/domain/appTypes';
+import type { EinklappZustand, Tab } from '@/lib/domain/app/appTypes';
 import { sicherungsHinweis } from '@/lib/domain/app/meldungsgruppen';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type {
   KommentarKontext,
-  MarkierungsEintrag,
   VerweismarkierungKontext,
-} from '@/lib/markierungen/markierungen.index';
-import { istMarkierungsAusgangsstelleZuordenbar } from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
+import { istMarkierungsAusgangsstelleZuordenbar } from '@/lib/markierungen/eintrag/eintrag.index';
 import { hoereGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 import {
   erzeugeBannerMeldungsSammlung,
@@ -310,7 +310,7 @@ export function useVerweismarkierungUndKommentarHilfsfenster({
       holeTabGesetz(tab) && tab?.gesetzesreferenz && istGleichesGesetz(tab.gesetzesreferenz, gesetz)
         ? holeTabGesetz(tab)
         : undefined;
-    const { findeElementZuBezeichnung } = await import('@/lib/markierungen/markierungen.index');
+    const { findeElementZuBezeichnung } = await import('@/lib/markierungen/eintrag/eintrag.index');
     const aktuellesElement = aktivesGesetz
       ? findeElementZuBezeichnung(aktivesGesetz, eintrag.ausgangsstelle)
       : undefined;

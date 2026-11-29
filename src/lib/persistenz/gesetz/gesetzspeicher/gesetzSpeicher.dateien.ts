@@ -3,13 +3,8 @@ import {
   ermittleGesetzDateipfad,
   normalisierteDateiBasis,
   referenzAusDateiBasis,
-  sicherstelleOrdner as sicherstelleOrdnerBasis,
 } from '@/lib/persistenz/kern/kern.index';
 import { GESETZE_ORDNER } from './gesetzSpeicher.typen';
-
-export async function sicherstelleOrdner(): Promise<void> {
-  await sicherstelleOrdnerBasis(GESETZE_ORDNER);
-}
 
 export function dateiname(dateiBasis: string): string {
   return `${GESETZE_ORDNER}/${dateiBasis}.xml`;

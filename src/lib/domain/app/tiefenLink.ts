@@ -1,7 +1,7 @@
 // tiefenLink.ts
 // Vollständige Gesetzesreferenzen in einzeln kodierten Tiefenlink-Segmenten.
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { istGueltigerNormgeber } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { istGueltigerNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
 
 export interface TiefenLinkZiel extends Gesetzesreferenz {
   /** Normbezeichnung, z. B. "398" oder "249 3" für Gliederungsartikel. */

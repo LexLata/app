@@ -7,13 +7,13 @@
 
 import { Fragment } from 'react';
 import type { Textauszeichnung } from '@/lib/darstellung/darstellung.index';
-import type { FortlaufenderTeil } from '@/lib/domain/gesetzDarstellungAuswertung';
+import type { FortlaufenderTeil } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import type { Textpfad } from '@/lib/domain/textpfad/textpfad.index';
 import { useSatzNummerStil } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import { TextBlatt } from '@/components/gesetzestextansicht/baum/textBlatt';
 import { gesetzTextInhaltStil } from '@/components/gesetzestextansicht/baum/textStile';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 export type FortlaufendProps = {
   zeigeNummern: boolean;
   schrift: number;

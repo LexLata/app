@@ -2,7 +2,7 @@
 // ohne eine abgelehnte Promise an Menü oder Tastenkürzel weiterzugeben.
 import { richteNativeEreignisgrenzeEin } from '@/test/start/nativeEreignisgrenze';
 import {
-  tabFuerTest,
+  tabImTestbestand,
   holeTabGesetzFuerTest,
   beendeTabBestandFuerTest,
 } from '@/test/tabs/tabBestandFuerTest';
@@ -11,17 +11,15 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 import { normtextPfad, bereichPfad } from '@/test/gesetz/textpfadFabrik';
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
 import { verweisziel } from '@/test/markierungen/verweiszielFabrik';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import type { Tab } from '@/lib/domain/appTypes';
-import {
-  zeigeUeberlappungsBanner,
-  type MarkierungsEintrag,
-} from '@/lib/markierungen/markierungen.index';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
+import { zeigeUeberlappungsBanner } from '@/lib/markierungen/eintrag/eintrag.index';
+import { type MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { ausgangsnormKennung } from '@/lib/domain/norm/norm.index';
 import { ermittleAuswahl } from '@/lib/domain/textpfad/textpfad.index';
-import { alleBannerSchliessen, getSnapshot, zeigeBanner } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand, zeigeBanner } from '@/lib/banner/banner.index';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
 import { useVerweismarkierungUndKommentarHilfsfenster } from './useVerweismarkierungUndKommentarHilfsfenster';
 
@@ -36,9 +34,8 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   zeigeBanner: vi.fn(),
 }));
 
-const ladeMarkierungen = vi.fn();
 const invoke = vi.fn();
-const pruefeMarkierungAnStelle = vi.fn();
+const istMarkierungsvorschauBlockiert = vi.fn();
 const ladeAlleGesetze = vi.fn();
 
 vi.mock('@/lib/domain/textpfad/textpfad.index', () => ({
@@ -48,10 +45,9 @@ vi.mock('@/lib/domain/norm/norm.index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/domain/norm/norm.index')>()),
   ausgangsnormKennung: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/markierungen.index', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/markierungen/markierungen.index')>()),
-  ladeMarkierungen: (...args: unknown[]) => ladeMarkierungen(...args),
-  pruefeMarkierungAnStelle: (...args: unknown[]) => pruefeMarkierungAnStelle(...args),
+vi.mock('@/lib/markierungen/eintrag/eintrag.index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/markierungen/eintrag/eintrag.index')>()),
+  istMarkierungsvorschauBlockiert: (...args: unknown[]) => istMarkierungsvorschauBlockiert(...args),
   zeigeUeberlappungsBanner: vi.fn(),
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
@@ -64,10 +60,9 @@ vi.mock('@tauri-apps/api/core', () => ({
 
 beforeEach(() => {
   vi.clearAllMocks();
-  ladeMarkierungen.mockReset().mockResolvedValue([]);
   ladeAlleGesetze.mockReset().mockResolvedValue([]);
   invoke.mockReset().mockResolvedValue(undefined);
-  pruefeMarkierungAnStelle.mockReset().mockReturnValue({ blockiertNeueMarkierung: false });
+  istMarkierungsvorschauBlockiert.mockReset().mockResolvedValue(false);
   vi.mocked(ausgangsnormKennung).mockReset().mockReturnValue(normAusgangsstelle('§ 1'));
   vi.mocked(ermittleAuswahl)
     .mockReset()
@@ -112,7 +107,7 @@ function TestHilfsfenster(gesetz: GesetzDarstellung, markierungenDeaktiviert = f
   return useVerweismarkierungUndKommentarHilfsfenster({
     ladeGesetz: markierungsEinzelzugriffFuerTest,
     holeTabGesetz: holeTabGesetzFuerTest,
-    tabsRef: { current: [tabFuerTest({ id: 'tab', gesetz }) as Tab] },
+    tabsRef: { current: [tabImTestbestand({ id: 'tab', gesetz }) as Tab] },
     aktiverTabIdRef: { current: 'tab' },
     einklappZustandRef: {
       current: {
@@ -176,23 +171,15 @@ describe('Überschriftenkennung im Hilfsfensterkontext', () => {
           },
           bezugstext: 'Buch',
         });
-        expect(pruefeMarkierungAnStelle).toHaveBeenCalledExactlyOnceWith([], {
-          ausgangsstelle: ueberschriftAusgangsstelle('010'),
-
-          bezug: {
-            typ: 'bezugstext' as const,
-            textstelle: {
-              pfad: bereichPfad('bezeichnung'),
-              zeichenbereichStart: 0,
-              zeichenbereichEnde: 4,
-            },
-            bezugstext: '',
-          },
-        });
+        expect(istMarkierungsvorschauBlockiert).toHaveBeenCalledExactlyOnceWith(
+          gesetz,
+          ueberschriftAusgangsstelle('010'),
+          { pfad: bereichPfad('bezeichnung'), zeichenbereichStart: 0, zeichenbereichEnde: 4 },
+        );
       } else {
         expect(abgelegterKontext(befehl)).not.toHaveProperty('auswahl');
         expect(abgelegterKontext(befehl)).not.toHaveProperty('textstelle');
-        expect(pruefeMarkierungAnStelle).not.toHaveBeenCalled();
+        expect(istMarkierungsvorschauBlockiert).not.toHaveBeenCalled();
       }
       expect(invoke).toHaveBeenCalledTimes(2);
     },
@@ -283,9 +270,9 @@ describe('neue Markierungsanfrage bei Lesefehler', () => {
           },
         ],
       });
-      const tab = tabFuerTest({ id: 'tab-1', gesetz }) as Tab;
+      const tab = tabImTestbestand({ id: 'tab-1', gesetz }) as Tab;
       const fehler = new Error('Markierungsdatei nicht lesbar');
-      ladeMarkierungen.mockRejectedValue(fehler);
+      istMarkierungsvorschauBlockiert.mockRejectedValue(fehler);
       const log = vi.spyOn(console, 'error').mockImplementation(() => {});
 
       try {
@@ -303,7 +290,11 @@ describe('neue Markierungsanfrage bei Lesefehler', () => {
           'Markierungen konnten vor dem Öffnen nicht geprüft werden:',
           fehler,
         );
-        expect(ladeMarkierungen).toHaveBeenCalledWith(gesetz);
+        expect(istMarkierungsvorschauBlockiert).toHaveBeenCalledWith(
+          gesetz,
+          expect.anything(),
+          expect.anything(),
+        );
         expect(invoke).not.toHaveBeenCalled();
       } finally {
         log.mockRestore();
@@ -463,8 +454,7 @@ it.each(['handleKommentarAnfrage', 'handleVerweismarkierungAnfrage'] as const)(
   'sperrt %s bei deaktivierten Markierungen ohne Bestandsänderung oder Fensteröffnung',
   async (aktion) => {
     await TestHilfsfenster(kollisionsGesetz(), true)[aktion]();
-    expect(ladeMarkierungen).not.toHaveBeenCalled();
-    expect(pruefeMarkierungAnStelle).not.toHaveBeenCalled();
+    expect(istMarkierungsvorschauBlockiert).not.toHaveBeenCalled();
     expect(invoke).not.toHaveBeenCalled();
   },
 );
@@ -530,9 +520,9 @@ it.each(['handleKommentarAnfrage', 'handleVerweismarkierungAnfrage'] as const)(
         )
       ).ausgangsnormKennung,
     );
-    pruefeMarkierungAnStelle.mockReturnValue({ blockiertNeueMarkierung: true });
+    istMarkierungsvorschauBlockiert.mockResolvedValue(true);
     await TestHilfsfenster(kollisionsGesetz())[aktion]();
-    expect(pruefeMarkierungAnStelle).toHaveBeenCalledOnce();
+    expect(istMarkierungsvorschauBlockiert).toHaveBeenCalledOnce();
     expect(zeigeUeberlappungsBanner).toHaveBeenCalledOnce();
     expect(invoke).not.toHaveBeenCalled();
   },
@@ -582,7 +572,7 @@ it('zeigt Lesebefunde beim Öffnen der Verweisbearbeitung: Dateibefunde gesammel
       verweisinhalt: { verweistext: '§ 1', verweisziele: [] },
     }),
   );
-  const banner = getSnapshot();
+  const banner = leseBannerStand();
   expect(banner.map((b) => b.art).sort()).toEqual(['dateibefunde', 'vorgangsergebnis']);
   const namen = banner
     .find((b) => b.art === 'dateibefunde')

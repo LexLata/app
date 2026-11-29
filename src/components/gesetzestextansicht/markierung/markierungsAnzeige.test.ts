@@ -2,7 +2,7 @@
 // Vollständige Referenz vom GesetzesXML bis zum anklickbaren Markierungsziel.
 import { describe, expect, it } from 'vitest';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
-import type { NormDarstellung } from '@/lib/domain/gesetzTypes';
+import type { NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { getaggteVerweiseAlsTextauszeichnungen } from './getaggteVerweise';
 
 describe('getaggteVerweiseAlsTextauszeichnungen', () => {

@@ -7,11 +7,15 @@ import { describe, expect, it } from 'vitest';
 import {
   aktualisiereAuswahl,
   auswahlSchluessel,
+  detailAnlass,
+  ergaenzeKonfliktDetail,
   formatiereInternetImportBericht,
+  istAuswahlBestaetigt,
   vergleicheZeilen,
   zeilenVonEintrag,
+  zuLoeschauftrag,
 } from './MarkierungskonfliktFenster.helpers';
-import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungen.index';
+import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 
 describe('vollständige Identität der Konfliktauswahl', () => {
@@ -95,7 +99,7 @@ it.each([
   expect(zeile.zeilenart).toBe(typ);
   expect(zeile.schluessel).toBe('m:eigen');
   expect(zeile.symbol).toBe(typ === 'pauschalerBezugFehlt' ? 'kreuz' : 'fragezeichen');
-  expect(zeilenVonEintrag({ ...eintrag, ausgangsTrefferzahl: 3 })[0]).toMatchObject({
+  expect(zeilenVonEintrag({ ...eintrag, ausgangsstelleMehrdeutig: true })[0]).toMatchObject({
     schluessel: 'm:eigen',
     zeilenart: typ === 'pauschalerBezugUnpassend' ? typ : 'ausgangsstelleNichtEindeutig',
     symbol: 'fragezeichen',
@@ -122,13 +126,13 @@ it.each(['bezugstextFehltOderUnpassend', 'pauschalerBezugFehlt'] as const)(
       bezeichnungAnzeige: '1',
       markierungstyp: 'kommentar',
       eigenerKonflikt: typ,
-      ausgangsTrefferzahl: 2,
+      ausgangsstelleMehrdeutig: true,
       zielKonflikte: [],
     };
     expect(zeilenVonEintrag(eintrag)[0]?.erlaeuterung).toContain('passen mehrere Normen');
     expect(zeilenVonEintrag(eintrag)[0]?.erlaeuterung).not.toContain('2');
     expect(
-      zeilenVonEintrag({ ...eintrag, ausgangsTrefferzahl: undefined })[0]?.erlaeuterung,
+      zeilenVonEintrag({ ...eintrag, ausgangsstelleMehrdeutig: undefined })[0]?.erlaeuterung,
     ).not.toContain('nicht eindeutig');
   },
 );
@@ -351,4 +355,111 @@ it('ordnet Ausgangsstelle und Zielgesetze nach Kurztitel und Normgeber; ohne Liv
   ]);
   expect(zeilen.every((z) => z.verweisziele.length === 0)).toBe(true);
   expect(zeilen.at(-1)?.symbol).toBe('kreuz');
+});
+
+function ersteZeile(eintrag: Parameters<typeof zeilenVonEintrag>[0]) {
+  const [zeile] = zeilenVonEintrag(eintrag);
+  if (!zeile) throw new Error('Testauswahl ohne Konfliktzeile');
+  return zeile;
+}
+
+describe('Detailprüfung der Auswahl', () => {
+  const gesetz = gesetzesreferenz({ kurztitel: 'BGB' });
+  const eintrag: AnzeigeKonfliktEintrag = {
+    schluessel: 'm',
+    ausgangsstelle: normAusgangsstelle('§ 1'),
+    bezeichnungAnzeige: '§ 1',
+    markierungstyp: 'kommentar',
+    eigenerKonflikt: 'pauschalerBezugUnpassend',
+    zielKonflikte: [],
+  };
+  const auswahl = { art: 'zeile' as const, gesetz, eintrag, zeile: ersteZeile(eintrag) };
+  const detail = (e?: AnzeigeKonfliktEintrag) => ({
+    art: 'markierung' as const,
+    gesetz,
+    schluessel: 'm',
+    ...(e ? { eintrag: e } : {}),
+    angebote: { ausgang: false, ziele: [] },
+  });
+
+  it('ändert den Anlass nur bei anderem gespeichertem Befund der Auswahl', () => {
+    const gesetze = [{ gesetz, eintraege: [eintrag] }];
+    const anlass = detailAnlass(auswahl, gesetze);
+    expect(detailAnlass({ ...auswahl }, [{ gesetz, eintraege: [{ ...eintrag }] }])).toBe(anlass);
+    expect(
+      detailAnlass(auswahl, [
+        { gesetz, eintraege: [{ ...eintrag, eigenerKonflikt: 'pauschalerBezugFehlt' }] },
+      ]),
+    ).not.toBe(anlass);
+    expect(detailAnlass({ art: 'datensatz', gesetz }, gesetze)).not.toBe(anlass);
+  });
+
+  it('bestätigt die Auswahl nur, solange das Detail die Zeile noch enthält', () => {
+    expect(istAuswahlBestaetigt(auswahl, null)).toBe(false);
+    expect(istAuswahlBestaetigt(auswahl, detail(eintrag))).toBe(true);
+    expect(istAuswahlBestaetigt(auswahl, detail({ ...eintrag, eigenerKonflikt: undefined }))).toBe(
+      false,
+    );
+    expect(istAuswahlBestaetigt(auswahl, detail())).toBe(false);
+    const datensatz = { art: 'datensatz' as const, gesetz };
+    expect(istAuswahlBestaetigt(datensatz, { ...datensatz, besteht: true })).toBe(true);
+    expect(istAuswahlBestaetigt(datensatz, { ...datensatz, besteht: false })).toBe(false);
+  });
+
+  it('ergänzt nur den Titelgrund der geprüften Markierung', () => {
+    const anderer = { ...eintrag, schluessel: 'n' };
+    const g = { gesetz, eintraege: [eintrag, anderer] };
+    const ergaenzt = ergaenzeKonfliktDetail(
+      g,
+      detail({ ...eintrag, nichtamtlicherTitelGrund: 'normWeggefallen' }),
+    );
+    expect(ergaenzt.eintraege[0]).toMatchObject({ nichtamtlicherTitelGrund: 'normWeggefallen' });
+    expect(ergaenzt.eintraege[1]).toBe(anderer);
+    expect(ergaenzeKonfliktDetail(g, null)).toBe(g);
+  });
+});
+
+describe('Konfliktvoraussetzung der Einzellöschung', () => {
+  const gg = gesetzesreferenz({ kurztitel: 'GG' });
+  const basis: AnzeigeKonfliktEintrag = {
+    schluessel: 'm',
+    ausgangsstelle: normAusgangsstelle('§ 1'),
+    bezeichnungAnzeige: '§ 1',
+    markierungstyp: 'verweismarkierung',
+    eigenerKonflikt: 'pauschalerBezugUnpassend',
+    zielKonflikte: [
+      {
+        gesetz: gg,
+        typ: 'zielNormFehlt',
+        bezeichnungenAnzeige: [{ bezeichnung: '§ 9', befund: 'nichtEindeutig' }],
+      },
+    ],
+  };
+  const auftragFuer = (zeilenart: string) => {
+    const zeile = zeilenVonEintrag(basis).find((z) => z.zeilenart === zeilenart);
+    if (!zeile) throw new Error('Zeile erwartet.');
+    return zuLoeschauftrag({ art: 'zeile', gesetz: gesetzesreferenz(), eintrag: basis, zeile });
+  };
+
+  it('nennt die ausgewählte Konfliktzeile mit Zeilenschlüssel und Konfliktart', () => {
+    expect(auftragFuer('pauschalerBezugUnpassend')).toEqual({
+      art: 'markierung',
+      gesetz: gesetzesreferenz(),
+      schluessel: 'm',
+      konfliktzeile: { schluessel: 'm:eigen', zeilenart: 'pauschalerBezugUnpassend' },
+    });
+    expect(auftragFuer('zielNormNichtEindeutig')).toMatchObject({
+      konfliktzeile: {
+        schluessel: 'm:ziel:["de-bund","gg"]:zielNormNichtEindeutig',
+        zeilenart: 'zielNormNichtEindeutig',
+      },
+    });
+  });
+
+  it('übergibt gesetzesweite Auswahlen ohne Voraussetzung', () => {
+    expect(zuLoeschauftrag({ art: 'datensatz', gesetz: gg })).toEqual({
+      art: 'datensatz',
+      gesetz: gg,
+    });
+  });
 });

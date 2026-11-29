@@ -8,7 +8,7 @@ import { verweisziel } from '@/test/markierungen/verweiszielFabrik';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { MarkierungCtx } from './markierungContext';
 import { KommentarSuperscript, VerweisSuperscript } from './markierungsAnzeige';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';

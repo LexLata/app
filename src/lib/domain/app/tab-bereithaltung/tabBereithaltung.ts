@@ -1,6 +1,6 @@
 // Regel der Bereithaltung: welche bereits benutzten Gesetzestextansichten eines Hauptfensters
 // aufgebaut bleiben. Reine Funktion; Gültigkeit und Reihenfolgen liefert useTabBereithaltung.
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 export interface BereithaltungsAnsicht {
   tabId: string;

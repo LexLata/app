@@ -1,7 +1,7 @@
 // Erfasst lokale Anzeigewechsel; leere Zwischenzustände erhalten das letzte Gesetz.
 import { useEffect, useEffectEvent, useRef } from 'react';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { merkeAnzeige } from '@/lib/persistenz/nutzerdaten/zuletztAngezeigtSpeicher';
 
 export function useZuletztAngezeigt(gesetz: Gesetzesreferenz | null): void {

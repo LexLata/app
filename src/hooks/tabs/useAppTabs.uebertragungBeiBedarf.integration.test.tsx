@@ -6,7 +6,7 @@ import { assert, beforeEach, expect, it } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { useAppTabs } from './useAppTabs';
 import { sendeGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 const dom = domTestWurzel();
 const referenz = { kurztitel: 'BGB', normgeber: 'de-bund' };
 let tabs: ReturnType<typeof useAppTabs>;

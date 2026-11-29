@@ -1,7 +1,10 @@
 // @vitest-environment jsdom
 // Echte OeffnenLinkauswahl über native Auftragsprüfungen und erfolgreiche Indexschreibungen hinweg.
 import { suchverzeichnisTestdatei } from './suchverzeichnisFabriken';
-import { io, bereiteImportindexDateienVor } from '@/test/import/importindexAnsichtUmgebung';
+import {
+  importindexAnsichtNativ,
+  bereiteImportindexDateienVor,
+} from '@/test/import/importindexAnsichtUmgebung';
 import { act, useEffect, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -10,7 +13,7 @@ import {
   leseImportindexZwischenspeicher,
   sucheKandidatenAlleQuellen,
   uebernehmeImportindexDatei,
-} from '@/lib/import/import.index';
+} from '@/lib/import/importindex/importindex.index';
 import { gesetzDarstellung, normaleNorm } from '@/test/gesetz/gesetzFabriken';
 import { importindexFixture } from '@/test/import/europaImportFixtures';
 
@@ -40,12 +43,14 @@ function bund(mitNeu: boolean) {
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   bereiteImportindexDateienVor();
-  io.lokal.set('cache/suchverzeichnis.json', suchverzeichnisTestdatei([]));
+  importindexAnsichtNativ.lokal.set('cache/suchverzeichnis.json', suchverzeichnisTestdatei([]));
   fehler.mockReset();
   oeffnen.mockReset();
   leseImportindexZwischenspeicher();
-  await vi.waitFor(() => expect(io.listener.has('importindex-geaendert')).toBe(true));
-  io.listener.get('importindex-geaendert')?.({
+  await vi.waitFor(() =>
+    expect(importindexAnsichtNativ.listener.has('importindex-geaendert')).toBe(true),
+  );
+  importindexAnsichtNativ.listener.get('importindex-geaendert')?.({
     payload: { kategorie: 'de-bund', absender: 'fenster-a' },
   });
   const container = document.createElement('main');
@@ -65,7 +70,7 @@ it.each([
 ])(
   'entscheidet nach Indexänderung während Auftragsprüfung $pruefung mit dem aktuellen Angebot (zuvor: $vorher, danach: $nachher)',
   async ({ vorher, nachher, pruefung }) => {
-    io.lokal.set('importindizes/de-bund.xml', bund(vorher));
+    importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', bund(vorher));
 
     let freigeben!: () => void;
     let pruefungBegonnen!: () => void;
@@ -96,31 +101,24 @@ it.each([
     freigeben();
     expect(await lauf).toBe(true);
     if (nachher) {
-      expect(io.netz).toHaveBeenCalled();
+      expect(importindexAnsichtNativ.netz).toHaveBeenCalled();
       expect(fehler).not.toHaveBeenCalledWith(
         expect.objectContaining({ meldung: 'Kein Treffer für diesen Link.' }),
       );
     } else {
-      expect(io.netz).not.toHaveBeenCalled();
+      expect(importindexAnsichtNativ.netz).not.toHaveBeenCalled();
       expect(fehler).toHaveBeenCalledExactlyOnceWith({
         suchtext: 'NeuG',
         meldung: 'Kein Treffer für diesen Link.',
         ohneAktivesGesetz: true,
       });
     }
-    const lesungen =
-      io.lesen.mock.calls.filter(([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json'))
-        .length + io.ressourcen.mock.calls.length;
-    await new Promise((r) => setTimeout(r, 10));
-    expect(
-      io.lesen.mock.calls.filter(([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json'))
-        .length + io.ressourcen.mock.calls.length,
-    ).toBe(lesungen);
+    await erwarteKeineWeiterenLesungen();
   },
 );
 
 it('verwendet ein Teilergebnis einmalig ohne automatische erneute Dateilesungen', async () => {
-  io.fehler = true;
+  importindexAnsichtNativ.fehler = true;
 
   expect(
     await navigieren(
@@ -136,45 +134,66 @@ it('verwendet ein Teilergebnis einmalig ohne automatische erneute Dateilesungen'
     ohneAktivesGesetz: true,
   });
   expect(
-    io.lesen.mock.calls.filter(([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json')),
+    importindexAnsichtNativ.lesen.mock.calls.filter(
+      ([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json'),
+    ),
   ).toHaveLength(9);
   expect(leseImportindexZwischenspeicher()).toBeUndefined();
-  const lesungen =
-    io.lesen.mock.calls.filter(([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json'))
-      .length + io.ressourcen.mock.calls.length;
-  await new Promise((r) => setTimeout(r, 10));
-  expect(
-    io.lesen.mock.calls.filter(([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json'))
-      .length + io.ressourcen.mock.calls.length,
-  ).toBe(lesungen);
+  await erwarteKeineWeiterenLesungen();
 });
 
-function halteErstePraefixressource() {
+/** Dateilesungen außer dem Suchverzeichnis-Cache. */
+function importindexLesungen() {
+  return (
+    importindexAnsichtNativ.lesen.mock.calls.filter(
+      ([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json'),
+    ).length + importindexAnsichtNativ.ressourcen.mock.calls.length
+  );
+}
+
+/** Stellt sicher, dass nach kurzer Wartezeit keine erneuten Lesungen folgen. */
+async function erwarteKeineWeiterenLesungen() {
+  const lesungen = importindexLesungen();
+  await new Promise((r) => setTimeout(r, 10));
+  expect(importindexLesungen()).toBe(lesungen);
+}
+
+/** Hält das erste Lesen des Europa-Ordners an, bis alle Indexdateien gelesen sind. */
+function halteErsteOrdnerlesung() {
   let freigeben!: () => void;
   let begonnen!: () => void;
   const sperre = new Promise<void>((r) => {
     freigeben = r;
   });
-  const start = new Promise<void>((r) => {
+  const gesperrt = new Promise<void>((r) => {
     begonnen = r;
   });
-  const ressourcen = io.ressourcen.getMockImplementation();
-  if (!ressourcen) throw Error('Ressourcenmock fehlt');
+  const ordner = importindexAnsichtNativ.ordner.getMockImplementation();
+  if (!ordner) throw Error('Ordnermock fehlt');
   let erstes = true;
-  io.ressourcen.mockImplementation(async (pfad: string) => {
-    if (erstes && pfad.includes('praefixstrukturen')) {
+  importindexAnsichtNativ.ordner.mockImplementation(async (pfad: string) => {
+    if (erstes) {
       erstes = false;
       begonnen();
       await sperre;
     }
-    return ressourcen(pfad);
+    return ordner(pfad);
   });
+  const start = gesperrt.then(() =>
+    vi.waitFor(() =>
+      expect(
+        importindexAnsichtNativ.lesen.mock.calls.filter(
+          ([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json'),
+        ).length,
+      ).toBeGreaterThanOrEqual(9),
+    ),
+  );
   return { start, freigeben };
 }
 
 it('lädt das bereits aktuelle Teilergebnis nach Invalidierung im Ladevorgang nicht nochmals', async () => {
-  io.fehler = true;
-  const { start, freigeben } = halteErstePraefixressource();
+  importindexAnsichtNativ.fehler = true;
+  const { start, freigeben } = halteErsteOrdnerlesung();
 
   const lauf = navigieren(
     { type: 'oeffnen', suchtext: 'NichtVorhanden' },
@@ -184,30 +203,34 @@ it('lädt das bereits aktuelle Teilergebnis nach Invalidierung im Ladevorgang ni
   );
   await start;
   expect(
-    io.lesen.mock.calls.filter(([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json')),
+    importindexAnsichtNativ.lesen.mock.calls.filter(
+      ([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json'),
+    ),
   ).toHaveLength(9);
-  io.listener.get('importindex-geaendert')?.({
+  importindexAnsichtNativ.listener.get('importindex-geaendert')?.({
     payload: { kategorie: 'de-bund', absender: 'fenster-a' },
   });
   freigeben();
   expect(await lauf).toBe(true);
   expect(fehler).toHaveBeenCalledTimes(1);
   expect(
-    io.lesen.mock.calls.filter(([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json')),
+    importindexAnsichtNativ.lesen.mock.calls.filter(
+      ([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json'),
+    ),
   ).toHaveLength(18);
 });
 
 it.each([false, true])(
   'verwirft eine weitere Invalidierung zwischen Ladeauflösung und Hookfortsetzung (Teilfehler: %s)',
   async (teilfehler) => {
-    io.fehler = teilfehler;
-    io.lokal.set('importindizes/de-bund.xml', bund(true));
-    const { start, freigeben } = halteErstePraefixressource();
+    importindexAnsichtNativ.fehler = teilfehler;
+    importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', bund(true));
+    const { start, freigeben } = halteErsteOrdnerlesung();
     const laden = sucheKandidatenAlleQuellen();
     // Dieser Wartende läuft vor der bereits wartenden Hookfortsetzung.
     const invalidiert = laden.then(() => {
-      io.lokal.set('importindizes/de-bund.xml', bund(false));
-      io.listener.get('importindex-geaendert')?.({
+      importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', bund(false));
+      importindexAnsichtNativ.listener.get('importindex-geaendert')?.({
         payload: { kategorie: 'de-bund', absender: 'fenster-a' },
       });
     });
@@ -224,14 +247,16 @@ it.each([false, true])(
     freigeben();
     await invalidiert;
     expect(await lauf).toBe(true);
-    expect(io.netz).not.toHaveBeenCalled();
+    expect(importindexAnsichtNativ.netz).not.toHaveBeenCalled();
     expect(fehler).toHaveBeenCalledExactlyOnceWith({
       suchtext: 'NeuG',
       meldung: 'Kein Treffer für diesen Link.',
       ohneAktivesGesetz: true,
     });
     expect(
-      io.lesen.mock.calls.filter(([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json')),
+      importindexAnsichtNativ.lesen.mock.calls.filter(
+        ([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json'),
+      ),
     ).toHaveLength(18);
   },
 );
@@ -244,7 +269,10 @@ it('öffnet beim Öffnen-Link zum exakten Gesetz die Hauptnorm vor der vorangest
       { typ: 'norm', data: normaleNorm({ xmlId: 'paragraph', bezeichnung: '§ 1' }) },
     ],
   });
-  io.lokal.set('cache/suchverzeichnis.json', suchverzeichnisTestdatei([gesetz]));
+  importindexAnsichtNativ.lokal.set(
+    'cache/suchverzeichnis.json',
+    suchverzeichnisTestdatei([gesetz]),
+  );
 
   expect(
     await navigieren(

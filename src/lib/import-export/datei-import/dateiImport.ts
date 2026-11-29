@@ -23,7 +23,7 @@
 // aus dateiImport.aktionen.ts den zusätzlichen BerichtEintrag mit der
 // Aktion 'ersetzt'/'zusammengefuehrt'. Das DateiImportOverlay übernimmt diesen
 // Eintrag und zeigt beide Listen gemeinsam über gliedereImportbericht an.
-// Dateibezogene Fehler werden als ImportFehler (mit Grund) gesammelt.
+// Dateibezogene Fehler werden als DateiImportFehler (mit Grund) gesammelt.
 //
 // Typen + Berichtsformatierung stehen in dateiImport.types.ts, die
 // "einfachen" Formate (Favoriten/Lesezeichen/Gesetzeskurzbefehle/Markierungen/
@@ -35,11 +35,11 @@
 // bleiben privat; benötigte Konfliktoperationen und Berichtstypen werden über
 // datei-import.index.ts öffentlich angeboten.
 
-import { NORMGEBER_DE_BW } from '@/lib/domain/normgeber';
+import { NORMGEBER_DE_BW } from '@/lib/domain/gesetz/normgeber';
 import {
   ImportAbschlussFehler,
   anzeigeDateiname,
-  meldungAlsImportFehler,
+  meldungAlsDateiImportFehler,
 } from '@/lib/import-export/datei-import/dateiImport.types';
 import type { AktionsMeldung, AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import { erkenneDateiFormat } from '@/lib/import-export/datei-import/formatErkennung';
@@ -48,9 +48,9 @@ import {
   type GesetzDateiImport,
   type GesetzDateiErgebnis,
   type GesetzDateiFormat,
-} from '@/lib/import/import.index';
+} from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import { leseNachbereitungBeiImport } from '@/lib/einstellungen/einstellungen.index';
-import { uebernehmeImportindexDatei } from '@/lib/import/import.index';
+import { uebernehmeImportindexDatei } from '@/lib/import/importindex/importindex.index';
 import {
   erzeugeImportAbschluss,
   verarbeiteEinfacheDatei,
@@ -64,7 +64,7 @@ import type {
   BerichtEintrag,
   DateiImportFortschrittEmpfaenger,
   DateiImportErgebnis,
-  ImportFehler,
+  DateiImportFehler,
 } from '@/lib/import-export/datei-import/dateiImport.types';
 
 // ---------------------------------------------------------------------------
@@ -157,7 +157,7 @@ async function verarbeiteGesetzImport(
   importiereDatei: GesetzDateiImport,
   berichtEintraege: BerichtEintrag[],
   konflikte: ImportKonflikt[],
-  fehler: ImportFehler[],
+  fehler: DateiImportFehler[],
 ): Promise<(fristMs: number) => Promise<void>> {
   const quelle = datei.quelle ?? datei.name;
   const meldungen: AktionsMeldung[] = [];
@@ -261,7 +261,7 @@ export async function verarbeiteDateien(
   const ergebnis = await mitGesetzDateiImport(async (importiereDatei) => {
     const konflikte: ImportKonflikt[] = [];
     const berichtEintraege: BerichtEintrag[] = [];
-    const fehler: ImportFehler[] = [];
+    const fehler: DateiImportFehler[] = [];
 
     for (const [index, datei] of dateien.entries()) {
       const quelle = datei.quelle ?? datei.name;
@@ -332,7 +332,7 @@ export async function verarbeiteDateien(
             fehler.push({ grund: 'formatUnbekannt', datei: quelle });
         }
       } catch (ausnahme) {
-        erfasseImportFehler(ausnahme, quelle, berichtEintraege, fehler);
+        erfasseDateiImportFehler(ausnahme, quelle, berichtEintraege, fehler);
       }
       ergaenzeHerkunft(
         datei,
@@ -362,11 +362,11 @@ export async function verarbeiteDateien(
 }
 
 /** Auch abgelehnte Aktionen können noch einen lebenden Abschluss besitzen. */
-function erfasseImportFehler(
+function erfasseDateiImportFehler(
   ausnahme: unknown,
   quelle: string,
   berichte: BerichtEintrag[],
-  fehler: ImportFehler[],
+  fehler: DateiImportFehler[],
 ) {
   if (ausnahme instanceof ImportAbschlussFehler) {
     berichte.push(ausnahme.bericht);
@@ -388,7 +388,7 @@ function ordneEingangsMeldungenZu(
   quelle: string,
   berichte: BerichtEintrag[],
   konflikte: ImportKonflikt[],
-  fehler: ImportFehler[],
+  fehler: DateiImportFehler[],
 ) {
   if (meldungen.length === 0) return;
   const ziele = [...berichte, ...konflikte];
@@ -396,7 +396,7 @@ function ordneEingangsMeldungenZu(
     for (const ziel of ziele) (ziel.meldungen ??= []).push(...meldungen);
     return;
   }
-  for (const m of meldungen) fehler.push(meldungAlsImportFehler(m, quelle));
+  for (const m of meldungen) fehler.push(meldungAlsDateiImportFehler(m, quelle));
 }
 
 /** Fachliche Klassifizierung bleibt unabhängig von der beim Eingang erhaltenen Herkunft. */

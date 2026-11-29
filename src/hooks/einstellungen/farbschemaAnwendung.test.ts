@@ -2,7 +2,8 @@
 // farbschemaAnwendung.test.ts
 // Prüft Farbschemawechsel bis zur nativen Fenstergrenze, auch ohne Einstellungs-Hook.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { FARBSCHEMA_KEY } from '@/lib/einstellungen/einstellungen.index';
+
+const FARBSCHEMA_KEY = 'lexlata.farbschema';
 
 const { invoke } = vi.hoisted(() => ({
   invoke: vi.fn<(_command: string, _daten: Record<string, unknown>) => Promise<void>>(
@@ -60,11 +61,12 @@ it.each(['hell', 'dunkel', 'system'] as const)(
   },
 );
 
-it('übernimmt Änderungen aus einem anderen Fenster und das Zurücksetzen der Einstellung', async () => {
+it('liest bei Fensterereignissen den aktuellen Wert und übernimmt das Zurücksetzen', async () => {
   const { initialisiereFensterFarbschema } = await import('./farbschemaAnwendung');
   abmelden = await initialisiereFensterFarbschema();
   localStorage.setItem(FARBSCHEMA_KEY, 'dunkel');
-  window.dispatchEvent(new StorageEvent('storage', { key: FARBSCHEMA_KEY, newValue: 'dunkel' }));
+  // Die Meldung kann einen überholten Zwischenstand tragen.
+  window.dispatchEvent(new StorageEvent('storage', { key: FARBSCHEMA_KEY, newValue: 'hell' }));
   await vi.waitFor(() =>
     expect(invoke).toHaveBeenCalledWith('fenster_farbschema_anwenden', {
       farbschema: 'dunkel',

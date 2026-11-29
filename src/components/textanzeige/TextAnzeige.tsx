@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import {
   schuetzeLeerzeichen,
   schuetzeLeerzeichenZitat,
-} from '@/lib/domain/basis/textNachbearbeitung';
+} from '@/lib/domain/gesetz/darstellung/textNachbearbeitung';
 import { erzeugeTextAttributElement } from './textanzeige.attribute';
 import type { HervorhebungsBereich, TextAnzeigeProps, TextElement } from './textanzeige.types';
 

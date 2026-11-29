@@ -8,7 +8,7 @@
 import type { RefObject } from 'react';
 import type { ScrollVorgang } from './ScrollVorgang';
 import type { Virtualizer } from '@tanstack/react-virtual';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import { schaetzeHoehe, schaetzeScrollTop, SCROLL_MARGIN, type HoehenKontext } from './virtualizer';
 
 // Anzahl der maximalen Korrektur-Durchläufe (rAF-Schleifen) nach einem Sprung.

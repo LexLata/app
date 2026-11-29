@@ -8,7 +8,7 @@ import {
   type CSSProperties,
   useLayoutEffect,
 } from 'react';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, vi } from 'vitest';
 import { gesetzDarstellung, normaleNorm } from '@/test/gesetz/gesetzFabriken';

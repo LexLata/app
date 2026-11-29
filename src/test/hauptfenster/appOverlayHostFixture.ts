@@ -1,10 +1,10 @@
 // Vollständige, jeweils frische Standard-Props für Verhaltenstests des Overlay-Hosts.
 // Einzelne Tests ergänzen ausschließlich den für ihren Aufruf benötigten Kontext.
 import type { ComponentProps } from 'react';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
-import { findeGesetz } from '@/lib/domain/gesetzesreferenz';
+import { findeGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { vi } from 'vitest';
 
 type Props = ComponentProps<typeof AppOverlayHost> & { gesetze: GesetzDarstellung[] };

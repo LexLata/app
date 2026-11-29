@@ -10,7 +10,7 @@ import {
   loeschen,
 } from '@/test/import/nutzerdatenDateiimportAttrappe';
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as f from '@/lib/persistenz/nutzerdaten/favoritenSpeicher';
 import * as l from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
@@ -92,16 +92,9 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
   leseNichtamtlicheTitelRohtext: vi.fn(),
   ersetzeNichtamtlicheTitelDatei: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
-  zusammenfuehrenMarkierungen: vi.fn(),
-  leseMarkierungenRohtext: vi.fn(),
-  ersetzeMarkierungenDatei: vi.fn(),
-}));
 vi.mock('@/lib/einstellungen/einstellungen.index', async (original) => ({
   ...(await original<typeof import('@/lib/einstellungen/einstellungen.index')>()),
-  baueEinstellungenXML: vi.fn(),
-  einstellungenOhneVerarbeitungszeit: vi.fn(),
-  keineEinstellungExplizitGesetzt: vi.fn(),
+  vergleicheEinstellungsbestand: vi.fn(),
   wendeEinstellungenXMLAn: vi.fn(),
 }));
 import { verarbeiteEinfacheDatei } from '@/lib/import-export/datei-import/dateiImport.einfach';

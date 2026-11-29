@@ -18,7 +18,7 @@
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import type { Gesetzesreferenz, GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz, GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 vi.mock('@/lib/persistenz/kern/dateizugriff/dateizugriff.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -117,17 +117,18 @@ const ladeNichtamtlicheTitel = vi.fn<(k: Gesetzesreferenz) => Promise<Map<string
 );
 const wendeNichtamtlicheTitelAn = vi.fn();
 const synchronisiereEinNichtamtlicheTitel = vi.fn((_k: Gesetzesreferenz) => Promise.resolve(false));
-vi.mock('@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher.laden', () => ({
-  hatNormenOhneTitel: (g: GesetzDarstellung) => hatNormenOhneTitel(g),
-  ladeNichtamtlicheTitel: (k: Gesetzesreferenz) => ladeNichtamtlicheTitel(k),
-  wendeNichtamtlicheTitelAn: (gesetz: GesetzDarstellung, titelMap: Map<string, string>) =>
-    wendeNichtamtlicheTitelAn(gesetz, titelMap),
-}));
 vi.mock(
-  '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher.synchronisieren',
-  () => ({
-    synchronisiereEinNichtamtlicheTitel: (kurztitel: Gesetzesreferenz) =>
-      synchronisiereEinNichtamtlicheTitel(kurztitel),
+  '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtliche-titel.index',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtliche-titel.index')
+    >()),
+    synchronisiereEinNichtamtlicheTitel: (gesetz: Gesetzesreferenz) =>
+      synchronisiereEinNichtamtlicheTitel(gesetz),
+    hatNormenOhneTitel: (g: GesetzDarstellung) => hatNormenOhneTitel(g),
+    ladeNichtamtlicheTitel: (k: Gesetzesreferenz) => ladeNichtamtlicheTitel(k),
+    wendeNichtamtlicheTitelAn: (gesetz: GesetzDarstellung, titelMap: Map<string, string>) =>
+      wendeNichtamtlicheTitelAn(gesetz, titelMap),
   }),
 );
 
@@ -139,7 +140,7 @@ import {
   appDatenExistiert,
   appDatenOrdnerLesen,
 } from '@/lib/persistenz/kern/kern.index';
-import { speichereGesetz, loescheGesetz } from './gesetzSpeicher.schreiben';
+import { speichereGesetz, loescheGesetz } from '@/lib/persistenz/gesetz/gesetz.index';
 import { ladeGesetzesXML } from './gesetzSpeicher';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 

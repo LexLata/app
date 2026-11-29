@@ -11,7 +11,7 @@
 // Testnamen selbst hervorgeht).
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { pruefeXmlWohlgeformtheit } from '@/test/plattform/xmlPruefung';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fc from 'fast-check';
@@ -617,11 +617,11 @@ describe('istTastenkuerzelReserviert - e.key-basierte Liste + Plattform-Überset
 });
 
 // ---------------------------------------------------------------------------
-// baueXML - exakte Roh-XML-Struktur (mutants 182/183/185-193 sowie 1/2 für
+// baueGesetzeskurzbefehleXML - exakte Roh-XML-Struktur (mutants 182/183/185-193 sowie 1/2 für
 // jetzt()/geaendert, da hier miterfasst)
 // ---------------------------------------------------------------------------
 
-describe('baueXML (Roh-XML-Struktur, über den nutzerdatenSchreiben-Mock beobachtet)', () => {
+describe('baueGesetzeskurzbefehleXML (Roh-XML-Struktur, über den nutzerdatenSchreiben-Mock beobachtet)', () => {
   it('MUTATIONSTEST: schreibt die vollständige, exakt erwartete XML-Struktur inkl. Tags, Einrückung und Zeilenumbrüchen', async () => {
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-05-19T10:00:00.000Z'));

@@ -1,7 +1,7 @@
 // Nur Ablaufzustand; Reihenfolge aus bestehenden Anzeigezeitpunkten, Bestand aus dem Tabbesitzer.
 import { useEffect, useRef } from 'react';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { ladeAnzeigezeitpunkte } from '@/lib/persistenz/nutzerdaten/zuletztAngezeigtSpeicher';
 import { vergleicheSuchverzeichnisDateistempel } from '@/lib/persistenz/gesetz/gesetz.index';
 import { messeAsync } from '@/lib/utils/perfMessung';

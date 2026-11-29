@@ -1,6 +1,11 @@
-import { io, ref, xml } from '@/test/suchverzeichnis/suchverzeichnisNativeAttrappe';
+import {
+  suchverzeichnisNativ,
+  ref,
+  xml,
+} from '@/test/suchverzeichnis/suchverzeichnisNativeAttrappe';
 // Öffentliche Suchverzeichnisverträge mit echten Fachmodulen und nativer Dateisystemattrappe.
 import { expect, it, vi } from 'vitest';
+import { emitTo } from '@tauri-apps/api/event';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { leiteSuchverzeichniseintragAb } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import {
@@ -18,6 +23,33 @@ import {
   warteAufSpeicherBatchAbschluss,
   leseAbgeglichenesSuchverzeichnis,
 } from '@/lib/persistenz/gesetz/gesetz.index';
+
+it('pflegt beim ersten Schreibvorgang genau einmal vor der Meldung an andere Fenster', async () => {
+  await gleicheSuchverzeichnisAb();
+  suchverzeichnisNativ.invoke.mockClear();
+  const meldungen = vi.mocked(emitTo);
+  meldungen.mockClear();
+
+  await speichereGesetz(ref, xml);
+  await warteAufSpeicherBatchAbschluss();
+
+  const pflege = suchverzeichnisNativ.invoke.mock.calls.flatMap(([befehl, argumente], index) =>
+    befehl === 'atomar_datei_schreiben' && argumente.relativerPfad === 'cache/suchverzeichnis.json'
+      ? [suchverzeichnisNativ.invoke.mock.invocationCallOrder[index]]
+      : [],
+  );
+  const aenderungsmeldungen = meldungen.mock.calls.flatMap(([, ereignis, payload], index) =>
+    ereignis === 'gesetze-geaendert'
+      ? [{ payload, aufruf: meldungen.mock.invocationCallOrder[index] }]
+      : [],
+  );
+  expect(pflege).toHaveLength(1);
+  expect(aenderungsmeldungen).toEqual([{ payload: [ref], aufruf: expect.any(Number) }]);
+  const meldungsaufruf = aenderungsmeldungen[0]?.aufruf;
+  if (meldungsaufruf === undefined) throw Error('Die Änderungsmeldung fehlt.');
+  expect(pflege[0]).toBeLessThan(meldungsaufruf);
+  expect((await leseSuchverzeichnis()).eintraege).toEqual([expect.objectContaining(ref)]);
+});
 
 it('leitet vollständige Suchdaten und Kopfangaben unabhängig vom Gesetz ab', () => {
   const gesetz = parseGesetzesXML(xml);
@@ -53,21 +85,21 @@ it('leitet vollständige Suchdaten und Kopfangaben unabhängig vom Gesetz ab', (
 it('baut fehlende Dateien auf, liest unveränderte Gesetze nicht und entfernt verschwundene Einträge', async () => {
   const leer: Suchverzeichnis = { abgeglichen: false, eintraege: [] };
   expect(await leseSuchverzeichnis()).toEqual(leer);
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
   expect((await gleicheSuchverzeichnisAb()).abgeglichen).toBe(true);
   expect((await leseSuchverzeichnis()).eintraege).toHaveLength(1);
-  io.lesen.mockClear();
+  suchverzeichnisNativ.lesen.mockClear();
   await gleicheSuchverzeichnisAb();
   expect(
-    io.lesen.mock.calls.filter(
+    suchverzeichnisNativ.lesen.mock.calls.filter(
       ([p]) => p.startsWith('gesetze/') && p.toLowerCase().endsWith('.xml'),
     ),
   ).toHaveLength(0);
-  io.dateien.delete('gesetze/Probe_de-bund.xml');
+  suchverzeichnisNativ.dateien.delete('gesetze/Probe_de-bund.xml');
   expect((await gleicheSuchverzeichnisAb()).eintraege).toEqual([]);
 });
 it('bestätigt bei Ordnerfehler weder Abgleich noch Abwesenheit', async () => {
-  io.ordnerFehler = true;
+  suchverzeichnisNativ.ordnerFehler = true;
   expect((await gleicheSuchverzeichnisAb()).abgeglichen).toBe(false);
   expect(await pruefeGesetzExistenz(ref)).toBe('unbekannt');
   const ergebnis: GesetzLeseErgebnis = await leseGesetz(ref);
@@ -76,8 +108,8 @@ it('bestätigt bei Ordnerfehler weder Abgleich noch Abwesenheit', async () => {
 it('unterscheidet nachweislich fehlende Dateien und konkurrierende Schreibweisen', async () => {
   expect(await pruefeGesetzExistenz(ref)).toBe('fehlt');
   expect((await leseGesetz(ref)).status).toBe('fehlt');
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
-  io.dateien.set('gesetze/probe_de-bund.XML', xml);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.dateien.set('gesetze/probe_de-bund.XML', xml);
   expect((await leseGesetz(ref)).status).toBe('nicht-lesbar');
 });
 
@@ -87,8 +119,8 @@ it.each([
   '{"version":99,"abgeglichen":true,"eintraege":[]}',
   '{"version":1,"abgeglichen":true,"eintraege":[{"status":"in-ordnung"}]}',
 ])('verwirft ungültiges Cache-JSON %j ohne Gesetzesänderung', async (cache) => {
-  io.dateien.set('cache/suchverzeichnis.json', cache);
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.dateien.set('cache/suchverzeichnis.json', cache);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
   expect((await leseSuchverzeichnis()).abgeglichen).toBe(false);
   const fortschritt: number[] = [];
   const ergebnis: SuchverzeichnisAbgleichErgebnis = await gleicheSuchverzeichnisAb({
@@ -98,65 +130,79 @@ it.each([
   });
   expect(ergebnis.abgeglichen).toBe(true);
   expect(fortschritt).toEqual([0, 1]);
-  expect(io.dateien.get('gesetze/Probe_de-bund.xml')).toBe(xml);
+  expect(suchverzeichnisNativ.dateien.get('gesetze/Probe_de-bund.xml')).toBe(xml);
 });
 it('stellt Datumsfelder wieder her und liest nur geänderte Gesetze erneut', async () => {
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
   await gleicheSuchverzeichnisAb();
   const [eintrag] = (await leseSuchverzeichnis()).eintraege;
   expect(eintrag?.status === 'in-ordnung' && eintrag.verarbeitungszeit).toEqual(
     new Date('2025-01-02T03:04:05Z'),
   );
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml.replace('Probegesetz', 'Neuer Langtitel'));
-  io.stempel.set('gesetze/Probe_de-bund.xml', 9);
-  io.lesen.mockClear();
+  suchverzeichnisNativ.dateien.set(
+    'gesetze/Probe_de-bund.xml',
+    xml.replace('Probegesetz', 'Neuer Langtitel'),
+  );
+  suchverzeichnisNativ.stempel.set('gesetze/Probe_de-bund.xml', 9);
+  suchverzeichnisNativ.lesen.mockClear();
   const ergebnis = await gleicheSuchverzeichnisAb();
   expect(ergebnis.eintraege[0]).toMatchObject({ langtitel: 'Neuer Langtitel' });
-  expect(io.lesen.mock.calls.filter(([p]) => p === 'gesetze/Probe_de-bund.xml')).toHaveLength(1);
+  expect(
+    suchverzeichnisNativ.lesen.mock.calls.filter(([p]) => p === 'gesetze/Probe_de-bund.xml'),
+  ).toHaveLength(1);
 });
 it('zieht bevorzugte Referenzen vor und speichert vor Abschluss keinen vollständigen Stand', async () => {
-  io.dateien.set('gesetze/Anderes_de-bund.xml', xml.replaceAll('Probe', 'Anderes'));
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.dateien.set(
+    'gesetze/Anderes_de-bund.xml',
+    xml.replaceAll('Probe', 'Anderes'),
+  );
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
   const zustaende: boolean[] = [];
   await gleicheSuchverzeichnisAb({
     bevorzugt: [ref],
     fortschritt: () => {
-      const cache = io.dateien.get('cache/suchverzeichnis.json') ?? '';
+      const cache = suchverzeichnisNativ.dateien.get('cache/suchverzeichnis.json') ?? '';
       zustaende.push(cache.includes('"abgeglichen":true'));
     },
   });
-  expect(io.lesen.mock.calls.filter(([p]) => p.startsWith('gesetze/')).map(([p]) => p)).toEqual([
-    'gesetze/Probe_de-bund.xml',
-    'gesetze/Anderes_de-bund.xml',
-  ]);
+  expect(
+    suchverzeichnisNativ.lesen.mock.calls.filter(([p]) => p.startsWith('gesetze/')).map(([p]) => p),
+  ).toEqual(['gesetze/Probe_de-bund.xml', 'gesetze/Anderes_de-bund.xml']);
   expect(zustaende).toEqual([false, false, false]);
 });
 it('pflegt Speichern und Löschen ohne andere Gesetzesdateien zu lesen und legt keinen Teilbestand an', async () => {
   await speichereGesetz(ref, xml);
   await warteAufSpeicherBatchAbschluss();
-  expect(io.dateien.has('cache/suchverzeichnis.json')).toBe(false);
-  io.dateien.set('gesetze/Anderes_de-bund.xml', xml.replaceAll('Probe', 'Anderes'));
+  expect(suchverzeichnisNativ.dateien.has('cache/suchverzeichnis.json')).toBe(false);
+  suchverzeichnisNativ.dateien.set(
+    'gesetze/Anderes_de-bund.xml',
+    xml.replaceAll('Probe', 'Anderes'),
+  );
   await gleicheSuchverzeichnisAb();
-  io.lesen.mockClear();
-  io.invoke.mockClear();
+  suchverzeichnisNativ.lesen.mockClear();
+  suchverzeichnisNativ.invoke.mockClear();
   let freigeben = () => {};
   // Die unveränderte Markierungsprüfung darf alle Gesetze lesen. Ihr nativer
   // Wartepunkt trennt ihre Zugriffe von der hier geprüften Cache-Pflege.
-  io.pruefwarte = new Promise<void>((resolve) => {
+  suchverzeichnisNativ.pruefwarte = new Promise<void>((resolve) => {
     freigeben = resolve;
   });
   try {
     await speichereGesetz(ref, xml.replace('Probegesetz', 'Neu'));
-    io.pruefungBlockieren = true;
+    suchverzeichnisNativ.pruefungBlockieren = true;
     await vi.waitFor(() =>
-      expect(io.dateien.get('cache/suchverzeichnis.json')).toContain('"langtitel":"Neu"'),
+      expect(suchverzeichnisNativ.dateien.get('cache/suchverzeichnis.json')).toContain(
+        '"langtitel":"Neu"',
+      ),
     );
     expect(
       (await leseSuchverzeichnis()).eintraege.find((e) => e.kurztitel === 'Probe'),
     ).toMatchObject({ langtitel: 'Neu' });
-    expect(io.lesen.mock.calls.filter(([p]) => p.startsWith('gesetze/'))).toEqual([]);
+    expect(suchverzeichnisNativ.lesen.mock.calls.filter(([p]) => p.startsWith('gesetze/'))).toEqual(
+      [],
+    );
   } finally {
-    io.pruefungBlockieren = false;
+    suchverzeichnisNativ.pruefungBlockieren = false;
     freigeben();
     await warteAufSpeicherBatchAbschluss();
   }
@@ -166,17 +212,19 @@ it('pflegt Speichern und Löschen ohne andere Gesetzesdateien zu lesen und legt 
 });
 it('fasst eine Sammelspeicherung zu genau einem Lesen und Schreiben der Verzeichnisdatei zusammen', async () => {
   await gleicheSuchverzeichnisAb();
-  io.lesen.mockClear();
-  io.invoke.mockClear();
+  suchverzeichnisNativ.lesen.mockClear();
+  suchverzeichnisNativ.invoke.mockClear();
   await Promise.all(
     ['A', 'B', 'C'].map((kurztitel) =>
       speichereGesetz({ kurztitel, normgeber: 'de-bund' }, xml.replaceAll('Probe', kurztitel)),
     ),
   );
   await warteAufSpeicherBatchAbschluss();
-  expect(io.lesen.mock.calls.filter(([p]) => p === 'cache/suchverzeichnis.json')).toHaveLength(1);
   expect(
-    io.invoke.mock.calls.filter(
+    suchverzeichnisNativ.lesen.mock.calls.filter(([p]) => p === 'cache/suchverzeichnis.json'),
+  ).toHaveLength(1);
+  expect(
+    suchverzeichnisNativ.invoke.mock.calls.filter(
       ([n, a]) =>
         n === 'atomar_datei_schreiben' && a.relativerPfad === 'cache/suchverzeichnis.json',
     ),
@@ -189,7 +237,7 @@ it('fasst eine Sammelspeicherung zu genau einem Lesen und Schreiben der Verzeich
 });
 it('lässt Speichererfolg bei Pflegesperrfehler unverändert und entwertet den Cache bis zum nächsten Abgleich', async () => {
   await gleicheSuchverzeichnisAb();
-  io.sperrfehler = 1;
+  suchverzeichnisNativ.sperrfehler = 1;
   await expect(speichereGesetz(ref, xml)).resolves.toEqual(ref);
   await warteAufSpeicherBatchAbschluss();
   expect((await leseSuchverzeichnis()).abgeglichen).toBe(false);
@@ -198,28 +246,28 @@ it('lässt Speichererfolg bei Pflegesperrfehler unverändert und entwertet den C
   expect(ergebnis.eintraege).toHaveLength(1);
 });
 it('prüft vorübergehend unlesbare Dateien beim nächsten Abgleich trotz unverändertem Stempel erneut', async () => {
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
-  const lesen = io.lesen.getMockImplementation()!;
-  io.lesen.mockImplementation(async (pfad) => {
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  const lesen = suchverzeichnisNativ.lesen.getMockImplementation()!;
+  suchverzeichnisNativ.lesen.mockImplementation(async (pfad) => {
     if (pfad === 'gesetze/Probe_de-bund.xml') throw Error('vorübergehend gesperrt');
     return lesen(pfad);
   });
   expect((await gleicheSuchverzeichnisAb()).eintraege[0]?.status).toBe('nicht-lesbar');
-  io.lesen.mockImplementation(lesen);
+  suchverzeichnisNativ.lesen.mockImplementation(lesen);
   const wiederholt = await gleicheSuchverzeichnisAb();
   expect(wiederholt.abgeglichen).toBe(true);
   expect(wiederholt.eintraege[0]).toMatchObject({ status: 'in-ordnung', kurztitel: 'Probe' });
 });
 it('sichert beschädigte Dateien auf dem bisherigen Weg und entfernt ihren Eintrag sofort', async () => {
   const kaputt = '<kaputt>unbekannt</kaputt>';
-  io.dateien.set('gesetze/Probe_de-bund.xml', kaputt);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', kaputt);
   const ergebnis = await gleicheSuchverzeichnisAb();
   expect(ergebnis.befunde).toContainEqual({
     status: 'archiviert',
     dateiBasis: 'Probe_de-bund',
     sicherungspfad: 'gesetze/Probe_de-bund.xml.bak',
   });
-  expect(io.dateien.get('gesetze/Probe_de-bund.xml.bak')).toBe(kaputt);
+  expect(suchverzeichnisNativ.dateien.get('gesetze/Probe_de-bund.xml.bak')).toBe(kaputt);
   expect(ergebnis.eintraege).toEqual([]);
   // Die Sicherung ist keine Zwischenänderung: Der Abgleich gilt als abgeschlossen.
   expect(ergebnis.abgeglichen).toBe(true);
@@ -227,11 +275,12 @@ it('sichert beschädigte Dateien auf dem bisherigen Weg und entfernt ihren Eintr
   await warteAufSpeicherBatchAbschluss();
 });
 it('listet den Gesetzesordner bis zur Sicherung einer beschädigten Datei nur einmal zusätzlich auf', async () => {
-  io.dateien.set('gesetze/Probe_de-bund.xml', '<kaputt>unbekannt</kaputt>');
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', '<kaputt>unbekannt</kaputt>');
   let bisZurSicherung: string[] | undefined;
-  const nativ = io.invoke.getMockImplementation();
-  io.invoke.mockImplementation(async (name, args) => {
-    if (name === 'archiviere_beschaedigte_datei') bisZurSicherung ??= [...io.auflistungen];
+  const nativ = suchverzeichnisNativ.invoke.getMockImplementation();
+  suchverzeichnisNativ.invoke.mockImplementation(async (name, args) => {
+    if (name === 'archiviere_beschaedigte_datei')
+      bisZurSicherung ??= [...suchverzeichnisNativ.auflistungen];
     return nativ?.(name, args);
   });
   await gleicheSuchverzeichnisAb();
@@ -240,17 +289,20 @@ it('listet den Gesetzesordner bis zur Sicherung einer beschädigten Datei nur ei
   await warteAufSpeicherBatchAbschluss();
 });
 it('liest eine zwischen Lesen und Stempelprüfung geänderte Datei gezielt nach und schließt den Abgleich ab', async () => {
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
-  io.dateien.set('gesetze/Anderes_de-bund.xml', xml.replaceAll('Probe', 'Anderes'));
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.dateien.set(
+    'gesetze/Anderes_de-bund.xml',
+    xml.replaceAll('Probe', 'Anderes'),
+  );
   let geaendert = false;
-  const lesen = io.lesen.getMockImplementation();
-  io.lesen.mockImplementation(async (p) => {
+  const lesen = suchverzeichnisNativ.lesen.getMockImplementation();
+  suchverzeichnisNativ.lesen.mockImplementation(async (p) => {
     const inhalt = await lesen?.(p);
     // Genau einmal während des ersten Lesens ändern.
     if (p === 'gesetze/Probe_de-bund.xml' && !geaendert) {
       geaendert = true;
-      io.stempel.set(p, 9);
-      io.dateien.set(p, xml.replace('Probegesetz', 'Ganz anders'));
+      suchverzeichnisNativ.stempel.set(p, 9);
+      suchverzeichnisNativ.dateien.set(p, xml.replace('Probegesetz', 'Ganz anders'));
     }
     return inhalt;
   });
@@ -259,30 +311,34 @@ it('liest eine zwischen Lesen und Stempelprüfung geänderte Datei gezielt nach 
   expect(ergebnis.eintraege.find((e) => e.kurztitel === 'Probe')).toMatchObject({
     langtitel: 'Ganz anders',
   });
-  const gelesen = io.lesen.mock.calls.map(([p]) => p).filter((p) => p.startsWith('gesetze/'));
+  const gelesen = suchverzeichnisNativ.lesen.mock.calls
+    .map(([p]) => p)
+    .filter((p) => p.startsWith('gesetze/'));
   expect(gelesen.filter((p) => p === 'gesetze/Probe_de-bund.xml')).toHaveLength(2);
   expect(gelesen.filter((p) => p === 'gesetze/Anderes_de-bund.xml')).toHaveLength(1);
   expect((await leseSuchverzeichnis()).abgeglichen).toBe(true);
 });
 it('verhindert veraltete Einträge, wenn sich eine Datei bei jedem Lesen ändert, und begrenzt das Nachlesen', async () => {
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
-  io.lesen.mockImplementation(async (p) => {
-    const inhalt = io.dateien.get(p);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.lesen.mockImplementation(async (p) => {
+    const inhalt = suchverzeichnisNativ.dateien.get(p);
     if (inhalt === undefined) throw Error('fehlt');
     if (p === 'gesetze/Probe_de-bund.xml') {
-      io.stempel.set(p, (io.stempel.get(p) ?? 1) + 1);
-      io.dateien.set(p, xml.replace('Probegesetz', 'Ganz anders'));
+      suchverzeichnisNativ.stempel.set(p, (suchverzeichnisNativ.stempel.get(p) ?? 1) + 1);
+      suchverzeichnisNativ.dateien.set(p, xml.replace('Probegesetz', 'Ganz anders'));
     }
     return inhalt;
   });
   expect((await gleicheSuchverzeichnisAb()).abgeglichen).toBe(false);
   expect((await leseSuchverzeichnis()).eintraege).toEqual([]);
   // Erstes Lesen und höchstens drei Nachleserunden.
-  expect(io.lesen.mock.calls.filter(([p]) => p === 'gesetze/Probe_de-bund.xml')).toHaveLength(4);
+  expect(
+    suchverzeichnisNativ.lesen.mock.calls.filter(([p]) => p === 'gesetze/Probe_de-bund.xml'),
+  ).toHaveLength(4);
 });
 it('gibt bei unveränderten Dateien nicht je Datei ab', async () => {
   for (let i = 0; i < 200; i++)
-    io.dateien.set(`gesetze/G${i}_de-bund.xml`, xml.replace('Probe', `G${i}`));
+    suchverzeichnisNativ.dateien.set(`gesetze/G${i}_de-bund.xml`, xml.replace('Probe', `G${i}`));
   await gleicheSuchverzeichnisAb();
   const timer = vi.spyOn(globalThis, 'setTimeout');
   try {
@@ -296,7 +352,7 @@ it('gibt bei unveränderten Dateien nicht je Datei ab', async () => {
 });
 it('startet keinen zweiten parallelen Vollabgleich, sondern wartet auf den laufenden', async () => {
   for (let i = 0; i < 5; i++)
-    io.dateien.set(`gesetze/G${i}_de-bund.xml`, xml.replace('Probe', `G${i}`));
+    suchverzeichnisNativ.dateien.set(`gesetze/G${i}_de-bund.xml`, xml.replace('Probe', `G${i}`));
   const laeufe = await Promise.all([
     gleicheSuchverzeichnisAb(),
     leseAbgeglichenesSuchverzeichnis(),
@@ -304,15 +360,19 @@ it('startet keinen zweiten parallelen Vollabgleich, sondern wartet auf den laufe
   ]);
   expect(laeufe.every((s) => s.abgeglichen)).toBe(true);
   // Jede Datei genau einmal gelesen: der zweite Vollabgleich liest nach dem ersten nichts mehr.
-  const gelesen = io.lesen.mock.calls.map(([p]) => p).filter((p) => p.startsWith('gesetze/'));
+  const gelesen = suchverzeichnisNativ.lesen.mock.calls
+    .map(([p]) => p)
+    .filter((p) => p.startsWith('gesetze/'));
   expect(gelesen).toHaveLength(5);
   expect(new Set(gelesen).size).toBe(5);
 });
 it('erhält Einträge bei zwei verzahnten Fensterabgleichen und parallelem Speichern', async () => {
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
   vi.resetModules();
   const anderesFenster = await import('@/lib/persistenz/gesetz/gesetz.index');
-  (await import('@/lib/markierungen/markierungen.index')).initialisiereMarkierungen();
+  (
+    await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index')
+  ).initialisiereMarkierungen();
   const zweitesGesetz = { kurztitel: 'Zweites', normgeber: 'de-bund' };
   await Promise.all([
     gleicheSuchverzeichnisAb(),
@@ -360,7 +420,7 @@ it.runIf(process.env.LEXLATA_MESSUNG === 'voll')(
         const gelesen: unknown = JSON.parse(inhalt);
         lesen.push(performance.now() - start);
         expect(gelesen).toHaveProperty('eintraege');
-        io.dateien.set('cache/suchverzeichnis.json', inhalt);
+        suchverzeichnisNativ.dateien.set('cache/suchverzeichnis.json', inhalt);
         start = performance.now();
         expect((await leseSuchverzeichnis()).eintraege).toHaveLength(500);
         validierung.push(performance.now() - start);
@@ -391,9 +451,9 @@ it.runIf(process.env.LEXLATA_MESSUNG === 'voll')(
 );
 
 it('erkennt neu konkurrierende Dateien auch bei identischen unveränderten Stempeln', async () => {
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
   await gleicheSuchverzeichnisAb();
-  io.dateien.set('gesetze/probe_de-bund.XML', xml);
+  suchverzeichnisNativ.dateien.set('gesetze/probe_de-bund.XML', xml);
   const ergebnis = await gleicheSuchverzeichnisAb();
   expect(ergebnis.eintraege).toHaveLength(1);
   expect(ergebnis.eintraege[0]?.status).toBe('nicht-lesbar');
@@ -402,7 +462,7 @@ it('erkennt neu konkurrierende Dateien auch bei identischen unveränderten Stemp
   ).toBe(true);
 });
 it('pflegt auch den reinen Prüfzeitpunkt ohne inhaltliche Gesetzesänderung', async () => {
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
   await gleicheSuchverzeichnisAb();
   await speichereGesetz(ref, xml.replace('2025-01-02T03:04:05Z', '2026-02-03T04:05:06Z'), {
     inhaltGeaendert: false,
@@ -414,16 +474,16 @@ it('pflegt auch den reinen Prüfzeitpunkt ohne inhaltliche Gesetzesänderung', a
   );
 });
 it('behandelt unvollständige native Stempelantworten als unbekannt und sendet keinen Pfad', async () => {
-  io.invoke.mockResolvedValueOnce([
+  suchverzeichnisNativ.invoke.mockResolvedValueOnce([
     { name: 'Probe_de-bund.xml', dateistempel: { groesse: '10', aenderungszeit: null } },
   ]);
   expect(await pruefeGesetzExistenz(ref)).toBe('unbekannt');
-  expect(io.invoke).toHaveBeenCalledWith('gesetz_dateistempel_lesen');
+  expect(suchverzeichnisNativ.invoke).toHaveBeenCalledWith('gesetz_dateistempel_lesen');
 });
 
 it('verwechselt einen Cache-Sperrfehler nicht mit einem unlesbaren Gesetzesordner', async () => {
   await gleicheSuchverzeichnisAb();
-  io.sperrfehler = 1;
+  suchverzeichnisNativ.sperrfehler = 1;
   const ergebnis = await gleicheSuchverzeichnisAb();
   expect(ergebnis.abgeglichen).toBe(false);
   expect(ergebnis.befunde).toEqual([]);
@@ -431,31 +491,31 @@ it('verwechselt einen Cache-Sperrfehler nicht mit einem unlesbaren Gesetzesordne
 });
 
 it('bestätigt die Frische eines einzelnen Eintrags anhand der Metadaten ohne erneutes XML-Lesen und verwirft Änderungen oder konkurrierende Dateien', async () => {
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
   const eintrag = (await gleicheSuchverzeichnisAb()).eintraege[0];
   if (!eintrag) throw new Error('Erwarteter Eintrag fehlt');
-  io.lesen.mockClear();
+  suchverzeichnisNativ.lesen.mockClear();
   expect(await istSuchverzeichniseintragAktuell(eintrag)).toBe(true);
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml + ' ');
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml + ' ');
   expect(await istSuchverzeichniseintragAktuell(eintrag)).toBe(false);
-  io.dateien.set('gesetze/Probe_de-bund.xml', xml);
-  io.stempel.set('gesetze/Probe_de-bund.xml', 2);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
+  suchverzeichnisNativ.stempel.set('gesetze/Probe_de-bund.xml', 2);
   expect(await istSuchverzeichniseintragAktuell(eintrag)).toBe(false);
-  io.stempel.set('gesetze/Probe_de-bund.xml', 1);
-  io.dateien.set('gesetze/probe_de-bund.xml', xml);
+  suchverzeichnisNativ.stempel.set('gesetze/Probe_de-bund.xml', 1);
+  suchverzeichnisNativ.dateien.set('gesetze/probe_de-bund.xml', xml);
   expect(await istSuchverzeichniseintragAktuell(eintrag)).toBe(false);
-  io.ordnerFehler = true;
+  suchverzeichnisNativ.ordnerFehler = true;
   expect(await istSuchverzeichniseintragAktuell(eintrag)).toBe(false);
-  expect(io.lesen.mock.calls).toEqual([]);
+  expect(suchverzeichnisNativ.lesen.mock.calls).toEqual([]);
 });
 
 it('veröffentlicht den Neuaufbau in wachsenden Paketen statt je Gesetz die ganze Datei zu schreiben', async () => {
   for (let i = 0; i < 127; i++)
-    io.dateien.set(`gesetze/G${i}_de-bund.xml`, xml.replace('Probe', `G${i}`));
+    suchverzeichnisNativ.dateien.set(`gesetze/G${i}_de-bund.xml`, xml.replace('Probe', `G${i}`));
   const ergebnis = await gleicheSuchverzeichnisAb();
   expect(ergebnis.abgeglichen).toBe(true);
   expect(ergebnis.eintraege).toHaveLength(127);
-  const cacheSchreiben = io.invoke.mock.calls.filter(
+  const cacheSchreiben = suchverzeichnisNativ.invoke.mock.calls.filter(
     ([name, args]) =>
       name === 'atomar_datei_schreiben' && args.relativerPfad === 'cache/suchverzeichnis.json',
   );

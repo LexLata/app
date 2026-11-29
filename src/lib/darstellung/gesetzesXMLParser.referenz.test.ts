@@ -2,9 +2,9 @@
 // Feste Text- und UTF-16-Positionen sichern das Markierungsformat.
 import { describe, it, expect, vi } from 'vitest';
 import { parseGesetzesXML } from './gesetzesXMLParser';
-import { normTextLaenge } from '@/lib/domain/gesetzDarstellungAuswertung';
+import { normTextLaenge } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import { aktuellerTextAnPfad } from '@/lib/domain/textpfad/textpfad.index';
-import { schuetzeLeerzeichen } from '@/lib/domain/basis/textNachbearbeitung';
+import { schuetzeLeerzeichen } from '@/lib/domain/gesetz/darstellung/textNachbearbeitung';
 
 function norm(inhalt: string) {
   const gesetz = parseGesetzesXML(

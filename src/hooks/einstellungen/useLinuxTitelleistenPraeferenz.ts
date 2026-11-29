@@ -1,57 +1,17 @@
-// useLinuxTitelleistenPraeferenz.ts
-//
-// Verwaltet, ob unter Linux die native Fenstertitelleiste ('nativ') oder die
-// App-eigene, plattformübergreifend einheitliche Titelleiste ('eigene')
-// verwendet wird (siehe Tableiste.tsx, Tableiste.fensterButtons.tsx).
-// `null` bedeutet: noch keine Entscheidung getroffen – in diesem Fall zeigt
-// App.tsx beim Start unter echtem Linux einmalig LinuxTitelleistenAbfrage.tsx
-// an. Kann danach jederzeit über Einstellungen.tsx geändert werden.
-//
-// Grund für 'nativ' als sicheren Fallback (nicht 'eigene'): decorations:false
-// ist unter Linux (X11/Wayland, je nach Compositor) nicht durchgängig
-// zuverlässig getestet – siehe fensterAnzeigen() in useFensterRestore.ts, wo
-// der eigentliche setDecorations()-Aufruf stattfindet.
-//
-// linuxTitelleistenPraeferenzLesen() ist der Nicht-Hook-Zugriff auf denselben
-// localStorage-Key, für Verwendung außerhalb von React-Komponenten (siehe
-// useFensterRestore.ts::fensterAnzeigen für den Fenster-Start sowie
-// linuxTitelleistenPraeferenzSofortAnwenden() unten für die
-// sofortige Anwendung bei Laufzeit-Änderung). Single Source of Truth: alle drei
-// greifen auf denselben PRAEFERENZ_KEY zu, keine doppelte Persistenz-Logik.
-
-import { LINUX_TITELLEISTEN_KEY as PRAEFERENZ_KEY } from '@/lib/einstellungen/einstellungen.index';
-import { useLocalStorageState } from '@/hooks/einstellungen/useLocalStorageState';
+// Bindet die Wahl der Titelleiste an die Oberfläche und ermöglicht die sofortige Anwendung unter Linux.
+import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
+import { useEinstellung } from '@/hooks/einstellungen/useEinstellung';
 import { holePlattform } from '@/lib/plattform/tauriHelpers';
 
-export type LinuxTitelleistenPraeferenz = 'nativ' | 'eigene' | null;
-
-function parse(roh: string): LinuxTitelleistenPraeferenz {
-  return roh === 'eigene' ? 'eigene' : roh === 'nativ' ? 'nativ' : null;
-}
-
-function serialisiere(wert: LinuxTitelleistenPraeferenz): string {
-  return wert ?? '';
-}
-
 export function useLinuxTitelleistenPraeferenz() {
-  const [linuxTitelleistenPraeferenz, setLinuxTitelleistenPraeferenz] =
-    useLocalStorageState<LinuxTitelleistenPraeferenz>(PRAEFERENZ_KEY, null, {
-      parse,
-      serialisiere,
-    });
+  const [linuxTitelleistenPraeferenz, setLinuxTitelleistenPraeferenz] = useEinstellung(
+    einstellungen.linuxTitelleistenPraeferenz,
+  );
 
   return { linuxTitelleistenPraeferenz, setLinuxTitelleistenPraeferenz };
 }
 
-/** Nicht-Hook-Zugriff für useFensterRestore.ts (kein React-Kontext dort). */
-export function linuxTitelleistenPraeferenzLesen(): LinuxTitelleistenPraeferenz {
-  try {
-    const roh = localStorage.getItem(PRAEFERENZ_KEY);
-    return roh === null ? null : parse(roh);
-  } catch {
-    return null;
-  }
-}
+export const linuxTitelleistenPraeferenzLesen = einstellungen.linuxTitelleistenPraeferenz.lese;
 
 /**
  * Wendet eine geänderte Linux-Titelleisten-Präferenz SOFORT auf DIESES Fenster an,

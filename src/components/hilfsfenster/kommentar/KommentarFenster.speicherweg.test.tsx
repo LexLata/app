@@ -17,12 +17,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { sicherungenImDatenordnerSatz } from '@/lib/domain/app/meldungsgruppen';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import KommentarFenster from './KommentarFenster';
-import type { KommentarKontext } from '@/lib/markierungen/markierungen.index';
-import {
-  hinzufuegenMarkierung,
-  ladeMarkierungen,
-  speichereKommentar,
-} from '@/lib/markierungen/markierungen.index';
+import type { KommentarKontext } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
+import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
+import { speichereKommentar } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierungsEinzelzugriffFuerTest';
 
 vi.mock('@/components/hilfsfenster/gemeinsam/hilfsfensterGroesse', async (original) => ({

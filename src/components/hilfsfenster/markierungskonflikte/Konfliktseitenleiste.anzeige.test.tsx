@@ -8,13 +8,13 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { Konfliktseitenleiste } from './Konfliktseitenleiste';
 import type { Auswahl } from './MarkierungskonfliktFenster.helpers';
 import { zeilenVonEintrag } from './MarkierungskonfliktFenster.helpers';
-import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungen.index';
+import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 
 import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierungsEinzelzugriffFuerTest';
 
 const mocks = vi.hoisted(() => ({
-  live: vi.fn(),
+  detail: vi.fn(),
   ziel: vi.fn(),
   loeschen: vi.fn(),
   alleLoeschen: vi.fn(),
@@ -22,15 +22,16 @@ const mocks = vi.hoisted(() => ({
   navigation: vi.fn(),
   bearbeiten: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
-  ladeAktuelleMarkierung: mocks.live,
+vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', async () => ({
+  // Reine Zeilenauffächerung ohne Dateizugriff bleibt echt.
+  ...(await (await import('@/test/markierungen/konfliktzeilenEcht')).konfliktzeilenEcht()),
+  pruefeKonfliktDetail: mocks.detail,
   ermittleFehlendeGesetze: () => [],
   importFehlenderNormen: vi.fn(),
   loescheAusgewaehlt: mocks.loeschen,
   loescheAlleMitKonflikten: mocks.alleLoeschen,
   aktualisiereVerknuepfungMitErgebnis: mocks.ziel,
   aktualisiereAusgangsVerknuepfungMitErgebnis: vi.fn(),
-  ermittleAktuelleVerknuepfungsMoeglichkeit: vi.fn(),
   verknuepfeMitAktuellenNormen: vi.fn(),
   pruefeAlleMarkierungen: vi.fn(),
 }));
@@ -71,6 +72,11 @@ beforeEach(() => {
   document.body.append(host);
   root = createRoot(host);
   mocks.confirm.mockResolvedValue(true);
+  mocks.detail.mockImplementation(async (a: { art: string; gesetz: unknown }) => ({
+    art: a.art,
+    gesetz: a.gesetz,
+    besteht: true,
+  }));
   mocks.ziel.mockResolvedValue({
     status: 'unveraendert',
     ergebnis: { elementstaende: 0, verweisziele: 0, markierungen: 0 },
@@ -80,12 +86,13 @@ afterEach(async () => {
   await act(async () => root.unmount());
   host.remove();
 });
-async function rendern(auswahl: Auswahl) {
+async function rendern(auswahl: Auswahl, auswahlvorgang = 0) {
   await act(async () =>
     root.render(
       <Konfliktseitenleiste
         ladeGesetz={markierungsEinzelzugriffFuerTest}
         auswahl={auswahl}
+        auswahlvorgang={auswahlvorgang}
         gesetze={gesetze}
         verknuepfungsMoeglichkeit={{ moeglich: true, fehler: null }}
         wirdGeladen={false}
@@ -95,6 +102,10 @@ async function rendern(auswahl: Auswahl) {
       />,
     ),
   );
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(host.textContent).not.toContain('Wird geprüft');
+  });
 }
 function button(text: string) {
   return [...host.querySelectorAll('button')].find((el) => el.textContent === text)!;
@@ -112,7 +123,6 @@ async function zielRendern(
   const live = {
     verweisinhalt: { verweisziele: [...verweisziele, { bezeichnung: '§ 9999' }] },
   };
-  mocks.live.mockResolvedValue(live);
   const konflikt: AnzeigeKonfliktEintrag = {
     ...eintrag,
     zielKonflikte: [
@@ -137,6 +147,23 @@ async function zielRendern(
     eintrag: konflikt,
     zeile: zeilenVonEintrag(konflikt)[0]!,
   };
+  mocks.detail.mockResolvedValue({
+    art: 'markierung',
+    gesetz,
+    schluessel: konflikt.schluessel,
+    markierung: live,
+    eintrag: konflikt,
+    angebote: {
+      ausgang: false,
+      ziele: verweisziele.map((z) => ({
+        gesetz,
+        zeilenart,
+        bezeichnung: z.bezeichnung,
+        verknuepfen: zeilenart === 'zielNormUnpassend',
+        entfernen: true,
+      })),
+    },
+  });
   await rendern(auswahl);
   return { live, auswahl };
 }
@@ -235,4 +262,105 @@ it('führt die vier Bestätigungswege über die native Anzeigegrenze und behält
     expect.any(Function),
   );
   expect(titelGesetz.kurztitel).toBe('Art. 1');
+});
+
+it('löscht eine Einzelmarkierung ohne Bestätigung mit der Voraussetzung des ausgewählten Konflikts', async () => {
+  const { auswahl } = await zielRendern('zielNormNichtEindeutig');
+  if (auswahl.art !== 'zeile') throw new Error('Zeilenauswahl erwartet.');
+  mocks.confirm.mockClear();
+  await klicken('Markierung löschen');
+  expect(mocks.confirm).not.toHaveBeenCalled();
+  expect(mocks.loeschen).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      art: 'markierung',
+      gesetz,
+      schluessel: auswahl.eintrag.schluessel,
+      konfliktzeile: { schluessel: auswahl.zeile.schluessel, zeilenart: 'zielNormNichtEindeutig' },
+    }),
+    expect.any(Function),
+  );
+});
+
+// ---------------------------------------------------------------------------
+// Rückmeldungen der Löschaktionen (P7)
+// ---------------------------------------------------------------------------
+
+const sammelErgebnis = {
+  geloescht: 0,
+  datensaetzeGeloescht: [],
+  konfliktfrei: 0,
+  nichtVorhanden: 0,
+  gesetzVorhanden: [],
+  titeldateiVorhanden: [],
+};
+
+it('meldet bei abweichendem Sammelergebnis die tatsächlichen Zahlen und bei vollständigem Erfolg nichts', async () => {
+  await rendern({ art: 'datensatz', gesetz });
+  mocks.alleLoeschen.mockResolvedValueOnce({ ...sammelErgebnis, geloescht: 3 });
+  await klicken('Alle betroffenen Markierungen löschen');
+  expect(host.textContent).not.toContain('gelöscht.');
+  mocks.alleLoeschen.mockResolvedValueOnce({ ...sammelErgebnis, geloescht: 2, konfliktfrei: 1 });
+  await klicken('Alle betroffenen Markierungen löschen');
+  expect(host.textContent).toContain(
+    '2 Markierungen gelöscht. 1 Markierung weist keine Konflikte mehr auf und wurde nicht gelöscht.',
+  );
+});
+
+it('meldet nach Teilfortschritt den erreichten Stand zusammen mit der bestehenden Fehlermeldung', async () => {
+  await rendern({ art: 'datensatz', gesetz });
+  mocks.alleLoeschen.mockResolvedValueOnce({
+    ...sammelErgebnis,
+    geloescht: 4,
+    fehler: new Error('Speichern'),
+  });
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  await klicken('Alle betroffenen Markierungen löschen');
+  expect(host.textContent).toContain('4 Markierungen gelöscht.');
+  expect(host.textContent).toContain('Die Aktion konnte nicht vollständig gespeichert werden.');
+});
+
+it('meldet eine nicht gelöschte Auswahl nach ihrem tatsächlichen Grund', async () => {
+  await rendern({ art: 'datensatz', gesetz });
+  mocks.loeschen.mockResolvedValueOnce({ status: 'nichtGeloescht', grund: 'gesetzVorhanden' });
+  await klicken('Markierungen löschen');
+  expect(host.textContent).toContain(
+    'Der Markierungsdatensatz zu ZPO wurde nicht gelöscht, da das Gesetz wieder auf dem Gerät vorhanden ist.',
+  );
+  mocks.loeschen.mockResolvedValueOnce({ status: 'geloescht' });
+  await klicken('Markierungen löschen');
+  expect(host.textContent).not.toContain('nicht gelöscht');
+});
+
+it('blendet die Auswahlrückmeldung erst bei einer neuen Auswahl durch den Nutzer aus', async () => {
+  await rendern({ art: 'datensatz', gesetz }, 1);
+  mocks.loeschen.mockResolvedValueOnce({ status: 'nichtGeloescht', grund: 'gesetzVorhanden' });
+  await klicken('Markierungen löschen');
+  const meldung = 'Der Markierungsdatensatz zu ZPO wurde nicht gelöscht';
+  expect(host.textContent).toContain(meldung);
+  // Fortgeschriebene Auswahl nach dem Neuladen: Rückmeldung bleibt.
+  await rendern({ art: 'datensatz', gesetz: { ...gesetz } }, 1);
+  expect(host.textContent).toContain(meldung);
+  // Neue Auswahl durch den Nutzer: Rückmeldung entfällt.
+  await rendern({ art: 'datensatz', gesetz }, 2);
+  expect(host.textContent).not.toContain(meldung);
+});
+
+it('bietet bei leerem Umfang keine Sammellöschung und keine Bestätigung an', async () => {
+  await act(async () =>
+    root.render(
+      <Konfliktseitenleiste
+        ladeGesetz={markierungsEinzelzugriffFuerTest}
+        auswahl={null}
+        gesetze={[]}
+        verknuepfungsMoeglichkeit={{ moeglich: false, fehler: null }}
+        wirdGeladen={false}
+        aktionsAbschlussOffen={false}
+        onErfolgreicherImport={vi.fn()}
+        onAlleGeprueft={vi.fn()}
+      />,
+    ),
+  );
+  expect(button('Alle betroffenen Markierungen löschen')).toBeUndefined();
+  expect(mocks.confirm).not.toHaveBeenCalled();
+  expect(mocks.alleLoeschen).not.toHaveBeenCalled();
 });

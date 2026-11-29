@@ -4,23 +4,18 @@ import { NICHTAMTLICHE_TITEL_ORDNER } from '@/lib/persistenz/kern/kern.index';
 import { NICHTAMTLICHE_TITEL_SUFFIX } from '@/lib/persistenz/kern/kern.index';
 
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { meldeNichtamtlicheTitelGeschrieben } from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzSpeicherEreignisse';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { meldeNichtamtlicheTitelGeschrieben } from './nichtamtlicheTitelEreignisse';
 import {
   appDatenLesen,
   appDatenOrdnerLesen,
   merkePruefpflichtigeAenderungVor,
   mitGesetzDateiSperre,
   schliessePruefpflichtigeQuelleAb,
-  sicherstelleOrdner as sicherstelleOrdnerBasis,
   type PruefpflichtigerQuellabschluss,
 } from '@/lib/persistenz/kern/kern.index';
 
 export { NICHTAMTLICHE_TITEL_ORDNER } from '@/lib/persistenz/kern/kern.index';
-
-export async function sicherstelleOrdner(): Promise<void> {
-  await sicherstelleOrdnerBasis(NICHTAMTLICHE_TITEL_ORDNER);
-}
 
 /** Nur Titelquellen: Vormerkung vor Sperren, Abschluss und Ereignis nach Freigabe. */
 export async function mitTitelQuelle<T>(

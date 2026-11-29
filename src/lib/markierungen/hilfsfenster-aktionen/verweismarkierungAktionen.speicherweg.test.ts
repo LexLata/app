@@ -9,7 +9,10 @@ import { normtextPfad } from '@/test/gesetz/textpfadFabrik';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { speichereVerweismarkierung } from './hilfsfenster-aktionen.index';
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
-import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
+import {
+  hinzufuegenMarkierung,
+  ladeMarkierungen,
+} from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
 import type { VerweismarkierungKontext } from './markierungen.hilfsfensterKontext';
 
@@ -44,7 +47,7 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
 vi.mock('./markierungsUebertragung', () => ({
   schliesseGespeicherteMarkierungsAktionAb: nativ.historie,
 }));
-vi.mock('@/lib/import/import.index', async (importOriginal) => ({
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   alleImportindexEintraege: async () => [],
   leseEuropaVerzeichnis: async () => [],

@@ -8,7 +8,7 @@
 // und die Desktop-Defaults (15pt/11pt) passen nicht zu den hier gewünschten
 // Skalen, deren aktueller Wert bewusst am oberen Ende steht.
 
-import { useLocalStorageState } from '@/hooks/einstellungen/useLocalStorageState';
+import { useLocalStorageState } from '@/hooks/utils/useLocalStorageState';
 import { useViewportBreite } from './useViewportBreite';
 
 const SCHRIFT_KEY = 'lexlata.mobile.schriftgroesse';

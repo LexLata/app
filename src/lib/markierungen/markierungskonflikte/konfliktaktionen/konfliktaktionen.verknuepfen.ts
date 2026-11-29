@@ -1,16 +1,16 @@
 // Konfliktaktionen: verknuepfen; nutzt gemeinsame Helfer ohne eigenen Zustand.
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel, istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
-import type { MarkierungsSchreibErgebnis } from '@/lib/markierungen/eintrag/eintrag.index';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
-  aendereEintraegeMitGesetzquellen,
-  leseEintraegeMitGesetzquellen,
-} from '@/lib/markierungen/eintrag/eintrag.index';
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { MarkierungsSchreibErgebnis } from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
+import { aendereEintraegeMitGesetzquellen } from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import {
   identitaetsSchluessel,
   klassifiziereZielnorm,
-} from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+} from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
 import {
   aktuellerElementstand,
   berechneAktuelleVerknuepfungen,
@@ -18,9 +18,13 @@ import {
   ermittleVerknuepfungsQuellen,
 } from '@/lib/markierungen/markierungskonflikte/konfliktaktionen/markierungskonflikteAktionen';
 import type { AnzeigeGesetzKonflikte } from '@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige';
-import { verifiziereBekannteKonflikte } from '@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige';
+import {
+  pruefeEineMarkierungSelektiv,
+  pruefeMarkierungenSelektiv,
+} from '@/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.selektiv';
 import { reiheInPruefungsKetteEin } from '@/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.pruefkette';
 import { meldePersistenzBefund } from '@/lib/persistenz/kern/kern.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import type { VerknuepfungsUmfang, VerknuepfungsZahlen } from './markierungskonflikteAktionen';
 
 import { synceMarkierungsAenderung } from './konfliktaktionen';
@@ -42,6 +46,7 @@ export async function aktualisiereVerknuepfungMitErgebnis(
   const ergebnis = await aendereEintraegeMitGesetzquellen(
     gesetz,
     (alle) =>
+      alle.filter((e) => identitaetsSchluessel(e) === schluessel).length === 1 &&
       alle.some(
         (e) =>
           identitaetsSchluessel(e) === schluessel &&
@@ -60,25 +65,19 @@ export async function aktualisiereVerknuepfungMitErgebnis(
         verweisziele: 0,
         elementstaende: 0,
       };
+      // Fehlende oder mehrdeutige Identität: keine Mutation.
+      const eindeutig = alle.filter((e) => identitaetsSchluessel(e) === schluessel).length === 1;
       const eintraege = alle.map((e) => {
-        if (identitaetsSchluessel(e) !== schluessel) return e;
-        const neu = berechneZielelementstaende(gesetz, e, zielgesetzReferenz, (z) => {
-          if (
-            !zielgesetz ||
-            !umfang.verweisziele.some((angezeigt) => angezeigt.bezeichnung === z.bezeichnung)
-          )
-            return 'unveraendert';
-          const befund = klassifiziereZielnorm(z, zielgesetz);
-          const erwartet = {
-            zielNormUnpassend: 'unpassend',
-            zielNormNichtEindeutig: 'nichtEindeutig',
-            zielNormFehlt: 'fehlt',
-          }[umfang.zeilenart];
-          if (befund !== erwartet || (modus === 'verknuepfen' && befund !== 'unpassend'))
-            return 'unveraendert';
-          zahlen.verweisziele++;
-          return modus === 'entfernen' ? undefined : aktuellerElementstand(z, zielgesetz);
-        });
+        if (!eindeutig || identitaetsSchluessel(e) !== schluessel) return e;
+        const neu = berechneZielnormVerknuepfung(
+          gesetz,
+          e,
+          zielgesetzReferenz,
+          zielgesetz,
+          umfang,
+          modus,
+          () => zahlen.verweisziele++,
+        );
         if (neu !== e) zahlen.markierungen++;
         return neu;
       });
@@ -88,12 +87,36 @@ export async function aktualisiereVerknuepfungMitErgebnis(
     },
     meldungEmpfangen,
   );
-  return schliesseVerknuepfungAb(gesetz, ergebnis, meldungEmpfangen);
+  return schliesseVerknuepfungAb(gesetz, ergebnis, [schluessel], meldungEmpfangen);
 }
 
+/** Gezielte Nachprüfung nach unveränderter Aktion: eine Markierung einzeln,
+ * mehrere über die eigenen Markierungen des Gesetzes. */
+function pruefeUnveraenderteGezielt(
+  gesetz: Gesetzesreferenz,
+  schluessel: readonly string[],
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<void> {
+  const [einziger, ...weitere] = schluessel;
+  if (einziger === undefined) return Promise.resolve();
+  if (weitere.length === 0)
+    return pruefeEineMarkierungSelektiv(gesetz, einziger, undefined, meldungEmpfangen);
+  return pruefeMarkierungenSelektiv([gesetz], {
+    nurEigeneMarkierungen: true,
+    ...(meldungEmpfangen ? { meldungEmpfangen } : {}),
+  });
+}
+
+/**
+ * Nachprüfung und Synchronisierung nach einer Verknüpfungsaktion. Blieb der
+ * Bestand unverändert, ist der gespeicherte Befund womöglich überholt: dann nur
+ * die betroffenen Markierungen gezielt nachprüfen (eine Markierung einzeln,
+ * mehrere über die eigenen Markierungen des Gesetzes); keine globale Verifikation.
+ */
 async function schliesseVerknuepfungAb<T>(
   gesetz: Gesetzesreferenz,
   ergebnis: MarkierungsSchreibErgebnis<T>,
+  schluessel: readonly string[],
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<MarkierungsSchreibErgebnis<T>> {
   if (ergebnis.status === 'fehlgeschlagen') return ergebnis;
@@ -102,7 +125,8 @@ async function schliesseVerknuepfungAb<T>(
   // Ein bereits gemeldeter Nachfehler darf deshalb kein erneutes Warten auslösen.
   if (nachgelagerterFehler === undefined) {
     try {
-      if (ergebnis.status === 'unveraendert') await verifiziereBekannteKonflikte(meldungEmpfangen);
+      if (ergebnis.status === 'unveraendert')
+        await pruefeUnveraenderteGezielt(gesetz, schluessel, meldungEmpfangen);
       await reiheInPruefungsKetteEin(async () => {}, true, false, false, false, meldungEmpfangen);
     } catch (fehler) {
       nachgelagerterFehler = fehler;
@@ -142,44 +166,110 @@ export async function aktualisiereAusgangsVerknuepfungMitErgebnis(
   const umfang = new Map([[schluessel, { ausgang: true, zielgesetze: [] }]]);
   return schliesseVerknuepfungAb(
     gesetz,
-    await bearbeiteAktuelleVerknuepfungen(gesetz, umfang, false, meldungEmpfangen),
+    await bearbeiteAktuelleVerknuepfungen(gesetz, umfang, meldungEmpfangen),
+    [schluessel],
     meldungEmpfangen,
   );
 }
 
-/** Geschütztes Nachladen zur Anzeigevoraussetzung; ein Ladefehler ist kein leeres Ergebnis. */
-export async function ladeAktuelleMarkierung(
+function berechneZielnormVerknuepfung(
   gesetz: Gesetzesreferenz,
-  schluessel: string,
-  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  eintrag: MarkierungsEintrag,
+  zielgesetzReferenz: Gesetzesreferenz,
+  zielgesetz: GesetzDarstellung | null | undefined,
+  umfang: ZielnormZeilenUmfang,
+  modus: 'verknuepfen' | 'entfernen',
+  zaehleVerweisziel: () => void = () => {},
 ) {
-  return leseEintraegeMitGesetzquellen(
-    gesetz,
-    () => [],
-    (alle) => alle.find((e) => identitaetsSchluessel(e) === schluessel),
-    meldungEmpfangen,
+  const erwartet = {
+    zielNormUnpassend: 'unpassend',
+    zielNormNichtEindeutig: 'nichtEindeutig',
+    zielNormFehlt: 'fehlt',
+  }[umfang.zeilenart];
+  if (!zielgesetz || (modus === 'verknuepfen' && erwartet !== 'unpassend')) return eintrag;
+  return berechneZielelementstaende(gesetz, eintrag, zielgesetzReferenz, (ziel) => {
+    if (
+      !umfang.verweisziele.some((angezeigt) => angezeigt.bezeichnung === ziel.bezeichnung) ||
+      klassifiziereZielnorm(ziel, zielgesetz) !== erwartet
+    )
+      return 'unveraendert';
+    zaehleVerweisziel();
+    return modus === 'entfernen' ? undefined : aktuellerElementstand(ziel, zielgesetz);
+  });
+}
+
+/** Konkrete Einzelaktionen einer Markierung nach Detailprüfung; unverbindlich bis zur Ausführung. */
+export interface Verknuepfungsangebote {
+  /** Pauschaler Ausgangsbezug lässt sich mit der aktuellen Norm verknüpfen. */
+  ausgang: boolean;
+  /** Je Zielgesetz, Zielzeilenart und Zielbezeichnung mögliche Aktionen. */
+  ziele: {
+    gesetz: Gesetzesreferenz;
+    zeilenart: ZielnormZeilenUmfang['zeilenart'];
+    bezeichnung: string;
+    verknuepfen: boolean;
+    entfernen: boolean;
+  }[];
+}
+
+const ZIELZEILENARTEN = ['zielNormUnpassend', 'zielNormNichtEindeutig', 'zielNormFehlt'] as const;
+
+/**
+ * Ermittelt die konkreten Einzelaktionen EINER live geladenen Markierung aus
+ * bereits geladenen Gesetzen (Ausgangs- und Zielgesetze); kein Quellenzugriff.
+ * Nach denselben Regeln wie die Ausführung (aktualisiere…MitErgebnis).
+ */
+export function ermittleVerknuepfungsangebote(
+  gesetz: Gesetzesreferenz,
+  eintrag: MarkierungsEintrag,
+  geladeneGesetze: readonly GesetzDarstellung[],
+): Verknuepfungsangebote {
+  const quellen = new Map<string, GesetzDarstellung>(
+    geladeneGesetze.map((g) => [gesetzesreferenzSchluessel(g), g]),
   );
+  const ausgang =
+    berechneAktuelleVerknuepfungen(
+      gesetz,
+      [eintrag],
+      new Map([[identitaetsSchluessel(eintrag), { ausgang: true, zielgesetze: [] }]]),
+      quellen,
+    ).zahlen.markierungen > 0;
+  const ziele: Verknuepfungsangebote['ziele'] = [];
+  for (const ziel of eintrag.verweisinhalt?.verweisziele ?? []) {
+    if (ziel.typ !== 'zielnorm') continue;
+    const zielgesetzReferenz = ziel.gesetz ?? gesetz;
+    const zielgesetz = quellen.get(gesetzesreferenzSchluessel(zielgesetzReferenz));
+    for (const zeilenart of ZIELZEILENARTEN) {
+      const umfang = { zeilenart, verweisziele: [{ bezeichnung: ziel.bezeichnung }] };
+      const moeglich = (modus: 'verknuepfen' | 'entfernen') =>
+        berechneZielnormVerknuepfung(
+          gesetz,
+          eintrag,
+          zielgesetzReferenz,
+          zielgesetz,
+          umfang,
+          modus,
+        ) !== eintrag;
+      const verknuepfen = moeglich('verknuepfen');
+      const entfernen = moeglich('entfernen');
+      if (verknuepfen || entfernen)
+        ziele.push({
+          gesetz: zielgesetzReferenz,
+          zeilenart,
+          bezeichnung: ziel.bezeichnung,
+          verknuepfen,
+          entfernen,
+        });
+    }
+  }
+  return { ausgang, ziele };
 }
 
 async function bearbeiteAktuelleVerknuepfungen(
   gesetz: Gesetzesreferenz,
   umfang: ReadonlyMap<string, VerknuepfungsUmfang>,
-  nurErmitteln = false,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<MarkierungsSchreibErgebnis<VerknuepfungsZahlen>> {
-  if (nurErmitteln) {
-    try {
-      const zahlen = await leseEintraegeMitGesetzquellen(
-        gesetz,
-        (alle) => ermittleVerknuepfungsQuellen(gesetz, alle, umfang),
-        (alle, quellen) => berechneAktuelleVerknuepfungen(gesetz, alle, umfang, quellen).zahlen,
-        meldungEmpfangen,
-      );
-      return { status: 'unveraendert', ergebnis: zahlen };
-    } catch (fehler) {
-      return { status: 'fehlgeschlagen', fehler };
-    }
-  }
   return aendereEintraegeMitGesetzquellen(
     gesetz,
     (alle) => ermittleVerknuepfungsQuellen(gesetz, alle, umfang),
@@ -204,20 +294,27 @@ export interface VerknuepfungsBericht {
   unbearbeiteteGesetze: Gesetzesreferenz[];
 }
 
-/** Derselbe geschützte Berechnungsweg wie beim Schreiben; Ladefehler bleiben ausdrücklich erhalten. */
-export async function ermittleAktuelleVerknuepfungsMoeglichkeit(
-  gesetze: AnzeigeGesetzKonflikte[],
-  meldungEmpfangen?: AktionsMeldungEmpfaenger,
-) {
-  const bericht = await verknuepfeAngezeigteNormen(gesetze, true, meldungEmpfangen);
-  return { moeglich: bericht.zahlen.markierungen > 0, fehler: bericht.fehler };
+/** Allgemeines Angebot der Sammelverknüpfung allein aus gespeicherten Befunden:
+ * potenziell verknüpfbar sind unpassende pauschale Bezüge und unpassende
+ * Zielnormen in vorhandenen Gesetzen. Ohne Quellenzugriff; keine Zusage,
+ * dass die Ausführung tatsächlich Änderungen bewirkt. */
+export function bietetSammelverknuepfungAn(gesetze: readonly AnzeigeGesetzKonflikte[]): boolean {
+  return gesetze.some(
+    (g) =>
+      !g.fehlendesGesetz &&
+      g.eintraege.some(
+        (e) =>
+          e.eigenerKonflikt === 'pauschalerBezugUnpassend' ||
+          e.zielKonflikte.some((z) => z.typ === 'zielNormUnpassend'),
+      ),
+  );
 }
 
 export async function verknuepfeMitAktuellenNormen(
   gesetze: AnzeigeGesetzKonflikte[],
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<VerknuepfungsBericht> {
-  return verknuepfeAngezeigteNormen(gesetze, false, meldungEmpfangen);
+  return verknuepfeAngezeigteNormen(gesetze, meldungEmpfangen);
 }
 
 function ermittleAngezeigtenVerknuepfungsUmfang(gesetze: AnzeigeGesetzKonflikte[]) {
@@ -249,7 +346,6 @@ function ermittleAngezeigtenVerknuepfungsUmfang(gesetze: AnzeigeGesetzKonflikte[
 
 async function verknuepfeAngezeigteNormen(
   gesetze: AnzeigeGesetzKonflikte[],
-  nurErmitteln: boolean,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<VerknuepfungsBericht> {
   const bericht: VerknuepfungsBericht = {
@@ -260,21 +356,19 @@ async function verknuepfeAngezeigteNormen(
   };
   const gruppen = ermittleAngezeigtenVerknuepfungsUmfang(gesetze);
   for (const g of gruppen.values()) {
-    const gespeichert = await bearbeiteAktuelleVerknuepfungen(
+    const gespeichert = await bearbeiteAktuelleVerknuepfungen(g.gesetz, g.umfang, meldungEmpfangen);
+    const ergebnis = await schliesseVerknuepfungAb(
       g.gesetz,
-      g.umfang,
-      nurErmitteln,
+      gespeichert,
+      [...g.umfang.keys()],
       meldungEmpfangen,
     );
-    const ergebnis = nurErmitteln
-      ? gespeichert
-      : await schliesseVerknuepfungAb(g.gesetz, gespeichert, meldungEmpfangen);
     bericht.gesetze.push({ gesetz: g.gesetz, ergebnis });
     if (ergebnis.status === 'fehlgeschlagen') {
       bericht.fehler.push({ gesetz: g.gesetz, fehler: ergebnis.fehler });
       continue;
     }
-    if (nurErmitteln || ergebnis.status === 'geaendert')
+    if (ergebnis.status === 'geaendert')
       for (const key of ['elementstaende', 'verweisziele', 'markierungen'] as const)
         bericht.zahlen[key] += ergebnis.ergebnis[key];
     if (ergebnis.nachgelagerterFehler !== undefined) {

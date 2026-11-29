@@ -8,7 +8,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { ermittleZielFuerTabVerschieben } from './useTabDragUndReihenfolge';
-import type { Tab } from '@/lib/domain/appTypes.ts';
+import type { Tab } from '@/lib/domain/app/appTypes.ts';
 
 function tab(id: string): Tab {
   return { id } as Tab;

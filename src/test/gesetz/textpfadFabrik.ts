@@ -7,7 +7,7 @@ type Bereich = Extract<Textpfad, { typ: 'bereich' }>['bereich'];
 type Eintragskette = MitEintrag['eintraege'];
 type OhneEintrag = Exclude<Normtext, MitEintrag>;
 type ListenWerte = Omit<MitEintrag, 'typ' | 'eintraege'> & {
-  eintraege: readonly import('@/lib/domain/gesetzTypes').TextpfadEintrag[];
+  eintraege: readonly import('@/lib/domain/gesetz/gesetzTypes').TextpfadEintrag[];
 };
 
 export function normtextPfad(werte: ListenWerte): MitEintrag;
@@ -30,7 +30,7 @@ export function pfadAusBlatt(pfad: Textpfad | undefined): Textpfad {
 
 /** Prüft bereits vorhandene Testketten und erhält ihren Inhalt. */
 function eintragskette(
-  eintraege: readonly import('@/lib/domain/gesetzTypes').TextpfadEintrag[],
+  eintraege: readonly import('@/lib/domain/gesetz/gesetzTypes').TextpfadEintrag[],
 ): Eintragskette {
   const [erster, ...rest] = eintraege;
   if (!erster) throw new Error('Eine Listeneintragsadresse braucht mindestens einen Schritt.');

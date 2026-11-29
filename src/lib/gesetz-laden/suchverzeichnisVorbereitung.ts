@@ -16,9 +16,9 @@ import {
   normalisierteDateiBasis,
   referenzAusDateiBasis,
 } from '@/lib/persistenz/kern/kern.index';
-import { getSnapshot, meldeDateibefund, zeigeBanner } from '@/lib/banner/banner.index';
-import { findeGesetz, gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import { leseBannerStand, meldeDateibefund, zeigeBanner } from '@/lib/banner/banner.index';
+import { findeGesetz, gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { messeMitHauptfaden } from '@/lib/utils/perfMessung';
 import { meldeGesetzLadeBefunde } from './gesetzLadeMeldungen';
 
@@ -71,7 +71,7 @@ function gleicheAb(bevorzugt: readonly Gesetzesreferenz[], nur?: readonly Gesetz
         for (const meldung of ergebnis.meldungen) {
           if (istDateibefund(meldung)) meldeDateibefund(meldung);
           else if (
-            !getSnapshot().some(
+            !leseBannerStand().some(
               (banner) => banner.text === meldung.text && banner.typ === meldung.typ,
             )
           )

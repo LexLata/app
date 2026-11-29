@@ -136,10 +136,10 @@ Hinweis. Eine erneute inhaltliche Prüfung ist besonders sinnvoll, wenn
 - der Produktionsanteil um mehr als 0,3 Prozentpunkte steigt oder
 - neue Dateipaare beziehungsweise neue Funktionen betroffen sind.
 
-Die technische Produktions-Baseline liegt in `scripts/automatisch/jscpd-baseline.json`.
+Die technische Produktions-Baseline liegt in `scripts/pruefungen/codequalitaet/dateistruktur/jscpd-baseline.json`.
 Sie speichert keine instabilen Zeilennummern, sondern Fingerprints aus
 Dateipaar, Format und normalisiertem Codefragment und ordnet jeden Treffer
-einem K-Cluster dieser Datei zu. `scripts/automatisch/jscpd-baseline.mjs` meldet sowohl
+einem K-Cluster dieser Datei zu. `scripts/pruefungen/codequalitaet/dateistruktur/jscpd-baseline.mjs` meldet sowohl
 neue beziehungsweise veränderte als auch verschwundene Fingerprints; Audit
 und Pre-Commit-Hook rufen die Prüfung mit denselben Schwellen von zehn Zeilen
 und 50 Tokens auf. Die Baseline ersetzt die ankerbasierte fachliche

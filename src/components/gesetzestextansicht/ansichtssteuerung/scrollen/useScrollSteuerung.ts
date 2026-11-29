@@ -8,12 +8,10 @@ import { flushSync } from 'react-dom';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type {
   ScrollAuftrag,
-  ScrollPosition,
   ScrollSteuerung,
   ScrollSteuerungOptionen,
 } from './ScrollSteuerung.types';
 import { erstelleScrollLebensdauer, type ScrollVorgang } from './ScrollVorgang';
-import { SCROLL_MARGIN } from './virtualizer';
 import { useTextVirtualizer } from './useTextVirtualizer';
 import { TEXT_SPALTE_BREITE } from '@/components/gesetzestextansicht/Gesetzestextansicht.layout';
 import { vollstaendigSichtbar } from './navigationGeometrie';
@@ -23,6 +21,7 @@ import { erfasseKlappAnker, erstelleKlappAuftrag } from './klappAnker';
 import { korrigiereKlappAnker, nachKlappSprung } from './klappAnkerKorrektur';
 import { messeScrollStand } from './messeScrollStand';
 import { useScrollEreignisse } from './useScrollEreignisse';
+import { useScrollMeldungen } from './useScrollMeldungen';
 import { erstelleResizeAnker } from './resizeAnker';
 import { erstelleScrollHoehenAusgleich } from './scrollHoehenAusgleich';
 export function useScrollSteuerung(optionen: ScrollSteuerungOptionen): ScrollSteuerung {
@@ -97,7 +96,6 @@ export function useScrollSteuerung(optionen: ScrollSteuerungOptionen): ScrollSte
     bedienungRef.current++;
     aktuell.current.onNachfuehrungEntwerten?.();
   }
-  const ankerPositionRef = useRef<ScrollPosition>({ index: 0, offsetInItem: 0 });
   const [messIndex, setMessIndex] = useState<number | null>(null);
   const { virtualizer, hoehenKontext, hoehenIdentitaet, initialOffset, messlauf, textListe } =
     useTextVirtualizer({
@@ -107,35 +105,17 @@ export function useScrollSteuerung(optionen: ScrollSteuerungOptionen): ScrollSte
       hoehenAusgleich,
       eigeneScrollPositionRef,
     });
-  function meldeStand(benutzerscrollen = false) {
-    const container = containerRef.current;
-    if (!container) return;
-    benutzerscrollen &&= !resizeVorgangRef.current?.istGueltig();
-    if (!benutzerscrollen) eigeneScrollPositionRef.current = container.scrollTop;
-    const zeilen = virtualizer.getVirtualItems();
-    const messgrundlage = { ...aktuell.current, leisteHoehe: leisteHoeheRef.current };
-    const stand = messeScrollStand(container, zeilen, messgrundlage, benutzerscrollen);
-    aktuell.current.onScrollStandGeaendert(stand);
-    if (springeAktivRef.current || resizeVorgangRef.current?.istGueltig()) return;
-    const offset = Math.max(
-      0,
-      container.scrollTop - SCROLL_MARGIN + aktuell.current.effektiveLeisteHoehe,
-    );
-    const erste =
-      zeilen.find((zeile) => zeile.start + zeile.size > offset) ?? zeilen[zeilen.length - 1];
-    if (!erste) return;
-    ankerPositionRef.current = {
-      index: erste.index,
-      offsetInItem: container.scrollTop - SCROLL_MARGIN - erste.start,
-    };
-    aktuell.current.onPositionGeaendert(ankerPositionRef.current);
-    fuehreResizeAnkerNach(false, true);
-  }
   const fuehreResizeAnkerNach = resizeAnkerRef.nachfuehren;
   const korrigiereGeste = resizeAnkerRef.korrigiereGeste;
-  const meldeStandRef = useRef(meldeStand);
-  useLayoutEffect(() => {
-    meldeStandRef.current = meldeStand;
+  const { meldeStandRef, meldePosition } = useScrollMeldungen({
+    aktuell,
+    containerRef,
+    springeAktivRef,
+    resizeVorgangRef,
+    eigeneScrollPositionRef,
+    leisteHoeheRef,
+    leseZeilen: () => virtualizer.getVirtualItems(),
+    fuehreResizeAnkerNach,
   });
   const sprung = useGesetzSprung({
     virtualizer,
@@ -177,6 +157,7 @@ export function useScrollSteuerung(optionen: ScrollSteuerungOptionen): ScrollSte
     ) {
       storniereFortsetzungen();
       springeAktivRef.current = false;
+      meldeStandRef.current();
       nachAbschluss?.();
       return true;
     }
@@ -187,7 +168,7 @@ export function useScrollSteuerung(optionen: ScrollSteuerungOptionen): ScrollSte
     resizeAnkerRef.current = null;
     eigeneScrollPositionRef.current = null;
     springeAktivRef.current = true;
-    if (auftrag.art !== 'sichtbar-machen') aktuell.current.onZielVorbereiten(auftrag.elementId);
+    if (auftrag.art === 'wiederherstellen') aktuell.current.onZielVorbereiten(auftrag.elementId);
     let ankerVorgang: ScrollVorgang | null = null;
     const abschliessen = () => {
       const vorgang = ankerVorgang ?? sprung.aktuellerVorgang();
@@ -391,6 +372,18 @@ export function useScrollSteuerung(optionen: ScrollSteuerungOptionen): ScrollSte
     setTextSpalteBreite(breite);
   }, [geometrie.randInline, geometrie.maxTextBreite]);
   useScrollstandBeimAnzeigen(containerRef, initialOffset);
+  const gemeldeteLeistenhoeheRef = useRef(optionen.effektiveLeisteHoehe);
+  useLayoutEffect(() => {
+    const hoehe = optionen.effektiveLeisteHoehe;
+    if (gemeldeteLeistenhoeheRef.current === hoehe) return;
+    gemeldeteLeistenhoeheRef.current = hoehe;
+    const container = containerRef.current;
+    if (!container || springeAktivRef.current || resizeVorgangRef.current?.istGueltig()) return;
+    // Erst der Kontext-Commit kennt die tatsächlich abgedeckte Höhe. Auch ohne
+    // weiteres Scrollereignis kann dadurch die gespeicherte Elementgrenze wechseln.
+    // Nur die Position melden: kein neuer Kontextstand und keine Scrollkorrektur.
+    meldePosition(container, virtualizer.getVirtualItems(), true);
+  });
   useScrollEreignisse({
     containerRef,
     sichtbareElemente,

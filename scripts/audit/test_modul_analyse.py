@@ -140,19 +140,19 @@ class BaueModule(unittest.TestCase):
         # oberhalb von zwei Interface-Dateien in verschiedenen Unterordnern
         # und wird von beiden importiert.
         dateien, deps, importers = graph({
-            "components/overlays/OverlayRahmen.tsx": [],
-            "components/overlays/standard/A.tsx": ["components/overlays/OverlayRahmen.tsx"],
-            "components/overlays/suche/B.tsx": ["components/overlays/OverlayRahmen.tsx"],
-            "main.tsx": ["components/overlays/standard/A.tsx", "components/overlays/suche/B.tsx"],
+            "components/beispiel/GemeinsamerRahmen.tsx": [],
+            "components/beispiel/ansicht-a/A.tsx": ["components/beispiel/GemeinsamerRahmen.tsx"],
+            "components/beispiel/ansicht-b/B.tsx": ["components/beispiel/GemeinsamerRahmen.tsx"],
+            "main.tsx": ["components/beispiel/ansicht-a/A.tsx", "components/beispiel/ansicht-b/B.tsx"],
         })
         interfaces = ma.berechne_interfaces(dateien, importers)
-        self.assertEqual(interfaces, {"components/overlays/standard/A.tsx", "components/overlays/suche/B.tsx"})
+        self.assertEqual(interfaces, {"components/beispiel/ansicht-a/A.tsx", "components/beispiel/ansicht-b/B.tsx"})
         module, unzugeordnet = ma.baue_module(dateien, deps, interfaces, importers)
         [cluster] = [m for m in module.values() if m["dateien"]]
-        self.assertEqual(cluster["dateien"], {"components/overlays/OverlayRahmen.tsx"})
+        self.assertEqual(cluster["dateien"], {"components/beispiel/GemeinsamerRahmen.tsx"})
         self.assertEqual(
             cluster["interfaces"],
-            {"components/overlays/standard/A.tsx", "components/overlays/suche/B.tsx"},
+            {"components/beispiel/ansicht-a/A.tsx", "components/beispiel/ansicht-b/B.tsx"},
         )
 
     def test_unerreichte_datei_ohne_bezug_bleibt_unzugeordnet(self):
@@ -284,10 +284,10 @@ class GemeinsamerOrdner(unittest.TestCase):
     def test_gemeinsamer_praefix_ueber_unterordner(self):
         self.assertEqual(
             ma.gemeinsamer_ordner({
-                "components/overlays/standard/A.tsx",
-                "components/overlays/suche/B.tsx",
+                "components/beispiel/ansicht-a/A.tsx",
+                "components/beispiel/ansicht-b/B.tsx",
             }),
-            "components/overlays",
+            "components/beispiel",
         )
 
     def test_beruecksichtigt_auch_moduldateien_nicht_nur_interfaces(self):
@@ -296,10 +296,10 @@ class GemeinsamerOrdner(unittest.TestCase):
         # gemeinsame Ordner muss dann diese flachere Datei mit einschließen.
         self.assertEqual(
             ma.gemeinsamer_ordner({
-                "components/overlays/standard/A.tsx",  # Interface
-                "components/overlays/OverlayRahmen.tsx",  # Moduldatei, flacher
+                "components/beispiel/ansicht-a/A.tsx",  # Interface
+                "components/beispiel/GemeinsamerRahmen.tsx",  # Moduldatei, flacher
             }),
-            "components/overlays",
+            "components/beispiel",
         )
 
     def test_kein_gemeinsamer_praefix(self):

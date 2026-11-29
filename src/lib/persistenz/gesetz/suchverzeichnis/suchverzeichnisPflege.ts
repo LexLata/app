@@ -4,13 +4,13 @@ import {
   leiteSuchverzeichniseintragAb,
   type Dateistempel,
 } from '@/lib/domain/app/oeffnen/oeffnen.index';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { normalisierteDateiBasis, referenzAusDateiBasis } from '@/lib/persistenz/kern/kern.index';
 import { aendereSuchverzeichnis, entwerteSuchverzeichnis } from './suchverzeichnisDatei';
 import {
   gleicherDateistempel,
   leseGesetzDateistempel,
-} from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzDateistempel';
+} from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzspeicher.index';
 
 type Pflege = { referenz: Gesetzesreferenz; xml: string | null; dateistempel?: Dateistempel };
 const ausstehend = new Map<string, Pflege>();

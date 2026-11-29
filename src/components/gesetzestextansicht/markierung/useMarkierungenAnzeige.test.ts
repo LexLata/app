@@ -6,28 +6,39 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { useMarkierungenAnzeige } from './useMarkierungenAnzeige';
 import {
   normAusgangsstelle,
   ueberschriftAusgangsstelle,
 } from '@/test/markierungen/ausgangsstelleFabrik';
 
-const { effekte, setMarkierungen, ladeMarkierungen } = vi.hoisted(() => ({
+const { effekte, setMarkierungen, leseDatei } = vi.hoisted(() => ({
   effekte: [] as Array<() => void | (() => void)>,
   setMarkierungen: vi.fn(),
-  ladeMarkierungen: vi.fn(),
+  leseDatei: vi.fn(),
 }));
 vi.mock('react', () => ({
   useEffectEvent: (handler: unknown) => handler,
   useEffect: (effekt: () => void | (() => void)) => effekte.push(effekt),
   useState: (wert: unknown) => [wert, wert instanceof Map ? setMarkierungen : vi.fn()],
 }));
-vi.mock('@/lib/markierungen/markierungen.index', async (original) => ({
-  ...(await original<typeof import('@/lib/markierungen/markierungen.index')>()),
-  ladeMarkierungen,
+vi.mock('@tauri-apps/api/path', () => ({
+  localDataDir: async () => '/test',
+  join: async (...segmente: string[]) => segmente.join('/'),
 }));
+vi.mock('@tauri-apps/plugin-fs', () => ({
+  readTextFile: leseDatei,
+  readDir: async () => [],
+}));
+
+function kommentarXml(ausgangsstelleXml: string) {
+  return `<markierungen version="1"><infos><gesetz normgeber="de-bund">Test</gesetz></infos><inhalt>
+    <kommentar><elementstand><textlaenge>0</textlaenge></elementstand>${ausgangsstelleXml}
+    <kommentartext>Notiz</kommentartext></kommentar>
+    </inhalt></markierungen>`;
+}
 
 function gesetz(mitNorm: boolean): GesetzDarstellung {
   return gesetzDarstellung({
@@ -71,7 +82,10 @@ async function ladeZuordnung(g: GesetzDarstellung, normsymbole?: string[], ueber
 
     kommentarText: 'Notiz',
   });
-  ladeMarkierungen.mockResolvedValue([eintrag]);
+  const xml = ueberschrift
+    ? '<gliederungskennzahl>010</gliederungskennzahl>'
+    : `<bezeichnung>${[(normsymbole ?? ['§']).at(-1), '010'].filter(Boolean).join(' ')}</bezeichnung>`;
+  leseDatei.mockResolvedValue(kommentarXml(xml));
   TestMarkierungenAnzeige(g);
   effekte[0]!();
   await vi.waitFor(() => expect(setMarkierungen).toHaveBeenCalledOnce());
@@ -122,18 +136,16 @@ it('blendet Markierungen bei true aus und zeigt denselben erhaltenen Bestand bei
 
     kommentarText: 'Notiz',
   });
-  const bestand = [eintrag];
-  ladeMarkierungen.mockResolvedValue(bestand);
+  leseDatei.mockResolvedValue(kommentarXml('<gliederungskennzahl>010</gliederungskennzahl>'));
   useMarkierungenAnzeige(gesetz(false), true);
   effekte[0]!();
   expect(setMarkierungen).toHaveBeenCalledWith(new Map());
-  expect(ladeMarkierungen).not.toHaveBeenCalled();
+  expect(leseDatei).not.toHaveBeenCalled();
   effekte.length = 0;
   setMarkierungen.mockClear();
   useMarkierungenAnzeige(gesetz(false), false);
   effekte[0]!();
   await vi.waitFor(() => expect(setMarkierungen).toHaveBeenCalledWith(new Map([['u', [eintrag]]])));
-  expect(bestand).toEqual([eintrag]);
 });
 
 it('verteilt eine fachlich eindeutige Kennung bei doppelter XML-ID nicht auf mehrere Blöcke', async () => {

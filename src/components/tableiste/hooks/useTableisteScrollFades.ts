@@ -20,7 +20,7 @@
 // außen gegeben, die der Drag-Hook bei Bedarf aufruft.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Tab } from '@/lib/domain/appTypes.ts';
+import type { Tab } from '@/lib/domain/app/appTypes.ts';
 
 const AUTOSCROLL_RAND = 40;
 const AUTOSCROLL_TEMPO = 10;

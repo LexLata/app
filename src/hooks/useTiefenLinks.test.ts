@@ -7,8 +7,8 @@ import {
   gesetzMitNormen,
 } from '@/test/gesetz/gesetzFabriken';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import { useTiefenLinks } from './useTiefenLinks';
 
 const native = vi.hoisted(() => ({
@@ -215,9 +215,9 @@ it.each(['beim App-Start', 'bei laufender App'] as const)(
     if (art === 'beim App-Start') expect(await links.leseAppStartZiel()).toBeNull();
     else native.listen.mock.calls[0]![1]({ payload: ['lexlata://de-bund/BGB/9?keinFallback'] });
     await vi.waitFor(() =>
-      expect(getSnapshot()[0]?.text).toContain('Der Link konnte nicht geöffnet werden.'),
+      expect(leseBannerStand()[0]?.text).toContain('Der Link konnte nicht geöffnet werden.'),
     );
-    expect(getSnapshot()[0]?.text).toContain('lexlata://oeffnen/433%20BGB');
+    expect(leseBannerStand()[0]?.text).toContain('lexlata://oeffnen/433%20BGB');
     expect(oeffnen).not.toHaveBeenCalled();
   },
 );

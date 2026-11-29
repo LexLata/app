@@ -1,7 +1,7 @@
 // nachbereitungBeiImport.test.ts
 // Alle vier Modi und defensiver Standard ohne zusätzliche Zustandsquelle.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { leseNachbereitungBeiImport } from './nachbereitungBeiImport';
+import { leseNachbereitungBeiImport } from './einstellungen.index';
 afterEach(() => vi.unstubAllGlobals());
 describe('Nachbereitungseinstellung', () => {
   it.each(['aus', 'verweise', 'saetze', 'saetze-und-verweise'] as const)('liest %s', (wert) => {

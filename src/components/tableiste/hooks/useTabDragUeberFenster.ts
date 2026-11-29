@@ -30,7 +30,7 @@
 // in dieser Tauri-WebView-Umgebung als unzuverlässig (lieferte konstant 0).
 
 import { useEffect, useRef, useState } from 'react';
-import type { Tab } from '@/lib/domain/appTypes.ts';
+import type { Tab } from '@/lib/domain/app/appTypes.ts';
 
 export interface FremdVorschau {
   zeile1: string;

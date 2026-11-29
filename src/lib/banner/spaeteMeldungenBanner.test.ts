@@ -6,7 +6,7 @@ import {
   alleBannerSchliessen,
   erzeugeBannerMeldungsSammlung,
   erzeugeSpaeteMeldungen,
-  getSnapshot,
+  leseBannerStand,
 } from './banner.index';
 
 function meldung(text: string, weiteres: Partial<AktionsMeldung> = {}): AktionsMeldung {
@@ -29,7 +29,7 @@ function offenerLauf() {
   return { lauf, beenden };
 }
 
-const arten = () => getSnapshot().map((b) => b.art);
+const arten = () => leseBannerStand().map((b) => b.art);
 const warteAufMikroaufgaben = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 beforeEach(() => alleBannerSchliessen());
@@ -41,7 +41,7 @@ describe('erzeugeBannerMeldungsSammlung', () => {
     sammlung.meldungEmpfangen(vorher);
     expect(sammlung.abschliessen()).toEqual([vorher]);
     expect(sammlung.abschliessen()).toEqual([vorher]);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
 
   it('zeigt mehrere späte Meldungen erst nach Ende der Folgeläufe in genau einem Banner', async () => {
@@ -52,12 +52,12 @@ describe('erzeugeBannerMeldungsSammlung', () => {
     sammlung.meldungEmpfangen(meldung('Erste späte Meldung.'));
     sammlung.meldungEmpfangen(meldung('Zweite späte Meldung.'));
     await warteAufMikroaufgaben();
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
     beenden();
     await warteAufMikroaufgaben();
     expect(arten()).toEqual(['vorgangsergebnis']);
-    expect(getSnapshot()[0]?.text).toContain('Erste späte Meldung.');
-    expect(getSnapshot()[0]?.text).toContain('Zweite späte Meldung.');
+    expect(leseBannerStand()[0]?.text).toContain('Erste späte Meldung.');
+    expect(leseBannerStand()[0]?.text).toContain('Zweite späte Meldung.');
   });
 
   it('gibt späte Dateibefunde an das Dateibefund-Banner statt an das Vorgangsergebnis', async () => {
@@ -71,12 +71,14 @@ describe('erzeugeBannerMeldungsSammlung', () => {
     beenden();
     await warteAufMikroaufgaben();
     expect([...arten()].sort()).toEqual(['dateibefunde', 'vorgangsergebnis']);
-    const [befunde] = getSnapshot().filter((b) => b.art === 'dateibefunde');
+    const [befunde] = leseBannerStand().filter((b) => b.art === 'dateibefunde');
     const namen = befunde?.gliederung?.kategorien.flatMap((k) =>
       k.gruppen.flatMap((g) => g.namen.map((n) => n.name)),
     );
     expect(namen).toEqual(['a.xml', 'b.xml']);
-    expect(getSnapshot().find((b) => b.art === 'vorgangsergebnis')?.text).not.toContain('a.xml');
+    expect(leseBannerStand().find((b) => b.art === 'vorgangsergebnis')?.text).not.toContain(
+      'a.xml',
+    );
   });
 
   it('zeigt ohne späte Meldungen kein Banner', async () => {
@@ -87,7 +89,7 @@ describe('erzeugeBannerMeldungsSammlung', () => {
     sammlung.abschliessen();
     beenden();
     await warteAufMikroaufgaben();
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
 });
 
@@ -103,11 +105,11 @@ describe('erzeugeSpaeteMeldungen', () => {
     quelle.meldungen.push(meldung('Spät am Eintrag.'));
     spaete.melde(meldung('Spät ohne Eintrag.'));
     await warteAufMikroaufgaben();
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
     beenden();
     await warteAufMikroaufgaben();
     expect(arten()).toEqual(['vorgangsergebnis']);
-    const text = getSnapshot()[0]?.text ?? '';
+    const text = leseBannerStand()[0]?.text ?? '';
     expect(text).toContain('Spät am Eintrag.');
     expect(text).toContain('Spät ohne Eintrag.');
     expect(text).not.toContain('Im Bericht gesehen.');

@@ -9,7 +9,7 @@ import {
   markierungsFensterNativeAttrappe,
 } from '@/test/markierungen/markierungsFensterNativeAttrappe';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import type { VerweismarkierungKontext } from '@/lib/markierungen/markierungen.index';
+import type { VerweismarkierungKontext } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import VerweismarkierungFenster from './VerweismarkierungFenster';
 
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';

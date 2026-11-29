@@ -1,5 +1,4 @@
 // Regressionen für zwei fensterlokale Ketten mit einer gemeinsamen Prozesssperre.
-import { gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const zustand = vi.hoisted(() => ({
@@ -52,7 +51,7 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
   ...(await original<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
   ladeAlleGesetzeFuerPruefung: vi.fn(async () => []),
   ladeGesetzeFuerPruefung: async (
-    referenzen: import('@/lib/domain/gesetzTypes').Gesetzesreferenz[],
+    referenzen: import('@/lib/domain/gesetz/gesetzTypes').Gesetzesreferenz[],
   ) => {
     if (referenzen.length === 0) return [];
     const gesetz = await import('@/lib/persistenz/gesetz/gesetz.index');
@@ -72,7 +71,7 @@ vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn(async () => {}) }));
 
 /** Gesetzesblock als gespeicherte Konflikte im aktuell geladenen Modulstand. */
 async function gespeicherterBlock(roh: string) {
-  const xml = await import('@/lib/markierungen/markierungs-xml/markierungs-xml.index');
+  const xml = await import('@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index');
   const [konflikte] = xml
     .liesMarkierungskonflikteXML(`<markierungskonflikte>${roh}</markierungskonflikte>`)
     .gesetzKonflikte.values();
@@ -173,14 +172,13 @@ describe('prozessweiter Schutz der Konfliktdatei', () => {
     },
   );
 
-  it('gibt Verifikationsfehler an die Anzeige weiter', async () => {
+  it('gibt Lesefehler der Konfliktdatei an die Anzeige weiter', async () => {
     const anzeige =
       await import('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige');
     const fehler = new Error('Konfliktdatei unlesbar');
     zustand.leseFehler = fehler;
     const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      await expect(anzeige.verifiziereBekannteKonflikte()).rejects.toBe(fehler);
       await expect(anzeige.ladeMarkierungskonflikteFuerAnzeige()).rejects.toBe(fehler);
       expect(zustand.gehalten).toBe(false);
       expect(zustand.datei).toBe('<markierungskonflikte/>');
@@ -192,7 +190,8 @@ describe('prozessweiter Schutz der Konfliktdatei', () => {
 
 it('registriert erst ausdrücklich und idempotent, ohne Anmeldung mit Datei-I/O zu verbinden', async () => {
   const gesetz = await import('@/test/tabs/gesetzSpeicherTestzugang');
-  const eintrag = await import('@/lib/markierungen/eintrag/eintrag.index');
+  const eintrag =
+    await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
   const einzeln = vi.spyOn(eintrag, 'beiMarkierungGeaendert');
   const bulk = vi.spyOn(eintrag, 'beiMarkierungenBulkGeaendert');
   const kern = await import('@/lib/persistenz/kern/kern.index');
@@ -213,26 +212,6 @@ it('registriert erst ausdrücklich und idempotent, ohne Anmeldung mit Datei-I/O 
   expect(gesetz.ladeAlleGesetzeFuerPruefung).not.toHaveBeenCalled();
   einzeln.mockRestore();
   bulk.mockRestore();
-});
-
-it('führt die verändernde Verifikation unter derselben Sperre mit dem Konfliktdateitoken aus', async () => {
-  const gesetz = await import('@/test/tabs/gesetzSpeicherTestzugang');
-  vi.mocked(gesetz.ladeAlleGesetzeFuerPruefung).mockResolvedValueOnce([
-    gesetzDarstellung({
-      kurztitel: 'A',
-      langtitel: 'A',
-      hatGliederungsartikel: false,
-      elemente: [],
-    }),
-  ]);
-  zustand.datei =
-    '<markierungskonflikte pruefstatus="ausstehend"><gesetz kurztitel="A" normgeber="de-bund"><konflikt typ="gesetz-fehlt"/></gesetz></markierungskonflikte>';
-  const anzeige =
-    await import('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige');
-  await anzeige.verifiziereBekannteKonflikte();
-  expect(zustand.datei).toContain('pruefstatus="ausstehend"');
-  expect(zustand.datei).not.toContain('<gesetz ');
-  expect(zustand.aufrufe).toEqual(['erwerben', 'freigeben']);
 });
 
 async function ladeSpeicherMitKette() {

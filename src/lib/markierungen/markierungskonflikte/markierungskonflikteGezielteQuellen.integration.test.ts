@@ -23,7 +23,8 @@ vi.mock('@tauri-apps/plugin-fs', async () => {
   return dateiAttrappen(m.dateien, m.lesen);
 });
 
-let markierungen: typeof import('@/lib/markierungen/markierungen.index');
+let eintragsbearbeitung: typeof import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
+let markierungen: typeof import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
 const ausgang = gesetzesreferenz();
 const ziel = gesetzesreferenz({ kurztitel: 'GG' });
 const eintrag = markierungsEintrag({
@@ -152,9 +153,11 @@ beforeEach(async () => {
       throw Error(`Unerwarteter nativer Befehl: ${befehl}`);
     },
   );
-  markierungen = await import('@/lib/markierungen/markierungen.index');
+  eintragsbearbeitung =
+    await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
+  markierungen = await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
   markierungen.initialisiereMarkierungen();
-  await markierungen.hinzufuegenMarkierung(ausgang, eintrag, () => {});
+  await eintragsbearbeitung.hinzufuegenMarkierung(ausgang, eintrag, () => {});
   await markierungen.pruefeAlleMarkierungen(() => {});
   expect((await markierungen.ladeMarkierungskonflikteFuerAnzeige()).gesetze).toHaveLength(1);
   m.lesen.mockClear();
@@ -174,7 +177,7 @@ it('lädt für bekannte Konflikte nur Ausgangsgesetze und die tatsächlich verkn
 
 it('entfernt eine Markierung und schließt deren Prüfung ab, ohne unbeteiligte Gesetze einzulesen', async () => {
   m.dateien.set('gesetze/Unbeteiligt_de-bund.xml', 'beschädigt');
-  await markierungen.entferneMarkierung(ausgang, eintrag);
+  await eintragsbearbeitung.entferneMarkierung(ausgang, eintrag);
   // Der Anzeigeauftrag wartet in derselben Queue auf die nachgelagerte Einzelprüfung.
   const anzeige = await markierungen.ladeMarkierungskonflikteFuerAnzeige(() => {});
   expect(anzeige).toEqual({ pruefstatus: 'aktuell', gesetze: [] });
@@ -186,7 +189,7 @@ it('entfernt eine Markierung und schließt deren Prüfung ab, ohne unbeteiligte 
 it('prüft auch mehrere geänderte Markierungen eines Gesetzes ohne unbeteiligte Gesetzquellen', async () => {
   m.dateien.set('gesetze/Unbeteiligt_de-bund.xml', 'beschädigt');
   await (
-    await import('./markierungskonflikte.index')
+    await import('./konfliktspeicher/markierungskonflikteSpeicher.selektiv')
   ).pruefeMarkierungenSelektiv([ausgang], { nurEigeneMarkierungen: true });
   const anzeige = await markierungen.ladeMarkierungskonflikteFuerAnzeige(() => {});
   expect(anzeige.pruefstatus).toBe('aktuell');
@@ -201,17 +204,17 @@ it('prüft auch mehrere geänderte Markierungen eines Gesetzes ohne unbeteiligte
 it('verarbeitet Hinzufügen und erneutes Anklicken zum Entfernen ohne unbeteiligte Gesetzquellen', async () => {
   const unterstreichung = markierungsEintrag({ typ: 'unterstreichung' });
   m.dateien.set('gesetze/Unbeteiligt_de-bund.xml', 'beschädigt');
-  expect(await markierungen.hinzufuegenMarkierung(ausgang, unterstreichung)).toMatchObject({
+  expect(await eintragsbearbeitung.hinzufuegenMarkierung(ausgang, unterstreichung)).toMatchObject({
     erfolgreich: true,
     aktion: { art: 'hinzufuegen' },
   });
-  expect(await markierungen.hinzufuegenMarkierung(ausgang, unterstreichung)).toMatchObject({
+  expect(await eintragsbearbeitung.hinzufuegenMarkierung(ausgang, unterstreichung)).toMatchObject({
     erfolgreich: true,
     aktion: { art: 'ersetzen', rest: [] },
   });
   const anzeige = await markierungen.ladeMarkierungskonflikteFuerAnzeige(() => {});
   expect(anzeige.pruefstatus).toBe('aktuell');
-  expect((await markierungen.ladeMarkierungen(ausgang)).map((e) => e.typ)).toEqual([
+  expect((await eintragsbearbeitung.ladeMarkierungen(ausgang)).map((e) => e.typ)).toEqual([
     'verweismarkierung',
   ]);
   expect(m.lesen.mock.calls.map(([pfad]) => pfad)).not.toContain(
@@ -230,7 +233,7 @@ it('schließt eine unmittelbar folgende Markierungsänderung ohne Freigabe einer
   m.lesen.mockImplementation((quelle: string) => (quelle === pfad ? wartet : lesen(quelle)));
   let abgeschlossen = false;
   const anzeige = markierungen.ladeMarkierungskonflikteFuerAnzeige(() => {});
-  const entfernen = markierungen.entferneMarkierung(ausgang, eintrag);
+  const entfernen = eintragsbearbeitung.entferneMarkierung(ausgang, eintrag);
   const folge = Promise.all([anzeige, entfernen]).then(() => {
     abgeschlossen = true;
   });
@@ -247,21 +250,27 @@ it('schließt eine unmittelbar folgende Markierungsänderung ohne Freigabe einer
   });
 });
 
-it('erkennt ein inzwischen fehlendes benötigtes Zielgesetz weiterhin als Zielkonflikt', async () => {
-  m.dateien.delete('gesetze/GG_de-bund.xml');
-  const anzeige = await markierungen.ladeMarkierungskonflikteFuerAnzeige(() => {});
-  expect(anzeige.pruefstatus).toBe('aktuell');
-  expect(anzeige.gesetze[0]?.eintraege[0]?.zielKonflikte).toEqual([
-    expect.objectContaining({ gesetz: ziel, typ: 'zielGesetzFehlt' }),
-  ]);
-});
-
-it('meldet beschädigte benötigte Zielquellen weiterhin als fehlgeschlagene Prüfung', async () => {
-  m.dateien.set('gesetze/GG_de-bund.xml', '<defekt>');
-  const anzeige = await markierungen.ladeMarkierungskonflikteFuerAnzeige(() => {});
-  expect(anzeige.pruefstatus).toBe('fehlgeschlagen');
-  expect(anzeige.gesetze[0]?.eintraege[0]?.zielKonflikte[0]?.bezeichnungenAnzeige).toEqual([]);
-});
+// Die Übersicht liest ausschließlich den gespeicherten Prüfstand; geänderte
+// Zielquellen werden erst durch Prüfungen bzw. die Detailprüfung erfasst.
+it.each([
+  ['fehlend', (): void => void m.dateien.delete('gesetze/GG_de-bund.xml')],
+  ['beschädigt', (): void => void m.dateien.set('gesetze/GG_de-bund.xml', '<defekt>')],
+  [
+    'konkurrierende Schreibweise',
+    (): void => void m.dateien.set('gesetze/gg_de-bund.xml', gesetzXml('GG')),
+  ],
+] as const)(
+  'zeigt bei %s benötigter Zielquelle den gespeicherten Zielkonflikt ohne Quelllesen',
+  async (_fall, aendern) => {
+    const vorher = await markierungen.ladeMarkierungskonflikteFuerAnzeige(() => {});
+    aendern();
+    m.lesen.mockClear();
+    const anzeige = await markierungen.ladeMarkierungskonflikteFuerAnzeige(() => {});
+    expect(anzeige).toEqual(vorher);
+    const gelesen = new Set(m.lesen.mock.calls.map(([pfad]) => pfad));
+    expect([...gelesen]).toEqual(['/daten/LexLata/markierungskonflikte.xml']);
+  },
+);
 
 it('verwechselt gleichnamige Gesetze verschiedener Normgeber nicht', async () => {
   m.dateien.set('gesetze/GG_de-by.xml', '<defekt>');
@@ -273,21 +282,15 @@ it('verwechselt gleichnamige Gesetze verschiedener Normgeber nicht', async () =>
   );
 });
 
-it('weist konkurrierende Schreibweisen einer benötigten Gesetzesreferenz weiter zurück', async () => {
-  m.dateien.set('gesetze/gg_de-bund.xml', gesetzXml('GG'));
-  const anzeige = await markierungen.ladeMarkierungskonflikteFuerAnzeige(() => {});
-  expect(anzeige.pruefstatus).toBe('fehlgeschlagen');
-});
-
 it.each(['einzeln', 'sammeln'] as const)(
   'setzt geaendert beim Verknüpfungsabgleich (%s) und schreibt ohne Inhaltsänderung nichts',
   async (modus) => {
     const { aktualisiereVerknuepfungMitErgebnis, verknuepfeMitAktuellenNormen } =
       await import('./konfliktaktionen/konfliktaktionen.verknuepfen');
-    const { parseEintraege } =
-      await import('@/lib/markierungen/markierungs-xml/markierungs-xml.index');
-    const { zusammenfuehrenMarkierungen } =
-      await import('@/lib/markierungen/dateiimport/dateiimport.index');
+    const { baueXML, parseEintraege } =
+      await import('@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index');
+    const { wendeMarkierungsImportEntscheidungAn } =
+      await import('@/lib/markierungen/dateiaustausch/dateiaustausch.index');
     const pfad = 'markierungen/BGB_de-bund-markierungen.xml';
     const unbetroffen = {
       ...markierungsEintrag({
@@ -298,7 +301,13 @@ it.each(['einzeln', 'sammeln'] as const)(
       erstellt: '2026-11-05T08:00:00Z',
       geaendert: '2026-11-05T09:00:00Z',
     };
-    await zusammenfuehrenMarkierungen(ausgang, [unbetroffen]);
+    expect(
+      await wendeMarkierungsImportEntscheidungAn(
+        baueXML(ausgang, [unbetroffen]),
+        'zusammenfuehren',
+        true,
+      ),
+    ).toMatchObject({ aktion: 'zusammengefuehrt' });
     const vorher = parseEintraege(pflichtangabe(m.dateien.get(pfad))).eintraege;
     const anzeige = await markierungen.ladeMarkierungskonflikteFuerAnzeige(() => {});
     const schluessel = pflichtangabe(pflichtangabe(anzeige.gesetze[0]).eintraege[0]).schluessel;
@@ -369,7 +378,7 @@ it('beendet ein zweites Speichern, während die Prüfung des ersten an einer Que
   let gespeichert = false;
   try {
     await quelle.angehalten;
-    const zweites = markierungen
+    const zweites = eintragsbearbeitung
       .hinzufuegenMarkierung(ausgang, markierungsEintrag({ typ: 'unterstreichung' }))
       .then((ergebnis) => {
         gespeichert = true;
@@ -381,7 +390,7 @@ it('beendet ein zweites Speichern, während die Prüfung des ersten an einer Que
     quelle.freigeben();
     await pruefung;
   }
-  expect((await markierungen.ladeMarkierungen(ausgang)).map((e) => e.typ).sort()).toEqual([
+  expect((await eintragsbearbeitung.ladeMarkierungen(ausgang)).map((e) => e.typ).sort()).toEqual([
     'unterstreichung',
     'verweismarkierung',
   ]);
@@ -400,7 +409,7 @@ it('schreibt nach einer Markierungsänderung während der Prüfung keinen veralt
   try {
     await quelle.angehalten;
     // Entfernt die einzige Konfliktursache, nachdem die Prüfung den alten Stand gelesen hat.
-    await markierungen.entferneMarkierung(ausgang, eintrag);
+    await eintragsbearbeitung.entferneMarkierung(ausgang, eintrag);
   } finally {
     quelle.freigeben();
     await pruefung;

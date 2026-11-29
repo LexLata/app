@@ -1,5 +1,5 @@
 // Gemeinsame Tabzugriffe für Integrationstests der echten Öffnungssteuerung.
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { useAppTabs } from '@/hooks/tabs/useAppTabs';
 
 export function gesetzOeffnenFixture(

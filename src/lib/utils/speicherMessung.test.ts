@@ -3,7 +3,7 @@
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { gesetzDarstellung, normaleNorm } from '@/test/gesetz/gesetzFabriken';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   SPEICHERMESSUNG_ANSICHT_ATTRIBUT,
   beobachteTestweisesBereithaltungsbudget,

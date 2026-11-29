@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   gliedereImportbericht,
-  meldungAlsImportFehler,
+  meldungAlsDateiImportFehler,
   type BerichtEintrag,
 } from './dateiImport.types';
 import { sicherungenImDatenordnerSatz } from '@/lib/domain/app/meldungsgruppen';
@@ -115,7 +115,7 @@ describe('gliedereImportbericht', () => {
     expect(text(eine).split(sicherungenImDatenordnerSatz(1))).toHaveLength(2);
     const mehrere = gliedereImportbericht(
       [gesetz('A', 'neu', { meldungen: [bereinigt('a.xml')] })],
-      [{ ...meldungAlsImportFehler(bereinigt('b.xml'), 'b.xml') }],
+      [{ ...meldungAlsDateiImportFehler(bereinigt('b.xml'), 'b.xml') }],
     );
     expect(text(mehrere).split(sicherungenImDatenordnerSatz(2))).toHaveLength(2);
     expect(text(mehrere)).not.toContain(sicherungenImDatenordnerSatz(1));

@@ -1,24 +1,37 @@
 // ablehnungsAnzeige.integration.test.ts
-// Echte Hilfsfenster-Sender, Empfänger-Hook und Bannerzuordnung; nur React,
-// Speicherung und native Fensterkommunikation werden ersetzt.
+// Hilfsfenster-Rückmeldungen und direkte Eintragsbearbeitung mit gemeinsamer Speicherung.
 import { holeTabGesetzFuerTest } from '@/test/tabs/tabBestandFuerTest';
-import { normaleNorm, gesetzDarstellung, gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  normaleNorm,
+  gesetzDarstellung,
+  gesetzesreferenz,
+  gesetzMitNormen,
+} from '@/test/gesetz/gesetzFabriken';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Event, EventCallback } from '@tauri-apps/api/event';
 import { emitTo } from '@tauri-apps/api/event';
 import { useMarkierungen } from './useMarkierungen';
 import {
+  beurteileMarkierungsauswahl,
+  entferneMarkierung,
+  fuehreRueckgaengigAus,
+  fuehreWiederholenAus,
   hinzufuegenMarkierung,
+  istMarkierungsvorschauBlockiert,
+  ladeMarkierungenNachXmlId,
+  legeDirekteMarkierungAn,
+} from '@/lib/markierungen/eintrag/eintrag.index';
+import {
   speichereVerweismarkierung,
   speichereKommentar,
-  type MarkierungsEintrag,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
+import { type MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { zeigeBanner } from '@/lib/banner/banner.index';
 
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierungsEinzelzugriffFuerTest';
 import { kommentar, verweismarkierung } from '@/test/markierungen/markierungsFabriken';
-import { normtextPfad } from '@/test/gesetz/textpfadFabrik';
+import { bereichPfad, normtextPfad } from '@/test/gesetz/textpfadFabrik';
 
 const ipc = vi.hoisted(() => ({
   label: 'main',
@@ -243,6 +256,109 @@ describe('Ablehnungsanzeige vom Hilfsfenster zum öffnenden Hauptfenster', () =>
       expect(zeigeBanner).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('Direkte Eintragsbearbeitung am gemeinsamen Markierungsspeicher', () => {
+  const gesetz = gesetzMitNormen(['§ 1'], { kennung: ['n1'] });
+  const auswahl = { xmlId: 'n1', textstelle, bezugstext: 'Text' };
+
+  it.each(['unterstreichung', 'hervorhebung'] as const)(
+    'speichert %s, macht das Anlegen rückgängig und wiederholt es; Entfernen leert die Anzeige',
+    async (typ) => {
+      const ergebnis = await legeDirekteMarkierungAn(gesetz, auswahl, typ);
+      expect(ergebnis.erfolgreich).toBe(true);
+      assert(ergebnis.aktion);
+      const zuordnung = await ladeMarkierungenNachXmlId(gesetz);
+      const [eintrag] = zuordnung.get('n1') ?? [];
+      assert(eintrag);
+      expect(eintrag).toMatchObject({ typ, bezug: { bezugstext: 'Text', textstelle } });
+
+      expect(await fuehreRueckgaengigAus(ergebnis.aktion)).toBe(true);
+      expect(await ladeMarkierungenNachXmlId(gesetz)).toEqual(new Map());
+      expect(await fuehreWiederholenAus(ergebnis.aktion)).toBe(true);
+      expect(await ladeMarkierungenNachXmlId(gesetz)).toEqual(zuordnung);
+      expect(await entferneMarkierung(gesetz, eintrag)).toBe(true);
+      expect(await ladeMarkierungenNachXmlId(gesetz)).toEqual(new Map());
+    },
+  );
+
+  it('legt die Markierung an Überschrift 010 an und zeigt sie nicht bei § 1010', async () => {
+    const pfad = 'gesetze/TestG_de-bund.xml';
+    const quelle = dateien.get(pfad);
+    assert(quelle);
+    dateien.set(
+      pfad,
+      quelle
+        .replace(
+          '<inhalt>',
+          '<inhalt><gliederung id="u1" gliederungskennzahl="010"><bezeichnung>Buch 1</bezeichnung></gliederung>',
+        )
+        .replace('<bezeichnung>§ 1</bezeichnung>', '<bezeichnung>§ 1010</bezeichnung>'),
+    );
+    const darstellung = gesetzMitNormen(['§ 1010'], { kennung: ['n1'] });
+    darstellung.elemente.unshift({
+      typ: 'ueberschrift',
+      data: { id: 'u1', xmlId: 'u1', gliederungskennzahl: '010', bezeichnung: 'Buch 1', ebene: 1 },
+    });
+    const auswahlUeberschrift = {
+      xmlId: 'u1',
+      bezugstext: 'Buch',
+      textstelle: { ...textstelle, pfad: bereichPfad('bezeichnung') },
+    };
+    expect(
+      await legeDirekteMarkierungAn(darstellung, auswahlUeberschrift, 'unterstreichung'),
+    ).toMatchObject({
+      erfolgreich: true,
+      aktion: {
+        eintrag: {
+          ausgangsstelle: { typ: 'ueberschrift', gliederungskennzahl: '010' },
+          bezug: { bezugstext: 'Buch' },
+        },
+      },
+    });
+    expect([...(await ladeMarkierungenNachXmlId(darstellung)).keys()]).toEqual(['u1']);
+  });
+
+  it.each([
+    { bezeichnungen: ['§ 1', '§ 1'], kennung: ['n1', 'n2'] },
+    { bezeichnungen: ['§ 1', '§ 2'], kennung: ['n1', 'n1'] },
+    { bezeichnungen: [], kennung: [] },
+  ])(
+    'lehnt eine unklare Ausgangsstelle ohne Dateiänderung ab (%j)',
+    async ({ bezeichnungen, kennung }) => {
+      const vorher = new Map(dateien);
+      const darstellung = gesetzMitNormen(bezeichnungen, { kennung });
+      expect(await legeDirekteMarkierungAn(darstellung, auswahl, 'unterstreichung')).toEqual({
+        erfolgreich: false,
+        ablehnungsgrund: 'ausgangsstelle-nicht-eindeutig',
+      });
+      expect(dateien).toEqual(vorher);
+    },
+  );
+
+  it('lehnt trotz freier Vorschau ab, wenn inzwischen ein Kommentar die Auswahl überlappt', async () => {
+    const anzeigestand = await ladeMarkierungenNachXmlId(gesetz);
+    expect(beurteileMarkierungsauswahl(gesetz, auswahl, anzeigestand)).toEqual({
+      ueberlappende: [],
+      blockiertNeueMarkierung: false,
+    });
+    const ausgangsstelle = normAusgangsstelle('§ 1');
+    expect(await istMarkierungsvorschauBlockiert(gesetz, ausgangsstelle, textstelle)).toBe(false);
+
+    await legeVorhandeneMarkierungAn(kommentar({ textstelle, bezugstext: 'Text' }));
+    const vorher = new Map(dateien);
+    const aktuell = await ladeMarkierungenNachXmlId(gesetz);
+    expect(beurteileMarkierungsauswahl(gesetz, auswahl, aktuell)).toEqual({
+      ueberlappende: aktuell.get('n1'),
+      blockiertNeueMarkierung: true,
+    });
+    expect(await istMarkierungsvorschauBlockiert(gesetz, ausgangsstelle, textstelle)).toBe(true);
+    expect(await legeDirekteMarkierungAn(gesetz, auswahl, 'hervorhebung')).toEqual({
+      erfolgreich: false,
+      ablehnungsgrund: 'ueberlappung',
+    });
+    expect(dateien).toEqual(vorher);
+  });
 });
 
 // Bestehende Szenarioattrappe des früheren Sammelwegs nur im Testzugang.

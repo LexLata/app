@@ -7,8 +7,8 @@
 // fokussierte Dateien, siehe .gesetzInfos.test.ts für den Gesamtüberblick.
 
 import { describe, it, expect } from 'vitest';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import { berechneElementstand } from '@/lib/domain/gesetzDarstellungAuswertung';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import { berechneElementstand } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import { aktuellerTextAnPfad } from '@/lib/domain/textpfad/textpfad.index';
 import { parseGesetzesXML } from './gesetzesXMLParser';
 

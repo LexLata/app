@@ -1,7 +1,7 @@
 // Übergang für Referenztabs aus der bisherigen Sitzungs- und Fensterübertragung.
-import type { Tab, TabUebertragung } from '@/lib/domain/appTypes';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { referenzVon } from '@/lib/domain/gesetzesreferenz';
+import type { Tab, TabUebertragung } from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 
 export function mitGeladenemTabGesetz(tab: Tab, gesetz: GesetzDarstellung): Tab {
   return { ...tab, gesetzesreferenz: referenzVon(gesetz), ladezustand: 'geladen' };

@@ -9,7 +9,7 @@ import {
   ermittleElementGrenzen,
 } from './useGesetzSprung.helpers';
 import { SCROLL_MARGIN, type HoehenKontext } from './virtualizer';
-import type { DarstellungsElement, NormDarstellung } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement, NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 // Tests laufen im 'node'-Environment (kein DOM, s. vitest.config.ts) – alle
 // hier getesteten Funktionen sind reine Rechenfunktionen ohne DOM-Zugriff,

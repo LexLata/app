@@ -1,9 +1,14 @@
 // Prüft geänderte Gesetze und einzelne Markierungen über die gemeinsame Prüfkette.
 import type { AktionsMeldung, AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel, istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
-import { ladeEintraegeFuerPruefung } from '@/lib/markierungen/eintrag/eintrag.index';
-import { pruefeNichtamtlicheTitelXmlFehlt } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import type { MarkierungsEintrag } from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
+import type { GespeicherteGesetzKonflikte } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
+import {
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
+import { ladeEintraegeFuerPruefung } from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
+import { pruefeNichtamtlicheTitelXmlFehlt } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
 import type { GeladenerPruefstand } from '@/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.dateiZugriff';
 import {
   erhalteVollbedarf,
@@ -13,7 +18,7 @@ import {
 import {
   aktualisiereEinzelneMarkierung,
   sindGleicheGespeicherteGesetzKonflikte,
-} from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+} from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import {
   existierenNichtamtlicheTitelFuerPruefung,
   ladeGesetzeFuerPruefung,
@@ -26,7 +31,7 @@ import {
 } from './markierungskonflikteSpeicher.pruefdurchlauf';
 import { liesQuellenOhneKonfliktsperre } from './markierungskonflikteSpeicher.ungesperrtesLesen';
 import { gesetzquellenDerMarkierungen } from './markierungskonflikteQuellen';
-import { identitaetsSchluessel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+import { identitaetsSchluessel } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
 import { reiheInPruefungsKetteEin } from './markierungskonflikteSpeicher.pruefkette';
 import { pruefeEinmaligeVollwiederholung } from './markierungskonflikteSpeicher.pruefsteuerung';
 
@@ -121,8 +126,7 @@ export function pruefeMarkierungenSelektiv(
  * nicht (anders als
  * fuehrePruefungAus): eine einzelne Konfliktaktion setzt voraus, dass dieses
  * Fenster bereits offen ist, und kann per Definition nur eine
- * (Teil-)Auflösung bewirken, nie neu ENTDECKTE Konflikte (analog zu
- * verifiziereBekannteKonflikte in markierungskonflikteAnzeige.ts). Fehlender oder
+ * (Teil-)Auflösung bewirken, nie neu ENTDECKTE Konflikte. Fehlender oder
  * unterbrochener Gesamtbestand benötigt dagegen eine vollständige Prüfung,
  * die auch neue Konflikte außerhalb der Einzelaktion entdecken kann.
  */
@@ -173,6 +177,59 @@ async function fuehreEinzelPruefungAus(
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<void> {
   const stand = geladenerStand ?? (await ladePruefstand(token, meldungEmpfangen));
+  const befund = await pruefeEinzelmarkierung(
+    token,
+    stand,
+    gesetzesreferenz,
+    schluessel,
+    meldungEmpfangen,
+  );
+  // Sollte bei einer einzelnen Konfliktaktion nie vorkommen (die setzt ein
+  // geladenes Gesetz voraus) – best-effort trotzdem abgesichert: bleibt der
+  // bestehende Block dann einfach unangetastet, statt ihn fälschlich zu
+  // löschen.
+  if (!befund.eigenesGesetz) {
+    if (vorgaenge.length > 0)
+      throw new Error(
+        'Das eigene Gesetz fehlt; die einzelne Markierung kann nicht geprüft werden.',
+      );
+    return;
+  }
+  // Ohne verbleibende Markierungen wird der Block stets geschrieben (bisheriges Verhalten).
+  if (!befund.geaendert && vorgaenge.length === 0 && befund.eintraege.length > 0) return;
+  uebernimmEinzelbefund(stand, gesetzesreferenz, befund);
+  await schreibePruefergebnis(token, stand, false, vorgaenge, meldungEmpfangen);
+}
+
+/** Ergebnis der gemeinsamen fachlichen Einzelmarkierungsprüfung, noch nicht gespeichert. */
+export interface Einzelmarkierungsbefund {
+  /** Sämtliche live geladenen Markierungen des Gesetzes. */
+  eintraege: MarkierungsEintrag[];
+  /** Ausgangsgesetz und alle Verweiszielgesetze der geprüften Markierung, soweit vorhanden. */
+  alleGesetze: GesetzDarstellung[];
+  /** undefined: Ausgangsgesetz fehlt; dann ist nichts geprüft. */
+  eigenesGesetz: GesetzDarstellung | undefined;
+  /** Gesetzesblock nach der Prüfung; undefined = kein Konflikt mehr im Gesetz. */
+  nachher: GespeicherteGesetzKonflikte | undefined;
+  /** true: nachher weicht vom gespeicherten Block ab. */
+  geaendert: boolean;
+}
+
+/**
+ * Gemeinsame fachliche Prüfung GENAU EINER Markierung unter gehaltener
+ * Konfliktdateisperre: Ausgangsbezug und sämtliche Verweisziele dieser
+ * Markierung, dazu nichtamtlicheTitelXmlFehlt des Gesetzes; keine anderen
+ * Markierungen. Liest Quellen bei unterbrochener Sperre
+ * (liesQuellenOhneKonfliktsperre), verändert `stand` nicht. Aufrufer:
+ * Einzelprüfung nach Markierungsänderung und Detailprüfung bei Auswahl.
+ */
+export async function pruefeEinzelmarkierung(
+  token: string,
+  stand: GeladenerPruefstand,
+  gesetzesreferenz: Gesetzesreferenz,
+  schluessel: string,
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<Einzelmarkierungsbefund> {
   const { eintraege, alleGesetze, nichtamtlicheTitelVorhanden } =
     await liesQuellenOhneKonfliktsperre(
       token,
@@ -193,49 +250,72 @@ async function fuehreEinzelPruefungAus(
       },
       meldungEmpfangen,
     );
-  const eigenesGesetz = alleGesetze.find((g) => istGleichesGesetz(g, gesetzesreferenz));
-  // Sollte bei einer einzelnen Konfliktaktion nie vorkommen (die setzt ein
-  // geladenes Gesetz voraus) – best-effort trotzdem abgesichert: bleibt der
-  // bestehende Block dann einfach unangetastet, statt ihn fälschlich zu
-  // löschen.
-  if (!eigenesGesetz) {
-    if (vorgaenge.length > 0)
-      throw new Error(
-        'Das eigene Gesetz fehlt; die einzelne Markierung kann nicht geprüft werden.',
-      );
-    return;
-  }
-
+  const vorher = stand.gesetzKonflikte.get(gesetzesreferenzSchluessel(gesetzesreferenz));
+  if (!alleGesetze.some((g) => istGleichesGesetz(g, gesetzesreferenz)))
+    return { eintraege, alleGesetze, eigenesGesetz: undefined, nachher: vorher, geaendert: false };
   await erhalteVollbedarf(token, stand);
-  const gesetzKonflikte = stand.gesetzKonflikte;
-
-  if (eintraege.length === 0) {
-    // Keine Markierungen mehr für dieses Gesetz (letzte gerade gelöscht) –
-    // damit gibt es auch keinen Konflikt mehr, unabhängig von nichtamtlicheTitelXmlFehlt.
-    gesetzKonflikte.delete(gesetzesreferenzSchluessel(gesetzesreferenz));
-    await schreibePruefergebnis(token, stand, false, vorgaenge, meldungEmpfangen);
-    return;
-  }
-
-  const nichtamtlicheTitelXmlFehlt = pruefeNichtamtlicheTitelXmlFehlt(
-    eintraege,
-    gesetzesreferenz,
-    nichtamtlicheTitelVorhanden,
-  );
-  const vorher = gesetzKonflikte.get(gesetzesreferenzSchluessel(gesetzesreferenz));
-  const nachher = aktualisiereEinzelneMarkierung(
+  const { eigenesGesetz, nachher } = bewerteEinzelmarkierung(
     vorher,
     gesetzesreferenz,
     schluessel,
     eintraege,
-    eigenesGesetz,
     alleGesetze,
     nichtamtlicheTitelVorhanden,
-    nichtamtlicheTitelXmlFehlt,
   );
-  if (sindGleicheGespeicherteGesetzKonflikte(nachher, vorher) && vorgaenge.length === 0) return;
+  return {
+    eintraege,
+    alleGesetze,
+    eigenesGesetz,
+    nachher,
+    geaendert: !sindGleicheGespeicherteGesetzKonflikte(nachher, vorher),
+  };
+}
 
-  if (nachher) gesetzKonflikte.set(gesetzesreferenzSchluessel(gesetzesreferenz), nachher);
-  else gesetzKonflikte.delete(gesetzesreferenzSchluessel(gesetzesreferenz));
-  await schreibePruefergebnis(token, stand, false, vorgaenge, meldungEmpfangen);
+/**
+ * Fachlicher Kern der Einzelmarkierungsprüfung ohne Quellenzugriff: prüft genau
+ * die Markierung `schluessel` gegen die übergebenen Quellen; übrige Markierungen
+ * behalten ihre Befunde aus `vorher`. Auch für die geschützte Einzellöschung
+ * unter Quellsperren. eigenesGesetz undefined: Ausgangsgesetz fehlt, nichts geprüft.
+ */
+export function bewerteEinzelmarkierung(
+  vorher: GespeicherteGesetzKonflikte | undefined,
+  gesetzesreferenz: Gesetzesreferenz,
+  schluessel: string,
+  eintraege: MarkierungsEintrag[],
+  alleGesetze: GesetzDarstellung[],
+  nichtamtlicheTitelVorhanden: Set<string>,
+): Pick<Einzelmarkierungsbefund, 'eigenesGesetz' | 'nachher'> {
+  const eigenesGesetz = alleGesetze.find((g) => istGleichesGesetz(g, gesetzesreferenz));
+  if (!eigenesGesetz) return { eigenesGesetz, nachher: vorher };
+  // Keine Markierungen mehr für dieses Gesetz (letzte gerade gelöscht) –
+  // damit gibt es auch keinen Konflikt mehr, unabhängig von nichtamtlicheTitelXmlFehlt.
+  const nachher =
+    eintraege.length === 0
+      ? undefined
+      : aktualisiereEinzelneMarkierung(
+          vorher,
+          gesetzesreferenz,
+          schluessel,
+          eintraege,
+          eigenesGesetz,
+          alleGesetze,
+          nichtamtlicheTitelVorhanden,
+          pruefeNichtamtlicheTitelXmlFehlt(
+            eintraege,
+            gesetzesreferenz,
+            nichtamtlicheTitelVorhanden,
+          ),
+        );
+  return { eigenesGesetz, nachher };
+}
+
+/** Übernimmt den Block eines Einzelbefunds in den geladenen Prüfstand. */
+export function uebernimmEinzelbefund(
+  stand: GeladenerPruefstand,
+  gesetzesreferenz: Gesetzesreferenz,
+  befund: Pick<Einzelmarkierungsbefund, 'nachher'>,
+): void {
+  const schluessel = gesetzesreferenzSchluessel(gesetzesreferenz);
+  if (befund.nachher) stand.gesetzKonflikte.set(schluessel, befund.nachher);
+  else stand.gesetzKonflikte.delete(schluessel);
 }

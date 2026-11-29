@@ -7,22 +7,13 @@ import { act, createElement, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ausgangsnormKennung } from '@/lib/domain/norm/norm.index';
 import type { useAuswahlleiste } from './useAuswahlleiste';
 import { Auswahlleiste } from './auswahlleiste';
-import {
-  normAusgangsstelle,
-  ueberschriftAusgangsstelle,
-} from '@/test/markierungen/ausgangsstelleFabrik';
-
 vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({ useUiSkalierungsFaktor: () => 1 }));
 vi.mock('@/hooks/stil/useTextRollen', () => ({ useTextRollen: () => ({ standardtext: {} }) }));
 vi.mock('@/hooks/stil/useRadiusRollen', () => ({ useRadiusRollen: () => ({ standard: 4 }) }));
 
 const { mehrere } = vi.hoisted(() => ({ mehrere: { aktuell: false } }));
-vi.mock('@/lib/domain/norm/norm.index', () => ({
-  ausgangsnormKennung: vi.fn(),
-}));
 vi.mock('@/lib/domain/textpfad/textpfad.index', () => ({
   ermittleAuswahl: (selection: Selection) =>
     mehrere.aktuell
@@ -46,7 +37,6 @@ function spaeter<T>() {
 let aufraeumen: () => Promise<void>;
 beforeEach(() => {
   vi.resetModules();
-  vi.mocked(ausgangsnormKennung).mockReset().mockReturnValue(normAusgangsstelle('§ 1'));
   mehrere.aktuell = false;
   const { window } = parseHTML(
     '<html><body><div id="root"></div><div id="text"></div></body></html>',
@@ -67,10 +57,10 @@ async function render(mitLeiste = false, strict = false) {
   const importiert = spaeter<void>();
   const begonnen = spaeter<void>();
   const pruefen = vi.fn(() => ({ ueberlappende: [], blockiertNeueMarkierung: false }));
-  vi.doMock('@/lib/markierungen/markierungen.index', async () => {
+  vi.doMock('@/lib/markierungen/eintrag/eintrag.index', async () => {
     begonnen.fertig();
     await importiert.promise;
-    return { pruefeMarkierungAnStelle: pruefen };
+    return { beurteileMarkierungsauswahl: pruefen };
   });
   const { useAuswahlleiste: useLeiste } = await import('./useAuswahlleiste');
   const root = createRoot(document.getElementById('root')!);
@@ -158,11 +148,7 @@ async function render(mitLeiste = false, strict = false) {
   };
 }
 describe('Auswahlermittlung-Lebensdauer', () => {
-  it('prüft die Konkurrenz an Überschrift 010 statt an § 1010', async () => {
-    const domain = await vi.importActual<typeof import('@/lib/domain/norm/norm.index')>(
-      '@/lib/domain/norm/norm.index',
-    );
-    vi.mocked(ausgangsnormKennung).mockImplementation(domain.ausgangsnormKennung);
+  it('fragt die Vorschau mit der XML-ID der ausgewählten Überschrift ab', async () => {
     const h = await render();
     h.params.gesetz.elemente = [
       {
@@ -177,15 +163,14 @@ describe('Auswahlermittlung-Lebensdauer', () => {
     await h.anzeigen();
     await h.mouseup();
     await h.fertig();
-    expect(h.pruefen).toHaveBeenCalledExactlyOnceWith([], {
-      ausgangsstelle: ueberschriftAusgangsstelle('010'),
-
-      bezug: {
-        typ: 'bezugstext' as const,
+    expect(h.pruefen).toHaveBeenCalledExactlyOnceWith(
+      h.params.gesetz,
+      {
+        xmlId: 'a',
         textstelle: { pfad: normtextPfad({}), zeichenbereichStart: 0, zeichenbereichEnde: 2 },
-        bezugstext: '',
       },
-    });
+      h.params.markierungenNachXmlId,
+    );
     expect(h.hook.leiste?.xmlId).toBe('a');
   });
   it.each([
@@ -228,7 +213,7 @@ describe('Auswahlermittlung-Lebensdauer', () => {
   it('übernimmt bei zwei Imports B vor dem verzögerten Abschluss von A', async () => {
     const h = await render();
     await h.mouseup();
-    vi.doUnmock('@/lib/markierungen/markierungen.index');
+    vi.doUnmock('@/lib/markierungen/eintrag/eintrag.index');
     h.text('b');
     await h.mouseup();
     // Der zweite Import nutzt die inzwischen verfügbare echte Modulauflösung.

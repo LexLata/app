@@ -24,7 +24,7 @@
 import { describe, it, expect } from 'vitest';
 import fc from 'fast-check';
 import { parseGesetzesXML } from './gesetzesXMLParser';
-import type { NormDarstellung, UeberschriftDarstellung } from '@/lib/domain/gesetzTypes';
+import type { NormDarstellung, UeberschriftDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 function gesetzXml(inhaltInner: string): string {
   return `<?xml version="1.0"?><gesetz id="g1"><infos><normgeber>de-bund</normgeber><langtitel>T</langtitel><kurztitel>K</kurztitel></infos><inhalt>${inhaltInner}</inhalt></gesetz>`;

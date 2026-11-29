@@ -14,17 +14,17 @@ import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
 import type { OeffnenLinkZiel } from '@/lib/domain/app/tiefenLink';
 import { useTiefenLinks } from '@/hooks/useTiefenLinks';
 import { useOeffnenLinkNavigation } from '@/hooks/fenster/useOeffnenLinkNavigation';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import vertraege from '@/test/plattform/native-vertraege.json';
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import {
   geschlossenenTabPushen,
   ladeFensterZustand,
   speichereFensterZustand,
 } from '@/lib/persistenz/fenster/fenster.index';
 import type { InternerNavigationsauftrag } from '@/lib/domain/app/interneNavigation';
-import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungen.index';
+import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { useAppTabs } from '@/hooks/tabs/useAppTabs';
 import { useGesetzVerwaltung } from '@/hooks/tabs/useGesetzVerwaltung';
 import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
@@ -101,17 +101,21 @@ vi.mock('@tauri-apps/api/window', () => ({
 vi.mock('@tauri-apps/plugin-deep-link', () => ({ getCurrent: native.getCurrent }));
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
 vi.mock('@/lib/plattform/menu/menu.index', () => ({ setzeAktiv: vi.fn() }));
-vi.mock('@/lib/import/import.index', async (original) => ({
-  ...(await original<typeof import('@/lib/import/import.index')>()),
-  synchronisiereStartupImportindizes: native.startIndizes,
-  istImportindexSuchbestandAktuell: () => true,
-  sucheKandidatenAlleQuellen: native.indexLaden,
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', async (original) => ({
+  ...(await original<typeof import('@/lib/import/gesetzesimport/gesetzesimport.index')>()),
   importiereGesetze: native.importieren,
   importiereGesetzesreferenz: native.referenzImportieren,
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
-  pruefeMarkierungenBeimStart: async () => {},
-  pruefeErforderlicheVollpruefung: async () => {},
+vi.mock('@/lib/import/importindex/importindex.index', async (original) => ({
+  ...(await original<typeof import('@/lib/import/importindex/importindex.index')>()),
+  synchronisiereStartupImportindizes: native.startIndizes,
+  istImportindexSuchbestandAktuell: () => true,
+  sucheKandidatenAlleQuellen: native.indexLaden,
+}));
+vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', async () => ({
+  // Reine Zeilenauffächerung ohne Dateizugriff bleibt echt.
+  ...(await (await import('@/test/markierungen/konfliktzeilenEcht')).konfliktzeilenEcht()),
+  pruefeMarkierungenNachQuellenaktualisierung: async () => {},
 }));
 vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', async (original) => ({
   ...(await original<typeof import('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher')>()),
@@ -527,7 +531,7 @@ it('öffnet bei entfernten Normzielen das Gesetz an der allgemeinen Startstelle 
   expect(
     zustand.holeTabGesetz(zustand.tabs.find((t) => t.id === zustand.aktiverTabId))?.kurztitel,
   ).toBe('X');
-  expect(getSnapshot().at(-1)?.text).toBe('Norm nicht gefunden.');
+  expect(leseBannerStand().at(-1)?.text).toBe('Norm nicht gefunden.');
   await senden(norm('999'));
   await abwarten(() => expect(native.auftrag).toBeNull());
   expect(verlauf()).toEqual([verlaufZiel('X', 'ueberschrift:010', 'de-bund')]);
@@ -537,7 +541,7 @@ it('belegt Ordnerfehler am tatsächlichen Dateizugriff und wartet ohne Wiederhol
   await senden(ueberschrift);
   await rendern(true);
   await abwarten(() =>
-    expect(getSnapshot().some((b) => /verlässlich|nicht lesbar/.test(b.text))).toBe(true),
+    expect(leseBannerStand().some((b) => /verlässlich|nicht lesbar/.test(b.text))).toBe(true),
   );
   expect(gestartet).toBe(true);
   expect(native.anmeldung).not.toBeNull();
@@ -558,7 +562,7 @@ it('bestätigt ein einzelnes unlesbares Ziel erst nach dessen erfolgreicher Wied
   expect(native.auftrag).not.toBeNull();
   expect(verlauf()).toEqual([]);
   await abwarten(() =>
-    expect(getSnapshot().some((b) => /verlässlich|nicht lesbar/.test(b.text))).toBe(true),
+    expect(leseBannerStand().some((b) => /verlässlich|nicht lesbar/.test(b.text))).toBe(true),
   );
   native.unlesbar.clear();
   await act(async () => zustand.gleicheGesetzeAb());
@@ -580,7 +584,7 @@ it('unterscheidet eine gültige leere Sammlung vom Ladefehler', async () => {
   await rendern();
   await abwarten(() => expect(native.auftrag).toBeNull());
   expect(gestartet).toBe(true);
-  expect(getSnapshot().some((b) => b.text.includes('nicht mehr vorhanden'))).toBe(true);
+  expect(leseBannerStand().some((b) => b.text.includes('nicht mehr vorhanden'))).toBe(true);
   expect(native.anmeldung).not.toBeNull();
   expect(verlauf()).toEqual([]);
 });
@@ -938,7 +942,7 @@ it.each(['Ordner', 'Gesetz'] as const)(
     await rendern(true);
     await abwarten(() =>
       expect(
-        getSnapshot().some(
+        leseBannerStand().some(
           (b) =>
             /verlässlich/.test(b.text) ||
             b.gliederung?.kategorien.some((k) =>
@@ -1220,7 +1224,7 @@ it('wartet bei installiertem AEUV auf den verzögerten EUV-Importvorschlag', asy
   expect(zustand.holeTabGesetz(zustand.tabs[0])).toBe(importiert);
   expect(verlauf()).toEqual([verlaufZiel('EUV', 'p1', 'eu')]);
 });
-it('Öffnen-Link mit Gesetzesangabe ignoriert einen anderen aktiven Tab', async () => {
+it('Öffnen-Link mit Gesetzeseingabe ignoriert einen anderen aktiven Tab', async () => {
   native.dateien.set('gesetze/A_de-bund.xml', xml('A'));
   await senden(norm('1010'));
   await rendern();
@@ -1460,7 +1464,7 @@ it.each([
       ]);
     });
     expect(
-      getSnapshot().filter(
+      leseBannerStand().filter(
         (banner) => banner.text.includes('Titel') && banner.text.includes('„X“'),
       ),
     ).toHaveLength(1);
@@ -1482,7 +1486,7 @@ it('behandelt fehlenden optionalen Ordner und fehlende mitgelieferte Datei ohne 
   await senden(norm('1'));
   await rendern(true);
   await abwarten(() => expect(native.auftrag).toBeNull());
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
   expect(verlauf()).toHaveLength(1);
 });
 it.each(['vorher', 'nachher'] as const)(
@@ -1535,7 +1539,7 @@ it.each(['vorher', 'nachher'] as const)(
     expect(zustand.tabs[0]!.initialNorm).toBe('ueberschrift:010');
     expect(zustand.tabs[3]!.initialNorm).toBe('ueberschrift:010');
     expect(
-      getSnapshot().filter((banner) => banner.text.includes(`Titel für „${fehlerName}“`)),
+      leseBannerStand().filter((banner) => banner.text.includes(`Titel für „${fehlerName}“`)),
     ).toHaveLength(1);
   },
 );

@@ -1,14 +1,14 @@
 // Ordnet konkrete Verweisziele eindeutig zu, ohne die tolerante Suche zu verändern.
 // Artikelkontext stammt aus dem Gesetzesmodell; Kandidaten bleiben unverändert.
 
-import type { GesetzDarstellung, NormDarstellung } from '@/lib/domain/gesetzTypes';
-import { normSammelbereichAufloesbar } from '@/lib/domain/gesetzDarstellungAuswertung';
+import type { GesetzDarstellung, NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import { normSammelbereichAufloesbar } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import { findeUebergeordnetenArtikel } from '@/lib/domain/norm/normStrukturPruefung';
 import {
   familieVonText,
   kanonischesPraefix,
   normPraefixQuelle,
-} from '@/lib/domain/basis/normPraefixe';
+} from '@/lib/domain/gesetz/normPraefixe';
 
 type Ziel = { zahlen: string[]; praefixe: string[] };
 const nummer = '\\d+[a-z]*(?:p\\d+)?';

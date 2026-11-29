@@ -17,7 +17,7 @@ import { tabUebertragungAbholen } from './fensterUebergabe';
 import {
   verweismarkierungKontextAbholen,
   kommentarKontextAbholen,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 import { describe, it, expect, expectTypeOf, vi, beforeEach } from 'vitest';
 import fc from 'fast-check';

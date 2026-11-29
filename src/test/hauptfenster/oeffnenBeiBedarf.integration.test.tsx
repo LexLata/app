@@ -18,7 +18,7 @@ import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture
 import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { speichereAktivierung } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
-import { getSnapshot, alleBannerSchliessen } from '@/lib/banner/banner.index';
+import { leseBannerStand, alleBannerSchliessen } from '@/lib/banner/banner.index';
 vi.mock('@tanstack/react-virtual', async () => ({
   useVirtualizer: (await import('@/test/hauptfenster/scrollNachfuehrungMessung'))
     .scrollVirtualizerMessung,
@@ -52,7 +52,6 @@ function Probe() {
     ...t,
     ...n,
     fensterSchliessen: nichts,
-    aktivesOverlay: null,
     setAktivesOverlay: nichts,
   });
   useTiefenLinks({
@@ -227,7 +226,9 @@ it('zeigt bei inzwischen fehlender installierter Datei nur ein Banner und keinen
     await abschluss.wartet;
   });
   expect(tabs.tabs.filter((tab) => tab.gesetzesreferenz)).toHaveLength(0);
-  expect(getSnapshot().some((banner) => banner.text === 'Gesetz nicht mehr vorhanden.')).toBe(true);
+  expect(leseBannerStand().some((banner) => banner.text === 'Gesetz nicht mehr vorhanden.')).toBe(
+    true,
+  );
 });
 it('zeigt bei unlesbarer Datei nur ein Banner und öffnet nach ausdrücklicher Wiederholung dieselbe Referenz', async () => {
   let abschluss = oeffnungsabschluss();
@@ -246,7 +247,7 @@ it('zeigt bei unlesbarer Datei nur ein Banner und öffnet nach ausdrücklicher W
   });
   expect(tabs.tabs.filter((tab) => tab.gesetzesreferenz)).toHaveLength(0);
   expect(tabs.verlaufLesen(vorhanden(tabs.aktiverTabId))?.eintraege ?? []).toEqual([]);
-  const fehler = getSnapshot().find((banner) => banner.aktion?.label === 'Erneut versuchen');
+  const fehler = leseBannerStand().find((banner) => banner.aktion?.label === 'Erneut versuchen');
   assert(fehler?.aktion);
   io.dateien.set('gesetze/BGB_de-bund.xml', inhalt);
   abschluss = oeffnungsabschluss();
@@ -280,7 +281,7 @@ it('öffnet bei nicht vorhandenem ausdrücklichem Normziel das geladene Gesetz u
   expect(
     tabs.verlaufLesen(vorhanden(tabs.aktiverTabId))?.eintraege.map((eintrag) => eintrag.xmlId),
   ).toEqual(['p1']);
-  expect(getSnapshot().at(-1)?.text).toBe('Norm nicht gefunden.');
+  expect(leseBannerStand().at(-1)?.text).toBe('Norm nicht gefunden.');
   expect(dom.host.querySelector('[role="status"]')).toBeNull();
 });
 
@@ -302,7 +303,7 @@ it('öffnet bei unbekannter Überschrift aus interner Navigation das Gesetz ohne
   expect(
     tabs.verlaufLesen(vorhanden(tabs.aktiverTabId))?.eintraege.map((eintrag) => eintrag.xmlId),
   ).toEqual(['ueberschrift:010']);
-  expect(getSnapshot().at(-1)?.text).toBe('Norm nicht gefunden.');
+  expect(leseBannerStand().at(-1)?.text).toBe('Norm nicht gefunden.');
 });
 
 it.each([
@@ -405,7 +406,7 @@ it('bestätigt eine interne Navigation zu einem fehlenden Gesetz als erledigt (E
     await vi.waitFor(() => expect(intern).toBeNull());
   });
   expect(tabs.tabs.filter((tab) => tab.gesetzesreferenz)).toHaveLength(0);
-  expect(getSnapshot()).toHaveLength(1);
+  expect(leseBannerStand()).toHaveLength(1);
 });
 
 it('lässt eine interne Navigation bei unlesbarer Datei für die Wiederholung offen (E7)', async () => {
@@ -419,7 +420,7 @@ it('lässt eine interne Navigation bei unlesbarer Datei für die Wiederholung of
   intern = auftrag;
   await act(async () => benachrichtigeIntern());
   await vi.waitFor(() =>
-    expect(getSnapshot().some((b) => b.aktion?.label === 'Erneut versuchen')).toBe(true),
+    expect(leseBannerStand().some((b) => b.aktion?.label === 'Erneut versuchen')).toBe(true),
   );
   expect(intern).toBe(auftrag);
   expect(tabs.tabs.filter((tab) => tab.gesetzesreferenz)).toHaveLength(0);

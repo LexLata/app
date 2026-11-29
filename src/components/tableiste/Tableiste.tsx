@@ -4,7 +4,7 @@ import { TextAttributElement } from '@/components/textanzeige/textanzeige.index'
 import { Fragment, useEffect, useRef, type ReactElement } from 'react';
 import './tableiste.css';
 import { VerlaufButtons } from './Tableiste.verlauf';
-import type { Tab } from '@/lib/domain/appTypes.ts';
+import type { Tab } from '@/lib/domain/app/appTypes.ts';
 import { useTabDragUeberFenster } from '@/components/tableiste/hooks/useTabDragUeberFenster';
 import { useTableisteScrollFades } from '@/components/tableiste/hooks/useTableisteScrollFades';
 import { useTabDragUndReihenfolge } from '@/components/tableiste/hooks/useTabDragUndReihenfolge';

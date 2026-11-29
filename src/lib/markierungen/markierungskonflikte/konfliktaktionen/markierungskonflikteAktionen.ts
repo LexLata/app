@@ -5,24 +5,24 @@
 // (500-Zeilen-Richtwert) – nur von dort genutzt, daher fachlich klar
 // abgegrenzt von der übrigen, allgemeinen Markierungs-Persistenz-API.
 
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { findeEindeutigeNorm, vollstaendigeBezeichnung } from '@/lib/domain/norm/norm.index';
-import { berechneElementstand as berechneStand } from '@/lib/domain/gesetzDarstellungAuswertung';
+import { berechneElementstand } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import {
   findeElementZuBezeichnung,
   identitaetsSchluessel,
   klassifiziereZielnorm,
   pruefeEigenenKonflikt,
-} from '@/lib/markierungen/gemeinsam/gemeinsam.index';
-import { gesetzesreferenzSchluessel, istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+} from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
+import {
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import type {
   Elementstand,
   MarkierungsEintrag,
   Verweisziel,
-} from '@/lib/markierungen/gemeinsam/gemeinsam.index';
-import { loescheMarkierungsDatei } from '@/lib/markierungen/eintrag/eintrag.index';
-
-export { loescheMarkierungsDatei };
+} from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
 
 /**
  * Reine Berechnung für Einzel- und Bulkpfade aus dem frisch gelesenen Eintrag.
@@ -66,7 +66,7 @@ export function berechneZielelementstaende(
 }
 
 /** Nur ein bestehender, frisch abweichender pauschaler Ausgangsstand ist aktualisierbar. */
-export function berechneElementstand(
+export function aktualisierePauschalenElementstand(
   eintrag: Readonly<MarkierungsEintrag>,
   gesetz: GesetzDarstellung | null | undefined,
 ): MarkierungsEintrag {
@@ -80,7 +80,7 @@ export function berechneElementstand(
   if (!norm) return eintrag;
   return {
     ...eintrag,
-    bezug: { typ: 'pauschal', elementstand: berechneStand(norm) },
+    bezug: { typ: 'pauschal', elementstand: berechneElementstand(norm) },
   };
 }
 
@@ -94,7 +94,7 @@ export function aktuellerElementstand(
   const norm = findeEindeutigeNorm(gesetz, ziel.bezeichnung);
   return norm
     ? {
-        elementstand: berechneStand(norm),
+        elementstand: berechneElementstand(norm),
         bezeichnung: vollstaendigeBezeichnung(gesetz, norm.xmlId) ?? norm.bezeichnung,
       }
     : ('unveraendert' as const);
@@ -141,11 +141,18 @@ export function berechneAktuelleVerknuepfungen(
   quellen: ReadonlyMap<string, GesetzDarstellung | null>,
 ): { eintraege: MarkierungsEintrag[]; zahlen: VerknuepfungsZahlen } {
   const zahlen: VerknuepfungsZahlen = { elementstaende: 0, verweisziele: 0, markierungen: 0 };
+  // Mehrdeutige Identitäten werden nicht verändert.
+  const anzahl = new Map<string, number>();
+  for (const e of alle) {
+    const k = identitaetsSchluessel(e);
+    anzahl.set(k, (anzahl.get(k) ?? 0) + 1);
+  }
   const eintraege = alle.map((e) => {
-    const u = umfang.get(identitaetsSchluessel(e));
+    const schluessel = identitaetsSchluessel(e);
+    const u = anzahl.get(schluessel) === 1 ? umfang.get(schluessel) : undefined;
     if (!u) return e;
     let neu = u.ausgang
-      ? berechneElementstand(e, quellen.get(gesetzesreferenzSchluessel(gesetz)))
+      ? aktualisierePauschalenElementstand(e, quellen.get(gesetzesreferenzSchluessel(gesetz)))
       : e;
     if (neu !== e) zahlen.elementstaende++;
     for (const g of u.zielgesetze) {

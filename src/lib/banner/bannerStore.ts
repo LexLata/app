@@ -203,11 +203,11 @@ export function alleBannerSchliessen() {
   benachrichtigen();
 }
 
-export function subscribe(fn: () => void): () => void {
+export function abonniereBannerStand(fn: () => void): () => void {
   listener.add(fn);
   return () => listener.delete(fn);
 }
 
-export function getSnapshot(): Banner[] {
+export function leseBannerStand(): Banner[] {
   return banner;
 }

@@ -23,8 +23,8 @@ import {
   istGleichesGesetz,
   istGueltigerNormgeber,
   liesPflichtNormgeber,
-} from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 
 import { nutzerdatenAenderungMelden } from './nutzerdatenAenderungMelden';
 
@@ -37,7 +37,7 @@ import {
 } from '@/lib/utils/xmlVerarbeitung';
 import { sortiereBezeichnung } from '@/lib/domain/norm/norm.index';
 import {
-  sicherstelleOrdner as sicherstelleOrdnerBasis,
+  sicherstelleOrdner,
   appDatenOrdnerLesen,
   appDatenLesen,
   bereinigeXmlBestand,
@@ -54,10 +54,6 @@ import {
 // ---------------------------------------------------------------------------
 // Hilfsfunktionen
 // ---------------------------------------------------------------------------
-
-async function sicherstelleOrdner(): Promise<void> {
-  await sicherstelleOrdnerBasis(FAVORITEN_ORDNER);
-}
 
 async function ermittleFavoritenDateipfad(gesetz: Gesetzesreferenz): Promise<string> {
   return ermittleGesetzDateipfad(gesetz, FAVORITEN_ORDNER, FAVORITEN_SUFFIX);
@@ -175,7 +171,7 @@ export async function umschaltenFavorit(
   bezeichnung: string,
 ): Promise<void> {
   await mitGesetzDateiSperre(gesetz, FAVORITEN_ORDNER, FAVORITEN_SUFFIX, async (token) => {
-    await sicherstelleOrdner();
+    await sicherstelleOrdner(FAVORITEN_ORDNER);
     const bisherige = await ladeBezeichnungListe(gesetz, token);
 
     if (bisherige.includes(bezeichnung)) {
@@ -231,7 +227,7 @@ export async function hinzufuegenFavoriten(
     FAVORITEN_ORDNER,
     FAVORITEN_SUFFIX,
     async (token) => {
-      await sicherstelleOrdner();
+      await sicherstelleOrdner(FAVORITEN_ORDNER);
       const bisherige = await ladeBezeichnungListe(gesetz, token, meldungEmpfangen);
       const bisherigeMenge = new Set(bisherige);
 
@@ -288,7 +284,7 @@ export async function ersetzeFavoritenDatei(
     FAVORITEN_ORDNER,
     FAVORITEN_SUFFIX,
     async (token) => {
-      await sicherstelleOrdner();
+      await sicherstelleOrdner(FAVORITEN_ORDNER);
       await nutzerdatenSchreiben(await ermittleFavoritenDateipfad(gesetz), importInhalt, token);
     },
     ...(meldungEmpfangen ? [meldungEmpfangen] : []),

@@ -11,13 +11,13 @@
 // Quelle dafür ein.
 
 import type { useAppTabs as Tabsteuerung } from '@/hooks/tabs/useAppTabs';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { nativeBestaetigung } from '@/lib/plattform/tauriHelpers';
 import { hoereGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 import { useEffect, useState } from 'react';
 import type { RefObject } from 'react';
 import { vollstaendigeBezeichnung } from '@/lib/domain/norm/norm.index';
-import type { EinklappZustand, Tab } from '@/lib/domain/appTypes';
+import type { EinklappZustand, Tab } from '@/lib/domain/app/appTypes';
 import { pruefeKurzform, type KurzformPruefung } from '@/lib/domain/norm/norm.index';
 import type { Lesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import { istDateiSperreWartefrist } from '@/lib/persistenz/kern/kern.index';
@@ -27,7 +27,7 @@ import {
   abonniereSpeicherbareNorm,
   liesSpeicherbareNorm,
 } from '@/lib/domain/aktives-element/aktives-element.index';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 
 const KEINE_LESEZEICHEN: Lesezeichen[] = [];
 

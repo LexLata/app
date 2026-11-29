@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Klappstellen über die öffentliche Ansichtssteuerung mit gemeinsamer DOM-Geometrie.
-import { act } from 'react';
-import { expect, it, vi } from 'vitest';
+import { act, useLayoutEffect } from 'react';
+import { assert, expect, it, vi } from 'vitest';
 import {
   useTestVirtualizer,
   richteNavigationAnsichtEin,
@@ -9,8 +9,22 @@ import {
   geometrie,
 } from '@/test/gesetz/navigationAnsicht';
 import { useAnsichtssteuerung, StrukturKontextLeiste } from './ansichtssteuerung.index';
+const gemeldetePfade: string[][] = [];
+function BeobachteteLeiste({ ansicht }: { ansicht: ReturnType<typeof useAnsichtssteuerung> }) {
+  const modell = ansicht.kontextLeiste;
+  useLayoutEffect(() => {
+    gemeldetePfade.push(
+      modell.pfad.map((eintrag) => {
+        const element = eintrag.ueberschrift ?? eintrag.gliederungsartikel;
+        assert(element);
+        return element.id;
+      }),
+    );
+  });
+  return <StrukturKontextLeiste modell={modell} {...leistenProps} />;
+}
 const fixture = richteNavigationAnsichtEin(useAnsichtssteuerung, (ansicht) => (
-  <StrukturKontextLeiste modell={ansicht.kontextLeiste} {...leistenProps} />
+  <BeobachteteLeiste ansicht={ansicht} />
 ));
 const { starten, container } = fixture;
 vi.mock('@tanstack/react-virtual', () => ({
@@ -35,6 +49,23 @@ it('P2-A1/A3/A4: aktive Norm und danach ihre Elternüberschrift halten beim Klap
   await act(async () => fixture.ansicht.klappstufen.zuklappen());
   expect(fixture.ansicht.baum.aktivesElementId).toBe('u4');
   expect(position('u4')).toBeCloseTo(vorher, 1);
+});
+
+it('Zuklappen an gleicher Bildschirmstelle übernimmt keinen vorläufigen Ankerkontext', async () => {
+  await starten();
+  container().scrollTop = 260;
+  await act(async () => container().dispatchEvent(new Event('scroll')));
+  await fixture.abwarten();
+  // Kapitel 4 und die aktive Norm liegen sichtbar unter der obersten Lesestelle.
+  await act(async () => fixture.ansicht.baum.onNormTextKlick('n5'));
+  expect(fixture.ansicht.kontextLeiste.pfad).toEqual([]);
+  const vorher = position('n5');
+  gemeldetePfade.length = 0;
+  await act(async () => fixture.ansicht.klappstufen.zuklappen());
+  await fixture.abwarten();
+  expect(position('n5')).toBeCloseTo(vorher, 1);
+  expect(gemeldetePfade.length).toBeGreaterThan(0);
+  expect(gemeldetePfade.every((pfad) => pfad.length === 0)).toBe(true);
 });
 
 it('P2-A11: Messlauf restauriert die oberste sichtbare Lesestelle bei einer anderen sichtbaren aktiven Norm', async () => {

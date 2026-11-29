@@ -1,15 +1,15 @@
 // Auswahlbezogene Aktionen für Datensatz, fehlende Titeldatei und Konfliktzeile.
 import type { GesetzLader } from '@/lib/gesetz-laden/gesetz-laden.index';
 import type { Auswahl } from '@/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers';
-import { zuMarkierungsAuswahl } from '@/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers';
+import { zuLoeschauftrag } from '@/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers';
 import { verknuepfungsBeschriftung, entfernungsBeschriftung } from './konfliktTexte';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import { oeffneInternesZiel } from '@/hooks/fenster/useInterneNavigation';
 import { bearbeiteVerweismarkierung } from '@/hooks/markierungen/useVerweismarkierungUndKommentarHilfsfenster.ausgangskontext';
 import { useAbstandRollen } from '@/hooks/stil/useAbstandRollen';
 import { useIconGroessen, useTextRollen } from '@/hooks/stil/useTextRollen';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { importFehlenderNormen, loescheAusgewaehlt } from '@/lib/markierungen/markierungen.index';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { importFehlenderNormen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { nativeBestaetigung } from '@/lib/plattform/tauriHelpers';
 import { pxSkaliert } from '@/lib/stil/paddingRollen';
 import {
@@ -34,8 +34,9 @@ export function KonfliktseitenleisteAuswahl({
   iconGroessen,
   uiFaktor,
   ausfuehren,
+  loescheAuswahl,
   verknuepfen,
-  liveEintrag,
+  zielAngebot,
   zeile,
   ausgangMoeglich,
   einzelImportFehler,
@@ -54,8 +55,9 @@ export function KonfliktseitenleisteAuswahl({
   abstandRollen: ReturnType<typeof useAbstandRollen>;
   uiFaktor: number;
   ausfuehren: ReturnType<typeof useKonfliktaktionslauf>['ausfuehren'];
+  loescheAuswahl: ReturnType<typeof useKonfliktaktionslauf>['loescheAuswahl'];
   verknuepfen: ReturnType<typeof useKonfliktVerknuepfung>['verknuepfen'];
-  liveEintrag: ReturnType<typeof useKonfliktVerknuepfung>['liveEintrag'];
+  zielAngebot: ReturnType<typeof useKonfliktVerknuepfung>['zielAngebot'];
   zeile: ReturnType<typeof useKonfliktVerknuepfung>['zeile'];
   ausgangMoeglich: boolean;
   einzelImportFehler: ReturnType<typeof useKonfliktaktionslauf>['einzelImportFehler'];
@@ -64,7 +66,7 @@ export function KonfliktseitenleisteAuswahl({
   onErfolgreicherImport: (gesetz: Gesetzesreferenz) => void;
 }) {
   function renderZielAktionen() {
-    if (!zeile || auswahl?.art !== 'zeile' || !liveEintrag) return null;
+    if (!zeile || auswahl?.art !== 'zeile' || !zielAngebot) return null;
 
     const verweisziele = zeile.verweisziele;
     return (
@@ -102,7 +104,7 @@ export function KonfliktseitenleisteAuswahl({
                 bearbeiteVerweismarkierung(
                   auswahl.gesetz,
                   ladeGesetz,
-                  liveEintrag,
+                  zielAngebot.eintrag,
                   meldungEmpfangen,
                 ),
               'auswahl',
@@ -113,7 +115,7 @@ export function KonfliktseitenleisteAuswahl({
           <PencilSimple size={iconGroessen.standard} weight="regular" aria-hidden="true" />
           <TextAnzeige text={'Verweis bearbeiten'} />
         </button>{' '}
-        {zeile.zeilenart === 'zielNormUnpassend' && (
+        {zielAngebot.verknuepfen ? (
           <button
             style={buttonStil}
             disabled={laeuft || wirdGeladen || aktionsAbschlussOffen}
@@ -122,15 +124,17 @@ export function KonfliktseitenleisteAuswahl({
             <Link size={iconGroessen.standard} weight="regular" aria-hidden="true" />
             <TextAnzeige text={verknuepfungsBeschriftung(verweisziele.length)} />
           </button>
-        )}
-        <button
-          style={buttonStil}
-          disabled={laeuft || wirdGeladen || aktionsAbschlussOffen}
-          onClick={() => verknuepfen('entfernen')}
-        >
-          <LinkBreak size={iconGroessen.standard} weight="regular" aria-hidden="true" />
-          <TextAnzeige text={entfernungsBeschriftung(verweisziele.length)} />
-        </button>
+        ) : null}
+        {zielAngebot.entfernen ? (
+          <button
+            style={buttonStil}
+            disabled={laeuft || wirdGeladen || aktionsAbschlussOffen}
+            onClick={() => verknuepfen('entfernen')}
+          >
+            <LinkBreak size={iconGroessen.standard} weight="regular" aria-hidden="true" />
+            <TextAnzeige text={entfernungsBeschriftung(verweisziele.length)} />
+          </button>
+        ) : null}
       </>
     );
   }
@@ -204,7 +208,7 @@ export function KonfliktseitenleisteAuswahl({
                   },
                 );
                 if (!bestaetigt) return;
-                return loescheAusgewaehlt(zuMarkierungsAuswahl(auswahl), meldungEmpfangen);
+                return loescheAuswahl(zuLoeschauftrag(auswahl), meldungEmpfangen);
               })
             }
           >
@@ -231,7 +235,7 @@ export function KonfliktseitenleisteAuswahl({
                   },
                 )
               ) {
-                return loescheAusgewaehlt(zuMarkierungsAuswahl(auswahl), meldungEmpfangen);
+                return loescheAuswahl(zuLoeschauftrag(auswahl), meldungEmpfangen);
               }
             })
           }
@@ -248,7 +252,7 @@ export function KonfliktseitenleisteAuswahl({
             disabled={laeuft || wirdGeladen || aktionsAbschlussOffen}
             onClick={() =>
               ausfuehren((meldungEmpfangen) =>
-                loescheAusgewaehlt(zuMarkierungsAuswahl(auswahl), meldungEmpfangen),
+                loescheAuswahl(zuLoeschauftrag(auswahl), meldungEmpfangen),
               )
             }
           >
@@ -301,7 +305,7 @@ export function KonfliktseitenleisteAuswahl({
             (zeile.zeilenart === 'zielNormUnpassend' ||
               zeile.zeilenart === 'zielNormFehlt' ||
               zeile.zeilenart === 'zielNormNichtEindeutig') &&
-            !!liveEintrag &&
+            !!zielAngebot &&
             renderZielAktionen()}
         </>
       )}

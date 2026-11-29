@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Bedient die echte Neuprüfung mit nativen Abschlussfehlern und beobachtet ihren Aktionsfehler.
-import { io, vorbereiten } from '@/test/import/gemischterZipNativeAttrappe';
+import { gemischterZipNativ, vorbereiten } from '@/test/import/gemischterZipNativeAttrappe';
 import { expect, it, vi } from 'vitest';
 
 it.each([true, false])(
@@ -8,16 +8,20 @@ it.each([true, false])(
   async (erfolgreich) => {
     vi.resetModules();
     vorbereiten();
-    const markierungen = await import('@/lib/markierungen/markierungen.index');
+    const markierungen =
+      await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
     const banner = await import('@/lib/banner/banner.index');
     banner.alleBannerSchliessen();
     markierungen.initialisiereMarkierungen();
-    io.dateien.set('markierungskonflikte.xml', '<markierungskonflikte pruefstatus="ausstehend"/>');
-    const nativ = io.invoke.getMockImplementation();
+    gemischterZipNativ.dateien.set(
+      'markierungskonflikte.xml',
+      '<markierungskonflikte pruefstatus="ausstehend"/>',
+    );
+    const nativ = gemischterZipNativ.invoke.getMockImplementation();
     if (!nativ) throw new Error('Native Grenze fehlt.');
     let ersterAbschluss = true;
     let uebernommen = false;
-    io.invoke.mockImplementation(async (befehl, args) => {
+    gemischterZipNativ.invoke.mockImplementation(async (befehl, args) => {
       if (befehl === 'pruefvorgang_wiederholung_uebernehmen') {
         if (uebernommen) return false;
         uebernommen = true;
@@ -40,6 +44,7 @@ it.each([true, false])(
     function Anzeige() {
       const lauf = useKonfliktaktionslauf({
         auswahl: null,
+        auswahlvorgang: 0,
         gesetze: [],
         wirdGeladen: false,
         aktionsAbschlussOffen: false,
@@ -69,7 +74,7 @@ it.each([true, false])(
         knopf.click();
       });
       await vi.waitFor(() => {
-        expect(io.dateien.get('markierungskonflikte.xml')).toContain(
+        expect(gemischterZipNativ.dateien.get('markierungskonflikte.xml')).toContain(
           `pruefstatus="${erfolgreich ? 'aktuell' : 'fehlgeschlagen'}"`,
         );
         if (!erfolgreich) expect(dom.querySelector('p')?.textContent).toBeTruthy();
@@ -77,7 +82,7 @@ it.each([true, false])(
       expect(dom.querySelector('p')?.textContent).toBe(
         erfolgreich ? '' : 'Die Markierungen konnten nicht vollständig geprüft werden.',
       );
-      expect(banner.getSnapshot()).toEqual([]);
+      expect(banner.leseBannerStand()).toEqual([]);
     } finally {
       await act(async () => root.unmount());
       dom.remove();

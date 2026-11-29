@@ -4,18 +4,14 @@ import {
   hoereImEigenenFenster,
   sendeGlobal,
 } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
-import { synchronisiereStartupImportindizes } from '@/lib/import/import.index';
+import { synchronisiereStartupImportindizes } from '@/lib/import/importindex/importindex.index';
 import { leseSuchverzeichnis } from '@/lib/persistenz/gesetz/gesetz.index';
 import {
   bereiteSuchverzeichnisVor,
   gleicheGesetzHintergrundtitelAb,
   bereinigeGesetzeskurzbefehleNachAbgleich,
 } from '@/lib/gesetz-laden/gesetz-laden.index';
-import {
-  pruefeMarkierungenBeimStart,
-  pruefeErforderlicheVollpruefung,
-} from '@/lib/markierungen/markierungen.index';
-import { messeMitHauptfaden } from '@/lib/utils/perfMessung';
+import { pruefeMarkierungenNachQuellenaktualisierung } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 
 /** Zahl der gemeinsamen Startaufgaben; Rust (commands/startaufgaben.rs) zählt
  *  dieselben Schritte. `startaufgaben_fortschritt` erreicht diesen Wert, wenn alle
@@ -71,13 +67,7 @@ export function empfangeAppStartAufgaben(
       if (aktiv) await sendeGlobal('gesetze-geaendert', []);
     },
     async () => gleicheHintergrundtitelAb(() => aktiv),
-    async () => {
-      await messeMitHauptfaden('Markierungsprüfung', pruefeMarkierungenBeimStart);
-      // Ein Nachfolgefenster hat keine main-Startvorbereitung. Der bestehende
-      // strenge Weg entscheidet frisch über noch offenen Vollbedarf und wartet
-      // dabei auch auf fremde Quellen und Prüfungen.
-      await pruefeErforderlicheVollpruefung();
-    },
+    pruefeMarkierungenNachQuellenaktualisierung,
     bereinigeGesetzeskurzbefehleNachAbgleich,
   ];
   async function fuehreSchritteAus() {

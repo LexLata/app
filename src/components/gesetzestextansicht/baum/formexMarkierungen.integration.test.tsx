@@ -13,9 +13,9 @@ import { AbsatzListe } from './baum.index';
 import { blattPfad, ermittleAuswahl, textAnTextpfad } from '@/lib/domain/textpfad/textpfad.index';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
-import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/markierungen.index';
-import { importiereGesetze } from '@/lib/import/import.index';
-import type { GesetzDarstellung, NormDarstellung } from '@/lib/domain/gesetzTypes';
+import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
+import { importiereGesetze } from '@/lib/import/gesetzesimport/gesetzesimport.index';
+import type { GesetzDarstellung, NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   MarkierungCtx,
   useMarkierungenAnzeige,
@@ -80,7 +80,7 @@ for (const vertrag of [
           : new Response(
               new Uint8Array(
                 readFileSync(
-                  `src/lib/import/eu/testdaten/formex/02016${vertrag.kennung}%2FTXT-20250315.fmx4`,
+                  `src/lib/import/intern/eu/testdaten/formex/02016${vertrag.kennung}%2FTXT-20250315.fmx4`,
                 ),
               ),
               { headers: { 'content-type': 'application/zip' } },

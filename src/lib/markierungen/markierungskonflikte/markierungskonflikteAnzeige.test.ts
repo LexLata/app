@@ -7,11 +7,6 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 // siehe dortiger Kopfkommentar). Fixture-Stil analog zu
 // markierungskonflikteSpeicher.entscheidung.test.ts.
 //
-// verifiziereKonfliktEintraege verifiziert NUR bereits bekannte Konflikte
-// (siehe Funktionskommentar dort) – ein alt.eigenerKonflikt === false bleibt
-// daher IMMER false, unabhängig vom aktuellen Norm-Zustand (kein
-// Neuentdeckungs-Scan). Die Testfälle spiegeln das bewusst wider.
-//
 // Ergänzung nach Mutation-Testing-Analyse (siehe Chatverlauf): die
 // ursprünglichen Fixtures deckten ausschließlich kommentarEintrag() mit
 // leeren zielKonflikte und ohne textstelle ab. Die neuen Fälle unten decken
@@ -22,30 +17,26 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 import { normtextPfad, bereichPfad } from '@/test/gesetz/textpfadFabrik';
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
 import { verweisziel, zielnormTestdaten } from '@/test/markierungen/verweiszielFabrik';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  baueAnzeigeEintrag,
-  ladeMarkierungskonflikteFuerAnzeige,
-  verifiziereBekannteKonflikte,
-} from './markierungskonflikteAnzeige';
-import { verifiziereKonfliktEintraege } from './markierungskonflikteAnzeige.verifizieren';
-import type { MarkierungsEintrag, Verweisziel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
-import { identitaetsSchluessel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+import { ladeMarkierungskonflikteFuerAnzeige } from './markierungskonflikteAnzeige';
+import { baueAnzeigeEintrag } from './markierungskonflikteAufbereitung';
+import type {
+  MarkierungsEintrag,
+  Verweisziel,
+} from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
+import { identitaetsSchluessel } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
 import type {
   GesetzDarstellung,
   Gesetzesreferenz,
   NormDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 import type {
   GeparsterKonfliktEintrag,
   GespeicherteGesetzKonflikte,
-} from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
-import {
-  baueMarkierungskonflikteXML,
-  liesMarkierungskonflikteXML,
-} from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
-import { bezeichnungAusgangsstelle } from '@/lib/domain/ausgangsstelle';
+} from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
+import { liesMarkierungskonflikteXML } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
+import { bezeichnungAusgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 import {
   normAusgangsstelle,
   ueberschriftAusgangsstelle,
@@ -76,10 +67,15 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
     ),
   existierenNichtamtlicheTitelFuerPruefung: async () => new Set<string>(),
 }));
-vi.mock('@/lib/markierungen/eintrag/eintrag.index', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/markierungen/eintrag/eintrag.index')>()),
-  ladeEintraegeFuerPruefung: ladeEintraege,
-}));
+vi.mock(
+  '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index',
+  async (importOriginal) => ({
+    ...(await importOriginal<
+      typeof import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index')
+    >()),
+    ladeEintraegeFuerPruefung: ladeEintraege,
+  }),
+);
 vi.mock(
   '@/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.pruefsteuerung',
   () => ({ pruefeErforderlicheVollpruefung: vollpruefen }),
@@ -185,7 +181,7 @@ function kommentarEintrag(
 
 // Verweis-Eintrag mit einem oder mehreren Zitat-Zielen – deckt den in den
 // bisherigen Fixtures komplett fehlenden live.typ === 'verweismarkierung'-Zweig ab
-// (siehe verifiziereEinenKonfliktEintrag Z. 285/287 bzw. berechneZielKonflikte).
+// (siehe berechneZielKonflikte).
 // `ziel.gesetz: undefined` bedeutet Ziel im eigenen Gesetz. verweistext wird
 // aus den Ziel-Bezeichnungen zusammengesetzt (Zeichen-Bereiche daraus
 // abgeleitet) – für die hiesigen Tests reicht diese Annäherung, da
@@ -216,346 +212,24 @@ function verweisEintrag(
   }) as MarkierungsEintrag;
 }
 
+/** Gespeicherte Markierungsangaben eines Konflikteintrags gemäß Konfliktformat. */
+function gespeicherteAngaben(
+  live: MarkierungsEintrag,
+): Omit<GeparsterKonfliktEintrag, 'schluessel' | 'eigenerKonflikt' | 'zielKonflikte'> {
+  const bezug = live.bezug;
+  return {
+    ausgangsstelle: live.ausgangsstelle,
+    markierungstyp: live.typ,
+    ...(bezug.typ === 'bezugstext'
+      ? { textstelle: bezug.textstelle, bezugstext: bezug.bezugstext }
+      : live.typ === 'kommentar'
+        ? { kommentarText: live.kommentarText }
+        : {}),
+    ...(live.typ === 'verweismarkierung' ? { verweistext: live.verweisinhalt?.verweistext } : {}),
+  };
+}
+
 const SCHLUESSEL_433 = 'norm:§ 433|kommentar|t:x';
-
-// ---------------------------------------------------------------------------
-// verifiziereKonfliktEintraege
-// ---------------------------------------------------------------------------
-
-describe('verifiziereKonfliktEintraege', () => {
-  it('Markierung selbst gelöscht (kein live-Eintrag mehr) -> veraendert, Eintrag entfernt', () => {
-    const g = gesetz('BGB', [norm('433', '§ 433')]);
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-      zielKonflikte: [],
-      schluessel: 'nicht-mehr-vorhanden',
-    };
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set([gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]),
-    );
-    expect(result).toEqual({ neueEintraege: [], veraendert: true });
-  });
-
-  it('bekannter Konflikt jetzt aufgelöst (Norm wieder auffindbar) -> veraendert, Eintrag entfernt', () => {
-    const g = gesetz('BGB', [norm('433', '§ 433')]);
-    const live = kommentarEintrag('433');
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-      zielKonflikte: [],
-      schluessel: SCHLUESSEL_433,
-    };
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [live],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set([gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]),
-    );
-    expect(result).toEqual({ neueEintraege: [], veraendert: true });
-  });
-
-  it('bekannter Konflikt besteht weiterhin (Norm weiterhin nicht auffindbar) -> unverändert', () => {
-    const g = gesetz('BGB', []);
-    const live = kommentarEintrag('433');
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: 'pauschalerBezugFehlt',
-      zielKonflikte: [],
-      schluessel: SCHLUESSEL_433,
-    };
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [live],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set([gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]),
-    );
-    expect(result.veraendert).toBe(false);
-    expect(result.neueEintraege).toEqual([
-      {
-        eigenerKonflikt: 'pauschalerBezugFehlt',
-        zielKonflikte: [],
-        ausgangsstelle: normAusgangsstelle('§ 433'),
-        markierungstyp: 'kommentar',
-        kommentarText: 'x',
-      },
-    ]);
-  });
-
-  it('kein bekannter Konflikt (alt.eigenerKonflikt=false) bleibt false, auch wenn die Norm fehlt (kein Neuentdeckungs-Scan)', () => {
-    const g = gesetz('BGB', []); // Norm fehlt -> würde eine NEUE Prüfung als Konflikt erkennen
-    const live = kommentarEintrag('433');
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: undefined,
-      zielKonflikte: [],
-      schluessel: SCHLUESSEL_433,
-    };
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [live],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set([gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]),
-    );
-    expect(result).toEqual({ neueEintraege: [], veraendert: false });
-  });
-
-  it('nichtamtlicheTitelXmlFehlt: Bereich nichtamtlicherTitel + nichtamtlicheTitelVorhanden fehlt für dieses Gesetz -> eigenerKonflikt unterdrückt, gilt als aufgelöst', () => {
-    const g = gesetz('BGB', []); // Norm fehlt -> würde sonst weiterhin als Konflikt gelten
-    const live = kommentarEintrag('433', { ...nichtamtlicherTitelBezug });
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-      zielKonflikte: [],
-      schluessel: identitaetsSchluessel(live),
-    };
-    // BGB bewusst NICHT in nichtamtlicheTitelVorhanden:
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [live],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set(),
-    );
-    expect(result).toEqual({ neueEintraege: [], veraendert: true });
-  });
-
-  // Ergänzung nach Mutation-Testing-Analyse: Z.250 verknüpft Bereich nichtamtlicherTitel
-  // und nichtamtlicheTitelVorhanden.has(...) mit &&. Der vorige Testfall hatte
-  // beide Operanden gleichzeitig wahr (BGB NICHT in nichtamtlicheTitelVorhanden)
-  // und unterscheidet && nicht von || (mutant 83). Hier ist BGB explizit
-  // VORHANDEN -> nichtamtlicherTitelBetroffen muss false sein (&&), nicht true
-  // (||), sodass der normale eigenerKonflikt-Check greift.
-  it('nichtamtlicheTitelXmlFehlt: Bereich nichtamtlicherTitel, aber nichtamtlicheTitelVorhanden für dieses Gesetz IST vorhanden -> normaler eigenerKonflikt-Check greift (AND, nicht OR)', () => {
-    const g = gesetz('BGB', []); // Norm fehlt -> pruefeEigenenKonflikt liefert true
-    const live = kommentarEintrag('433', { ...nichtamtlicherTitelBezug });
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-      zielKonflikte: [],
-      schluessel: identitaetsSchluessel(live),
-    };
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [live],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set([gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]),
-    );
-    expect(result).toEqual({
-      neueEintraege: [
-        {
-          eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-          zielKonflikte: [],
-          ausgangsstelle: normAusgangsstelle('§ 433'),
-          markierungstyp: 'kommentar',
-          textstelle: live.bezug.textstelle,
-        },
-      ],
-      veraendert: false,
-    });
-  });
-
-  // Ab hier: Testfälle mit NICHT-LEEREN zielKonflikte (verweisEintrag) bzw.
-  // gesetzte bezug.textstelle/live.typ === 'verweismarkierung' – bisher komplett unbelichtete Zweige
-  // (siehe Mutation-Testing-Analyse, Cluster 1).
-
-  it('Ziel-Konflikt (zielGesetzFehlt) bleibt unverändert bestehen -> zielKonflikte korrekt berechnet, nur bekannte Zielgesetze berücksichtigt', () => {
-    const g = gesetz('BGB', [norm('433', '§ 433')]);
-    // Zwei Zitat-Ziele: StGB (bereits bekannt, siehe alt unten) und HGB (dem
-    // Verifikations-Check laut Funktionskommentar bewusst NICHT bekannt) –
-    // HGB darf im Ergebnis nicht auftauchen (bekannteZielgesetze-Filter).
-    const live = verweisEintrag('433', [
-      { gesetz: gesetzesreferenz({ kurztitel: 'StGB' }), bezeichnung: '§ 1' },
-      { gesetz: gesetzesreferenz({ kurztitel: 'HGB' }), bezeichnung: '§ 2' },
-    ]);
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: undefined,
-      zielKonflikte: [{ gesetz: gesetzesreferenz({ kurztitel: 'StGB' }), typ: 'zielGesetzFehlt' }],
-      schluessel: identitaetsSchluessel(live),
-    };
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [live],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set(),
-    );
-    expect(result.veraendert).toBe(false);
-    expect(result.neueEintraege).toMatchObject([
-      {
-        eigenerKonflikt: undefined,
-        zielKonflikte: [
-          {
-            gesetz: gesetzesreferenz({ kurztitel: 'StGB' }),
-            typ: 'zielGesetzFehlt',
-            bezeichnungen: [{ bezeichnung: '§ 1' }],
-          },
-        ],
-        ausgangsstelle: normAusgangsstelle('§ 433'),
-        markierungstyp: 'verweismarkierung',
-      },
-    ]);
-  });
-
-  it('Ziel-Konflikte: ein bekanntes Ziel wird im Verweis nicht mehr zitiert -> Längen-Änderung wird als "verändert" erkannt', () => {
-    const g = gesetz('BGB', [norm('433', '§ 433')]);
-    const live = verweisEintrag('433', [
-      { gesetz: gesetzesreferenz({ kurztitel: 'StGB' }), bezeichnung: '§ 1' },
-    ]); // HGB fehlt jetzt
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: undefined,
-      zielKonflikte: [
-        { gesetz: gesetzesreferenz({ kurztitel: 'StGB' }), typ: 'zielGesetzFehlt' },
-        { gesetz: gesetzesreferenz({ kurztitel: 'HGB' }), typ: 'zielGesetzFehlt' },
-      ],
-      schluessel: identitaetsSchluessel(live),
-    };
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [live],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set(),
-    );
-    expect(result.veraendert).toBe(true);
-    expect(result.neueEintraege[0]?.zielKonflikte).toEqual([
-      {
-        gesetz: gesetzesreferenz({ kurztitel: 'StGB' }),
-        typ: 'zielGesetzFehlt',
-        bezeichnungen: [{ bezeichnung: '§ 1' }],
-      },
-    ]);
-  });
-
-  it('Bezug mit textstelle -> textstelle-Feld gesetzt, kommentarText/verweistext unterdrückt', () => {
-    const g = gesetz('BGB', []); // Norm fehlt -> pruefeEigenenKonflikt liefert true, unabhängig von der textstelle
-    const live = kommentarEintrag('433', {
-      bezug: {
-        typ: 'bezugstext' as const,
-        textstelle: { pfad: normtextPfad({}), zeichenbereichStart: 5, zeichenbereichEnde: 10 },
-        bezugstext: 'Text',
-      },
-    });
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-      zielKonflikte: [],
-      schluessel: identitaetsSchluessel(live),
-    };
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [live],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set(),
-    );
-    expect(result.veraendert).toBe(false);
-    expect(result.neueEintraege[0]).toMatchObject({
-      eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-      textstelle: live.bezug.textstelle,
-      kommentarText: undefined,
-      verweistext: undefined,
-    });
-  });
-
-  it('live.typ === "verweismarkierung" ohne textstelle -> verweistext gesetzt, kommentarText unterdrückt (auch wenn zufällig vorhanden)', () => {
-    const g = gesetz('BGB', [norm('433', '§ 433')]);
-    const live = verweisEintrag(
-      '433',
-      [{ gesetz: gesetzesreferenz({ kurztitel: 'StGB' }), bezeichnung: '§ 1' }],
-      {
-        // Feld sollte bei typ 'verweismarkierung' laut markierungSpeicher.types.ts nie
-        // gesetzt sein – hier bewusst trotzdem gesetzt, um zu beweisen, dass
-        // die Anzeige wirklich auf live.typ prüft und nicht nur auf die textstelle.
-        kommentarText: 'sollte nicht auftauchen',
-      },
-    );
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: undefined,
-      zielKonflikte: [{ gesetz: gesetzesreferenz({ kurztitel: 'StGB' }), typ: 'zielGesetzFehlt' }],
-      schluessel: identitaetsSchluessel(live),
-    };
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [live],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set(),
-    );
-    expect(result.neueEintraege[0]).toMatchObject({
-      verweistext: '§ 1',
-      kommentarText: undefined,
-    });
-  });
-
-  it('live.typ === "kommentar" mit (unrealistischem) verweisinhalt -> verweistext bleibt unterdrückt (typ entscheidet, nicht die bloße Feld-Existenz)', () => {
-    const g = gesetz('BGB', []); // Norm fehlt -> pruefeEigenenKonflikt liefert true, damit ein Eintrag gebaut wird
-    const live = kommentarEintrag('433', {
-      verweisinhalt: { verweistext: 'sollte nicht auftauchen', verweisziele: [] },
-    });
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-      zielKonflikte: [],
-      schluessel: identitaetsSchluessel(live),
-    };
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [live],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set(),
-    );
-    expect(result.neueEintraege[0]).toMatchObject({
-      kommentarText: 'x',
-      verweistext: undefined,
-    });
-  });
-
-  it('Verweis MIT textstelle -> verweistext bleibt unterdrückt, obwohl live.typ === "verweismarkierung" und verweisinhalt gesetzt ist', () => {
-    const g = gesetz('BGB', [norm('433', '§ 433')]);
-    const live = verweisEintrag(
-      '433',
-      [{ gesetz: gesetzesreferenz({ kurztitel: 'StGB' }), bezeichnung: '§ 1' }],
-      {
-        bezug: {
-          typ: 'bezugstext' as const,
-          textstelle: { pfad: normtextPfad({}), zeichenbereichStart: 0, zeichenbereichEnde: 5 },
-          bezugstext: 'Text1',
-        },
-      },
-    );
-    const alt: GeparsterKonfliktEintrag = {
-      eigenerKonflikt: undefined,
-      zielKonflikte: [{ gesetz: gesetzesreferenz({ kurztitel: 'StGB' }), typ: 'zielGesetzFehlt' }],
-      schluessel: identitaetsSchluessel(live),
-    };
-    const result = verifiziereKonfliktEintraege(
-      [alt],
-      [live],
-      g,
-      [g],
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      new Set(),
-    );
-    expect(result.neueEintraege[0]).toMatchObject({
-      textstelle: live.bezug.textstelle,
-      verweistext: undefined,
-      kommentarText: undefined,
-    });
-  });
-});
 
 // ---------------------------------------------------------------------------
 // baueAnzeigeEintrag
@@ -564,6 +238,7 @@ describe('verifiziereKonfliktEintraege', () => {
 describe('baueAnzeigeEintrag', () => {
   it('live-Markierung nicht (mehr) vorhanden -> undefined', () => {
     const e: GeparsterKonfliktEintrag = {
+      ...gespeicherteAngaben(kommentarEintrag('433')),
       eigenerKonflikt: undefined,
       zielKonflikte: [],
       schluessel: 'x',
@@ -577,6 +252,7 @@ describe('baueAnzeigeEintrag', () => {
     const live = kommentarEintrag('433');
     const liveNachSchluessel = new Map([[SCHLUESSEL_433, live]]);
     const e: GeparsterKonfliktEintrag = {
+      ...gespeicherteAngaben(live),
       eigenerKonflikt: undefined,
       zielKonflikte: [],
       schluessel: SCHLUESSEL_433,
@@ -595,8 +271,15 @@ describe('baueAnzeigeEintrag', () => {
     const live = kommentarEintrag('433');
     const liveNachSchluessel = new Map([[SCHLUESSEL_433, live]]);
     const e: GeparsterKonfliktEintrag = {
+      ...gespeicherteAngaben(live),
       eigenerKonflikt: undefined,
-      zielKonflikte: [{ gesetz: gesetzesreferenz({ kurztitel: 'StGB' }), typ: 'zielGesetzFehlt' }],
+      zielKonflikte: [
+        {
+          gesetz: gesetzesreferenz({ kurztitel: 'StGB' }),
+          typ: 'zielGesetzFehlt',
+          bezeichnungen: [],
+        },
+      ],
       schluessel: SCHLUESSEL_433,
     };
     const result = baueAnzeigeEintrag(e, liveNachSchluessel, undefined, []);
@@ -615,6 +298,7 @@ describe('baueAnzeigeEintrag', () => {
     const live = kommentarEintrag('433');
     const liveNachSchluessel = new Map([[SCHLUESSEL_433, live]]);
     const e: GeparsterKonfliktEintrag = {
+      ...gespeicherteAngaben(live),
       eigenerKonflikt: undefined,
       zielKonflikte: [],
       schluessel: SCHLUESSEL_433,
@@ -640,6 +324,7 @@ describe('baueAnzeigeEintrag', () => {
     const live = kommentarEintrag('432');
     const liveNachSchluessel = new Map([['norm:§ 432|kommentar|t:x', live]]);
     const e: GeparsterKonfliktEintrag = {
+      ...gespeicherteAngaben(live),
       eigenerKonflikt: 'bezugstextFehltOderUnpassend',
       zielKonflikte: [],
       schluessel: 'norm:§ 432|kommentar|t:x',
@@ -662,6 +347,7 @@ describe('baueAnzeigeEintrag', () => {
     const live = kommentarEintrag('433');
     const liveNachSchluessel = new Map([[SCHLUESSEL_433, live]]);
     const e: GeparsterKonfliktEintrag = {
+      ...gespeicherteAngaben(live),
       eigenerKonflikt: undefined,
       zielKonflikte: [],
       schluessel: SCHLUESSEL_433,
@@ -682,8 +368,15 @@ describe('baueAnzeigeEintrag', () => {
     const schluessel = identitaetsSchluessel(live);
     const liveNachSchluessel = new Map([[schluessel, live]]);
     const e: GeparsterKonfliktEintrag = {
+      ...gespeicherteAngaben(live),
       eigenerKonflikt: undefined,
-      zielKonflikte: [{ gesetz: gesetzesreferenz({ kurztitel: 'StGB' }), typ: 'zielGesetzFehlt' }],
+      zielKonflikte: [
+        {
+          gesetz: gesetzesreferenz({ kurztitel: 'StGB' }),
+          typ: 'zielGesetzFehlt',
+          bezeichnungen: [],
+        },
+      ],
       schluessel,
     };
     const result = baueAnzeigeEintrag(e, liveNachSchluessel, undefined, []);
@@ -705,8 +398,15 @@ describe('baueAnzeigeEintrag', () => {
     const schluessel = identitaetsSchluessel(live);
     const liveNachSchluessel = new Map([[schluessel, live]]);
     const e: GeparsterKonfliktEintrag = {
+      ...gespeicherteAngaben(live),
       eigenerKonflikt: undefined,
-      zielKonflikte: [{ gesetz: gesetzesreferenz({ kurztitel: 'StGB' }), typ: 'zielNormFehlt' }],
+      zielKonflikte: [
+        {
+          gesetz: gesetzesreferenz({ kurztitel: 'StGB' }),
+          typ: 'zielNormFehlt',
+          bezeichnungen: [],
+        },
+      ],
       schluessel,
     };
     const result = baueAnzeigeEintrag(e, liveNachSchluessel, g, [g, zielgesetz]);
@@ -720,7 +420,7 @@ describe('baueAnzeigeEintrag', () => {
   });
 });
 
-describe('Phase D: fehlendes Gesetz in Anzeige und Verifikation', () => {
+describe('Phase D: fehlendes Gesetz in der Anzeige', () => {
   it('zeigt einen gespeicherten gesetzFehlt-Konflikt ohne Nachladen von Markierungen', async () => {
     gespeicherteGesetzKonflikte.set(
       gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' })),
@@ -737,91 +437,6 @@ describe('Phase D: fehlendes Gesetz in Anzeige und Verifikation', () => {
     expect(ladeEintraege).not.toHaveBeenCalled();
     expect(schreibeGesetzKonflikte).not.toHaveBeenCalled();
   });
-
-  it('entfernt beim Wiedererscheinen des Gesetzes den gesetzFehlt-Block', async () => {
-    gespeicherteGesetzKonflikte.set(
-      gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' })),
-      gespeichert(
-        '<gesetz kurztitel="BGB" normgeber="de-bund"><konflikt typ="gesetz-fehlt"/></gesetz>',
-      ),
-    );
-    geladeneGesetze.push(gesetz('BGB'));
-    await verifiziereBekannteKonflikte();
-    expect(gespeicherteGesetzKonflikte.size).toBe(0);
-    expect(schreibeGesetzKonflikte).toHaveBeenCalledExactlyOnceWith(
-      gespeicherteGesetzKonflikte,
-      'konflikttoken',
-      {
-        pruefstatus: 'aktuell',
-        erweiterungen: { attribute: [], kinder: [] },
-      },
-    );
-    expect(ladeEintraege).not.toHaveBeenCalled();
-  });
-});
-
-it('Nachprüfung schreibt verbleibenden Präfix-Konflikt mit passendem Live-Schlüssel erneut', async () => {
-  const { erstelleGespeicherteGesetzKonflikte } =
-    await import('@/lib/markierungen/markierungs-xml/markierungs-xml.index');
-  const live = [
-    kommentarEintrag('1', { ausgangsstelle: normAusgangsstelle('§ 1') }),
-    kommentarEintrag('1', { ausgangsstelle: normAusgangsstelle('Anhang 1') }),
-  ];
-  gespeicherteGesetzKonflikte.set(
-    gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'Test' })),
-    erstelleGespeicherteGesetzKonflikte({
-      gesetz: gesetzesreferenz({ kurztitel: 'Test' }),
-      eintraege: live.map((e) => ({
-        ausgangsstelle: e.ausgangsstelle,
-
-        markierungstyp: e.typ,
-        kommentarText: e.kommentarText,
-        eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-        zielKonflikte: [],
-      })),
-    }),
-  );
-  geladeneGesetze.push(gesetz('Test', [norm('p1', '§ 1')]));
-  ladeEintraege.mockResolvedValue(live);
-  await verifiziereBekannteKonflikte();
-  expect(schreibeGesetzKonflikte).toHaveBeenCalledTimes(1);
-  const geschrieben = schreibeGesetzKonflikte.mock.calls[0]![0] as Map<
-    string,
-    GespeicherteGesetzKonflikte
-  >;
-  const konflikte = geschrieben.get(
-    gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'Test' })),
-  )!;
-  const xml = baueMarkierungskonflikteXML({
-    gesetzKonflikte: new Map([['Test', konflikte]]),
-    pruefstatus: 'aktuell',
-  });
-  expect(xml).toContain('<bezeichnung>Anhang 1</bezeichnung>');
-  const gelesen = konflikte.eintraege;
-  expect(gelesen).toHaveLength(1);
-  expect(gelesen[0]?.schluessel).toBe(identitaetsSchluessel(live[1]!));
-});
-
-it('verifiziert bekannte Zielkonflikte nur für denselben Normgeber und erkennt Casevarianten', () => {
-  const eigen = { ...gesetz('Ausgang', [norm('1', '§ 1')]), normgeber: 'de-bund' };
-  const live = verweisEintrag('1', [
-    { gesetz: { kurztitel: 'ABC', normgeber: 'de-bund' }, bezeichnung: '§ 1' },
-    { gesetz: { kurztitel: 'abc', normgeber: 'de-bw' }, bezeichnung: '§ 2' },
-  ]);
-  const alt: GeparsterKonfliktEintrag = {
-    eigenerKonflikt: undefined,
-    zielKonflikte: [{ gesetz: { kurztitel: 'ABC', normgeber: 'de-bw' }, typ: 'zielGesetzFehlt' }],
-    schluessel: identitaetsSchluessel(live),
-  };
-  const ergebnis = verifiziereKonfliktEintraege([alt], [live], eigen, [eigen], eigen, new Set());
-  expect(ergebnis.veraendert).toBe(false);
-  expect(ergebnis.neueEintraege[0]?.zielKonflikte).toEqual([
-    {
-      gesetz: { kurztitel: 'abc', normgeber: 'de-bw' },
-      typ: 'zielGesetzFehlt',
-      bezeichnungen: [{ bezeichnung: '§ 2' }],
-    },
-  ]);
 });
 
 for (const pruefstatus of ['ausstehend', 'fehlgeschlagen'] as const) {
@@ -847,16 +462,12 @@ for (const pruefstatus of ['ausstehend', 'fehlgeschlagen'] as const) {
     });
     expect(standLaden).toHaveBeenCalledTimes(1);
     expect(vollpruefen).not.toHaveBeenCalled();
+    // Wieder vorhandenes Gesetz ändert die gespeicherte Übersicht nicht:
+    // keine Verifikation, kein Schreiben allein wegen der Anzeige.
     geladeneGesetze.push(gesetz('BGB'));
-    expect(await ladeMarkierungskonflikteFuerAnzeige()).toEqual({ pruefstatus, gesetze: [] });
-    expect(schreibeGesetzKonflikte).toHaveBeenCalledWith(
-      gespeicherteGesetzKonflikte,
-      'konflikttoken',
-      {
-        pruefstatus,
-        erweiterungen: stand.erweiterungen,
-      },
-    );
+    expect((await ladeMarkierungskonflikteFuerAnzeige()).gesetze).toHaveLength(1);
+    expect(ladeEintraege).not.toHaveBeenCalled();
+    expect(schreibeGesetzKonflikte).not.toHaveBeenCalled();
   });
 }
 it('baut einen statuslosen Stand vollständig auf und liest anschließend frisch', async () => {
@@ -876,39 +487,33 @@ it('gibt Zugriffsfehler weiter und baut beschädigte Stände hier nicht automati
   expect(schreibeGesetzKonflikte).not.toHaveBeenCalled();
 });
 
-it('liest nach Quellfehler frisch gespeicherte Befunde ohne Live-Texte', async () => {
+it('zeigt bei fehlgeschlagener Prüfung die vollständige gespeicherte Vorschau ohne Quelllesen', async () => {
   const { erstelleGespeicherteGesetzKonflikte } =
-    await import('@/lib/markierungen/markierungs-xml/markierungs-xml.index');
+    await import('@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index');
   const gesetzKonflikte = new Map([
-    [
-      gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'Alt' })),
-      gespeichert(
-        '<gesetz kurztitel="Alt" normgeber="de-bund"><konflikt typ="gesetz-fehlt"/></gesetz>',
-      ),
-    ],
-    [
-      'quelle',
-      erstelleGespeicherteGesetzKonflikte({
-        gesetz: gesetzesreferenz({ kurztitel: 'Quelle' }),
-        nichtamtlicheTitelXmlFehlt: true,
-        eintraege: [],
-      }),
-    ],
-  ]);
-  const frisch = new Map([
     [
       'de-bund',
       erstelleGespeicherteGesetzKonflikte({
         gesetz: { kurztitel: 'Gleich', normgeber: 'de-bund' },
         eintraege: [
           {
-            ausgangsstelle: normAusgangsstelle('1 Art. & § <2>|x'),
-
-            markierungstyp: 'kommentar',
-            kommentarText: 'a|b<&',
+            ausgangsstelle: normAusgangsstelle('§ 2'),
+            ausgangsstelleAktuell: '§ 2a',
+            markierungstyp: 'verweismarkierung',
+            textstelle: {
+              pfad: normtextPfad({ absatz: '(1)' }),
+              zeichenbereichStart: 0,
+              zeichenbereichEnde: 4,
+            },
+            bezugstext: 'Text',
+            verweistext: 'a|b<&',
             eigenerKonflikt: 'bezugstextFehltOderUnpassend',
             zielKonflikte: [
-              { gesetz: { kurztitel: 'Gleich', normgeber: 'de-bw' }, typ: 'zielNormFehlt' },
+              {
+                gesetz: { kurztitel: 'Gleich', normgeber: 'de-bw' },
+                typ: 'zielNormFehlt',
+                bezeichnungen: [{ bezeichnung: '§ 1', befund: 'fehlt' }],
+              },
             ],
           },
         ],
@@ -931,47 +536,34 @@ it('liest nach Quellfehler frisch gespeicherte Befunde ohne Live-Texte', async (
       }),
     ],
   ]);
-  standLaden
-    .mockResolvedValueOnce({ gesetzKonflikte, pruefstatus: 'aktuell' })
-    .mockResolvedValue({ gesetzKonflikte: frisch, pruefstatus: 'fehlgeschlagen' });
-  ladeEintraege.mockRejectedValue(new Error('Quelle unlesbar'));
-  geladeneGesetze.push(
-    gesetzesreferenz({ kurztitel: 'Alt' }) as GesetzDarstellung,
-    gesetzesreferenz({ kurztitel: 'Quelle' }) as GesetzDarstellung,
-  );
-  // Der gelesene Ausgangsbestand unterscheidet sich vom dauerhaft gespeicherten
-  // Fehlerstand. Der Rückfall muss ausschließlich den frisch gelesenen Stand verwenden.
+  standLaden.mockResolvedValue({ gesetzKonflikte, pruefstatus: 'fehlgeschlagen' });
   const ergebnis = await ladeMarkierungskonflikteFuerAnzeige();
   expect(ergebnis.pruefstatus).toBe('fehlgeschlagen');
-  expect(standLaden).toHaveBeenCalledTimes(2);
+  expect(ladeEintraege).not.toHaveBeenCalled();
   expect(ergebnis.gesetze).toHaveLength(3);
-  expect(ergebnis.gesetze[0]).toMatchObject({
-    gesetz: { kurztitel: 'Gleich', normgeber: 'de-bund' },
-    eintraege: [
+  expect(ergebnis.gesetze[0]?.eintraege[0]).toMatchObject({
+    ausgangsstelle: normAusgangsstelle('§ 2'),
+    bezeichnungAnzeige: '§ 2a',
+    markierungstyp: 'verweismarkierung',
+    bezugstext: 'Text',
+    verweistext: 'a|b<&',
+    textpfad: normtextPfad({ absatz: '(1)' }),
+    eigenerKonflikt: 'bezugstextFehltOderUnpassend',
+    zielKonflikte: [
       {
-        ausgangsstelle: normAusgangsstelle('1 Art. & § <2>|x'),
-        bezeichnungAnzeige: '1 Art. & § <2>|x',
-        markierungstyp: 'kommentar',
-        schluessel: expect.stringContaining('a|b<&'),
-        eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-        zielKonflikte: [
-          {
-            gesetz: { kurztitel: 'Gleich', normgeber: 'de-bw' },
-            typ: 'zielNormFehlt',
-            bezeichnungenAnzeige: [],
-          },
-        ],
+        gesetz: { kurztitel: 'Gleich', normgeber: 'de-bw' },
+        typ: 'zielNormFehlt',
+        bezeichnungenAnzeige: [{ bezeichnung: '§ 1', befund: 'fehlt' }],
       },
     ],
   });
-  expect(ergebnis.gesetze[0]?.eintraege[0]?.bezugstext).toBeUndefined();
   expect(ergebnis.gesetze[1]?.nichtamtlicheTitelXmlFehlt).toBe(true);
   expect(ergebnis.gesetze[2]?.fehlendesGesetz).toBe(true);
 });
 
 it('erhält Befunde gleicher Kurztitel verschiedener Normgeber und gespeicherte Präfixe', async () => {
   const { erstelleGespeicherteGesetzKonflikte } =
-    await import('@/lib/markierungen/markierungs-xml/markierungs-xml.index');
+    await import('@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index');
   const gesetzKonflikte = new Map(
     ['de-bund', 'de-bw'].map((normgeber) => [
       normgeber,
@@ -984,7 +576,13 @@ it('erhält Befunde gleicher Kurztitel verschiedener Normgeber und gespeicherte 
             markierungstyp: 'verweismarkierung',
             verweistext: 'a|b<&',
             eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-            zielKonflikte: [{ gesetz: { kurztitel: 'Ziel', normgeber }, typ: 'zielGesetzFehlt' }],
+            zielKonflikte: [
+              {
+                gesetz: { kurztitel: 'Ziel', normgeber },
+                typ: 'zielGesetzFehlt',
+                bezeichnungen: [],
+              },
+            ],
           },
         ],
       }),
@@ -1014,15 +612,8 @@ it('erhält Befunde gleicher Kurztitel verschiedener Normgeber und gespeicherte 
 it.each(['unlesbar', 'ungültiger Status', 'leerer Fehlerstand'])(
   'erfindet nach Quellfehler keine Befunde: %s',
   async (fall) => {
-    const gesetzKonflikte = new Map([
-      [
-        'quelle',
-        gespeichert(
-          '<gesetz kurztitel="Quelle" normgeber="de-bund"><konflikt typ="nichtamtliche-titel-xml-fehlt"/></gesetz>',
-        ),
-      ],
-    ]);
-    standLaden.mockResolvedValueOnce({ gesetzKonflikte, pruefstatus: 'aktuell' });
+    // Erster Leseversuch scheitert; der Rückfall liest den gespeicherten Fehlerstand.
+    standLaden.mockRejectedValueOnce(new Error('Quelle unlesbar'));
     if (fall === 'unlesbar') standLaden.mockRejectedValue(new Error('Konfliktdatei unlesbar'));
     else
       standLaden.mockResolvedValue({
@@ -1043,114 +634,18 @@ it.each(['unlesbar', 'ungültiger Status', 'leerer Fehlerstand'])(
   },
 );
 
-it('zeigt Überschrift 010 statt der kollidierenden § 1010-Norm an und erhält Konfliktkennung', () => {
-  const g = gesetz('BGB', [norm('1010', '§ 1010')]);
-  g.elemente.unshift({
-    typ: 'ueberschrift',
-    data: { id: 'u', xmlId: 'u', gliederungskennzahl: '010', bezeichnung: 'Buch 1', ebene: 1 },
-  });
-  const live: MarkierungsEintrag = markierungsEintrag({
-    bezug: { typ: 'pauschal' as const, elementstand: testElementstand() },
-    typ: 'kommentar',
-    ausgangsstelle: ueberschriftAusgangsstelle('010'),
-
-    kommentarText: 'Text',
-  });
-  const schluessel = identitaetsSchluessel(live);
-  const alt: GeparsterKonfliktEintrag = {
-    eigenerKonflikt: 'bezugstextFehltOderUnpassend',
-    zielKonflikte: [],
-    schluessel,
-  };
-  expect(baueAnzeigeEintrag(alt, new Map([[schluessel, live]]), g, [g])).toMatchObject({
-    bezeichnungAnzeige: 'Buch 1',
-    ausgangsstelle: ueberschriftAusgangsstelle('010'),
-  });
-  const geaendert = markierungsEintrag({
-    ...live,
-    bezug: {
-      typ: 'bezugstext' as const,
-      textstelle: {
-        pfad: bereichPfad('bezeichnung' as const),
-        zeichenbereichStart: 0,
-        zeichenbereichEnde: 6,
-      },
-      bezugstext: 'Alt',
-    },
-  });
-  const neuerSchluessel = identitaetsSchluessel(geaendert);
-  const result = verifiziereKonfliktEintraege(
-    [{ ...alt, schluessel: neuerSchluessel }],
-    [geaendert],
-    g,
-    [g],
-    gesetzesreferenz({ kurztitel: 'BGB' }),
-    new Set(),
-  );
-  expect(result).toMatchObject({
-    neueEintraege: [{ ausgangsstelle: ueberschriftAusgangsstelle('010') }],
-  });
-});
-
 it('reicht den gespeicherten Live-Präfix unverändert an die Ausgangsnavigation durch', () => {
   const g = gesetz('Test', [norm('p', '§ 1'), norm('a', 'Anhang 1')]);
   const live = kommentarEintrag('1', { ausgangsstelle: normAusgangsstelle('Anhang 1') });
   const schluessel = identitaetsSchluessel(live);
   const alt: GeparsterKonfliktEintrag = {
+    ...gespeicherteAngaben(live),
     eigenerKonflikt: 'bezugstextFehltOderUnpassend',
     zielKonflikte: [],
     schluessel,
   };
   expect(baueAnzeigeEintrag(alt, new Map([[schluessel, live]]), g, [g])).toMatchObject({
     ausgangsstelle: normAusgangsstelle('Anhang 1'),
-  });
-});
-
-it('erneuert den eigenen Worttyp bei Verifikation und zeigt Mehrdeutigkeit ohne falsche Normdetails', () => {
-  const live = kommentarEintrag('1', {
-    bezug: { typ: 'pauschal' as const, elementstand: { titel: 'Alt', textlaenge: 0 } },
-  });
-  const schluessel = identitaetsSchluessel(live);
-  const alt: GeparsterKonfliktEintrag = {
-    eigenerKonflikt: 'pauschalerBezugUnpassend',
-    zielKonflikte: [],
-    schluessel,
-  };
-  for (const normen of [
-    [norm('90', '§ 90')],
-    [norm('p', '§ 1'), norm('a', '§ 1')],
-    [norm('p', '§ 1'), norm('zweiter', '§ 1')],
-  ]) {
-    const g = gesetz('BGB', normen);
-    const neu = verifiziereKonfliktEintraege([alt], [live], g, [g], g, new Set());
-    expect(neu).toMatchObject({
-      veraendert: true,
-      neueEintraege: [{ eigenerKonflikt: 'pauschalerBezugFehlt' }],
-    });
-    const angezeigt = baueAnzeigeEintrag(
-      { ...alt, eigenerKonflikt: 'pauschalerBezugFehlt' },
-      new Map([[schluessel, live]]),
-      g,
-      [g],
-    );
-    expect(angezeigt).toMatchObject({
-      bezeichnungAnzeige: '§ 1',
-      eigenerKonflikt: 'pauschalerBezugFehlt',
-    });
-    expect(angezeigt?.nichtamtlicherTitelGrund).toBeUndefined();
-  }
-  const g = gesetz('BGB', [norm('p', '§ 1', { titel: 'Neu' })]);
-  const neu = verifiziereKonfliktEintraege(
-    [{ ...alt, eigenerKonflikt: 'pauschalerBezugFehlt' }],
-    [live],
-    g,
-    [g],
-    g,
-    new Set(),
-  );
-  expect(neu).toMatchObject({
-    veraendert: true,
-    neueEintraege: [{ eigenerKonflikt: 'pauschalerBezugUnpassend' }],
   });
 });
 
@@ -1176,13 +671,14 @@ it.each([false, true])(
     });
     const schluessel = identitaetsSchluessel(live);
     const alt: GeparsterKonfliktEintrag = {
+      ...gespeicherteAngaben(live),
       schluessel,
       eigenerKonflikt: mitTextbezug ? 'bezugstextFehltOderUnpassend' : 'pauschalerBezugFehlt',
       zielKonflikte: [],
     };
     expect(
-      baueAnzeigeEintrag(alt, new Map([[schluessel, live]]), g, [g])?.ausgangsTrefferzahl,
-    ).toBe(2);
+      baueAnzeigeEintrag(alt, new Map([[schluessel, live]]), g, [g])?.ausgangsstelleMehrdeutig,
+    ).toBe(true);
     const unpassend = markierungsEintrag({
       ...live,
       ausgangsstelle: normAusgangsstelle(
@@ -1198,7 +694,7 @@ it.each([false, true])(
         new Map([[unpassenderSchluessel, unpassend]]),
         g,
         [g],
-      )?.ausgangsTrefferzahl,
+      )?.ausgangsstelleMehrdeutig,
     ).toBeUndefined();
     expect(
       baueAnzeigeEintrag(
@@ -1206,7 +702,7 @@ it.each([false, true])(
         new Map([[schluessel, live]]),
         gesetz('BGB', [norm('90', '§ 90')]),
         [],
-      )?.ausgangsTrefferzahl,
+      )?.ausgangsstelleMehrdeutig,
     ).toBeUndefined();
   },
 );
@@ -1230,9 +726,10 @@ it.each([undefined, ['§'], ['Art.']])(
     });
     const schluessel = identitaetsSchluessel(live);
     const alt: GeparsterKonfliktEintrag = {
+      ...gespeicherteAngaben(live),
       schluessel,
       eigenerKonflikt: undefined,
-      zielKonflikte: [{ gesetz: g, typ: 'zielNormFehlt' }],
+      zielKonflikte: [{ gesetz: g, typ: 'zielNormFehlt', bezeichnungen: [] }],
     };
     const anzeige = baueAnzeigeEintrag(alt, new Map([[schluessel, live]]), g, [g]);
     expect(anzeige?.zielKonflikte[0]?.bezeichnungenAnzeige[0]?.befund).toBe(
@@ -1276,11 +773,12 @@ it('gliedert eigene, Selbst- und Fremdzielkonflikte mit frischen Details; gleich
   });
   const schluessel = identitaetsSchluessel(live);
   const bekannt: GeparsterKonfliktEintrag = {
+    ...gespeicherteAngaben(live),
     schluessel,
     eigenerKonflikt: 'pauschalerBezugUnpassend',
     zielKonflikte: [
-      { gesetz: eigen, typ: 'zielNormFehlt' },
-      { gesetz: fremd, typ: 'zielNormUnpassend' },
+      { gesetz: eigen, typ: 'zielNormFehlt', bezeichnungen: [] },
+      { gesetz: fremd, typ: 'zielNormUnpassend', bezeichnungen: [] },
     ],
   };
   const eintrag = baueAnzeigeEintrag(bekannt, new Map([[schluessel, live]]), eigen, [eigen, fremd]);
@@ -1289,37 +787,6 @@ it('gliedert eigene, Selbst- und Fremdzielkonflikte mit frischen Details; gleich
 
   expect(eintrag?.zielKonflikte[0]?.bezeichnungenAnzeige).toEqual([
     { bezeichnung: '§ 9', befund: 'fehlt' },
-  ]);
-});
-
-it('verifiziert einen alten gemischten Zielkonflikt zu zwei getrennten Einträgen mit eigenen Anzeigenormen', () => {
-  const g = gesetz('BGB', [norm('1', '§ 1')]);
-  const gg = gesetz('GG', [norm('10', 'Art. 10')]);
-  const live = verweisEintrag(
-    '1',
-    ['10', '999'].map((bezeichnung) => ({
-      gesetz: gesetzesreferenz({ kurztitel: 'GG' }),
-      bezeichnung: 'Art. ' + bezeichnung,
-    })),
-  );
-  const alt: GeparsterKonfliktEintrag = {
-    schluessel: identitaetsSchluessel(live),
-    eigenerKonflikt: undefined,
-    zielKonflikte: [{ gesetz: gesetzesreferenz({ kurztitel: 'GG' }), typ: 'zielNormFehlt' }],
-  };
-  const result = verifiziereKonfliktEintraege([alt], [live], g, [g, gg], g, new Set());
-  expect(result.veraendert).toBe(true);
-  const neu = result.neueEintraege[0]!;
-  expect(neu.zielKonflikte.map((z) => z.typ)).toEqual(['zielNormUnpassend', 'zielNormFehlt']);
-  const anzeige = baueAnzeigeEintrag(
-    { ...neu, eigenerKonflikt: neu.eigenerKonflikt, schluessel: alt.schluessel },
-    new Map([[alt.schluessel, live]]),
-    g,
-    [g, gg],
-  );
-  expect(anzeige?.zielKonflikte.map((z) => z.bezeichnungenAnzeige)).toEqual([
-    [{ bezeichnung: 'Art. 10', befund: 'unpassend' }],
-    [{ bezeichnung: 'Art. 999', befund: 'fehlt' }],
   ]);
 });
 
@@ -1341,6 +808,7 @@ it.each([
     });
     const key = identitaetsSchluessel(live);
     const e = {
+      ...gespeicherteAngaben(live),
       schluessel: key,
       eigenerKonflikt: 'bezugstextFehltOderUnpassend' as const,
       zielKonflikte: [],
@@ -1362,6 +830,7 @@ it('liefert gespeicherte Präfixe, keine falschen Titelgründe bei Mehrdeutigkei
     });
     const key = identitaetsSchluessel(live);
     const e = {
+      ...gespeicherteAngaben(live),
       schluessel: key,
       eigenerKonflikt: 'bezugstextFehltOderUnpassend' as const,
       zielKonflikte: [],
@@ -1389,6 +858,7 @@ it('liefert gespeicherte Präfixe, keine falschen Titelgründe bei Mehrdeutigkei
       const live = kommentarEintrag('010', { ausgangsstelle: ueberschriftAusgangsstelle('010') });
       const key = identitaetsSchluessel(live);
       const e = {
+        ...gespeicherteAngaben(live),
         schluessel: key,
         eigenerKonflikt: 'pauschalerBezugFehlt' as const,
         zielKonflikte: [],
@@ -1399,9 +869,9 @@ it('liefert gespeicherte Präfixe, keine falschen Titelgründe bei Mehrdeutigkei
     }
 });
 
-it('zeigt Überschriften im gespeicherten Fehlerstand ohne Gliederungskennzahl oder Live-Angaben', async () => {
+it('zeigt Überschriften im gespeicherten Fehlerstand ohne Gliederungskennzahl, mit gespeicherten Angaben', async () => {
   const { erstelleGespeicherteGesetzKonflikte } =
-    await import('@/lib/markierungen/markierungs-xml/markierungs-xml.index');
+    await import('@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index');
   const gesetzKonflikte = new Map([
     [
       'BGB',
@@ -1418,6 +888,7 @@ it('zeigt Überschriften im gespeicherten Fehlerstand ohne Gliederungskennzahl o
               zeichenbereichStart: 0,
               zeichenbereichEnde: 5,
             },
+            bezugstext: 'Titel',
             eigenerKonflikt: 'bezugstextFehltOderUnpassend',
             zielKonflikte: [],
           },
@@ -1433,25 +904,11 @@ it('zeigt Überschriften im gespeicherten Fehlerstand ohne Gliederungskennzahl o
   expect(e).toMatchObject({
     ausgangsstelle: ueberschriftAusgangsstelle('010'),
     bezeichnungAnzeige: 'Überschrift',
+    bezugstext: 'Titel',
+    textpfad: bereichPfad('amtlicherTitel'),
   });
-  expect(e.bezugstext).toBeUndefined();
   expect(e.verweistext).toBeUndefined();
-  expect(e.textpfad).toBeUndefined();
   expect(e.nichtamtlicherTitelGrund).toBeUndefined();
-});
-
-it('verwirft einen Konflikt mit altem Schlüssel trotz vorhandener Markierung', () => {
-  const g = gesetz('BGB', []);
-  const live = kommentarEintrag('433');
-  const alt: GeparsterKonfliktEintrag = {
-    schluessel: '433|kommentar|t:x',
-    eigenerKonflikt: 'pauschalerBezugFehlt',
-    zielKonflikte: [],
-  };
-  expect(verifiziereKonfliktEintraege([alt], [live], g, [g], g, new Set())).toEqual({
-    neueEintraege: [],
-    veraendert: true,
-  });
 });
 
 it.each(['eindeutig', 'umbenannt', 'mehrdeutig', 'doppelte XML-ID'])(
@@ -1470,14 +927,19 @@ it.each(['eindeutig', 'umbenannt', 'mehrdeutig', 'doppelte XML-ID'])(
       );
     const g = gesetz('BGB', normen);
     const angezeigt = baueAnzeigeEintrag(
-      { schluessel, eigenerKonflikt: 'pauschalerBezugFehlt', zielKonflikte: [] },
+      {
+        ...gespeicherteAngaben(live),
+        schluessel,
+        eigenerKonflikt: 'pauschalerBezugFehlt',
+        zielKonflikte: [],
+      },
       new Map([[schluessel, live]]),
       g,
       [g],
     );
     expect(angezeigt?.bezeichnungAnzeige).toBe('Präambel');
-    expect(angezeigt?.ausgangsTrefferzahl).toBe(
-      fall === 'mehrdeutig' || fall === 'doppelte XML-ID' ? 2 : undefined,
+    expect(angezeigt?.ausgangsstelleMehrdeutig).toBe(
+      fall === 'mehrdeutig' || fall === 'doppelte XML-ID' ? true : undefined,
     );
   },
 );

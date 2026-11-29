@@ -2,20 +2,20 @@
 
 ## Einstieg und Zuständigkeiten
 
-[Start](../src/main.tsx) initialisiert das Fenster und wählt dessen Wurzel. Auf dem Desktop verbindet [App](../src/App.tsx) Tabsteuerung, Öffnen, Markierungen und Fensterstart mit Hauptansicht und Overlays. [Tabsteuerung](../src/hooks/tabs/useAppTabs.ts) besitzt Tabs und bindet Verlauf und Fensterbestand ein. `src/mobile/MobileApp.tsx` nutzt gemeinsame Fachmodule ohne Desktop-Tabs und Mehrfenstersteuerung.
+[Start](../src/main.tsx) entscheidet zwischen Desktop, Mobil und Hilfsfenstern. [App](../src/App.tsx) verbindet auf dem Desktop Fenstersteuerung, Hauptansicht und [OverlayHost](../src/components/hauptfenster/OverlayHost.tsx). Dieser wählt die Overlays der zuständigen Module. Die [Tabsteuerung](../src/hooks/tabs/useAppTabs.ts) bindet Verlauf und Fensterbestand ein.
 
 Schichten: Oberfläche (`components`), Zustand und Abläufe (`hooks`), Fachlogik und Plattform (`lib`). Hooks verwenden keine Oberflächen; `lib` verwendet weder Hooks noch Oberflächen. Domain enthält Modelle und Regeln. Domain, Darstellung und Helfer bleiben unabhängig von React, Tauri und Fachabläufen. Begriffe: [Glossar](GLOSSAR.md).
 
 - [Gemeinsame Suchlogik](../src/lib/domain/app/oeffnen/oeffnen.index.ts): Eingabe, Rangfolge und Normziele für Öffnen-Overlay, Mobile und Öffnen-Links.
-- [Import](../src/lib/import/import.index.ts): Beschaffung, Konvertierung, Nachbereitung und Aktualisierung. [Import/Export](../src/lib/import-export/import-export.index.ts): Dateiaustausch mit Konfliktentscheidungen.
-- [Markierungen](../src/lib/markierungen/markierungen.index.ts): Änderungen, Speicherung, Rückgängig/Wiederholen, Hilfsfensteraktionen und Zitate. `markierungs-xml` besitzt MarkierungsXML und MarkierungskonflikteXML. [Konfliktprüfung](doku/markierungskonflikte.md).
+- [Fachbereich Import](../src/lib/import/) mit Gesetzesimport, [Entwicklerlauf](doku/entwicklerlauf.md) und Importindex. [Import/Export](../src/lib/import-export/import-export.index.ts) für Dateiaustausch mit Konfliktentscheidungen.
+- [Markierungen](../src/lib/markierungen/): Änderungen, Speicherung, Rückgängig/Wiederholen, Hilfsfensteraktionen und Zitate. `markierungs-xml` besitzt MarkierungsXML und MarkierungskonflikteXML. [Konfliktprüfung](doku/markierungskonflikte.md).
 - [Gesetzestextansicht](../src/components/gesetzestextansicht/gesetzestextansicht.index.ts): Struktur, Kontext, Auswahl und virtualisierte Textdarstellung mit abbrechbarer Navigation. Sichtbare Textausgaben bündelt `src/components/textanzeige/`; Darstellungsvorgaben: `src/lib/stil/`.
 
 ## Daten und Zustandsgrenzen
 
 GesetzesXML und Nutzerdatendateien im App-Datenordner sind fensterübergreifend maßgeblich. Das [Suchverzeichnis](doku/abgeleitete-daten.md) wird aus Gesetzesdateien abgeleitet und kann neu aufgebaut werden. Dateiverträge: [XML-Formate](doku/xml-formate.md).
 
-- [Persistenzkern](../src/lib/persistenz/kern/kern.index.ts): Pfade, Dateioperationen und Sperren. [Gesetzspeicher](../src/lib/persistenz/gesetz/gesetz.index.ts): GesetzesXML, nichtamtlicheTitelXML und Suchverzeichnis. `src/lib/persistenz/nutzerdaten/`: Favoriten, Lesezeichen, Gesetzeskurzbefehle und zuletzt aktive Elemente. [Datenverlustschutz](doku/schutz-vor-datenverlust.md).
+- [Persistenzkern](../src/lib/persistenz/kern/kern.index.ts) bündelt Pfade, Dateizugriff und Sperren. Die [Gesetzespersistenz](../src/lib/persistenz/gesetz/gesetz.index.ts) koordiniert Schreiben und Löschen über Gesetzesspeicher, nichtamtliche Titel und Suchverzeichnis. `src/lib/persistenz/nutzerdaten/` speichert Favoriten, Lesezeichen, Gesetzeskurzbefehle und zuletzt aktive Elemente. [Datenverlustschutz](doku/schutz-vor-datenverlust.md).
 - [Fensterbestand](../src/lib/gesetz-laden/gesetz-laden.index.ts): geladene Darstellungsdaten je Gesetzesreferenz, gebündelte Ladezugriffe, Titelabgleich, Behalten und Vorladen. Die Haltegrenze entlädt keine Gesetze offener Tabs.
 - Tabs halten Gesetzesreferenz und Ladezustand; mehrere Tabs können dieselben Daten im Fensterbestand verwenden. Verlauf, Scroll- und Klappzustand gehören zum jeweiligen Tab. Markierungshistorie und Banner sind ebenfalls fensterlokal. [Tabs und Verlauf](doku/verlauf.md).
 - [Tab-Bereithaltung und Verlauf-Bereithaltung](../src/hooks/tabs/useTabBereithaltung.ts) halten bereits aufgebaute Gesetzestextansichten in React `Activity`. Ihr Budget betrifft aufgebaute Ansichten, getrennt von den Gesetzesdaten im Fensterbestand. Ansichten gelten nur für ihren Datenstand.
@@ -39,4 +39,4 @@ Menüstatus und -aktionen sind dem zuständigen Fenster zugeordnet; auf macOS is
 
 ## Modulgrenzen und Prüfung
 
-Module sind von außen nur über ihr Interface zugänglich; dieses reicht keine fremden Zuständigkeiten durch und bietet nur genutzte Namen an. Laufzeitkreise sind verboten. Bereichsregeln und Strukturprüfungen: [Modulstruktur](doku/modulstruktur.md). `npm run pruefen` prüft Code und Dokumentation einschließlich der Grenze von 6.000 Zeichen für diese Übersicht.
+Module sind von außen nur über ihr Interface zugänglich; Laufzeitkreise sind verboten. Regeln: Skill [mod](../.agents/skills/mod/SKILL.md); Prüfungen: [Modulstruktur](doku/modulstruktur.md); Skripte: [Überblick](../scripts/ueberblick.md). `npm run pruefen` prüft Code und Dokumentation einschließlich der Grenze von 6.000 Zeichen für diese Übersicht.

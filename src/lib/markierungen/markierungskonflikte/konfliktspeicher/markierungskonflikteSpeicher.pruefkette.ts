@@ -34,9 +34,8 @@ import { liesPruefungsKette, setzePruefungsKette } from './markierungskonflikteS
  * währenddessen Vorgänge oder die Konfliktdatei geändert haben
  * (liesQuellenOhneKonfliktsperre). Die lokale Kette erhält Reihenfolge und
  * Fehlerfortsetzung.
- * Exportiert, damit markierungskonflikteAnzeige.ts
- * (verifiziereBekannteKonflikte) dieselbe Warteschlange nutzen kann,
- * statt eine eigene, potenziell parallel laufende zu haben. `pruefungsKette`
+ * Exportiert, damit Anzeige, Detailprüfung und Konfliktaktionen dieselbe
+ * Warteschlange nutzen, statt eine eigene, potenziell parallel laufende zu haben. `pruefungsKette`
  * liegt ausschließlich in der Zustandsdatei; diese Datei schreibt die Fortsetzung.
  * Anzeigeaufträge nutzen `fehlerabschluss` für denselben dauerhaften Fehlerstand.
  * `automatisch` heilt nur bei erfolgreicher nativer Wiederholungsübernahme;

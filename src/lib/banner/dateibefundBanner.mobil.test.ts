@@ -4,7 +4,7 @@ import { expect, it, vi } from 'vitest';
 
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'ios' }));
 
-import { getSnapshot, meldeDateibefund } from './banner.index';
+import { leseBannerStand, meldeDateibefund } from './banner.index';
 import { holePlattform } from '@/lib/plattform/tauriHelpers';
 
 it('zeigt mobil trotz Sicherung keinen Knopf', async () => {
@@ -16,5 +16,5 @@ it('zeigt mobil trotz Sicherung keinen Knopf', async () => {
     sicherung: 'markierungen/a.beschaedigt.xml',
     text: 'a.xml gesichert.',
   });
-  expect(getSnapshot()[0]?.aktion).toBeUndefined();
+  expect(leseBannerStand()[0]?.aktion).toBeUndefined();
 });

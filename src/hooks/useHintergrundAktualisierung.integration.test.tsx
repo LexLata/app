@@ -8,12 +8,12 @@ import { zipSync, strToU8 } from 'fflate';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { dateiAttrappen } from '@/test/plattform/dateiAttrappen';
 import { importindexFixture } from '@/test/import/europaImportFixtures';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import * as importAPI from '@/lib/import/import.index';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import * as importAPI from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
-import { alleBannerSchliessen, bannerDauerMs, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, bannerDauerMs, leseBannerStand } from '@/lib/banner/banner.index';
 import { useHintergrundAktualisierung } from './useHintergrundAktualisierung';
 
 const io = vi.hoisted(() => ({
@@ -187,7 +187,7 @@ it('nennt das automatisch aktualisierte Gesetz ohne doppelte Einleitung', async 
   });
   io.fetch.mockImplementation(async () => ({ ok: true, arrayBuffer: async () => zip.buffer }));
   await mount([gesetz]);
-  expect(getSnapshot()).toEqual([
+  expect(leseBannerStand()).toEqual([
     expect.objectContaining({ text: 'TestG automatisch aktualisiert.' }),
   ]);
 });
@@ -199,7 +199,7 @@ it('P2-A5: zeigt reinen Erfolg als Erfolgsbanner für 5 s', async () => {
   });
   io.fetch.mockImplementation(async () => ({ ok: true, arrayBuffer: async () => zip.buffer }));
   await mount([gesetz]);
-  expect(getSnapshot().map((b) => [b.art, bannerDauerMs(b)])).toEqual([['erfolg', 5000]]);
+  expect(leseBannerStand().map((b) => [b.art, bannerDauerMs(b)])).toEqual([['erfolg', 5000]]);
 });
 
 it('P2-A5: fasst Erfolg und Fehler eines Laufs in einem bleibenden, gegliederten Banner zusammen', async () => {
@@ -234,7 +234,7 @@ it('P2-A5: fasst Erfolg und Fehler eines Laufs in einem bleibenden, gegliederten
       : { ok: true, arrayBuffer: async () => neu.buffer },
   );
   await mount(importiert.erfolgreiche);
-  const banner = getSnapshot();
+  const banner = leseBannerStand();
   expect(banner).toHaveLength(1);
   expect(banner.map((b) => [b.art, bannerDauerMs(b)])).toEqual([['vorgangsergebnis', undefined]]);
   const kategorien = banner[0]?.gliederung?.kategorien ?? [];
@@ -278,14 +278,14 @@ it('aktualisiert wöchentlich nur das fällige indexierte Gesetz und lässt MKH/
       unveraenderteGesetze: [{ kurztitel: 'TestG' }],
     },
   });
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
   expect(mKH.verarbeitungszeit).toEqual(ALT);
   expect(mKN.verarbeitungszeit).toBeUndefined();
   io.lesen.mockClear();
   await zeit(STUNDE - 10_000);
   expect(indexLesen()).toBeGreaterThan(0); // MKH/MKN bleiben fällig, das bestätigte Gesetz nicht.
   expect(io.fetch).toHaveBeenCalledTimes(1);
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
   await zeit(WOCHE);
   expect(io.fetch).toHaveBeenCalledTimes(2);
 });
@@ -309,7 +309,7 @@ it('meldet einen unlesbaren Index einmal je Fenster dauerhaft und ohne Broadcast
   const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {});
   await mount([grundgesetz]);
   await zeit(2 * STUNDE);
-  expect(getSnapshot()).toEqual([
+  expect(leseBannerStand()).toEqual([
     expect.objectContaining({
       typ: 'fehler',
       art: 'systemfehler',
@@ -322,7 +322,7 @@ it('meldet einen unlesbaren Index einmal je Fenster dauerhaft und ohne Broadcast
   expect(io.registriert).toBe(false);
   await act(async () => dom.root.render(null));
   await mount([grundgesetz]);
-  expect(getSnapshot()).toHaveLength(2);
+  expect(leseBannerStand()).toHaveLength(2);
 });
 it('hält die Registrierung während des verzögerten Indexlesens und stellt weitere Fenster und Auslöser ohne Arbeit zurück', async () => {
   let freigeben!: () => void;
@@ -459,5 +459,5 @@ it('übernimmt unveränderte Prüfzeiten nur lokal: ein offenes zweites Fenster 
   expect(io.dateien).toEqual(dateienVorher);
   expect(mKH.verarbeitungszeit).toEqual(ALT);
   expect(mKN.verarbeitungszeit).toBeUndefined();
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });

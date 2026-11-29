@@ -1,10 +1,10 @@
 // Private Prüfung gespeicherter Fensterdaten auf der Grenze zu unbekanntem JSON.
 // Gültige Teile werden nur für die Rückgabe erhalten; Lesen bereinigt keinen Speicher.
 
-import type { TabVerlauf } from '@/lib/domain/appTypes';
+import type { TabVerlauf } from '@/lib/domain/app/appTypes';
 import { leererVerlauf, verlaufOhneAktivierung } from '@/lib/domain/app/tabVerlauf';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { istGueltigerNormgeber } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { istGueltigerNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { istRecord } from '@/lib/persistenz/kern/kern.index';
 interface GespeicherterTab {
   gesetzesreferenz: Gesetzesreferenz;

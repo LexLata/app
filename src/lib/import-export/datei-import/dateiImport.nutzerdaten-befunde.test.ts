@@ -39,8 +39,8 @@ vi.mock('@/lib/persistenz/kern/kern.index', async (original) => ({
   ...(await original<Record<string, unknown>>()),
   pruefeSchemaversion: async () => undefined,
 }));
-vi.mock('@/lib/import/import.index', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/import/import.index')>()),
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/import/gesetzesimport/gesetzesimport.index')>()),
   mitGesetzDateiImport: async (aktion: (importiere: unknown) => Promise<unknown>) =>
     aktion(vi.fn()),
 }));

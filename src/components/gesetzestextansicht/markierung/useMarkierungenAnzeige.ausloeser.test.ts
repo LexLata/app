@@ -3,13 +3,16 @@
 import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { useMarkierungenAnzeige } from './useMarkierungenAnzeige';
 const io = vi.hoisted(() => ({
-  laden: vi.fn().mockResolvedValue([]),
+  laden: vi.fn().mockResolvedValue(new Map()),
   callback: (_e: unknown) => {},
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({ ladeMarkierungen: io.laden }));
+vi.mock('@/lib/markierungen/eintrag/eintrag.index', async (original) => ({
+  ...(await original<typeof import('@/lib/markierungen/eintrag/eintrag.index')>()),
+  ladeMarkierungenNachXmlId: io.laden,
+}));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: vi.fn(async (_name, callback) => {
     io.callback = callback;

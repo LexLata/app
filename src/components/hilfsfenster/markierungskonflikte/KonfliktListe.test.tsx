@@ -8,7 +8,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { GesetzZeile } from './KonfliktListe';
 import { zeilenVonEintrag } from './MarkierungskonfliktFenster.helpers';
-import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungen.index';
+import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 
 vi.mock('@/hooks/fenster/useInterneNavigation', () => ({ oeffneInternesZiel: vi.fn() }));

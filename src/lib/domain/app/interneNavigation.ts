@@ -1,5 +1,5 @@
 // Strukturierte interne Navigation; öffentliche Links behalten ihren eigenen Vertrag.
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 
 export interface InternerNavigationsauftrag {
   gesetz: Gesetzesreferenz;

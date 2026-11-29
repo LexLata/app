@@ -1,6 +1,6 @@
 // oeffnenTrefferSchluessel.ts
 // Eindeutige Listenschlüssel für Trefferlisten (Desktop-Overlay und mobile Ansicht).
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { SucheTreffer } from './oeffnen';
 
 /** Je Treffer ein in der Liste eindeutiger Schlüssel; gleiche Treffer werden durchgezählt. */

@@ -20,7 +20,7 @@ import {
   enthaeltNichtMarkierbarenText,
   enthaeltAusgewaehlteZeichen,
 } from '@/lib/domain/textpfad/textpfad';
-import type { TextpfadEintrag } from '@/lib/domain/gesetzTypes';
+import type { TextpfadEintrag } from '@/lib/domain/gesetz/gesetzTypes';
 
 // ---------------------------------------------------------------------------
 // Mehrfach-Auswahl (nur "Zitat kopieren" – siehe

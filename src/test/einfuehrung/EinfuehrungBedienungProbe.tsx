@@ -6,7 +6,7 @@ import {
   Lesezeichenleiste,
   Schnellaktionen,
 } from '@/components/seitenleisten/seitenleisten.index';
-import { BannerHost } from '@/components/hauptfenster/BannerHost';
+import { BannerHost } from '@/components/hauptfenster/meldungsanzeige/meldungsanzeige.index';
 import { useSeitenleistenTastenkuerzel } from '@/hooks/einstellungen/useSeitenleistenTastenkuerzel';
 import { useLeistenTauschen } from '@/hooks/einstellungen/useLeistenTauschen';
 import { useSeitenleistenStatus } from '@/hooks/useSeitenleistenStatus';
@@ -21,9 +21,9 @@ import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
 import { Gesetzestextansicht } from '@/components/gesetzestextansicht/gesetzestextansicht.index';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { AktivesOverlay } from '@/lib/domain/appTypes';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 export function EinfuehrungBedienungProbe({
   gesetz,

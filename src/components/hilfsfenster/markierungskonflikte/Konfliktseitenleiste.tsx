@@ -1,14 +1,20 @@
 // Rahmen der Konfliktseitenleiste: Stil, Escape-Priorität, Rückmeldungen und Zusammensetzung.
 import type { GesetzLader } from '@/lib/gesetz-laden/gesetz-laden.index';
 import type { Auswahl } from '@/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers';
-import { formatiereInternetImportBericht } from '@/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers';
+import {
+  formatiereInternetImportBericht,
+  istAuswahlBestaetigt,
+} from '@/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers';
 import { TextAnzeige, TextAttributElement } from '@/components/textanzeige/textanzeige.index';
 import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
 import { useAbstandRollen } from '@/hooks/stil/useAbstandRollen';
 import { useButtonRollen } from '@/hooks/stil/useButtonRollen';
 import { useIconGroessen, useTextRollen } from '@/hooks/stil/useTextRollen';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import type { AnzeigeGesetzKonflikte } from '@/lib/markierungen/markierungen.index';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import type {
+  AnzeigeGesetzKonflikte,
+  KonfliktDetailErgebnis,
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { fensterAussenPadding, pxSkaliert } from '@/lib/stil/paddingRollen';
 import { erzeugeRadiusRollen } from '@/lib/stil/radiusRollen';
 import { DownloadSimple, Link, ListChecks, Trash } from '@phosphor-icons/react';
@@ -17,9 +23,11 @@ import { useEffect, useState } from 'react';
 import { KonfliktseitenleisteAuswahl } from './KonfliktseitenleisteAuswahl';
 import { KonfliktseitenleisteHilfe } from './KonfliktseitenleisteHilfe';
 import { useKonfliktaktionslauf } from './useKonfliktaktionslauf';
+import { useKonfliktDetail } from './useKonfliktDetail';
 import { useKonfliktVerknuepfung } from './useKonfliktVerknuepfung';
 export function Konfliktseitenleiste({
   auswahl,
+  auswahlvorgang = 0,
   ladeGesetz,
   gesetze,
   verknuepfungsMoeglichkeit,
@@ -30,8 +38,11 @@ export function Konfliktseitenleiste({
   aktionsAbschlussOffen,
   darfAktionStarten,
   registriereAbschluss,
+  onKonfliktDetail,
 }: {
   auswahl: Auswahl | null;
+  /** Zählt die Auswahlen durch den Nutzer; eine neue Auswahl blendet die Auswahlrückmeldung aus. */
+  auswahlvorgang?: number;
   ladeGesetz: GesetzLader | undefined;
   /** Für die Mehrfach-Aktionen unten – die beziehen sich auf ALLE aktuell
    *  angezeigten Konflikte, nicht nur auf `auswahl`. */
@@ -53,6 +64,8 @@ export function Konfliktseitenleiste({
   aktionsAbschlussOffen: boolean;
   darfAktionStarten?: () => boolean;
   registriereAbschluss?: (lauf: Promise<unknown>) => void;
+  /** Meldet das bestätigte Detailergebnis der Auswahl (null bei neuem Prüfanlass). */
+  onKonfliktDetail?: (detail: KonfliktDetailErgebnis | null) => void;
 }) {
   const textRollen = useTextRollen();
   const iconGroessen = useIconGroessen();
@@ -94,8 +107,11 @@ export function Konfliktseitenleiste({
     importAlleFehlenden,
     alleMarkierungenNeuPruefen,
     alleMarkierungenLoeschen,
+    loescheAuswahl,
+    loeschRueckmeldung,
   } = useKonfliktaktionslauf({
     auswahl,
+    auswahlvorgang,
     gesetze,
     wirdGeladen,
     aktionsAbschlussOffen,
@@ -131,24 +147,34 @@ export function Konfliktseitenleiste({
     marginBottom: pxSkaliert(6, uiFaktor),
     background: 'var(--bg-panel)',
   };
+  const { detail, detailLaeuft } = useKonfliktDetail({
+    auswahl,
+    gesetze,
+    aktionsAbschlussOffen,
+    aktionsStartErlaubt,
+    registriereAbschluss,
+    auswahlIdentitaet,
+    setAktionsFehler,
+    setEinzelImportFehler,
+    onKonfliktDetail,
+  });
+  // Auswahlaktionen erst nach bestätigtem Detailergebnis; die Liste bleibt bedienbar.
+  const auswahlGesperrt = !!auswahl && !istAuswahlBestaetigt(auswahl, detail);
   const {
     verknuepfungMoeglich,
     ausgangMoeglich,
-    liveEintrag,
+    zielAngebot,
     moeglichkeitsFehler,
     zeile,
     verknuepfen,
   } = useKonfliktVerknuepfung({
     auswahl,
+    detail,
     gesetze,
     aktionsAbschlussOffen,
     verknuepfungsMoeglichkeit,
-    registriereAbschluss,
     onAktionsNachfehler,
     aktionsStartErlaubt,
-    auswahlIdentitaet,
-    setAktionsFehler,
-    setEinzelImportFehler,
     ausfuehren,
     setVerknuepfungsMeldung,
     setVerknuepfungsFehler,
@@ -191,7 +217,7 @@ export function Konfliktseitenleiste({
         ladeGesetz={ladeGesetz}
         auswahl={auswahl}
         laeuft={laeuft}
-        wirdGeladen={wirdGeladen}
+        wirdGeladen={wirdGeladen || auswahlGesperrt}
         aktionsAbschlussOffen={aktionsAbschlussOffen}
         buttonStil={buttonStil}
         textRollen={textRollen}
@@ -199,8 +225,9 @@ export function Konfliktseitenleiste({
         abstandRollen={abstandRollen}
         uiFaktor={uiFaktor}
         ausfuehren={ausfuehren}
+        loescheAuswahl={loescheAuswahl}
         verknuepfen={verknuepfen}
-        liveEintrag={liveEintrag}
+        zielAngebot={zielAngebot}
         zeile={zeile}
         ausgangMoeglich={ausgangMoeglich}
         einzelImportFehler={einzelImportFehler}
@@ -208,6 +235,20 @@ export function Konfliktseitenleiste({
         auswahlIdentitaet={auswahlIdentitaet}
         onErfolgreicherImport={onErfolgreicherImport}
       />
+      {!!detailLaeuft && (
+        <TextAnzeige
+          element="div"
+          style={{ ...textRollen.standardtext, color: 'var(--text-sekundaer)' }}
+          text={'Wird geprüft …'}
+        />
+      )}
+      {loeschRueckmeldung?.bereich === 'auswahl' && (
+        <TextAnzeige
+          element="div"
+          style={{ ...textRollen.standardtext, color: 'var(--text-sekundaer)' }}
+          text={loeschRueckmeldung.text}
+        />
+      )}
       {aktionsFehler?.bereich === 'auswahl' &&
         aktionsFehler.auswahlIdentitaet === auswahlIdentitaet && (
           <TextAnzeige element="div" style={textRollen.fehlertext} text={aktionsFehler.text} />
@@ -307,6 +348,17 @@ export function Konfliktseitenleiste({
           <Trash size={iconGroessen.standard} weight="regular" aria-hidden="true" />
           <TextAnzeige text={'Alle betroffenen Markierungen löschen'} />
         </button>
+      )}
+      {loeschRueckmeldung?.bereich === 'alle' && (
+        <TextAnzeige
+          element="div"
+          style={{
+            ...textRollen.standardtext,
+            color: 'var(--text-sekundaer)',
+            marginBottom: abstandRollen.gross,
+          }}
+          text={loeschRueckmeldung.text}
+        />
       )}
       <button
         style={{

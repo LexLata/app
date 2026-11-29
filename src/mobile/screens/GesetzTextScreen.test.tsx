@@ -6,8 +6,8 @@ import { act, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import type { Verweisziel } from '@/lib/markierungen/markierungen.index';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type { Verweisziel } from '@/lib/markierungen/markierungsmodell.types';
 import { GesetzTextScreen } from './GesetzTextScreen';
 
 vi.mock('@/components/gesetzestextansicht/gesetzestextansicht.index', () => ({

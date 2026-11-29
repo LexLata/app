@@ -14,7 +14,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRadiusRollen } from '@/hooks/stil/useRadiusRollen';
 import { beginneZiehvorschau } from '@/components/ziehvorschau/ziehvorschau.index';
-import type { Tab } from '@/lib/domain/appTypes.ts';
+import type { Tab } from '@/lib/domain/app/appTypes.ts';
 import { alleFensterPositionenLesen, type FensterPosition } from '@/lib/plattform/tauriHelpers.ts';
 import type { Window as TauriFenster } from '@tauri-apps/api/window';
 

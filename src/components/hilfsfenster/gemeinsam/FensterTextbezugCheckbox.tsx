@@ -9,7 +9,7 @@
 // `??` auf und reicht hier nur noch den fertigen Text rein (oder null,
 // wenn kein Textbezug vorliegt → dann wird nichts gerendert).
 
-import { Checkbox } from '@/components/Checkbox';
+import { Checkbox } from '@/components/bedienbausteine/checkbox/checkbox.index';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import { offenerSpeicherAbschlussHinweis } from '@/hooks/fenster/useFensterSchliessenAbsichern';
 import { useTextRollen } from '@/hooks/stil/useTextRollen';

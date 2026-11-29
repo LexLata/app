@@ -6,7 +6,7 @@ import { act, createElement, Fragment, StrictMode, useLayoutEffect, useMemo } fr
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, describe, assert, expect, it, vi } from 'vitest';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import * as KontextLogik from './useStrukturKontext';
 import { erstelleTestTextMessung } from '@/test/gesetz/testDarstellung';
 import { useAnsichtssteuerung, StrukturKontextLeiste } from './ansichtssteuerung.index';
@@ -602,29 +602,20 @@ it('der stabile Höhenanschluss erhält einen ausstehenden Messframe über unabh
   expect(h.s.kontextLeiste.effektiveHoehe).toBe(60);
 });
 
-it('der unveränderte Höhen-Callback verwendet nach Darstellungsänderung den aktuellen inneren Anschluss', async () => {
+it('der stabile Höhen-Callback verarbeitet die gemeldete Höhe im aktuellen Renderstand', async () => {
   const original = KontextLogik.useStrukturKontext;
-  let renderStand = 0;
   const anschluss = vi.fn();
   vi.spyOn(KontextLogik, 'useStrukturKontext').mockImplementation((options) => {
-    const result = original(options);
-    const stand = ++renderStand;
-    return {
-      ...result,
-      kontextAktualisieren: () => {
-        anschluss(stand);
-        result.kontextAktualisieren();
-      },
-    };
+    anschluss(options.gemesseneHoehe, options.schrift);
+    return original(options);
   });
   const h = await render({}, false, true);
   const callback = h.s.kontextLeiste.meldeGemesseneHoehe;
   await h.update({ schriftgroesse: 32 });
   expect(h.s.kontextLeiste.meldeGemesseneHoehe).toBe(callback);
-  const letzterStand = renderStand;
   anschluss.mockClear();
   await act(async () => callback(72));
-  expect(anschluss).toHaveBeenCalledWith(letzterStand);
+  expect(anschluss).toHaveBeenCalledWith(72, 32);
   expect(h.s.kontextLeiste.effektiveHoehe).toBe(72);
 });
 

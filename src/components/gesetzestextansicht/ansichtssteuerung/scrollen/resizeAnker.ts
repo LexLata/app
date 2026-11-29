@@ -1,7 +1,7 @@
 // resizeAnker.ts
 // Hält die feste Bildschirmkoordinate am oberen Textbereichsrand über Layoutänderungen.
 import { schreibeScrollPosition } from '@/lib/utils/scrollAufzeichnungDiagnose';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import type { ScrollVorgang } from './ScrollVorgang';
 import { SCROLL_MARGIN } from './virtualizer';
 interface ResizeAnker {

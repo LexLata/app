@@ -3,7 +3,7 @@
 import { normaleNorm } from '@/test/gesetz/gesetzFabriken';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import { berechnePfeilaktion } from './pfeilNavigation';
 const element = (id: number, ueberschrift: boolean): DarstellungsElement =>
   ueberschrift

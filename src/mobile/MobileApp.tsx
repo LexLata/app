@@ -8,18 +8,18 @@
 // Gemeinsamer Einzelzugriff und Suchverzeichnis wie im Desktop.
 
 import { useGeladeneGesetze } from '@/hooks/tabs/useGeladeneGesetze';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { zeigeBanner } from '@/lib/banner/banner.index';
 import { verweisZuXmlId } from '@/lib/domain/norm/norm.index';
 import { TIEFENLINK_ZIEL_HINWEIS } from '@/lib/domain/app/tiefenLink';
 import { startelementFuerGesetz } from '@/hooks/tabs/startelementFuerGesetz';
 import { useSuchverzeichnisAbgleich } from '@/hooks/useSuchverzeichnis';
-import { BannerHost } from '@/components/hauptfenster/BannerHost';
+import { BannerHost } from '@/components/hauptfenster/meldungsanzeige/meldungsanzeige.index';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import type { ElementOeffnenParams } from '@/lib/domain/appTypes';
-import { synchronisiereStartupImportindizes } from '@/lib/import/import.index';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import type { ElementOeffnenParams } from '@/lib/domain/app/appTypes';
+import { synchronisiereStartupImportindizes } from '@/lib/import/importindex/importindex.index';
 import { bereiteSuchverzeichnisVor } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { useZuletztAngezeigt } from '@/hooks/useZuletztAngezeigt';
 import { useTiefenLinks } from '@/hooks/useTiefenLinks';

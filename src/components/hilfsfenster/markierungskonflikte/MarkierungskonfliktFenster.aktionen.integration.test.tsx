@@ -13,6 +13,7 @@ import {
 } from '@/test/markierungen/markierungsFensterNativeAttrappe';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import type { Auswahl, KonfliktZeile } from './MarkierungskonfliktFenster.helpers';
+import { zeilenVonEintrag } from './MarkierungskonfliktFenster.helpers';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { markierungsFensterGesetzLader } from '@/test/markierungen/markierungsFensterGesetzLader';
 
@@ -22,12 +23,19 @@ const dom = domTestWurzel();
 const { knopf, hinweise, warteAufAnzeige } = markierungsFensterBedienung(() => dom.host);
 const importErfolg = vi.fn();
 const pfad = 'markierungen/BGB_de-bund-markierungen.xml';
-let markierungen: typeof import('@/lib/markierungen/markierungen.index');
+let eintragsbearbeitung: typeof import('@/lib/markierungen/eintrag/eintrag.index');
+let markierungen: typeof import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
 let Konfliktseitenleiste: typeof import('./Konfliktseitenleiste').Konfliktseitenleiste;
 let auswahl: Auswahl;
 let gesetze: Awaited<
   ReturnType<typeof markierungen.ladeMarkierungskonflikteFuerAnzeige>
 >['gesetze'];
+
+function ersteZeile(eintrag: Parameters<typeof zeilenVonEintrag>[0]) {
+  const [zeile] = zeilenVonEintrag(eintrag);
+  if (!zeile) throw new Error('Testauswahl ohne Konfliktzeile');
+  return zeile;
+}
 
 beforeEach(async () => {
   vi.resetModules();
@@ -42,7 +50,8 @@ beforeEach(async () => {
     '<markierungen version="1"><infos><gesetz normgeber="de-bund">BGB</gesetz></infos><inhalt><kommentar><bezeichnung>§ 1</bezeichnung><elementstand><textlaenge>99</textlaenge></elementstand><kommentartext>Kommentar</kommentartext></kommentar></inhalt></markierungen>',
   );
   m.dateien.set('markierungskonflikte.xml', '<markierungskonflikte pruefstatus="aktuell"/>');
-  markierungen = await import('@/lib/markierungen/markierungen.index');
+  eintragsbearbeitung = await import('@/lib/markierungen/eintrag/eintrag.index');
+  markierungen = await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
   markierungen.initialisiereMarkierungen();
   await markierungen.pruefeAlleMarkierungen(() => {});
   gesetze = (await markierungen.ladeMarkierungskonflikteFuerAnzeige(() => {})).gesetze;
@@ -51,15 +60,7 @@ beforeEach(async () => {
     art: 'zeile',
     gesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
     eintrag,
-    zeile: {
-      schluessel: eintrag.schluessel,
-      verweisziele: [],
-      symbol: 'fragezeichen',
-      zeilenart: 'pauschalerBezugUnpassend',
-      vorschau: '',
-      vorschauPunkt: '',
-      erlaeuterung: 'Geändert',
-    },
+    zeile: ersteZeile(eintrag),
   };
   Konfliktseitenleiste = (await import('./Konfliktseitenleiste')).Konfliktseitenleiste;
 });
@@ -78,6 +79,7 @@ async function starten() {
       />,
     ),
   );
+  await warteAufAnzeige(() => expect(dom.host.textContent).not.toContain('Wird geprüft'));
 }
 it('zeigt die Sperrwartefrist einer Reparatur lokal und erhält die gespeicherte Markierung', async () => {
   await starten();
@@ -240,7 +242,7 @@ it.each([
 ])(
   'führt Konfliktseitenleiste → Verweis bearbeiten durch den echten $quelle-Ladeweg (Sperrfehler: $sperrfehler)',
   async ({ quelle, sperrfehler }) => {
-    await markierungen.hinzufuegenMarkierung(
+    await eintragsbearbeitung.hinzufuegenMarkierung(
       gesetzesreferenz({ kurztitel: 'BGB' }),
       markierungsEintrag({
         bezug: { typ: 'pauschal' as const, elementstand: { textlaenge: 0 } },
@@ -339,7 +341,7 @@ async function bereiteZielzeileVor(
     'gesetze/ZielG_de-bund.xml',
     zielgesetzXML(normen, zeilenart === 'zielNormUnpassend' ? ['1', '2'] : []),
   );
-  await markierungen.hinzufuegenMarkierung(
+  await eintragsbearbeitung.hinzufuegenMarkierung(
     gesetzesreferenz({ kurztitel: 'BGB' }),
     markierungsEintrag({
       bezug: { typ: 'pauschal' as const, elementstand: { textlaenge: 0 } },

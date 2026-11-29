@@ -11,7 +11,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { leseMenuQuellen } from '@/../scripts/werkzeuge/menuQuellenLesen';
+import { leseMenuQuellen } from '@/../scripts/gemeinsam/menuQuellenLesen';
 import { HAMBURGER_MENU_STRUKTUR, type MenuKnoten } from './menuStruktur';
 
 function sammleAlleKnoten(knoten: MenuKnoten[]): MenuKnoten[] {

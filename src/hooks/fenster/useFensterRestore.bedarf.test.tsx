@@ -7,7 +7,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useFensterstartInitialisierung } from '@/hooks/useFensterstartInitialisierung';
 import { useTiefenLinks } from '@/hooks/useTiefenLinks';
 import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
-import { alleBannerSchliessen, getSnapshot, zeigeBanner } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand, zeigeBanner } from '@/lib/banner/banner.index';
 import { useAppTabs } from '@/hooks/tabs/useAppTabs';
 import { PhysicalSize } from '@tauri-apps/api/dpi';
 import * as tauriFenster from '@tauri-apps/api/window';
@@ -409,8 +409,43 @@ it.each(['vorher', 'nachher'] as const)(
     expect(tabs.tabs.map((t) => tabs.holeTabGesetz(t)?.elemente[0]?.data.titel)).toEqual(
       titel.map((t) => (t === 'Fehler' ? undefined : 'Ergänzter Titel')),
     );
+    expect(
+      leseBannerStand().filter((banner) =>
+        banner.text.includes(
+          'Die nichtamtlichen Titel für „Fehler“ konnten nicht abgeglichen werden.',
+        ),
+      ),
+    ).toHaveLength(1);
   },
 );
+
+it('meldet eine fehlgeschlagene Titelkopie beim Gesetzesladen an den lokalen Empfänger', async () => {
+  ohneTitel('BGB');
+  const original = aufbau.native.invoke.getMockImplementation();
+  aufbau.native.invoke.mockImplementation(async (name, args) => {
+    if (
+      name === 'atomar_datei_schreiben' &&
+      String(args?.relativerPfad).startsWith('nichtamtliche-titel/')
+    )
+      throw new Error('Kopie fehlgeschlagen');
+    return original?.(name, args);
+  });
+  const empfangen = vi.fn();
+  await act(async () => {
+    const geladen = await tabs.ladeGesetz({ kurztitel: 'BGB', normgeber: 'de-bund' }, empfangen);
+    expect(geladen.status).toBe('geladen');
+    if (geladen.status === 'geladen')
+      expect(geladen.gesetz.elemente[0]?.data.titel).toBeUndefined();
+  });
+  expect(empfangen).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      anlass: 'synchronisation',
+      art: 'fehler',
+      text: expect.stringContaining('Das Gesetz bleibt ohne diese Ergänzungen nutzbar.'),
+    }),
+  );
+  expect(leseBannerStand()).toEqual([]);
+});
 
 async function starteFenster() {
   await act(async () => root.render(<StartFenster />));
@@ -493,5 +528,5 @@ it('zeigt einen bereits vorhandenen Titellesebefund beim Start nicht doppelt', a
   });
   await wiederherstellen();
   expect(tabs.holeTabGesetz(tabs.tabs[0])?.kurztitel).toBe('BGB');
-  expect(getSnapshot().filter((b) => b.text === text)).toHaveLength(1);
+  expect(leseBannerStand().filter((b) => b.text === text)).toHaveLength(1);
 });

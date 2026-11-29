@@ -10,20 +10,17 @@ import {
   TextDarstellungsRahmen,
   useTextDarstellungsModell,
 } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
-import type { NormDarstellung } from '@/lib/domain/gesetzTypes';
+import type { NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { ermittleAuswahl } from '@/lib/domain/textpfad/textpfad.index';
-import { istUebertragenesElement } from '@/lib/domain/elementPruefung';
-import { normWeggefallen } from '@/lib/domain/gesetzDarstellungAuswertung';
+import { istUebertragenesElement } from '@/lib/domain/uebergabe/elementPruefung';
+import { normWeggefallen } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { exportiere } from '@/lib/import-export/import-export.index';
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
-import {
-  hinzufuegenMarkierung,
-  ladeMarkierungen,
-  pruefeAlleMarkierungen,
-} from '@/lib/markierungen/markierungen.index';
+import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
+import { pruefeAlleMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 
 const wurzeln: Root[] = [];
 beforeEach(() => {

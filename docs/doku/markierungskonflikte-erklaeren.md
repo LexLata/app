@@ -154,7 +154,9 @@ wird an sie angehängt („Nr. 1a“); tiefer verschachtelte Literae stehen als
 Ist die Datei mit den nichtamtlichen Titeln vorhanden und ist der Titel dort
 geändert oder entfernt (die Norm hat weiterhin keinen amtlichen Titel), gilt der
 normale Text oben mit „der nichtamtliche Titel“. Wird der nichtamtliche Titel gar
-nicht mehr angezeigt, erklärt Satz 1 den Grund. Die Vorschau bleibt unverändert.
+nicht mehr angezeigt, erklärt Satz 1 den Grund. Den Grund ermittelt erst die
+Detailprüfung der Auswahl; bis dahin gilt, auch im Tooltip der Vorschau, der
+allgemeine Text („fehlt oder hat sich verändert“). Die Vorschau bleibt unverändert.
 
 | Lage der Norm                        | Satz 1                                                                                                                       |
 | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -276,8 +278,7 @@ Die Bulletzeilen werden immer angezeigt. Die Kopfzeile ist nicht klickbar. Jede
 Bulletzeile ist einzeln anklickbar: Sie wählt ihren Konflikt aus und öffnet die
 Markierung im Hauptfenster. Unter der ausgewählten Bulletzeile erscheint ihre
 Erläuterung; die Konfliktseitenleiste zeigt die Aktionen dieses Konflikts, wie bei einem
-einzelnen Konflikt. Ohne Wortlaut des Verweises (gespeicherter Stand) lautet die
-Kopfzeile „§ 1: Verweis:“.
+einzelnen Konflikt. Ohne Wortlaut des Verweises lautet die Kopfzeile „§ 1: Verweis:“.
 
 Hat ein Verweis nur einen Konflikt, bleibt es bei der einzeiligen Vorschau.
 

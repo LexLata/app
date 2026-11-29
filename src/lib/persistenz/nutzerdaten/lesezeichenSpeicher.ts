@@ -15,17 +15,17 @@
 //               vorhanden. Bei leerer Liste wird die Datei gelöscht.
 
 import { meldeScrollDiagnose } from '@/lib/utils/scrollAufzeichnungDiagnose';
-import { kurztitelVergleichsform } from '@/lib/domain/kurztitelVergleich';
+import { kurztitelVergleichsform } from '@/lib/domain/gesetz/kurztitelVergleich';
 import { erzeugeAktionsMeldungsWeiterleitung } from '@/lib/domain/app/aktionsMeldung';
 import { LESEZEICHEN_DATEINAME } from '@/lib/persistenz/kern/kern.index';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import { optionaleXmlAttribut } from '@/lib/utils/xmlVerarbeitung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   istGleichesGesetz,
   istGueltigerNormgeber,
   liesPflichtNormgeber,
-} from '@/lib/domain/gesetzesreferenz';
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import { nutzerdatenAenderungMelden } from './nutzerdatenAenderungMelden';
 
 import {

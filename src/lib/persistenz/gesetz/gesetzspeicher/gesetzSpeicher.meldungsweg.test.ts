@@ -9,11 +9,13 @@ import {
 } from '@/lib/domain/app/aktionsMeldung';
 import { dateiAttrappen } from '@/test/plattform/dateiAttrappen';
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
-import { speichereGesetz, GesetzSpeicherFolgefehler } from '@/lib/persistenz/gesetz/gesetz.index';
+import {
+  beiSpeicherBatchAbgeschlossen,
+  GesetzSpeicherFolgefehler,
+  speichereGesetz,
+  synchronisiereEinNichtamtlicheTitel,
+} from '@/lib/persistenz/gesetz/gesetz.index';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
-
-import { synchronisiereNichtamtlicheTitelFuerGesetze } from '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher.synchronisieren';
-import { beiSpeicherBatchAbgeschlossen } from './gesetzSpeicherEreignisse';
 
 const io = vi.hoisted(() => ({
   dateien: new Map<string, string>(),
@@ -229,10 +231,10 @@ it('offener Titelprüfabschluss wird explizit empfangen; beide Dateien bleiben g
   );
   expect(io.banner).not.toHaveBeenCalled();
 });
-it('Titel-Sammelsynchronisation gibt ihren ausdrücklichen Empfänger an den echten Quellweg weiter', async () => {
+it('Titelsynchronisation gibt ihren ausdrücklichen Empfänger an den echten Quellweg weiter', async () => {
   mitTitelressource();
   io.vormerken.mockRejectedValueOnce(new Error('Titelbedarf'));
-  await expect(synchronisiereNichtamtlicheTitelFuerGesetze([gesetz()], empfangen)).rejects.toThrow(
+  await expect(synchronisiereEinNichtamtlicheTitel(gesetz(), empfangen)).rejects.toThrow(
     'Titelbedarf',
   );
   expect(meldungen).toContainEqual(

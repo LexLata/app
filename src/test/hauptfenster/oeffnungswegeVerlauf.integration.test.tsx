@@ -1,4 +1,4 @@
-import { getSnapshot } from '@/lib/banner/banner.index';
+import { leseBannerStand } from '@/lib/banner/banner.index';
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // @vitest-environment jsdom
 import { tabFuerTest } from '@/test/tabs/tabFabriken';
@@ -18,13 +18,13 @@ import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { speichereAktivierung } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
 import { behandleGesetzeskurzbefehl } from '@/hooks/eingabe/useTastenkuerzel.helpers';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { AktivesOverlay } from '@/lib/domain/appTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
 import { normaleNorm } from '@/test/gesetz/gesetzFabriken';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { leseGesetz } from '@/lib/persistenz/gesetz/gesetz.index';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
-import { VerlaufOverlay } from '@/components/overlays/overlays.index';
+import { VerlaufOverlay } from '@/components/hauptfenster/verlauf/verlauf.index';
 
 let lesesperren: (() => void)[] = [];
 let aktivesOverlay: AktivesOverlay | null = null;
@@ -146,7 +146,7 @@ async function warteAufOeffnungsabschluss() {
   await vi.waitFor(async () => {
     await act(async () => {});
     // Laufende Öffnungen zeigen ein Ladebanner; ihr Abschluss schließt es.
-    expect(getSnapshot().some((banner) => banner.laedt)).toBe(false);
+    expect(leseBannerStand().some((banner) => banner.laedt)).toBe(false);
   });
 }
 async function eingeben(text: string) {

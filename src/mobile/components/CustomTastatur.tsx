@@ -10,7 +10,7 @@
 // Bugfix-Historie unten), Shift/Caps-Lock- und "§123 wird gehalten"-State,
 // sowie das reine Zeilen-Layout (JSX). Ausgelagert:
 // - CustomTastatur.layout.ts   – Zeichen-Reihen, Abstände, Zeitkonstanten
-// - CustomTastatur.types.ts    – TastenHandle (gemeinsame Schnittstelle)
+// - CustomTastatur.types.ts    – TastenHandle (gemeinsamer Steuerungstyp)
 // - CustomTastatur.Taste.tsx   – einzelne Taste (Bubble, Long-Press, Wdh.)
 // - CustomTastatur.ModusUmschaltTaste.tsx – §123/ABC-Sonderlogik
 //
@@ -39,7 +39,7 @@
 // (mit der echten, vertrauenswürdigen pointerId aus seinem eigenen
 // `onPointerDown`) – das funktioniert immer zuverlässig. Der Container
 // steuert die gewählte Ziel-Taste dann direkt über eine kleine imperative
-// Schnittstelle (`simulateDown/-Move/-Up/-Cancel`, siehe `registrieren`
+// Steuerung (`simulateDown/-Move/-Up/-Cancel`, siehe `registrieren`
 // unten), statt ein Event zu simulieren.
 
 import { useRef, useState } from 'react';

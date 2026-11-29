@@ -3,8 +3,8 @@
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
-import { initialisiereMarkierungen } from '@/lib/markierungen/markierungen.index';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 const referenz = { kurztitel: 'A', normgeber: 'de-bund' };
 const titelpfad = 'nichtamtliche-titel/A_de-bund-nichtamtliche-titel.xml';
 beforeEach(() => {
@@ -55,7 +55,9 @@ it('behält das Gesetz bei fehlgeschlagener Titelkopie und zeigt die bestehende 
   expect(await bestand.ladeGesetz(referenz)).toMatchObject({ status: 'geladen' });
   expect(bestand.holeGeladenes(referenz)).toBeDefined();
   expect(
-    getSnapshot().some((b) => b.text.includes('Das Gesetz bleibt ohne diese Ergänzungen nutzbar.')),
+    leseBannerStand().some((b) =>
+      b.text.includes('Das Gesetz bleibt ohne diese Ergänzungen nutzbar.'),
+    ),
   ).toBe(true);
   bestand.beenden();
 });
@@ -71,7 +73,7 @@ it('registriert den echten Titel-Folgelauf bei beiden lokalen Ladeaufrufern', as
     expect(erster.folgelaufErfassen.mock.calls.length).toBeGreaterThan(0);
     expect(zweiter.folgelaufErfassen.mock.calls).toEqual(erster.folgelaufErfassen.mock.calls);
     await Promise.all(erster.folgelaufErfassen.mock.calls.flat());
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   } finally {
     bestand.beenden();
   }
@@ -107,7 +109,7 @@ it('beendet die lokale Anzeige auch bei einem noch offenen Titel-Folgelauf nach 
     freigeben();
     await Promise.allSettled(empfangen.folgelaufErfassen.mock.calls.flat());
     expect(empfangen).toHaveBeenCalledTimes(bisher);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   } finally {
     freigeben();
     bestand.beenden();

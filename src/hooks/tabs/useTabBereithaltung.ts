@@ -3,9 +3,12 @@
 // Gültig ist eine Ansicht nur, solange ihr Tab offen ist und der Fensterbestand für ihre
 // Gesetzesreferenz noch genau den Datenstand liefert, mit dem sie gebaut wurde.
 import { useEffect, useState, useSyncExternalStore } from 'react';
-import type { Tab } from '@/lib/domain/appTypes';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel, istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import type { Tab } from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import {
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   TAB_BEREITHALTUNGSBUDGET,
   bereithaltungskosten,

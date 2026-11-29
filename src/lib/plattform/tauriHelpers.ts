@@ -5,7 +5,7 @@
 import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
 import type { MenueNormstatus } from '@/lib/plattform/menu/menu.index';
 
-import { schuetzeLeerzeichen } from '@/lib/domain/basis/textNachbearbeitung';
+import { schuetzeLeerzeichen } from '@/lib/domain/gesetz/darstellung/textNachbearbeitung';
 import type {
   ConfirmDialogOptions,
   MessageDialogOptions,

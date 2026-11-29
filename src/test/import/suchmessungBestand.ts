@@ -1,7 +1,7 @@
 // suchmessungBestand.ts
 // Deterministischer synthetischer Suchbestand; Größen sind Messannahmen, keine Quellenstatistik.
-import type { GesetzDarstellung, DarstellungsElement } from '@/lib/domain/gesetzTypes';
-import type { ImportindexSucheEintrag } from '@/lib/domain/importindexSucheEintrag';
+import type { GesetzDarstellung, DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
+import type { ImportindexSucheEintrag } from '@/lib/domain/importindex/importindexSucheEintrag';
 
 export function erzeugeSuchmessungBestand(
   groessen = { gesetze: 300, bund: 7000, bw: 1200, eu: 1500 },
@@ -39,7 +39,6 @@ export function erzeugeSuchmessungBestand(
       abrufkennung:
         normgeber === 'eu' ? `32026R${String(i + 1).padStart(4, '0')}` : `messgesetz-${i}`,
       normgeber,
-      praefixstruktur: normgeber === 'eu' ? 'artikel' : 'paragraph',
       ...(normgeber === 'eu'
         ? {
             alternativen: [`Europäischer Datenschutz ${i}`],

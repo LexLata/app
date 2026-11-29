@@ -7,19 +7,22 @@ import { normtextPfad } from '@/test/gesetz/textpfadFabrik';
 import { verweisziel, zielnormTestdaten } from '@/test/markierungen/verweiszielFabrik';
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { MarkierungsEintrag, Verweisziel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type {
+  MarkierungsEintrag,
+  Verweisziel,
+} from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
 import {
   berechneZielKonflikte,
   identitaetsSchluessel,
   klassifiziereZielnorm,
   pruefeEigenenKonflikt,
-} from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+} from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
 import {
   aktuellerElementstand,
   berechneAktuelleVerknuepfungen,
-  berechneElementstand,
+  aktualisierePauschalenElementstand,
   berechneZielelementstaende,
 } from './markierungskonflikteAktionen';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
@@ -64,10 +67,10 @@ it.each(['kommentar', 'verweismarkierung'] as const)(
   'ändert bei %s ausschließlich den bestehenden Ausgangsstand',
   (typ) => {
     const alt = markierungsEintrag({ ...e, typ, kommentarText: 'Kommentar' });
-    const neu = berechneElementstand(alt, g);
+    const neu = aktualisierePauschalenElementstand(alt, g);
     expect(neu).toEqual({ ...alt, bezug: { typ: 'pauschal' as const, elementstand: stand } });
     expect(neu.verweisinhalt).toBe(alt.verweisinhalt);
-    expect(berechneElementstand(neu, g)).toBe(neu);
+    expect(aktualisierePauschalenElementstand(neu, g)).toBe(neu);
   },
 );
 it.each([
@@ -87,7 +90,7 @@ it.each([
   },
 ])('überspringt nicht aktualisierbare Ausgangsstellen: %j', (extra) => {
   const alt = markierungsEintrag({ ...e, ...extra });
-  expect(berechneElementstand(alt, g)).toBe(alt);
+  expect(aktualisierePauschalenElementstand(alt, g)).toBe(alt);
 });
 it('zeigt in gemischten Gruppen nur fehlende und vorhandene abweichende Ziele; trennt Normgeber', () => {
   const umfang = new Map([[identitaetsSchluessel(e), { ausgang: true, zielgesetze: [ref] }]]);
@@ -216,7 +219,7 @@ it.each(['eindeutig', 'umbenannt', 'mehrdeutig', 'doppelte XML-ID'])(
         }),
       );
     const gesetz = { ...g, elemente: normen.map((data) => ({ typ: 'norm' as const, data })) };
-    const neu = berechneElementstand(alt, gesetz);
+    const neu = aktualisierePauschalenElementstand(alt, gesetz);
     if (fall === 'eindeutig') {
       expect(neu).not.toBe(alt);
       expect(pruefeEigenenKonflikt(neu, gesetz)).toBeUndefined();

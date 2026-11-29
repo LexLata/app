@@ -15,11 +15,11 @@
 // speichern").
 
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { type ReactElement, type RefObject } from 'react';
 import { HilfsfensterFormularRahmen } from '@/components/hilfsfenster/gemeinsam/HilfsfensterFormularRahmen';
-import type { VerweismarkierungKontext } from '@/lib/markierungen/markierungen.index';
-import type { ZitatFehler } from '@/lib/markierungen/markierungen.index';
+import type { VerweismarkierungKontext } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
+import type { ZitatFehler } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import { useTextRollen } from '@/hooks/stil/useTextRollen';
 import { useButtonRollen } from '@/hooks/stil/useButtonRollen';
 import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';

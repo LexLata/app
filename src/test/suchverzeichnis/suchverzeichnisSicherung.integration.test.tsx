@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Nach dem Sichern beschädigter Gesetzdateien endet die Vorbereitungsanzeige der Gesetzesliste.
-import { io, xml } from '@/test/suchverzeichnis/suchverzeichnisNativeAttrappe';
+import { suchverzeichnisNativ, xml } from '@/test/suchverzeichnis/suchverzeichnisNativeAttrappe';
 import { act } from 'react';
 import { expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
@@ -40,20 +40,20 @@ it.each([
   'beendet die Vorbereitung nach Sicherung beschädigter Dateien %s und entfernt deren Eintrag',
   async (_fall, zuvorAbgeglichen) => {
     alleBannerSchliessen();
-    io.dateien.set('gesetze/Zweite_de-bund.xml', zweite);
+    suchverzeichnisNativ.dateien.set('gesetze/Zweite_de-bund.xml', zweite);
     if (zuvorAbgeglichen) {
-      io.dateien.set('gesetze/Probe_de-bund.xml', xml);
+      suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
       expect(await bereiteSuchverzeichnisVor()).toBe(true);
       // Danach wird die Datei beschädigt.
-      io.dateien.set('gesetze/Probe_de-bund.xml', kaputt);
-      io.stempel.set('gesetze/Probe_de-bund.xml', 99);
-    } else io.dateien.set('gesetze/Probe_de-bund.xml', kaputt);
+      suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', kaputt);
+      suchverzeichnisNativ.stempel.set('gesetze/Probe_de-bund.xml', 99);
+    } else suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', kaputt);
     await act(async () => dom.root.render(<Liste />));
     await act(async () => {
       await bereiteSuchverzeichnisVor();
     });
     await warteBisRuhig();
-    expect([...io.dateien.keys()]).not.toContain('gesetze/Probe_de-bund.xml');
+    expect([...suchverzeichnisNativ.dateien.keys()]).not.toContain('gesetze/Probe_de-bund.xml');
     await vi.waitFor(() => expect(anzeige().dataset.vorbereitet).toBe('false'));
     // Der Eintrag der gesicherten Datei ist schon nach diesem Lauf entfernt.
     expect(anzeige().textContent).toBe('Zweite:in-ordnung');
@@ -62,11 +62,11 @@ it.each([
 
 it('beendet die Vorbereitung, wenn paralleles Laden eine bereits aufgezählte Datei sichert', async () => {
   alleBannerSchliessen();
-  io.dateien.set('gesetze/Probe_de-bund.xml', kaputt);
-  io.dateien.set('gesetze/Zweite_de-bund.xml', zweite);
+  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', kaputt);
+  suchverzeichnisNativ.dateien.set('gesetze/Zweite_de-bund.xml', zweite);
   // Der Abgleich hat die Datei aufgezählt; bevor er sie liest, sichert ein
   // paralleles Laden (Vorladen, Tab eines anderen Fensters) sie.
-  const lesen = io.lesen.getMockImplementation();
+  const lesen = suchverzeichnisNativ.lesen.getMockImplementation();
   if (!lesen) throw new Error('Leseattrappe fehlt');
   let abgleichLiest!: () => void;
   const abgleichLiestProbe = new Promise<void>((resolve) => {
@@ -77,7 +77,7 @@ it('beendet die Vorbereitung, wenn paralleles Laden eine bereits aufgezählte Da
     freigeben = resolve;
   });
   let ersterZugriff = true;
-  io.lesen.mockImplementation(async (pfad: string) => {
+  suchverzeichnisNativ.lesen.mockImplementation(async (pfad: string) => {
     if (pfad === 'gesetze/Probe_de-bund.xml' && ersterZugriff) {
       ersterZugriff = false;
       abgleichLiest();
@@ -90,12 +90,12 @@ it('beendet die Vorbereitung, wenn paralleles Laden eine bereits aufgezählte Da
     const abgleich = bereiteSuchverzeichnisVor();
     await abgleichLiestProbe;
     await leseGesetz({ kurztitel: 'Probe', normgeber: 'de-bund' });
-    expect([...io.dateien.keys()]).not.toContain('gesetze/Probe_de-bund.xml');
+    expect([...suchverzeichnisNativ.dateien.keys()]).not.toContain('gesetze/Probe_de-bund.xml');
     freigeben();
     expect(await abgleich).toBe(true);
   });
   await warteBisRuhig();
-  expect([...io.dateien.keys()]).not.toContain('gesetze/Probe_de-bund.xml');
+  expect([...suchverzeichnisNativ.dateien.keys()]).not.toContain('gesetze/Probe_de-bund.xml');
   await vi.waitFor(() => expect(anzeige().dataset.vorbereitet).toBe('false'));
   expect(anzeige().textContent).toBe('Zweite:in-ordnung');
 });

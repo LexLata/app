@@ -1,6 +1,6 @@
 // Native Cachedatei als Eingabe bestehender Suchoberflächentests.
 import { io } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { leiteSuchverzeichniseintragAb } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { dateiBasis } from '@/lib/persistenz/kern/kern.index';
 import { escapeXML } from '@/lib/utils/xmlVerarbeitung';

@@ -4,7 +4,7 @@
 
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import { useContext, useRef, type CSSProperties } from 'react';
-import type { UeberschriftDarstellung } from '@/lib/domain/gesetzTypes';
+import type { UeberschriftDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { EinklappCtx } from '@/components/gesetzestextansicht/Gesetzestextansicht.context';
 import {
   MarkierungCtx,
@@ -25,7 +25,7 @@ import {
   ueberschriftTrenner,
 } from '@/components/gesetzestextansicht/Gesetzestextansicht.layout';
 import { TextBlatt } from '@/components/gesetzestextansicht/baum/textBlatt';
-import { AbsatzListe } from './absatzBausteine';
+import { AbsatzBaum } from './absatzBausteine';
 import { gesetzTextAbsatzAbstand } from './textStile';
 import { KlappChevron } from './klappChevron';
 import { AktivZeiger } from '@/components/gesetzestextansicht/baum/aktivZeiger';
@@ -185,7 +185,7 @@ export function UeberschriftZeile({
             paddingBlockStart: gesetzTextAbsatzAbstand(schrift),
           }}
         >
-          <AbsatzListe
+          <AbsatzBaum
             absaetze={u.text.absaetze}
             zusatztexte={u.text.zusatztexte}
             schrift={schrift}

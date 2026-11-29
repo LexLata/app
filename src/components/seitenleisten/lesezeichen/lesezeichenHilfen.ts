@@ -1,6 +1,6 @@
 // Leitet Gruppierungszeilen und Tastenkürzel der Lesezeichenleiste ab.
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { Lesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import { tastenkuerzelAnzeige } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
 
@@ -77,7 +77,7 @@ export function baueZeilen(eintraege: Lesezeichen[]): Zeile[] {
 // Hilfsfunktionen
 // ---------------------------------------------------------------------------
 
-export interface TastenkuerzelInfo {
+export interface LesezeichenTastenkuerzel {
   /** Die angezeigte Ziffer: „1"–„9", „0", oder „" wenn kein Tastenkürzel. */
   ziffer: string;
   /** Kursiv-Darstellung für Shift-Variante (Index 10–19). */
@@ -92,7 +92,10 @@ export interface TastenkuerzelInfo {
  *  10–19: ⌥⇧1–⌥⇧0 → Ziffer „1"–„0", kursiv
  *  ≥ 20: kein Tastenkürzel
  */
-export function lesezeichenTastenkuerzelInfo(index: number, istMac: boolean): TastenkuerzelInfo {
+export function lesezeichenTastenkuerzelInfo(
+  index: number,
+  istMac: boolean,
+): LesezeichenTastenkuerzel {
   if (index < 0 || index >= 20) return { ziffer: '', kursiv: false, tooltip: '' };
   const n = (index % 10) + 1;
   const ziffer = n === 10 ? '0' : String(n);

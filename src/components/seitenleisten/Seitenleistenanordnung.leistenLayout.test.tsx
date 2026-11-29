@@ -6,12 +6,14 @@ import { Seitenleistenanordnung } from './Seitenleistenanordnung';
 import { act } from 'react';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import { Favoritenleiste } from './favoriten/Favoritenleiste';
+import { Favoritenleiste } from './favoriten/favoriten.index';
 import { Schnellaktionen, FavoritSchnellaktion, LesezeichenSchnellaktion } from './Schnellaktionen';
 import { Seitenleiste } from './Seitenleiste';
 import { UiGroesseProvider } from '@/hooks/einstellungen/UiGroesseProvider';
-import { UI_GROESSE_KEY } from '@/lib/einstellungen/einstellungen.index';
+
 import { Lesezeichenleiste } from './lesezeichen/Lesezeichenleiste';
+
+const UI_GROESSE_KEY = 'lexlata.uiGroesse';
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
 const h = domTestWurzel();
 let hoehe = 1000;

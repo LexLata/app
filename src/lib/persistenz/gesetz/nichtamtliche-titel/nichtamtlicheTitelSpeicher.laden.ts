@@ -1,7 +1,7 @@
 // Lädt nichtamtliche Titel, sichert ungültige Dateien und ergänzt die Darstellung.
 import { NICHTAMTLICHE_TITEL_SUFFIX } from '@/lib/persistenz/kern/kern.index';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { vollstaendigeBezeichnung } from '@/lib/domain/norm/norm.index';
 import {
   appDatenExistiert,
@@ -12,7 +12,7 @@ import {
 
 import { NICHTAMTLICHE_TITEL_ORDNER, mitTitelQuelle } from './nichtamtlicheTitelSpeicher';
 import {
-  normalisiereBezeichnung,
+  bezeichnungVergleichsform,
   pruefeNichtamtlicheTitelXML,
   titelMeldungen,
 } from './nichtamtlicheTitelSpeicher.pruefen';
@@ -246,7 +246,7 @@ export function wendeNichtamtlicheTitelAn(
     if (el.typ !== 'norm' || el.data.titel) continue;
     const bezeichnung = vollstaendigeBezeichnung(gesetz, el.data.xmlId);
     if (!bezeichnung) continue;
-    const titel = titelMap.get(normalisiereBezeichnung(bezeichnung));
+    const titel = titelMap.get(bezeichnungVergleichsform(bezeichnung));
     if (!titel) continue;
     el.data.titel = titel;
     el.data.titelIstNichtamtlich = true;

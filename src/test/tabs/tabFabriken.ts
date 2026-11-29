@@ -1,7 +1,7 @@
 // Referenztabs für Testaufbauten; Gesetzesdaten liegen ausschließlich im übergebenen Bestand.
-import type { Tab } from '@/lib/domain/appTypes';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import { referenzVon } from '@/lib/domain/gesetzesreferenz';
+import type { Tab } from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { useAppTabs } from '@/hooks/tabs/useAppTabs';
 export function tabFuerTest(
   { gesetz, ...tab }: Tab & { gesetz?: GesetzDarstellung },

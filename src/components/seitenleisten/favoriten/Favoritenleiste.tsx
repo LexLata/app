@@ -5,11 +5,11 @@ import {
   abonniereSpeicherbareNorm,
   liesSpeicherbareNorm,
 } from '@/lib/domain/aktives-element/aktives-element.index';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { kurzformAusBezeichnung } from '@/lib/domain/norm/norm.index';
 import { useState } from 'react';
-import { tastenkuerzelFuerIndex, type TastenkuerzelInfo } from './favoritenTastenkuerzel';
+import { tastenkuerzelFuerIndex, type FavoritenTastenkuerzel } from './favoritenTastenkuerzel';
 import type { FavoritenEintrag } from './useFavoritenleiste';
 import { TextAnzeige, TextAttributElement } from '@/components/textanzeige/textanzeige.index';
 import { usePlattform } from '@/hooks/utils/usePlattform';
@@ -85,7 +85,7 @@ function FavoritenItem({
 }: {
   eintrag: FavoritenEintrag;
   aktiv: boolean;
-  tastenkuerzel: TastenkuerzelInfo;
+  tastenkuerzel: FavoritenTastenkuerzel;
   fontGroesse: number;
   lineHeight: number;
   paddingBlock: number;

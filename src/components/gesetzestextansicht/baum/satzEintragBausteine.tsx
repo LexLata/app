@@ -27,7 +27,7 @@ import type { ReactElement } from 'react';
 import {
   gliedereFortlaufendeSaetze,
   type FortlaufenderBlock,
-} from '@/lib/domain/gesetzDarstellungAuswertung';
+} from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import {
   useSatzNummerStil,
@@ -51,8 +51,8 @@ import type {
   SatzDarstellung,
   ListenEintragDarstellung,
   TextpfadEintrag,
-} from '@/lib/domain/gesetzTypes';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+} from '@/lib/domain/gesetz/gesetzTypes';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 
 // ---------------------------------------------------------------------------
 // Wiederholungs-Index

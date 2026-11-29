@@ -4,7 +4,7 @@ Teil der [XML-Formate](../xml-formate.md).
 
 ## Importindex
 
-Bau: [src/lib/import/importindex/importindexErstellung.ts](../../../src/lib/import/importindex/importindexErstellung.ts). Dateinamen:
+Bau: [src/lib/import/intern/importindexbestand/importindexErstellung.ts](../../../src/lib/import/intern/importindexbestand/importindexErstellung.ts). Dateinamen:
 `importindizes/de-bund.xml`, `importindizes/de-bw.xml`, `importindizes/eu.xml`.
 
 Der Importindex Europarecht verwendet die Quelle `eur-lex.europa.eu` und als
@@ -39,14 +39,14 @@ EU-Namen gleichrangig am Ende der Eingabe ab; der längste passende Name gewinnt
 Nur beim Fund über eine Alternative zeigt die Trefferzeile deren gepflegte Schreibweise.
 Normangaben davor bleiben erhalten; Import und Navigation verwenden den Kurztitel.
 
-Die manuelle Prüfung `node scripts/werkzeuge/pruefe-europa-kuratiert.mjs`
+Die manuelle Prüfung `node scripts/werkzeuge/ressourcen/pruefe-europa-kuratiert.mjs`
 prüft Parser, Schema und Format des EU-Startindex, fehlende CELEX-Nummern und
 Namenskollisionen mit Bund/BW sowie abgeleiteten EU-Namen. Nach Überlagerung des
 echten Startindex prüft sie außerdem jeden Kurztitel und jede Alternative durch
 das Öffnen-Overlay auf eindeutigen Rechtsakt und passende Anzeige. Sie schreibt den Bericht
 nach `.reports/europa-kuratiert-diagnose.txt` und gehört nicht zu `npm run pruefen`.
 Die Messung mit dem vollständigen Produktionsbestand bleibt separat aufrufbar:
-`node scripts/werkzeuge/messe-europa-suchzeit.mjs` (Bericht `.reports/eu-suchzeit.json`).
+`node scripts/werkzeuge/messungen/messe-europa-suchzeit.mjs` (Bericht `.reports/eu-suchzeit.json`).
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -94,14 +94,13 @@ Das optionale Attribut `herkunft` an `<verarbeitungszeit>` unterscheidet
 Auch ein inhaltlich unveränderter Nutzerlauf setzt wieder `nutzer`.
 Fehlt das Attribut, nimmt der Leser `nutzer` an.
 
-| Angabe                | Bedeutung im Lesevertrag                                                                                       |
-| --------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `<kurztitel>`         | Nichtleerer Kurztitel für Trefferberechnung, Anzeige und Gesetzesreferenz.                                     |
-| `<langtitel>`         | Langtitel für Anzeige und Trefferberechnung; darf leer sein.                                                   |
-| `<abrufkennung>`      | Nichtleere Kennung, unter der die Datenquelle das Gesetz zum Abruf bereithält; siehe unten.                    |
-| `gesetz/@typ`         | Optionaler EU-Dokumenttyp mit den oben genannten sechs Werten.                                                 |
-| `<infos>/<normgeber>` | Normgeber des gesamten Index; wird den gelesenen Angeboten zugeordnet.                                         |
-| `praefixstruktur`     | Ergänzung des Lesemodells aus der separaten PräfixstrukturXML, kein gespeichertes Pflichtfeld des Importindex. |
+| Angabe                | Bedeutung im Lesevertrag                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------- |
+| `<kurztitel>`         | Nichtleerer Kurztitel für Trefferberechnung, Anzeige und Gesetzesreferenz.                  |
+| `<langtitel>`         | Langtitel für Anzeige und Trefferberechnung; darf leer sein.                                |
+| `<abrufkennung>`      | Nichtleere Kennung, unter der die Datenquelle das Gesetz zum Abruf bereithält; siehe unten. |
+| `gesetz/@typ`         | Optionaler EU-Dokumenttyp mit den oben genannten sechs Werten.                              |
+| `<infos>/<normgeber>` | Normgeber des gesamten Index; wird den gelesenen Angeboten zugeordnet.                      |
 
 Die Abrufkennung ist bei Gesetze im Internet der Verzeichnisname (`bgb`),
 bei Baden-Württemberg das Permalink-Kürzel ohne `_BW` (`ABABauV`), bei EU-Recht
@@ -207,7 +206,7 @@ beschreiben nur den vorgesehenen Aufbau von `datenbankindex.xml`.
 
 Kuratierte Liste der wichtigsten Gesetze je Normgeber für den
 [Entwicklerlauf](../entwicklerlauf.md); dem Datenbankindex nachgebildet. Leser und
-Abgleich (nur Entwicklerwerkzeug, nicht Teil der App): [scripts/werkzeuge/grundbestand.ts](../../../scripts/werkzeuge/grundbestand.ts).
+Abgleich (nur Entwicklerwerkzeug, nicht Teil der App): [scripts/werkzeuge/ressourcen/grundbestand.ts](../../../scripts/werkzeuge/ressourcen/grundbestand.ts).
 Ablageort frei wählbar; mitgeliefert: [docs/doku/testdaten/wichtigste-gesetze.xml](../testdaten/wichtigste-gesetze.xml).
 
 ```xml
@@ -246,11 +245,12 @@ Ablageort frei wählbar; mitgeliefert: [docs/doku/testdaten/wichtigste-gesetze.x
 
 ## PräfixstrukturXML
 
-Interner Leser und Schreiber:
-[src/lib/import/praefixstruktur/praefixstrukturXml.ts](../../../src/lib/import/praefixstruktur/praefixstrukturXml.ts).
-Die Präfixstruktur ermöglicht die richtige Vorschau noch nicht importierter
-Gesetze, etwa `1 GG` → `Art. 1 GG`. Die Dateien liegen unter
-`src-tauri/resources/praefixstrukturen/de-bund.xml` beziehungsweise `de-bw.xml`.
+Leser und Schreiber, nur für das Entwicklerwerkzeug (Präfixlauf, Präfixdiagnose):
+[src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts](../../../src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts).
+Die Dateien liegen unter `docs/daten/praefixstrukturen/de-bund.xml`
+beziehungsweise `de-bw.xml`. Die App nutzt sie derzeit nicht und bündelt sie
+nicht; sie bleiben als Datengrundlage erhalten. Importangebote zeigen keine
+Normnummer; installierte Gesetze bestimmen ihre Präfixe aus dem Gesetzesinhalt.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -308,6 +308,7 @@ Gesetze, etwa `1 GG` → `Art. 1 GG`. Die Dateien liegen unter
   Gliederungsartikel in BW machen die Datei ungültig. Unbekannte Elemente
   werden ignoriert; bekannte Einträge werden nur als direkte Kinder gelesen.
 - Das Schema prüft den gültigen Formatbestand; Ressourcenprüfungen prüfen
-  zusätzlich Dateinamen, Normgeber, Duplikate und Sortierung. Ein fehlendes
-  Ressourcenverzeichnis ist erlaubt. Begriffe und Bestimmung:
+  zusätzlich Dateinamen, Normgeber, Duplikate und Sortierung; die
+  Schemaversionsprüfung (`npm run pruefen:ressourcen-schemaversion`) prüft
+  `docs/daten/praefixstrukturen/`. Ein fehlendes Verzeichnis ist erlaubt. Begriffe und Bestimmung:
   [Präfixstruktur](../entwicklerlauf.md).

@@ -6,14 +6,14 @@ import {
   istGleichesGesetz,
   gesetzesreferenzSchluessel,
   referenzVon,
-} from '@/lib/domain/gesetzesreferenz';
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import fc from 'fast-check';
 import { afterEach, beforeEach, expect, it, vi, assert } from 'vitest';
 import { useAppTabs } from './useAppTabs';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { GeschlossenerTab } from '@/lib/persistenz/fenster/fenster.index';
 
 const beobachtung = vi.hoisted(() => ({

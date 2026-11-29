@@ -6,13 +6,13 @@ import {
 // satzEintragBausteine.test.tsx
 // DOM-Blattpfade werden gegen Parser und Rückwärtsauflösung geprüft.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import * as MarkierungAnzeige from '@/components/gesetzestextansicht/markierung/markierung.index';
+import * as TextDarstellung from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
 afterEach(() => vi.restoreAllMocks());
 import { renderToStaticMarkup } from 'react-dom/server';
 import { getaggteVerweiseAlsTextauszeichnungen } from '@/components/gesetzestextansicht/markierung/markierung.index';
-import { normTextLaenge } from '@/lib/domain/gesetzDarstellungAuswertung';
+import { normTextLaenge } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import { SaetzeListe as SaetzeBaum } from './satzEintragBausteine';
-import { AbsatzListe } from './absatzBausteine';
+import { AbsatzBaum } from './absatzBausteine';
 import type { ComponentProps } from 'react';
 
 function SaetzeListe(props: ComponentProps<typeof SaetzeBaum>) {
@@ -25,7 +25,7 @@ function SaetzeListe(props: ComponentProps<typeof SaetzeBaum>) {
 }
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { blattPfad, textAnTextpfad } from '@/lib/domain/textpfad/textpfad.index';
-import { type TextpfadEintrag } from '@/lib/domain/gesetzTypes';
+import { type TextpfadEintrag } from '@/lib/domain/gesetz/gesetzTypes';
 
 function rendereSaetze(saetze: ComponentProps<typeof SaetzeBaum>['saetze']) {
   const markup = renderToStaticMarkup(
@@ -235,7 +235,7 @@ it.each([false, true])(
   'übergibt originale Satztexte an die Anzeigegrenze (neue Zeile: %s)',
   (satzNeuZeile) => {
     const originaltext = '😀 § 9999 Abs. 1 I 2';
-    const eingang = vi.spyOn(MarkierungAnzeige, 'geschuetzterBlatttext');
+    const eingang = vi.spyOn(TextDarstellung, 'GeschuetzterBlattinhalt');
     const saetze = [{ id: 's', zahl: 1, text: originaltext, eintraege: [] }];
     const vorher = structuredClone(saetze);
     const markup = renderToStaticMarkup(
@@ -249,7 +249,7 @@ it.each([false, true])(
         markierungen={[]}
       />,
     );
-    expect(eingang).toHaveBeenCalledExactlyOnceWith(originaltext);
+    expect(eingang.mock.calls.map(([{ text }]) => text)).toEqual([originaltext]);
     expect(
       new DOMParser().parseFromString(markup, 'text/html').querySelector('[data-leaf]')!
         .textContent,
@@ -264,9 +264,9 @@ it('übergibt Haupttext und Fortsetzungen verschachtelter Einträge unverändert
   )!.elemente[0]!;
   if (el.typ !== 'norm') throw new Error('Norm fehlt');
   const vorher = structuredClone(el.data);
-  const eingang = vi.spyOn(MarkierungAnzeige, 'geschuetzterBlatttext');
+  const eingang = vi.spyOn(TextDarstellung, 'GeschuetzterBlattinhalt');
   const doc = rendereSaetze(el.data.absaetze[0]!.saetze);
-  expect(eingang.mock.calls.map(([text]) => text)).toEqual([
+  expect(eingang.mock.calls.map(([{ text }]) => text)).toEqual([
     '😀 § 1',
     'Art. 2',
     'Abs. 3',
@@ -356,7 +356,7 @@ describe('fortlaufende Sätze (Neue Zeile für jeden Satz ausgeschaltet)', () =>
       const modell = useTextDarstellungsModell({});
       return (
         <TextDarstellungsRahmen modell={modell}>
-          <AbsatzListe absaetze={absaetze} schrift={16} satzNeuZeile={false} />
+          <AbsatzBaum absaetze={absaetze} schrift={16} satzNeuZeile={false} />
         </TextDarstellungsRahmen>
       );
     }

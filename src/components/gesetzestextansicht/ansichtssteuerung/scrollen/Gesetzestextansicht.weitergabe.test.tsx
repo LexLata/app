@@ -12,7 +12,7 @@ import {
   ermittleHoehenIdentitaet,
   type HoehenKontext,
 } from './virtualizer';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   BLOCKSATZ_DEFAULT,
   ZEILENABSTAND_DEFAULT,

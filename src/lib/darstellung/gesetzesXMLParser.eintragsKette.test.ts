@@ -17,9 +17,9 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import { parseGesetzesXML } from './gesetzesXMLParser';
 import { pfadGleich, vergleicheTextpfad } from '@/lib/domain/textpfad/textpfad.index';
 import { textAnTextpfad } from '@/lib/domain/textpfad/textpfad.index';
-import { formatiereZitat } from '@/lib/markierungen/markierungen.index';
+import { formatiereZitat } from '@/lib/zitatformatierung/zitatformatierung.index';
 import type { Textpfad } from '@/lib/domain/textpfad/textpfad.index';
-import type { NormDarstellung } from '@/lib/domain/gesetzTypes';
+import type { NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 // --- Testdaten: § 1 Abs. 1 mit Nr. 1 a) aa)/bb), Nr. 1 b), Nr. 2 a) aa) ---
 // (GesetzesXML-Format, keine rohe Bundesjustizamt-Quelle)

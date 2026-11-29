@@ -3,7 +3,6 @@
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { emitTo } from '@tauri-apps/api/event';
 
 const { dateien, unlesbar, unlesbarEinmal, invoke } = vi.hoisted(() => ({
   dateien: new Map<string, string>(),
@@ -124,8 +123,8 @@ function erzeugeQuellen(quelltyp: string, ausgang: string) {
 }
 
 it.each(
-  ['markierung', 'gesetz', 'titel', 'titel amtlich', 'gemischt', 'gemischt Zugriff']
-    .flatMap((quelltyp) =>
+  ['markierung', 'gesetz', 'titel', 'titel amtlich', 'gemischt', 'gemischt Zugriff'].flatMap(
+    (quelltyp) =>
       [
         'archiviert',
         'gesichert_aber_nicht_entfernt',
@@ -150,33 +149,8 @@ it.each(
             (ausgang !== 'unlesbar' || quelltyp === 'gesetz' || quelltyp.startsWith('titel')) &&
             (!ausgang.includes('reparierbar') || quelltyp === 'gesetz'),
         )
-        .flatMap((ausgang) =>
-          [
-            'Vollprüfung',
-            ...(['markierung', 'gesetz', 'titel'].includes(quelltyp) &&
-            [
-              'archiviert',
-              'frisch gültig',
-              'gesichert_aber_nicht_entfernt',
-              'Sicherungsfehler',
-              'unlesbar',
-              'reparierbar',
-            ].includes(ausgang)
-              ? ['Anzeige', 'direkte Verifikation']
-              : []),
-          ].map((weg) => ({ quelltyp, ausgang, weg, fremdquelle: false })),
-        ),
-    )
-    .concat(
-      ['markierung', 'gesetz', 'titel'].flatMap((quelltyp) =>
-        ['Anzeige', 'direkte Verifikation'].map((weg) => ({
-          quelltyp,
-          ausgang: 'archiviert',
-          weg,
-          fremdquelle: true,
-        })),
-      ),
-    ),
+        .map((ausgang) => ({ quelltyp, ausgang, weg: 'Vollprüfung', fremdquelle: false })),
+  ),
 )(
   'führt die begrenzte Quellheilung mit echtem Schutzpfad aus: $quelltyp / $ausgang / $weg / Fremdquelle: $fremdquelle',
   async ({ quelltyp, ausgang, weg, fremdquelle }) => {
@@ -194,9 +168,7 @@ it.each(
     const auftrag =
       weg === 'Vollprüfung'
         ? speicher.pruefeAlleMarkierungen
-        : weg === 'Anzeige'
-          ? anzeige.ladeMarkierungskonflikteFuerAnzeige
-          : anzeige.verifiziereBekannteKonflikte;
+        : anzeige.ladeMarkierungskonflikteFuerAnzeige;
     bereiteAnzeigeQuellenVor(weg, quelltyp, archiviert);
     if (fremdquelle) {
       offeneQuellen = 1;
@@ -418,20 +390,21 @@ async function pruefeAuftragBeiUngeloestemQuellfehler(
   }
 }
 
-it.each(['Anzeige', 'direkte Verifikation'])(
-  'schließt einen Anzeige-Quellfehler bei zuvor aktuellem Stand ab: %s',
-  async (weg) => {
-    const { verifiziereBekannteKonflikte, ladeMarkierungskonflikteFuerAnzeige } =
-      await import('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige');
-    const original = bereiteUnlesbareAnzeigequelleVor('aktuell');
-    const auftrag =
-      weg === 'Anzeige' ? ladeMarkierungskonflikteFuerAnzeige : verifiziereBekannteKonflikte;
-    await auftrag().catch(() => undefined);
-    expect(dateien.get('markierungskonflikte.xml')).toContain('pruefstatus="fehlgeschlagen"');
-    expect(dateien.get('markierungskonflikte.xml')).toContain(original);
-    expect(invoke).toHaveBeenCalledWith('pruefvorgang_fehler', expect.anything());
-  },
-);
+it('liest für die Anzeige eines aktuellen Stands keine unlesbare Quelle und meldet keinen Fehler', async () => {
+  const { ladeMarkierungskonflikteFuerAnzeige } =
+    await import('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige');
+  bereiteUnlesbareAnzeigequelleVor('aktuell');
+  const gespeichert = dateien.get('markierungskonflikte.xml');
+  await expect(ladeMarkierungskonflikteFuerAnzeige()).resolves.toMatchObject({
+    pruefstatus: 'aktuell',
+    gesetze: [
+      { gesetz: gesetzesreferenz({ kurztitel: 'BGB' }), fehlendesGesetz: true, eintraege: [] },
+    ],
+  });
+  expect(dateien.get('markierungskonflikte.xml')).toBe(gespeichert);
+  expect(invoke).not.toHaveBeenCalledWith('pruefvorgang_fehler', expect.anything());
+  expect(invoke).not.toHaveBeenCalledWith('atomar_datei_schreiben', expect.anything());
+});
 
 it('lädt gespeicherte fehlgeschlagene Befunde auch bei weiterhin unlesbarer Quelle', async () => {
   const { ladeMarkierungskonflikteFuerAnzeige } =
@@ -469,35 +442,6 @@ function bereiteUnlesbareAnzeigequelleVor(status: string, vollbedarf = false): s
   );
   return block;
 }
-
-it.each(['Anzeige', 'direkte Verifikation'])(
-  'erhält bei gescheitertem Statusschreiben den Fehler und alle Daten: %s',
-  async (weg) => {
-    const anzeige =
-      await import('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige');
-    bereiteUnlesbareAnzeigequelleVor('aktuell');
-    const original = dateien.get('markierungskonflikte.xml');
-    const quellinhalt = dateien.get('gesetze/BGB_de-bund.xml');
-    const nativ = invoke.getMockImplementation()!;
-    invoke.mockImplementation(async (befehl, args) => {
-      if (befehl === 'atomar_datei_schreiben') throw new Error('Statusschreiben unmöglich');
-      return nativ(befehl, args);
-    });
-    const auftrag =
-      weg === 'Anzeige'
-        ? anzeige.ladeMarkierungskonflikteFuerAnzeige
-        : anzeige.verifiziereBekannteKonflikte;
-    await expect(auftrag()).rejects.toThrow(
-      'Die Gesetze konnten nicht vollständig geladen werden.',
-    );
-    expect(invoke).toHaveBeenCalledWith('pruefvorgang_fehler', expect.anything());
-    expect(dateien.get('markierungskonflikte.xml')).toBe(original);
-    expect(dateien.get('gesetze/BGB_de-bund.xml')).toBe(quellinhalt);
-    expect(invoke.mock.calls.some(([befehl]) => befehl === 'archiviere_beschaedigte_datei')).toBe(
-      false,
-    );
-  },
-);
 
 function bereiteAnzeigeQuellenVor(weg: string, quelltyp: string, archiviert: boolean): void {
   if (weg !== 'Vollprüfung') {
@@ -569,90 +513,6 @@ function erwarteterQuellinhalt(ausgang: string, beschaedigt: string): string {
   return ausgang === 'frisch leer' ? '   ' : beschaedigt;
 }
 
-it.each(
-  ['Anzeige', 'direkte Verifikation'].flatMap((weg) =>
-    [false, true].map((vollbedarf) => ({ weg, vollbedarf })),
-  ),
-)(
-  'beachtet das native Heilungsbudget bei $weg und Vollbedarf $vollbedarf',
-  async ({ weg, vollbedarf }) => {
-    const anzeige =
-      await import('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige');
-    const block = bereiteUnlesbareAnzeigequelleVor('aktuell', vollbedarf);
-    const pfad = 'gesetze/BGB_de-bund.xml';
-    unlesbar.delete(pfad);
-    dateien.set(pfad, '<kaputt>');
-    const auftrag =
-      weg === 'Anzeige'
-        ? anzeige.ladeMarkierungskonflikteFuerAnzeige
-        : anzeige.verifiziereBekannteKonflikte;
-    for (let nummer = 0; nummer < 3; nummer++) {
-      if (weg === 'Anzeige')
-        await expect(auftrag()).resolves.toMatchObject({
-          pruefstatus: 'fehlgeschlagen',
-          gesetze: [
-            {
-              gesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
-              fehlendesGesetz: true,
-              eintraege: [],
-            },
-          ],
-        });
-      else await expect(auftrag()).rejects.toThrow();
-    }
-    expect(dateien.get(pfad)).toBe('<kaputt>');
-    expect(dateien.get('markierungskonflikte.xml')).toContain(block);
-    expect(dateien.get('markierungskonflikte.xml')).toContain('pruefstatus="fehlgeschlagen"');
-    expect(invoke.mock.calls.some(([befehl]) => befehl === 'archiviere_beschaedigte_datei')).toBe(
-      false,
-    );
-  },
-);
-
-it.each(['Anzeige', 'direkte Verifikation'])(
-  'beendet erneutes Laden durch den Fehlerstatusbroadcast ohne Folgebroadcast: %s',
-  async (weg) => {
-    const anzeige =
-      await import('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige');
-    const block = bereiteUnlesbareAnzeigequelleVor('aktuell');
-    dateien.set(
-      'markierungskonflikte.xml',
-      dateien
-        .get('markierungskonflikte.xml')!
-        .replace('<markierungskonflikte ', '<markierungskonflikte erweiterung="erhalten" '),
-    );
-    const auftrag =
-      weg === 'Anzeige'
-        ? anzeige.ladeMarkierungskonflikteFuerAnzeige
-        : anzeige.verifiziereBekannteKonflikte;
-    const nachladen: Promise<unknown>[] = [];
-    let broadcasts = 0;
-    // Wie der Fensterlistener: die Benachrichtigung reiht einen neuen Ladeauftrag ein.
-    // Die Schranke schützt nur den Test vor einer tatsächlichen Endlosschleife.
-    vi.mocked(emitTo).mockImplementation(async (_ziel, ereignis) => {
-      if (ereignis !== 'markierungskonflikte-geaendert') return;
-      broadcasts++;
-      if (broadcasts < 4) nachladen.push(auftrag().catch(() => undefined));
-    });
-    try {
-      await auftrag().catch(() => undefined);
-      while (nachladen.length > 0) await nachladen.shift();
-      expect(broadcasts).toBe(1);
-      expect(
-        invoke.mock.calls.filter(([befehl]) => befehl === 'atomar_datei_schreiben'),
-      ).toHaveLength(1);
-      expect(invoke.mock.calls.filter(([befehl]) => befehl === 'pruefvorgang_fehler')).toHaveLength(
-        2,
-      );
-      expect(dateien.get('markierungskonflikte.xml')).toContain(block);
-      expect(dateien.get('markierungskonflikte.xml')).toContain('erweiterung="erhalten"');
-      expect(dateien.get('markierungskonflikte.xml')).toContain('pruefstatus="fehlgeschlagen"');
-    } finally {
-      vi.mocked(emitTo).mockResolvedValue(undefined);
-    }
-  },
-);
-
 it('lässt eine unlesbare Konfliktdatei trotz gespeicherten Fehlerstatus als echten Ladefehler bestehen', async () => {
   const { ladeMarkierungskonflikteFuerAnzeige } =
     await import('@/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige');
@@ -678,7 +538,8 @@ it.each(['<konflikt typ="gesetz-fehlt" zusatz="erhalten" />', '<konflikt typ="ge
       ],
     });
     expect(dateien.get('markierungskonflikte.xml')).toBe(gespeichert);
-    expect(invoke).toHaveBeenCalledWith('pruefvorgang_fehler', expect.anything());
+    // Die Anzeige liest keine Quelle und meldet daher keinen neuen Prüffehler.
+    expect(invoke).not.toHaveBeenCalledWith('pruefvorgang_fehler', expect.anything());
   },
 );
 
@@ -723,7 +584,8 @@ it.each(
       },
     );
     const quellen = await import('@/test/tabs/gesetzSpeicherTestzugang');
-    const markierungen = await import('@/lib/markierungen/eintrag/eintrag.index');
+    const markierungen =
+      await import('@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index');
     const empfangen = vi.fn();
     const auftrag = speicher.reiheInPruefungsKetteEin(
       async () => {
@@ -888,9 +750,14 @@ it('benennt fremde Dateizuordnung im Prüfhinweis und archiviert die Quelle ohne
 });
 
 async function ladeSpeicherMitKette() {
-  const [speicher, kette] = await Promise.all([
+  const [speicher, kette, steuerung] = await Promise.all([
     import('./markierungskonflikteSpeicher'),
     import('./markierungskonflikteSpeicher.pruefkette'),
+    import('./markierungskonflikteSpeicher.pruefsteuerung'),
   ]);
-  return { ...speicher, reiheInPruefungsKetteEin: kette.reiheInPruefungsKetteEin };
+  return {
+    ...speicher,
+    reiheInPruefungsKetteEin: kette.reiheInPruefungsKetteEin,
+    pruefeErforderlicheVollpruefung: steuerung.pruefeErforderlicheVollpruefung,
+  };
 }

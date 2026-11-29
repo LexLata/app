@@ -5,13 +5,13 @@ import { geladenesTabGesetz } from '@/test/tabs/tabFabriken';
 // samt Verlauf. DOM, IPC und unabhängige Datei-Startaufgaben sind ersetzt.
 import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
 import { gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
-import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { act, StrictMode, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
-import type { Navigationsziel, OeffnenModus } from '@/lib/domain/appTypes';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Navigationsziel, OeffnenModus } from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   geschlossenenTabPushen,
   geschlossenenTabPoppen,
@@ -30,7 +30,7 @@ import {
 } from '@/lib/persistenz/nutzerdaten/zuletztAngezeigtSpeicher';
 import { useZuletztAngezeigt } from './useZuletztAngezeigt';
 import { useTiefenLinks } from './useTiefenLinks';
-import { getSnapshot } from '@/lib/banner/banner.index';
+import { leseBannerStand } from '@/lib/banner/banner.index';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 
 const native = vi.hoisted(() => ({
@@ -111,14 +111,16 @@ vi.mock(
     sendeAnFenster: native.senden,
   }),
 );
-vi.mock('@/lib/import/import.index', () => ({
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
+  importiereGesetzesreferenz: native.importieren,
+}));
+vi.mock('@/lib/import/importindex/importindex.index', () => ({
   synchronisiereStartupImportindizes: async () => {},
   istImportindexSuchbestandAktuell: () => true,
   sucheKandidatenAlleQuellen: async () => ({ 'de-bund': [], 'de-bw': [], eu: [] }),
-  importiereGesetzesreferenz: native.importieren,
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
-  pruefeMarkierungenBeimStart: native.startPruefung,
+vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', () => ({
+  pruefeMarkierungenNachQuellenaktualisierung: native.startPruefung,
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
   ...(await original<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
@@ -128,8 +130,7 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
       befunde: [],
       ordnerLesbar: true,
     }))(ref),
-  hatNormenOhneTitel: () => false,
-  synchronisiereNichtamtlicheTitelFuerGesetze: vi.fn(),
+  ergaenzeMitgelieferteNichtamtlicheTitel: async () => {},
 }));
 
 const gesetz: GesetzDarstellung = gesetzMitNormen(['§ 1', '§ 2', '§ 3'], {
@@ -195,7 +196,6 @@ function Hauptfenster({
       return () => {};
     },
     gesetzInfoInTabsPatchen: vi.fn(),
-    aktivesOverlay: null,
     setAktivesOverlay: vi.fn(),
   });
   useEffect(() => {
@@ -724,7 +724,7 @@ it('zeigt Übernahmefehler sichtbar und erhält Zustände nach Timern und Schlie
     await starteHauptfenster();
     expect(native.show).toHaveBeenCalledOnce();
     expect(native.center).toHaveBeenCalledOnce();
-    expect(getSnapshot()).toEqual(
+    expect(leseBannerStand()).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
           typ: 'fehler',
@@ -825,7 +825,7 @@ it.each(['bgb-2', 'fehlt'])(
       expect(zustand.holeTabGesetz(wieder)).toBe(gesetz);
       expect(wieder.initialNorm).toBe('bgb-1');
       expect(zustand.verlaufLesen(wieder.id)).toEqual(verlauf);
-      expect(getSnapshot().at(-1)?.text).toBe('Norm nicht gefunden.');
+      expect(leseBannerStand().at(-1)?.text).toBe('Norm nicht gefunden.');
     } else {
       const wieder = zustand.tabs.find((tab) => tab.id === zustand.aktiverTabId)!;
       expect(zustand.holeTabGesetz(wieder)).toBe(gesetz);

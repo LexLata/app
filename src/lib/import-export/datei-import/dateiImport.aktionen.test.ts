@@ -12,6 +12,7 @@
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { erzeugeImportAbschluss } from '@/lib/domain/app/aktionsMeldung';
 import { ermittleImportAktionen, loeseImportKonflikt } from './dateiImport.aktionen';
 import { GesetzSpeicherFolgefehler } from '@/lib/persistenz/gesetz/gesetz.index';
 import type { GesetzKonflikt, DateiKonflikt, ImportKonflikt } from './dateiImport.types';
@@ -40,19 +41,13 @@ vi.mock('@/lib/persistenz/nutzerdaten/lesezeichenSpeicher', () => ({
   ersetzeLesezeichenDatei: (...args: unknown[]) => ersetzeLesezeichenDatei(...args),
 }));
 
-const parseMarkierungsEintraege = vi.fn<(inhalt: string) => unknown[]>();
-const zusammenfuehrenMarkierungen = vi.fn<(...args: unknown[]) => Promise<boolean>>();
-const ersetzeMarkierungenDatei = vi.fn<(...args: unknown[]) => Promise<boolean>>();
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
-  beurteileMarkierungsImport: (xml: string) => ({
-    eintraege: parseMarkierungsEintraege(xml),
-    ausgeschlossen: 0,
-    meldungen: [],
-  }),
-  istMarkierungsImportUnveraendert: () => false,
-  leseMarkierungenRohtext: async () => null,
-  zusammenfuehrenMarkierungen: (...args: unknown[]) => zusammenfuehrenMarkierungen(...args),
-  ersetzeMarkierungenDatei: (...args: unknown[]) => ersetzeMarkierungenDatei(...args),
+const entscheideMarkierungsImport =
+  vi.fn<
+    typeof import('@/lib/markierungen/dateiaustausch/dateiaustausch.index').wendeMarkierungsImportEntscheidungAn
+  >();
+vi.mock('@/lib/markierungen/dateiaustausch/dateiaustausch.index', () => ({
+  wendeMarkierungsImportEntscheidungAn: (...args: Parameters<typeof entscheideMarkierungsImport>) =>
+    entscheideMarkierungsImport(...args),
 }));
 
 const zusammenfuehrenGesetzeskurzbefehle = vi.fn<(...args: unknown[]) => Promise<boolean>>();
@@ -86,9 +81,12 @@ beforeEach(() => {
   zusammenfuehrenFavoriten.mockResolvedValue(new Set(['neu']));
   zusammenfuehrenLesezeichen.mockResolvedValue(true);
   zusammenfuehrenGesetzeskurzbefehle.mockResolvedValue(true);
-  parseMarkierungsEintraege.mockReturnValue([]);
-  zusammenfuehrenMarkierungen.mockResolvedValue(true);
-  ersetzeMarkierungenDatei.mockResolvedValue(true);
+  entscheideMarkierungsImport.mockImplementation(async (_inhalt, aktion) => ({
+    name: 'BGB',
+    aktion: aktion === 'ersetzen' ? 'ersetzt' : 'zusammengefuehrt',
+    meldungen: [],
+    abschluss: erzeugeImportAbschluss([]),
+  }));
 });
 
 function dateiKonflikt(overrides: Partial<DateiKonflikt> = {}): DateiKonflikt {
@@ -202,39 +200,23 @@ describe('loeseImportKonflikt: gesetzeskurzbefehle', () => {
 });
 
 describe('loeseImportKonflikt: markierung', () => {
-  it("aktion 'ersetzen' -> ersetzeMarkierungenDatei(kurztitel, importInhalt), meldet 'markierung' MIT kurztitel", async () => {
-    const konflikt = dateiKonflikt({ art: 'markierung', kurztitel: 'ZPO' });
-    await loeseImportKonflikt(konflikt, 'ersetzen');
-    expect(ersetzeMarkierungenDatei).toHaveBeenCalledWith(
-      gesetzesreferenz({ kurztitel: 'ZPO' }),
-      konflikt.importInhalt,
-      expect.any(Function),
-      expect.any(Function),
-    );
-    expect(meldeAenderung).toHaveBeenCalledWith(
-      'markierung',
-      gesetzesreferenz({ kurztitel: 'ZPO' }),
-    );
-  });
-
-  it("aktion 'zusammenfuehren' -> parst importInhalt und ruft zusammenfuehrenMarkierungen(kurztitel, geparst, behalteBestehendeBeiKonflikt) auf", async () => {
-    const konflikt = dateiKonflikt({ art: 'markierung', kurztitel: 'ZPO' });
-    const geparst = [{ typ: 'unterstreichung' }];
-    parseMarkierungsEintraege.mockReturnValue(geparst);
-    await loeseImportKonflikt(konflikt, 'zusammenfuehren', false);
-    expect(parseMarkierungsEintraege).toHaveBeenCalledWith(konflikt.importInhalt);
-    expect(zusammenfuehrenMarkierungen).toHaveBeenCalledWith(
-      gesetzesreferenz({ kurztitel: 'ZPO' }),
-      geparst,
-      false,
-      expect.any(Function),
-      expect.any(Function),
-    );
-    expect(meldeAenderung).toHaveBeenCalledWith(
-      'markierung',
-      gesetzesreferenz({ kurztitel: 'ZPO' }),
-    );
-  });
+  it.each([
+    ['ersetzen', true],
+    ['zusammenfuehren', false],
+    ['zusammenfuehren', true],
+  ] as const)(
+    'gibt %s mit Bestand behalten=%s an den Markierungsimport weiter',
+    async (aktion, behalten) => {
+      const konflikt = dateiKonflikt({ art: 'markierung', quelle: 'Archiv.zip → Datei.xml' });
+      const bericht = await loeseImportKonflikt(konflikt, aktion, behalten ? undefined : false);
+      expect(entscheideMarkierungsImport).toHaveBeenCalledExactlyOnceWith(
+        konflikt.importInhalt,
+        aktion,
+        behalten,
+      );
+      expect(bericht).toMatchObject({ kategorie: 'markierung', quelle: konflikt.quelle });
+    },
+  );
 });
 
 describe('loeseImportKonflikt: nichtamtlicheTitel', () => {
@@ -302,8 +284,7 @@ const speicherMocks = [
   zusammenfuehrenLesezeichen,
   ersetzeGesetzeskurzbefehleDatei,
   zusammenfuehrenGesetzeskurzbefehle,
-  ersetzeMarkierungenDatei,
-  zusammenfuehrenMarkierungen,
+  entscheideMarkierungsImport,
   ersetzeNichtamtlicheTitelDatei,
   wendeEinstellungenXMLAn,
 ];
@@ -372,8 +353,6 @@ const speicherwege = [
     aktion: 'zusammenfuehren',
     speichern: zusammenfuehrenGesetzeskurzbefehle,
   },
-  { art: 'markierung', aktion: 'ersetzen', speichern: ersetzeMarkierungenDatei },
-  { art: 'markierung', aktion: 'zusammenfuehren', speichern: zusammenfuehrenMarkierungen },
   { art: 'nichtamtlicheTitel', aktion: 'ersetzen', speichern: ersetzeNichtamtlicheTitelDatei },
   { art: 'einstellungen', aktion: 'ersetzen', speichern: wendeEinstellungenXMLAn },
 ] as const;
@@ -394,7 +373,7 @@ describe('Fehler und Reihenfolge aller Speicherwege', () => {
       expect(meldeAenderung).not.toHaveBeenCalled();
     },
   );
-  it.each(speicherwege.filter((w) => w.art === 'markierung' || w.art === 'nichtamtlicheTitel'))(
+  it.each(speicherwege.filter((w) => w.art === 'nichtamtlicheTitel'))(
     '$art/$aktion speichert vor einem Ereignisfehler',
     async ({ art, aktion, speichern }) => {
       meldeAenderung.mockRejectedValueOnce(new Error('Ereignisfehler'));
@@ -408,62 +387,35 @@ describe('Fehler und Reihenfolge aller Speicherwege', () => {
         meldungen: [expect.objectContaining({ text: expect.stringContaining('Ereignisfehler') })],
       });
       expect(speichern).toHaveBeenCalledOnce();
-      expect(meldeAenderung).toHaveBeenCalledWith(
-        ...(art === 'markierung' || art === 'nichtamtlicheTitel'
-          ? [art, gesetzesreferenz({ kurztitel: 'BGB' })]
-          : [art]),
-      );
+      expect(meldeAenderung).toHaveBeenCalledWith(art, gesetzesreferenz({ kurztitel: 'BGB' }));
       expect(speichern.mock.invocationCallOrder[0]).toBeLessThan(
         meldeAenderung.mock.invocationCallOrder[0]!,
       );
     },
   );
-  it('Markierungsmerge reicht das Standardflag true durch', async () => {
-    await loeseImportKonflikt(dateiKonflikt({ art: 'markierung' }), 'zusammenfuehren');
-    expect(zusammenfuehrenMarkierungen).toHaveBeenCalledWith(
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      [],
-      true,
-      expect.any(Function),
-      expect.any(Function),
-    );
-  });
 });
 
 describe('vollständige Referenz nach Konfliktentscheidung', () => {
-  it.each(['favoriten', 'markierung', 'nichtamtlicheTitel'] as const)(
-    '%s behält den Normgeber',
-    async (art) => {
-      const referenz = { kurztitel: 'BGB', normgeber: 'de-bw' };
-      const konflikt = dateiKonflikt({ art, gesetz: referenz });
-      await loeseImportKonflikt(konflikt, 'ersetzen');
-      const speichern =
-        art === 'favoriten'
-          ? ersetzeFavoritenDatei
-          : art === 'markierung'
-            ? ersetzeMarkierungenDatei
-            : ersetzeNichtamtlicheTitelDatei;
-      expect(speichern).toHaveBeenCalledWith(
-        referenz,
-        konflikt.importInhalt,
-        expect.any(Function),
-        ...(art === 'favoriten' ? [] : [expect.any(Function)]),
-      );
-      if (art !== 'favoriten') expect(meldeAenderung).toHaveBeenCalledWith(art, referenz);
-    },
-  );
+  it.each(['favoriten', 'nichtamtlicheTitel'] as const)('%s behält den Normgeber', async (art) => {
+    const referenz = { kurztitel: 'BGB', normgeber: 'de-bw' };
+    const konflikt = dateiKonflikt({ art, gesetz: referenz });
+    await loeseImportKonflikt(konflikt, 'ersetzen');
+    const speichern = art === 'favoriten' ? ersetzeFavoritenDatei : ersetzeNichtamtlicheTitelDatei;
+    expect(speichern).toHaveBeenCalledWith(
+      referenz,
+      konflikt.importInhalt,
+      expect.any(Function),
+      ...(art === 'favoriten' ? [] : [expect.any(Function)]),
+    );
+    if (art !== 'favoriten') expect(meldeAenderung).toHaveBeenCalledWith(art, referenz);
+  });
 });
 
 describe('bestätigte Zielspeicherung bei unmittelbarem Folgefehler', () => {
-  it.each(['markierung', 'nichtamtlicheTitel', 'gesetz'] as const)(
+  it.each(['nichtamtlicheTitel', 'gesetz'] as const)(
     '%s wird genau einmal gespeichert',
     async (art) => {
-      const speichern =
-        art === 'gesetz'
-          ? speichereGesetz
-          : art === 'markierung'
-            ? ersetzeMarkierungenDatei
-            : ersetzeNichtamtlicheTitelDatei;
+      const speichern = art === 'gesetz' ? speichereGesetz : ersetzeNichtamtlicheTitelDatei;
       speichern.mockImplementationOnce(async (...args: unknown[]) => {
         const optionen: { meldungEmpfangen?: unknown; zielGeschrieben?: unknown } | undefined =
           art === 'gesetz' ? Object(args[2]) : undefined;

@@ -1,5 +1,5 @@
 /**
- * Öffentliche Schnittstelle der Darstellung: GesetzesXML-Parser,
+ * Interface der Darstellung: GesetzesXML-Parser,
  * Textauszeichnung und Textsegmentierung.
  */
 

@@ -1,8 +1,8 @@
 // Prüft gespeicherte Referenzen und ergänzt ausschließlich unveränderte Starttabs nach dem Laden.
 import type { Dispatch, SetStateAction } from 'react';
-import type { Tab } from '@/lib/domain/appTypes';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { pruefeGesetzExistenz } from '@/lib/persistenz/gesetz/gesetz.index';
 import type { GespeichertesFenster } from '@/lib/persistenz/fenster/fenster.index';
 import type { useAppTabs } from '@/hooks/tabs/useAppTabs';

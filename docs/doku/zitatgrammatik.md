@@ -84,13 +84,13 @@ Zielgesetz, bleibt der Kandidat zunächst bestehen. Dasselbe gilt mit `/` oder `
 
 ## Zuständigkeiten und Grenzen
 
-- Das [Zitatmodul](../../src/lib/markierungen/zitat/zitat.index.ts) erkennt
+- Das [Zitatmodul](../../src/lib/markierungen/intern/zitat/zitat.index.ts) erkennt
   Schreibweisen und Kandidaten; es lädt keine Dateien oder Gesetze.
-- Die [Hilfsfensteraktionen](../../src/lib/markierungen/hilfsfenster-aktionen/verweismarkierungAktionen.ts)
+- Die [Hilfsfensteraktionen](../../src/lib/markierungen/intern/eintragsbearbeitung/verweismarkierungBearbeiten.ts)
   beschaffen einen gemeinsamen Kandidatenbestand für Zielanalyse, Profilwahl
   und endgültigen Parse. Ein noch nicht importiertes Gesetz kann über seinen
   Indexeintrag bekannt sein; fehlende Indexangebote begrenzen diese Erkennung.
-- Die [Auflösung](../../src/lib/markierungen/hilfsfenster-aktionen/verweismarkierungAktionen.zitatAufloesung.ts)
+- Die [Auflösung](../../src/lib/markierungen/intern/eintragsbearbeitung/verweismarkierungAktionen.zitatAufloesung.ts)
   wählt das Gesetz und prüft Normen und Zusatzangaben. Fehlende oder mehrdeutige
   Gesetzesreferenzen werden nicht geraten, auch nicht bei „Trotzdem speichern“.
 - Ein Verweis auf ein ganzes Gesetz ist unabhängig vom Bezugstext der

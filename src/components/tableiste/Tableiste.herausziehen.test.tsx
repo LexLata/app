@@ -2,7 +2,7 @@
 // Verhalten der echten Tableiste beim Verlassen und Wiederbetreten des Fensters.
 import { tabFuerTest } from '@/test/tabs/tabFabriken';
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
-import type { Tab } from '@/lib/domain/appTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
 import { act, useState } from 'react';
 import { assert, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';

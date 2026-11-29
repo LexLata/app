@@ -18,7 +18,7 @@
 // allen Hauptfenstern → schließt nach bestätigtem Abschluss. Speicher- und
 // Importablauf liegen im effektfreien useVerweismarkierungSpeicherweg.
 import { useGeladeneGesetze } from '@/hooks/tabs/useGeladeneGesetze';
-import { verweismarkierungKontextAbholen } from '@/lib/markierungen/markierungen.index';
+import { verweismarkierungKontextAbholen } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 import {
   uebergebeHinweise,
@@ -40,11 +40,11 @@ import type {
   MarkierungsUebertragung,
   VerweismarkierungKontext,
   ZitatFehler,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import {
   verwerfeMarkierungsUebertragung,
   wiederholeMarkierungsUebertragung,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 import { useEffect, useRef, useState } from 'react';
 

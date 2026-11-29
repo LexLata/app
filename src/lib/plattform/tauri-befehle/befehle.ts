@@ -1,7 +1,7 @@
 // Gepflegter Vertrag der vom Frontend verwendeten nativen Befehle.
 // Ablaufwissen bleibt bei den jeweiligen Aufrufern; Rust bleibt unabhängig gepflegt.
 import type { InternerNavigationsauftrag } from '@/lib/domain/app/interneNavigation';
-import type { PraefixlaufAuftrag } from '@/lib/plattform/praefixlaufAuftrag.types';
+import type { EntwicklerlaufAuftrag } from '@/lib/plattform/entwicklerlaufAuftrag.types';
 import type { OeffnenLinkZiel } from '@/lib/domain/app/tiefenLink';
 import type {
   AppUpdateAnlass,
@@ -103,7 +103,7 @@ type Dateistand = {
   konsolidiert: string[];
   original: string[];
 };
-type AuftragErgebnis = PraefixlaufAuftrag | null;
+type AuftragErgebnis = EntwicklerlaufAuftrag | null;
 type StartaufgabenAuftrag = { kennung: number; schritt: number };
 type Startaufgabe = StartaufgabenAuftrag | null;
 
@@ -226,26 +226,29 @@ export interface Befehlsverzeichnis {
   lade_gesetz_html_bw: { argumente: KuerzelArgumente; ergebnis: TextErgebnis };
   lade_landesrecht_uebersichtsseite: { argumente: DokArgumente; ergebnis: TextErgebnis };
   lade_landesrecht_dokumentseite: { argumente: UrlArgumente; ergebnis: TextErgebnis };
-  // Präfixlauf
-  praefixlauf_bericht_schreiben: { argumente: BerichtArgumente; ergebnis: TextErgebnis };
-  praefixlauf_dateistand: { argumente: KeineArgumente; ergebnis: Dateistand };
-  praefixlauf_arbeitsdatei_lesen: { argumente: ArbeitsdateiArgumente; ergebnis: OptionalerText };
-  praefixlauf_arbeitsdatei_schreiben: {
+  // Entwicklerlauf
+  entwicklerlauf_bericht_schreiben: { argumente: BerichtArgumente; ergebnis: TextErgebnis };
+  entwicklerlauf_dateistand: { argumente: KeineArgumente; ergebnis: Dateistand };
+  entwicklerlauf_arbeitsdatei_lesen: { argumente: ArbeitsdateiArgumente; ergebnis: OptionalerText };
+  entwicklerlauf_arbeitsdatei_schreiben: {
     argumente: ArbeitsdateiArgumente & { inhalt: string };
     ergebnis: KeinErgebnis;
   };
-  praefixlauf_archiv_lesen: { argumente: ArbeitsdateiArgumente; ergebnis: number[] | null };
-  praefixlauf_archiv_schreiben: {
+  entwicklerlauf_archiv_lesen: { argumente: ArbeitsdateiArgumente; ergebnis: number[] | null };
+  entwicklerlauf_archiv_schreiben: {
     argumente: ArbeitsdateiArgumente & { inhalt: number[] };
     ergebnis: KeinErgebnis;
   };
-  praefixlauf_arbeitsdatei_loeschen: { argumente: ArbeitsdateiArgumente; ergebnis: KeinErgebnis };
-  praefixlauf_auftrag: { argumente: KeineArgumente; ergebnis: AuftragErgebnis };
-  praefixlauf_datei_lesen: { argumente: KeineArgumente; ergebnis: OptionalerText };
-  praefixlauf_datei_schreiben: { argumente: XmlArgumente; ergebnis: KeinErgebnis };
-  praefixlauf_gesetz_schreiben: { argumente: GesetzArgumente; ergebnis: KeinErgebnis };
-  praefixlauf_ausgabe: { argumente: ZeilenArgumente; ergebnis: KeinErgebnis };
-  praefixlauf_beenden: { argumente: CodeArgumente; ergebnis: KeinErgebnis };
+  entwicklerlauf_arbeitsdatei_loeschen: {
+    argumente: ArbeitsdateiArgumente;
+    ergebnis: KeinErgebnis;
+  };
+  entwicklerlauf_auftrag: { argumente: KeineArgumente; ergebnis: AuftragErgebnis };
+  entwicklerlauf_datei_lesen: { argumente: KeineArgumente; ergebnis: OptionalerText };
+  entwicklerlauf_datei_schreiben: { argumente: XmlArgumente; ergebnis: KeinErgebnis };
+  entwicklerlauf_gesetz_schreiben: { argumente: GesetzArgumente; ergebnis: KeinErgebnis };
+  entwicklerlauf_ausgabe: { argumente: ZeilenArgumente; ergebnis: KeinErgebnis };
+  entwicklerlauf_beenden: { argumente: CodeArgumente; ergebnis: KeinErgebnis };
   // Menü
   menu_normstatus_melden: {
     argumente: {

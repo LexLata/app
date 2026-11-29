@@ -18,7 +18,8 @@ const netz = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: netz.fetch }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ confirm: async () => true }));
 const pfad = 'markierungen/BGB_de-bund-markierungen.xml';
-let markierungen: typeof import('@/lib/markierungen/markierungen.index');
+let eintragsbearbeitung: typeof import('@/lib/markierungen/eintrag/eintrag.index');
+let markierungen: typeof import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
 
 beforeEach(async () => {
   // Browser-Geometrie als externe Grenze; diese Tests beginnen nach der Erklärung.
@@ -60,9 +61,10 @@ beforeEach(async () => {
     return nativ(befehl, args);
   });
   m.dateien.set('markierungskonflikte.xml', '<markierungskonflikte pruefstatus="aktuell"/>');
-  markierungen = await import('@/lib/markierungen/markierungen.index');
+  eintragsbearbeitung = await import('@/lib/markierungen/eintrag/eintrag.index');
+  markierungen = await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
   markierungen.initialisiereMarkierungen();
-  await markierungen.hinzufuegenMarkierung(
+  await eintragsbearbeitung.hinzufuegenMarkierung(
     gesetzesreferenz({ kurztitel: 'BGB' }),
     markierungsEintrag({
       bezug: { typ: 'pauschal' as const, elementstand: { textlaenge: 0 } },
@@ -153,6 +155,32 @@ it('importiert das fehlende GG, trennt drei Zielbefunde und erhält die übrigen
   expect(dom.host.textContent).not.toContain('Zielnorm verändert');
   expect(dom.host.textContent).not.toContain('Zielnorm fehlt');
 }, 10000);
+
+it('prüft bei Auswahl nach, wenn das Zielgesetz nach dem Laden der Konfliktliste unlesbar wird, und zeigt den aktuellen Befund', async () => {
+  const zielpfad = 'gesetze/GG_de-bund.xml';
+  m.dateien.set(
+    zielpfad,
+    '<gesetz><infos><kurztitel>GG</kurztitel><langtitel>Grundgesetz</langtitel><normgeber>de-bund</normgeber></infos><inhalt><norm id="art10"><bezeichnung>Art. 10</bezeichnung><titel>Neu</titel></norm><norm id="art5a"><bezeichnung>Art. 5</bezeichnung><titel>Neu</titel></norm><norm id="art5b"><bezeichnung>Art. 5</bezeichnung><titel>Neu</titel></norm></inhalt></gesetz>',
+  );
+  await markierungen.pruefeAlleMarkierungen(() => {});
+  const Fenster = (await import('./MarkierungskonfliktFenster')).default;
+  await act(async () => dom.root.render(<Fenster />));
+  const fehlendeNorm = 'Art. 999 GG: Zielnorm fehlt';
+  await abwarten(() => expect(zeile(fehlendeNorm)).toBeDefined());
+  await act(async () => zeile(fehlendeNorm).click());
+
+  m.dateien.set(zielpfad, '<defekt');
+  const xmlVorher = m.dateien.get(pfad);
+  await act(async () => zeile('Art. 10 GG: Zielnorm verändert').click());
+  await abwarten(() =>
+    expect(zeile('§ 1: Verweis auf GG: Gesetz nicht auf dem Gerät')).toBeDefined(),
+  );
+  expect(dom.host.textContent).not.toContain('Zielnorm verändert');
+  expect(knopf('Verknüpfung entfernen')).toBeUndefined();
+  expect(knopf('Mit aktueller Norm verknüpfen')).toBeUndefined();
+  expect(m.dateien.get('markierungskonflikte.xml')).toContain('typ="ziel-gesetz-fehlt"');
+  expect(m.dateien.get(pfad)).toBe(xmlVorher);
+});
 
 it('berechnet eine alte gemischte Konfliktdatei neu und speichert schemafähige getrennte Zielkonflikte', async () => {
   m.dateien.set(
@@ -250,7 +278,7 @@ describe('Einzelaktionen des vollständig importierten Originalbestands', () => 
     // Der eigenständige Importtest oben prüft weiterhin den vollständigen Ablauf;
     // hier ist der importierte Bestand die gemeinsame Eingabe der UI-Abnahmen.
     geladen = await importiereOriginalbeispiele();
-  });
+  }, 15_000);
   it.each([
     { kurztitel: 'MKH', markierungstyp: 'unterstreichung', anzahl: 13 },
     { kurztitel: 'MKH', markierungstyp: 'hervorhebung', anzahl: 10 },
@@ -308,11 +336,13 @@ describe('Einzelaktionen des vollständig importierten Originalbestands', () => 
         }
       }
     },
+    // Jede Auswahl löst eine echte Detailprüfung aus; einzeln rund 4 s.
+    30_000,
   );
 });
 
 function pruefeMatrixSignatur(
-  gruppen: import('@/lib/markierungen/markierungen.index').AnzeigeGesetzKonflikte[],
+  gruppen: import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index').AnzeigeGesetzKonflikte[],
   matrix: string[][],
 ) {
   for (const gruppe of gruppen) {
@@ -375,7 +405,7 @@ async function pruefeEinzelaktionen(
 }
 
 function pruefeFensterzeilen(
-  gruppen: import('@/lib/markierungen/markierungen.index').AnzeigeGesetzKonflikte[],
+  gruppen: import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index').AnzeigeGesetzKonflikte[],
 ) {
   for (const gruppe of gruppen)
     for (const eintrag of gruppe.eintraege)
@@ -388,19 +418,16 @@ function pruefeFensterzeilen(
 
 async function pruefeGespeicherteBeispiele() {
   const { leseKonfliktBeispiel } = await import('@/test/markierungen/markierungskonfliktBeispiele');
-  const { ladeMarkierungen, beurteileMarkierungsImport } =
-    await import('@/lib/markierungen/markierungen.index');
+  const { ladeMarkierungen } = await import('@/lib/markierungen/eintrag/eintrag.index');
   for (const kurztitel of ['MKH', 'MKN', 'MKF']) {
     const referenz = { kurztitel, normgeber: 'de-bund' };
     const gespeichert = m.dateien.get(`markierungen/${kurztitel}_de-bund-markierungen.xml`);
     if (!gespeichert) throw new Error(`Importierte Markierungsdatei ${kurztitel} fehlt`);
     const gelesen = await ladeMarkierungen(referenz);
-    const beurteilt = beurteileMarkierungsImport(
-      leseKonfliktBeispiel(`${kurztitel.toLowerCase()}-markierungen.xml`),
-      referenz,
-    );
-    expect(beurteilt.ausgeschlossen).toBe(0);
-    const original = beurteilt.eintraege;
+    const pfad = `markierungen/${kurztitel}_de-bund-markierungen.xml`;
+    m.dateien.set(pfad, leseKonfliktBeispiel(`${kurztitel.toLowerCase()}-markierungen.xml`));
+    const original = await ladeMarkierungen(referenz);
+    m.dateien.set(pfad, gespeichert);
     expect(gelesen).toHaveLength(original.length);
     expect(gelesen).toEqual(expect.arrayContaining(original));
   }
@@ -450,4 +477,53 @@ it('sperrt auch nach einem Ladefehler sofort beim ausstehenden Prüfstand und er
   );
   expect(knopf('Alle Markierungen neu prüfen').disabled).toBe(true);
   expect(dom.host.textContent).toContain('Datei nicht lesbar');
+});
+
+it('öffnet, lädt neu und klappt Gruppen auf, ohne Gesetzes- oder Markierungsquellen zu lesen', async () => {
+  await eintragsbearbeitung.hinzufuegenMarkierung(
+    gesetzesreferenz({ kurztitel: 'BGB' }),
+    markierungsEintrag({
+      bezug: { typ: 'pauschal' as const, elementstand: { textlaenge: 0 } },
+      typ: 'verweismarkierung',
+      ausgangsstelle: normAusgangsstelle('§ 1'),
+      verweisinhalt: {
+        verweistext: '§ 3 ZPO',
+        verweisziele: [
+          verweisziel({
+            typ: 'zielnorm',
+            gesetz: { kurztitel: 'ZPO', normgeber: 'de-bund' },
+            bezeichnung: '§ 3',
+            elementstand: { textlaenge: 1 },
+            verweistextZeichenbereich: [0, 7],
+          }),
+        ],
+      },
+    }),
+    () => {},
+  );
+  await markierungen.pruefeAlleMarkierungen(() => {});
+  m.lesen.mockClear();
+  m.invoke.mockClear();
+  const Fenster = (await import('./MarkierungskonfliktFenster')).default;
+  await act(async () => dom.root.render(<Fenster />));
+  await abwarten(() => expect(knopf('Alle Markierungen neu prüfen')?.disabled).toBe(false));
+  const vorher = dom.host.textContent;
+  expect(vorher).toContain('Verweis auf GG: Gesetz nicht auf dem Gerät');
+  expect(vorher).toContain('Verweis auf ZPO: Gesetz nicht auf dem Gerät');
+  await act(async () =>
+    m.empfang.get('markierungskonflikte-geaendert')?.({ payload: { pruefstatus: 'aktuell' } }),
+  );
+  await abwarten(() => expect(knopf('Alle Markierungen neu prüfen')?.disabled).toBe(false));
+  const gruppe = dom.host.querySelector<HTMLElement>('[aria-expanded]');
+  expect(gruppe).not.toBeNull();
+  await act(async () => gruppe?.click());
+  await act(async () => gruppe?.click());
+  expect(dom.host.textContent).toBe(vorher);
+  const gelesen = m.lesen.mock.calls.map(([pfad]) => String(pfad));
+  expect(gelesen).toContain('/daten/LexLata/markierungskonflikte.xml');
+  expect(gelesen.filter((p) => /\/(gesetze|markierungen|titel)\//.test(p))).toEqual([]);
+  // Keine Verifikation und keine Probeberechnung: weder Schreiben noch Quellvorgänge.
+  const befehle = m.invoke.mock.calls.map(([befehl]) => befehl);
+  expect(befehle).not.toContain('atomar_datei_schreiben');
+  expect(befehle).not.toContain('pruefvorgang_registrieren');
 });

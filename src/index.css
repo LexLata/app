@@ -523,7 +523,7 @@
    vollständige OKLCH-Unterstützung, siehe README). Statische Hex-/rgba()-
    Werte, aus den obigen oklch()-Definitionen berechnet – bei Änderung der
    OKLCH-Werte oben NICHT mehr manuell nachziehen, sondern
-   scripts/werkzeuge/oklchFallbacksGenerieren.ts laufen lassen (siehe Kopfkommentar
+   scripts/werkzeuge/ressourcen/oklchFallbacksGenerieren.ts laufen lassen (siehe Kopfkommentar
    dort), das rechnet diese Werte automatisch neu und schreibt sie hier rein.
    --akzent/--aktiv-element/--markierungsfarbe (Blau) sind hier wieder pro
    Theme UNTERSCHIEDLICH (Blau bleibt themenadaptiv, Absprache) –

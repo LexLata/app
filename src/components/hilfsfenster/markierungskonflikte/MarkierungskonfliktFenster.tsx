@@ -37,29 +37,32 @@
 // in einem separaten Hilfsfenster), ein Gesetz-Speichern/-Löschen im
 // Hauptfenster, ein Sammel-Update oder ein Datei-Import.
 import { useGeladeneGesetze } from '@/hooks/tabs/useGeladeneGesetze';
-import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import { erzeugeAktionsMeldungsSammlung, schliesseKonfliktMeldungenAb } from './konfliktMeldungen';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactElement } from 'react';
 import { useFensterSchliessenAbsichern } from '@/hooks/fenster/useFensterSchliessenAbsichern';
 import { useSchliessenAnfrageSchliesstFenster } from '@/hooks/fenster/useSchliessenAnfrageSchliesstFenster';
 import { useAppAkzentfarbe } from '@/hooks/einstellungen/useAppAkzentfarbe';
-import type { MarkierungskonfliktAnzeigeErgebnis } from '@/lib/markierungen/markierungen.index';
+import type {
+  KonfliktDetailErgebnis,
+  MarkierungskonfliktAnzeigeErgebnis,
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import {
-  ermittleAktuelleVerknuepfungsMoeglichkeit,
+  bietetSammelverknuepfungAn,
   ladeMarkierungskonflikteFuerAnzeige,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { useFensterSichtbarMachen } from '@/hooks/fenster/useFensterSichtbarMachen';
 import { MarkierungskonfliktErklaerung } from './MarkierungskonfliktErklaerung';
-import { UeberlagerterScrollbereich } from '@/components/scrollbereich/UeberlagerterScrollbereich';
+import { UeberlagerterScrollbereich } from '@/components/bedienbausteine/scrollbereich/scrollbereich.index';
 import { GesetzZeile } from '@/components/hilfsfenster/markierungskonflikte/KonfliktListe';
 import { Konfliktseitenleiste } from '@/components/hilfsfenster/markierungskonflikte/Konfliktseitenleiste';
 import {
   type Auswahl,
   aktualisiereAuswahl,
   anzahlMarkierungskonflikte,
+  ergaenzeKonfliktDetail,
 } from '@/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers';
 import { UiGroesseProvider } from '@/hooks/einstellungen/UiGroesseProvider';
 import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
@@ -105,6 +108,14 @@ function MarkierungskonfliktFensterInhalt() {
   const gesetze = anzeige?.gesetze ?? null;
   const pruefstatus = ladeFehler ? null : (anzeige?.pruefstatus ?? null);
   const [ausgewaehlt, setAusgewaehlt] = useState<Auswahl | null>(null);
+  // Zählt Auswahlen durch den Nutzer (nicht die Fortschreibung nach dem Neuladen).
+  const [auswahlvorgang, setAuswahlvorgang] = useState(0);
+  const waehleAus = (auswahl: Auswahl | null) => {
+    setAusgewaehlt(auswahl);
+    setAuswahlvorgang((n) => n + 1);
+  };
+  // Bestätigtes Detailergebnis der Auswahl; ergänzt nur die Erklärung der Übersicht.
+  const [konfliktDetail, setKonfliktDetail] = useState<KonfliktDetailErgebnis | null>(null);
   // Zentral gehalten (statt lokal pro GesetzZeile) statt eines reinen Initial-
   // werts, damit ein Gesetz nach einem erfolgreichen Import (siehe
   // wartetAufAufklappen unten) auch nach dem ersten Mount noch automatisch
@@ -166,27 +177,6 @@ function MarkierungskonfliktFensterInhalt() {
     return ablauf.lauf;
   }
 
-  async function ladeVerknuepfungsMoeglichkeit(
-    gesetze: MarkierungskonfliktAnzeigeErgebnis['gesetze'],
-    meldungEmpfangen?: AktionsMeldungEmpfaenger,
-  ): Promise<{ moeglich: boolean; fehler: string | null }> {
-    return ermittleAktuelleVerknuepfungsMoeglichkeit(gesetze, meldungEmpfangen)
-      .then((angebot) => ({
-        moeglich: angebot.moeglich,
-        fehler:
-          angebot.fehler.length > 0
-            ? `Die Verknüpfungsmöglichkeiten konnten nicht vollständig geladen werden (${angebot.fehler.map((f) => f.gesetz.kurztitel).join(', ')}).`
-            : null,
-      }))
-      .catch((fehler: unknown) => {
-        console.error('Verknüpfungsmöglichkeiten konnten nicht geladen werden:', fehler);
-        return {
-          moeglich: false,
-          fehler: 'Die Verknüpfungsmöglichkeiten konnten nicht geladen werden.',
-        };
-      });
-  }
-
   async function arbeiteLadeauftraegeAb(): Promise<boolean> {
     for (;;) {
       const ergebnis = await bearbeiteLadeauftrag(ladeablauf.current.generation);
@@ -215,23 +205,19 @@ function MarkierungskonfliktFensterInhalt() {
       return null;
     }
     const { ergebnis } = geladen;
-    const verknuepfungsMoeglichkeit =
-      ergebnis.pruefstatus === 'ausstehend'
-        ? { moeglich: false, fehler: null }
-        : await ladeVerknuepfungsMoeglichkeit(ergebnis.gesetze, sammlung.meldungEmpfangen);
     const lokal = await schliesseKonfliktMeldungenAb(sammlung, true);
     if (nachfehlerRef.current) return false;
     if (generation !== ladeablauf.current.generation) return null;
     setLadeFehlerText(lokal);
-    uebernehmeAnzeige(
-      ergebnis,
-      lokal ? { moeglich: false, fehler: lokal } : verknuepfungsMoeglichkeit,
-    );
-    return (
-      ergebnis.pruefstatus === 'aktuell' &&
-      verknuepfungsMoeglichkeit.fehler === null &&
-      lokal === null
-    );
+    // Allgemeines Angebot allein aus gespeicherten Befunden, ohne Probeberechnung.
+    uebernehmeAnzeige(ergebnis, {
+      moeglich:
+        lokal === null &&
+        ergebnis.pruefstatus !== 'ausstehend' &&
+        bietetSammelverknuepfungAn(ergebnis.gesetze),
+      fehler: lokal,
+    });
+    return ergebnis.pruefstatus === 'aktuell' && lokal === null;
   }
 
   function uebernehmeAnzeige(
@@ -367,11 +353,11 @@ function MarkierungskonfliktFensterInhalt() {
   const gesetzZeilen: ReactElement[] = (gesetze ?? []).map((g) => (
     <GesetzZeile
       key={gesetzesreferenzSchluessel(g.gesetz)}
-      gesetz={g}
+      gesetz={ergaenzeKonfliktDetail(g, konfliktDetail)}
       aufgeklappt={aufgeklappt.has(gesetzesreferenzSchluessel(g.gesetz))}
       onAufgeklapptAendern={onAufgeklapptAendern}
       ausgewaehlt={ausgewaehlt}
-      onAuswaehlen={setAusgewaehlt}
+      onAuswaehlen={waehleAus}
     />
   ));
 
@@ -447,6 +433,7 @@ function MarkierungskonfliktFensterInhalt() {
         <Konfliktseitenleiste
           ladeGesetz={bestand?.ladeGesetz}
           auswahl={ausgewaehlt}
+          auswahlvorgang={auswahlvorgang}
           gesetze={gesetze ?? []}
           verknuepfungsMoeglichkeit={
             anzeige?.verknuepfungsMoeglichkeit ?? { moeglich: false, fehler: null }
@@ -465,6 +452,7 @@ function MarkierungskonfliktFensterInhalt() {
           onAlleGeprueft={onAlleGeprueft}
           onAktionsNachfehler={onAktionsNachfehler}
           aktionsAbschlussOffen={aktionsAbschlussOffen}
+          onKonfliktDetail={setKonfliktDetail}
         />
       </div>
     </MarkierungskonfliktErklaerung>

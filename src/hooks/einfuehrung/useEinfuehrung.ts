@@ -28,7 +28,7 @@
 // Effekten heraus aufruft.
 //
 // Persistenz: EIN einzelnes boolesches Flag über useLocalStorageState
-// (Muster wie useMinimalistischerModus.ts u.a.) – der Teilaktionsindex selbst
+// – der Teilaktionsindex selbst
 // ist bewusst NICHT persistent (In-Session-State reicht: bricht der Nutzer
 // mitten in der Einführung ab, ohne "Überspringen" zu drücken, z.B. durch
 // Fenster schließen, beginnt sie beim nächsten Start bei Teilaktion 0 neu,
@@ -36,19 +36,14 @@
 import { LETZTE_TEILAKTION, istErlaubt } from '@/lib/domain/einfuehrung/einfuehrung.index';
 import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
 
-import { MARKIERUNGSKONFLIKT_ERKLAERUNG_GELESEN_KEY } from '@/lib/einstellungen/einstellungen.index';
+import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
 import { useCallback, useEffect, useState } from 'react';
-import { useLocalStorageState } from '@/hooks/einstellungen/useLocalStorageState';
+import { useLocalStorageState } from '@/hooks/utils/useLocalStorageState';
 import { getName } from '@tauri-apps/api/app';
 
 export function useEinfuehrung() {
   const [abgeschlossen, setAbgeschlossen] = useLocalStorageState(
     'einfuehrung.abgeschlossen',
-    false,
-    { parse: (roh) => roh === 'true' },
-  );
-  const [, setErklaerungGelesen] = useLocalStorageState(
-    MARKIERUNGSKONFLIKT_ERKLAERUNG_GELESEN_KEY,
     false,
     { parse: (roh) => roh === 'true' },
   );
@@ -114,10 +109,10 @@ export function useEinfuehrung() {
   // sowohl das persistente Flag als auch den In-Session-Teilaktion zurück,
   // damit die Einführung wirklich wieder bei Teilaktion 0 beginnt.
   const neuStarten = useCallback(() => {
-    setErklaerungGelesen(false);
+    einstellungen.markierungskonfliktErklaerungGelesen.schreibe(false);
     setAbgeschlossen(false);
     setTeilaktion(0);
-  }, [setAbgeschlossen, setErklaerungGelesen]);
+  }, [setAbgeschlossen]);
 
   const sperren = {
     normAuswahlGesperrt: aktiv && !istErlaubt(teilaktion, 'norm-wechseln'),

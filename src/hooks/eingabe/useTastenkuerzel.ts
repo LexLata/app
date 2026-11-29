@@ -14,14 +14,14 @@ import {
   findeTastenkuerzel,
   reservierteTastenkuerzel,
 } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { useEffect, useEffectEvent, useRef } from 'react';
 
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { LesbarerSuchverzeichniseintrag } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import type { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
 import type { MenueUndTastenAktionen } from '@/hooks/eingabe/eingabeAktionen.types';
-import type { ElementOeffnenParams, Tab } from '@/lib/domain/appTypes';
+import type { ElementOeffnenParams, Tab } from '@/lib/domain/app/appTypes';
 import { useAktuellerWertRef } from '@/hooks/utils/useAktuellerWertRef';
 import { einstellungenFensterOeffnen, plattformFallsBekannt } from '@/lib/plattform/tauriHelpers';
 import {

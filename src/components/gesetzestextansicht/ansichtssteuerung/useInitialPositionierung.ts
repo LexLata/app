@@ -2,7 +2,7 @@
 // Koordiniert die einmalige Leistenfreigabe, Initialnorm und gespeicherte Position sowie
 // die Sprungregel bei Aktivierung einer zuvor verdeckten Ansicht (nah animiert, weit direkt).
 import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { xmlIdZuSprungZiel } from '@/lib/domain/norm/norm.index';
 import type { AnsichtssteuerungOptionen } from './Ansichtssteuerung.types';
 import type { StrukturZustand } from './struktur/struktur.index';

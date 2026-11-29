@@ -1,7 +1,7 @@
 // oeffnenAnzeige.ts
 // Anzeigezeitpunkte und stabile Rangfolge installierter Gesetze.
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 
 export type Anzeigezeitpunkte = ReadonlyMap<string, number>;
 

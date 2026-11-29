@@ -6,7 +6,7 @@ import { expect, it } from 'vitest';
 import fc from 'fast-check';
 import { zeilenVonEintrag } from './MarkierungskonfliktFenster.helpers';
 import { kuerzeVorschautext } from './konfliktTexte';
-import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungen.index';
+import type { AnzeigeKonfliktEintrag } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import {
   normAusgangsstelle,
   ueberschriftAusgangsstelle,
@@ -85,7 +85,7 @@ for (const ueberschrift of [undefined, true] as const) {
     const z = zeile({
       ausgangsstelle: ueberschrift ? ueberschriftAusgangsstelle('010') : normAusgangsstelle('§ 1'),
       eigenerKonflikt: 'pauschalerBezugFehlt',
-      ausgangsTrefferzahl: 4,
+      ausgangsstelleMehrdeutig: true,
     });
     expect(z.vorschau).toBe(`§ 1: Unterstreichung, ${ausgang} nicht eindeutig`);
     expect(z.erlaeuterung).toBe(

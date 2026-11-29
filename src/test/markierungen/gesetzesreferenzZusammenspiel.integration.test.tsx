@@ -14,7 +14,7 @@ import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
 import { ladeFensterZustand } from '@/lib/persistenz/fenster/fenster.index';
 import { speichereAktivierung } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
-import { referenzVon } from '@/lib/domain/gesetzesreferenz';
+import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 
 const fenster = new Map<
   string,

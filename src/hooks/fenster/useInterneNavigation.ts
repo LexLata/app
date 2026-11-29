@@ -1,6 +1,6 @@
 // Listener zuerst, Bereitschaft nach angewendeten Starttabs.
 // Native Aufträge bleiben bis zur erfolgreichen/fachlichen Bearbeitung erhalten.
-import { ueberschriftXmlId } from '@/lib/domain/gliederungskennzahl';
+import { ueberschriftXmlId } from '@/lib/domain/gesetz/gliederungskennzahl';
 import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
 import { useEffect, useRef, useState } from 'react';
 import { beiSuchverzeichnisVorbereitung } from '@/lib/gesetz-laden/gesetz-laden.index';
@@ -8,7 +8,7 @@ import { beiSuchverzeichnisVorbereitung } from '@/lib/gesetz-laden/gesetz-laden.
 import type { OeffnenLinkZiel } from '@/lib/domain/app/tiefenLink';
 import type { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
 import type { useOeffnenLinkNavigation } from './useOeffnenLinkNavigation';
-import type { ElementOeffnenParams, Navigationsziel, Tab } from '@/lib/domain/appTypes';
+import type { ElementOeffnenParams, Navigationsziel, Tab } from '@/lib/domain/app/appTypes';
 import { type InternerNavigationsauftrag } from '@/lib/domain/app/interneNavigation';
 import { hoereImEigenenFenster } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 

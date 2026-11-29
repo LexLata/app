@@ -4,7 +4,7 @@
 // automatisch im Hintergrund aus, statt nur auf Nutzeraktion zu warten –
 // gesteuert über die Einstellung "Automatische Aktualisierung"
 // (useAutoAktualisierungsIntervall.ts). Nutzt dieselben Importoperationen
-// wie der Overlay (siehe lib/import/import.index.ts); Kandidatenauswahl
+// wie der Overlay (siehe lib/import/gesetzesimport/gesetzesimport.index.ts); Kandidatenauswahl
 // und Aktualisierung liegen im Importmodul.
 //
 // Terminierung: Jedes Gesetz wird anhand seiner eigenen Verarbeitungszeit
@@ -57,8 +57,11 @@ import {
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import { messeAsync } from '@/lib/utils/perfMessung';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import { ermittleFaelligeGesetze, aktualisiereGesetzeAutomatisch } from '@/lib/import/import.index';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import {
+  ermittleFaelligeGesetze,
+  aktualisiereGesetzeAutomatisch,
+} from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import {
   leseAutoAktualisierungsIntervall,
   INTERVALL_MS,

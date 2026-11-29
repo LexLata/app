@@ -1,11 +1,11 @@
 // Billige Startbarriere: Dateistempel und Cache vergleichen, ohne GesetzesXML zu lesen.
 import { referenzAusDateiBasis } from '@/lib/persistenz/kern/kern.index';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   gleicherDateistempel,
   leseGesetzDateistempel,
-} from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzDateistempel';
+} from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzspeicher.index';
 import { leseSuchverzeichnis } from './suchverzeichnisDatei';
 export async function vergleicheSuchverzeichnisDateistempel() {
   const [stand, dateien] = await Promise.all([leseSuchverzeichnis(), leseGesetzDateistempel()]);

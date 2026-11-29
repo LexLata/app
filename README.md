@@ -8,6 +8,13 @@ LexLata ist eine Desktop-Anwendung zum Lesen, Durchsuchen und Annotieren von Rec
 
 **Status: Alpha.** Die App befindet sich in aktiver Entwicklung. Es ist nicht ausgeschlossen, dass Gesetze und Nutzerdaten durch ein Update verloren gehen. Daten können jedoch jederzeit exportiert werden.
 
+## Download
+
+- [macOS (Apple Silicon und Intel)](https://github.com/LexLata/app/releases/latest/download/LexLata-macOS-universal.dmg)
+- [Windows (x64)](https://github.com/LexLata/app/releases/latest/download/LexLata-windows-x64-setup.exe)\
+  Falls SmartScreen vor einer unbekannten App warnt, wählen Sie _Weitere Informationen_ → _Trotzdem ausführen_.
+- [Linux (x86_64, AppImage)](https://github.com/LexLata/app/releases/latest/download/LexLata-linux-x86_64.AppImage) · [DEB und RPM](https://github.com/LexLata/app/releases/latest)
+
 ## Funktionen
 
 - Import und automatische Aktualisierung von Gesetzestexten aus amtlichen Quellen

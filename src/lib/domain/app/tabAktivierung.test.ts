@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { naechsteAktiveTabIdNachSchliessen } from './tabAktivierung';
-import type { Tab } from '@/lib/domain/appTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
 
 function tab(id: string): Tab {
   return { id };

@@ -1,7 +1,7 @@
 // Echter Gesetzesbestand für isolierte Hooktests mit explizit aufgebauten Referenztabs.
 import { afterEach } from 'vitest';
-import type { Tab } from '@/lib/domain/appTypes';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { tabFuerTest as referenztab } from './tabFabriken';
 let bestand: ReturnType<typeof erzeugeGeladeneGesetze> | undefined;
@@ -24,7 +24,7 @@ export const bestandszugriffFuerTest = {
   holeGeladenes: (referenz: Gesetzesreferenz) => testbestand().holeGeladenes(referenz),
   holeDatenstand: (referenz: Gesetzesreferenz) => testbestand().holeDatenstand(referenz),
 };
-export function tabFuerTest({ gesetz, ...tab }: Tab & { gesetz?: GesetzDarstellung }): Tab {
+export function tabImTestbestand({ gesetz, ...tab }: Tab & { gesetz?: GesetzDarstellung }): Tab {
   if (gesetz) testbestand().uebernehmeGeladenes(gesetz);
   return referenztab({ ...tab, gesetz });
 }

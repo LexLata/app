@@ -13,6 +13,7 @@ Datenmodell und Konfliktbegriffe.
 
 ## Verweismarkierung
 
+- Gesetzesangabe = Teil eines Zitats oder Verweisziels, der das Gesetz bezeichnet, z. B. BGB in „§ 433 BGB“; Abgrenzung: Gesetzeseingabe
 - Verweistext = der Text den der Nutzer eingibt und der angezeigt wird
 - Zielnorm = konkrete Norm, auf die ein Verweis verweist
 - Verweis auf ein ganzes Gesetz = Verweisziel ohne konkrete Normangabe
@@ -24,3 +25,7 @@ Datenmodell und Konfliktbegriffe.
 - Elementstand = beim Speichern festgehaltene Vergleichsangaben zum Ausgangselement oder zur Zielnorm; dienen zur Erkennung von Markierungskonflikten
 - Konfliktaktion = Vorgang zur Bearbeitung eines Markierungskonflikts (z. B. Importieren, Löschen, Verknüpfen)
 - Konfliktseitenleiste = Leiste im Markierungskonfliktfenster, die zur Auswahl die möglichen Konfliktaktionen und Hilfe zeigt
+- Prüfstand = gespeicherte Ergebnisse der Markierungskonfliktprüfungen einschließlich des Prüfstatus; aus zugrunde liegenden Daten regenerierbar
+- Konfliktvorschau = Darstellung eines Markierungskonflikts anhand gespeicherter Prüfergebnisse ohne erneute Quellenprüfung
+- Konfliktzeile = Zeile der Konfliktliste für genau einen Markierungskonflikt einer Markierung; bei Konflikten mit Verweiszielen je Zielgesetz eine eigene Zeile
+- Detailprüfung = gezielte Prüfung einer ausgewählten Markierung oder eines gesetzesweiten Markierungskonflikts anhand aktueller Quellen

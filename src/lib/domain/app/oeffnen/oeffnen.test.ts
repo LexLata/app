@@ -10,14 +10,13 @@ import { europaRessourceFixture } from '@/test/import/europaImportFixtures';
 import { expect, it, vi } from 'vitest';
 import {
   berechneTreffer,
-  indexNormAnzeige,
   loeseNormzielAuf,
   brauchtImportindexPruefung,
   parseSuchanfrage,
 } from './oeffnen.index';
-import { type SucheTrefferNorm } from './oeffnenNormtreffer';
+import { type SucheTrefferNorm } from './normsuche/oeffnenNormtreffer';
 import { vergleicheSuchNormgeber } from './oeffnenTitel';
-import { sucheKandidatenAlleQuellen } from '@/lib/import/import.index';
+import { sucheKandidatenAlleQuellen } from '@/lib/import/importindex/importindex.index';
 vi.mock('@tauri-apps/plugin-fs', () => ({
   readDir: async () => [{ name: 'EMRK_europarat.xml', isFile: true }],
   readTextFile: (pfad: string) => Promise.resolve(europaRessourceFixture(pfad)),
@@ -48,13 +47,12 @@ it('findet im kuratierten EU-Angebot aus Fixtures einen ausschließlich im Langt
         langtitel: 'Vertrag über die Arbeitsweise der Europäischen Union',
         abrufkennung: '12016E/TXT',
         normgeber: 'eu',
-        praefixstruktur: 'artikel',
       },
     },
   ]);
 });
 
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { xmlIdZuSprungZiel } from '@/lib/domain/norm/norm.index';
 const gesetz = (
   kurztitel: string,
@@ -346,7 +344,7 @@ it('unterscheidet Erwägungsgründe von reiner Normsuche', () => {
   expect(berechneTreffer('1', alsSuchverzeichniseintraege([eu]), eu, null)).toEqual([]);
 });
 it.each(['Art. 1', 'Art 1', 'Artikel 1', 'ART. 1', 'artikel\t1', ' Art.  1 '])(
-  'erhält bei %s die Artikel-Familie, auch mit Gesetzesangabe',
+  'erhält bei %s die Artikel-Familie, auch mit Gesetzeseingabe',
   (eingabe) => {
     expect(parseSuchanfrage(eingabe)).toEqual({
       ...parseSuchanfrage('1'),
@@ -368,7 +366,7 @@ it.each(['Art. 1', 'Art 1', 'Artikel 1', 'ART. 1', 'artikel\t1', ' Art.  1 '])(
   },
 );
 it.each(['Art.', 'Art', 'Artikel', 'Art115V', 'Artikelgesetz', 'Art. GG'])(
-  'erhält %s als Gesetzesangabe ohne nachfolgende Zahl',
+  'erhält %s als Gesetzeseingabe ohne nachfolgende Zahl',
   (eingabe) => {
     expect(parseSuchanfrage(eingabe)).toEqual({
       suchtext: eingabe.trim(),
@@ -434,30 +432,7 @@ it('trimmt exakte Importkurztitel und priorisiert sie vor der Trefferbegrenzung'
   expect(treffer).toHaveLength(30);
 });
 
-it.each([
-  ['paragraph', '1 GG', '§ 1', null],
-  ['artikel', '1 GG', 'Art. 1', null],
-  ['gliederungsartikel', '1 GG', 'Art. 1', null],
-  ['unklar', '1 GG', '§ 1', null],
-  ['roemisch', '1 GG', '§ 1', null],
-  ['roemisch', '10 5 GG', '§ 10', null],
-  [undefined, '1 GG', '§ 1', null],
-  ['paragraph', '10 5 StGB', '§ 10', null],
-  ['artikel', '10 5 GG', 'Art. 10', null],
-  ['gliederungsartikel', '229 3 EGBGB', '§ 3', '229'],
-  ['unklar', '10 5 GG', '§ 10', null],
-  [undefined, '10 5 DSGVO', '§ 10', null],
-  ['artikel', '§ 5 GG', 'Art. 5', null],
-  ['paragraph', 'Art. 5 StGB', '§ 5', null],
-  ['artikel', 'e1 DSGVO', undefined, null],
-  ['artikel', 'GG', undefined, null],
-] as const)('zeigt %s bei %s', (struktur, eingabe, normLabel, artikelNummer) => {
-  expect(indexNormAnzeige(parseSuchanfrage(eingabe), struktur)).toEqual({
-    normLabel,
-    artikelNummer,
-  });
-});
-it('fällt mit Gesetzesangabe auf die erste Zahl zurück, ohne Gesetzesangabe bleibt es streng', () => {
+it('fällt mit Gesetzeseingabe auf die erste Zahl zurück, ohne Gesetzeseingabe bleibt es streng', () => {
   const g = gesetz('StGB', 'de-bund', ['§ 10', '§ 229']);
   expect(
     loeseNormzielAuf(parseSuchanfrage('10 5 StGB'), alsSuchverzeichniseintrag(g)),
@@ -526,15 +501,10 @@ it.each(['', 'Einziger Paragraph', 'Anlage 1', 'Muster 1', 'Formblatt 1', 'Tabel
       kurztitel: 'BahnVorschrAnwG',
       langtitel: '',
       abrufkennung: '',
-      praefixstruktur: 'ohne-praefix' as const,
     };
     expect(
       berechneTreffer('1 BahnVorschrAnwG', alsSuchverzeichniseintraege([]), null, index([angebot])),
     ).toEqual([{ art: 'index', quelle: 'de-bund', eintrag: angebot }]);
-    expect(indexNormAnzeige(anfrage, 'ohne-praefix')).toEqual({
-      normLabel: undefined,
-      artikelNummer: null,
-    });
     expect(
       berechneTreffer('1 BahnVorschrAnwG', alsSuchverzeichniseintraege([g]), null, null),
     ).toEqual([{ art: 'installiert', ...suchtrefferKopfangaben(g) }]);
@@ -542,24 +512,20 @@ it.each(['', 'Einziger Paragraph', 'Anlage 1', 'Muster 1', 'Formblatt 1', 'Tabel
   },
 );
 it.each([
-  ['KVR', 'Regel 1', 'Regel1', 'regel'],
-  ['PreisLS', 'Nr 1', 'Nr1', 'nummer'],
-  ['PreisLS', 'Nr. 1', 'Nr.1', 'nummer'],
-] as const)('zeigt und erreicht die bestehende XML-ID in %s', (titel, name, xmlId, struktur) => {
+  ['KVR', 'Regel 1', 'Regel1'],
+  ['PreisLS', 'Nr 1', 'Nr1'],
+  ['PreisLS', 'Nr. 1', 'Nr.1'],
+] as const)('erreicht die bestehende XML-ID in %s', (titel, name, xmlId) => {
   const g = gesetz(titel, 'de-bund', [name]);
   g.elemente[0]!.data.xmlId = xmlId;
   const anfrage = parseSuchanfrage(`1 ${titel}`);
-  expect(indexNormAnzeige(anfrage, struktur)).toEqual({
-    normLabel: struktur === 'nummer' ? 'Nr. 1' : name,
-    artikelNummer: null,
-  });
   const ziel = loeseNormzielAuf(anfrage, alsSuchverzeichniseintrag(g));
   expect(ziel).toEqual({ xmlId, bezeichnung: name, artikelNummer: null });
   expect(xmlIdZuSprungZiel(g.elemente, ziel!.xmlId)).toEqual({ index: 0, vorfahrenIds: [] });
 });
 
 it.each(['2. PKHB 2012', ' 2. pkhb 2012 ', '1 GG'])(
-  'stellt den vollständigen exakten Kurztitel %s vor die geparste Gesetzesangabe',
+  'stellt den vollständigen exakten Kurztitel %s vor die geparste Gesetzeseingabe',
   (eingabe) => {
     const kurz = eingabe.trim();
     const rest = parseSuchanfrage(eingabe).gesetzQuery;
@@ -612,10 +578,6 @@ it('öffnet einen vollständigen exakten Kurztitel ohne irrtümliche Normangabe'
   const g = gesetz('2. PKHB 2012', 'de-bund', ['§ 2.']);
   const anfrage = parseSuchanfrage(' 2. pkhb 2012 ');
   expect(loeseNormzielAuf(anfrage, alsSuchverzeichniseintrag(g))).toBeNull();
-  expect(indexNormAnzeige(anfrage, 'paragraph', g.kurztitel)).toEqual({
-    normLabel: undefined,
-    artikelNummer: null,
-  });
 });
 
 it('zählt vollständige exakte Kurztitel zur gemeinsamen Treffergrenze', () => {
@@ -653,10 +615,6 @@ it.each(['2. PKHB 2012', '3. Titel 2020', '7a. Verordnung'])(
     }
     const anfrage = parseSuchanfrage(`1 ${titel}`);
     expect(loeseNormzielAuf(anfrage, alsSuchverzeichniseintrag(g))?.xmlId).toBe('§ 1');
-    expect(indexNormAnzeige(anfrage, 'paragraph', titel)).toEqual({
-      normLabel: '§ 1',
-      artikelNummer: null,
-    });
     expect(loeseNormzielAuf(parseSuchanfrage(titel), alsSuchverzeichniseintrag(g))).toBeNull();
   },
 );
@@ -706,20 +664,12 @@ it('zeigt bei einer Zahl vor einem präfixlosen Zahlbeginn-Titel nur das Gesetz'
     art: 'installiert',
     ...suchtrefferKopfangaben(g),
   });
-  expect(indexNormAnzeige(anfrage, 'ohne-praefix', g.kurztitel)).toEqual({
-    normLabel: undefined,
-    artikelNummer: null,
-  });
   expect(loeseNormzielAuf(anfrage, alsSuchverzeichniseintrag(g))).toBeNull();
 });
 it('erhält mehrere Normzahlen vor einem Zahlbeginn-Titel mit Gliederungsartikeln', () => {
   const g = { ...gesetzMitVorangestelltemParagraphen(), kurztitel: '2. EGBGB' };
   const anfrage = parseSuchanfrage('1 3 2. EGBGB');
   expect(loeseNormzielAuf(anfrage, alsSuchverzeichniseintrag(g))?.xmlId).toBe('1-3');
-  expect(indexNormAnzeige(anfrage, 'gliederungsartikel', g.kurztitel)).toEqual({
-    normLabel: '§ 3',
-    artikelNummer: '1',
-  });
   expect(
     berechneTreffer(
       anfrage.suchtext!,
@@ -895,13 +845,6 @@ it('wählt ein längeres vollständiges Namenssuffix vor einem ebenfalls gültig
   ).toEqual([
     { art: 'index', eintrag: lang, quelle: 'eu', gefundenUeber: '2. Digital Services Act' },
   ]);
-  expect(
-    indexNormAnzeige(
-      parseSuchanfrage('6 2. Digital Services Act'),
-      'artikel',
-      '2. Digital Services Act',
-    ),
-  ).toEqual({ normLabel: 'Art. 6', artikelNummer: null });
 });
 it('findet den Erwägungsgrund über die Alternative bei bereits installiertem Gesetz', () => {
   const installiert = gesetz('AI Act', 'eu', ['E12']);

@@ -5,7 +5,7 @@ import * as ereignisse from '@tauri-apps/api/event';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { sendeGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 const referenz = { kurztitel: 'A', normgeber: 'de-bund' };
 const pfad = 'gesetze/A_de-bund.xml';
 function datei(langtitel: string) {
@@ -79,7 +79,7 @@ it('liefert bei fehlgeschlagener Anmeldung einen erklärten Fehlerstatus ohne Da
     expect(lesen).not.toHaveBeenCalled();
     expect(bestand.holeGeladenes(referenz)).toBeUndefined();
     expect(
-      getSnapshot().some(
+      leseBannerStand().some(
         (b) => b.text.includes('Gesetzesänderungen') && b.text.includes('angemeldet'),
       ),
     ).toBe(true);

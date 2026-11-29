@@ -63,7 +63,7 @@ beforeEach(async () => {
     shift: false,
   });
 });
-it.each(['fehlend', 'unabgeglichen', 'ungueltig', 'vorhanden', 'unbekannt', 'geloescht'])(
+it.each(['fehlend', 'unabgeglichen', 'ungueltig', 'vorhanden', 'unbekannt', 'leer', 'geloescht'])(
   'bereinigt konservativ bei %s',
   async (fall) => {
     if (fall !== 'fehlend')
@@ -74,6 +74,7 @@ it.each(['fehlend', 'unabgeglichen', 'ungueltig', 'vorhanden', 'unbekannt', 'gel
           : JSON.stringify({ version: 1, abgeglichen: fall !== 'unabgeglichen', eintraege: [] }),
       );
     if (fall === 'vorhanden') io.dateien.set('gesetze/BGB_de-bund.xml', 'unlesbar');
+    if (fall === 'geloescht') io.dateien.set('gesetze/ZPO_de-bund.xml', 'anderes Gesetz');
     if (fall === 'unbekannt') {
       const nativ = io.invoke.getMockImplementation();
       io.invoke.mockImplementation(async (...args) => {
@@ -188,6 +189,7 @@ it('schützt den frischen Abschluss bis nach Sicherung und Schreiben und meldet 
   const cachepfad = 'cache/suchverzeichnis.json';
   const kurzbefehlpfad = 'einstellungen/gesetzeskurzbefehle.xml';
   io.dateien.set(cachepfad, JSON.stringify({ version: 1, abgeglichen: true, eintraege: [] }));
+  io.dateien.set('gesetze/ZPO_de-bund.xml', 'anderes Gesetz');
   const nativ = io.invoke.getMockImplementation();
   const ablauf: string[] = [];
   let archivieren = () => {};

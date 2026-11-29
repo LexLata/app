@@ -1,22 +1,26 @@
 // @vitest-environment jsdom
 // Offene Desktop-/mobile Suche über echte Ansichten und Importmodule aktualisieren.
-import { suchverzeichnisTestdatei } from './suchverzeichnisFabriken';
-import { io, bereiteImportindexDateienVor } from '@/test/import/importindexAnsichtUmgebung';
+import { suchverzeichnisTestdatei, DREISSIG_RANGLISTENREFERENZEN } from './suchverzeichnisFabriken';
+import {
+  importindexAnsichtNativ,
+  bereiteImportindexDateienVor,
+} from '@/test/import/importindexAnsichtUmgebung';
 import { act, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { OeffnenOverlay } from '@/components/overlays/overlays.index';
+import { OeffnenOverlay } from '@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
 import { OeffnenScreenFixture } from '@/test/suchverzeichnis/OeffnenScreenFixture';
 import { useImportindizesBereithalten } from '@/hooks/useImportindizesBereithalten';
 import {
   leseImportindexZwischenspeicher,
   uebernehmeImportindexDatei,
   sucheKandidatenAlleQuellen,
-} from '@/lib/import/import.index';
+} from '@/lib/import/importindex/importindex.index';
 import { erzeugeSuchmessungBestand } from '@/test/import/suchmessungBestand';
 import { importindexFixture } from '@/test/import/europaImportFixtures';
 import { suchtrefferOeffnenFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
 import { erstelleSpeicherbericht } from '@/lib/utils/speicherMessung';
+import { gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 
 let root: Root;
 const oeffnen = vi.fn();
@@ -27,7 +31,7 @@ function neuerBund(kurztitel: string) {
   );
 }
 function fremd() {
-  const handler = io.listener.get('importindex-geaendert');
+  const handler = importindexAnsichtNativ.listener.get('importindex-geaendert');
   if (!handler) throw Error('Ereignisanmeldung fehlt');
   handler({ payload: { kategorie: 'de-bund', absender: 'fenster-a' } });
 }
@@ -37,10 +41,12 @@ beforeEach(async () => {
   vi.stubGlobal('cancelAnimationFrame', () => {});
   HTMLElement.prototype.scrollIntoView = vi.fn();
   bereiteImportindexDateienVor();
-  io.lokal.set('importindizes/de-bund.xml', neuerBund('AltGesetz'));
+  importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', neuerBund('AltGesetz'));
   oeffnen.mockReset();
   leseImportindexZwischenspeicher();
-  await vi.waitFor(() => expect(io.listener.has('importindex-geaendert')).toBe(true));
+  await vi.waitFor(() =>
+    expect(importindexAnsichtNativ.listener.has('importindex-geaendert')).toBe(true),
+  );
   fremd();
   const container = document.createElement('main');
   document.body.append(container);
@@ -98,7 +104,7 @@ it.each(ansichten)(
     await anzeigen(mobil);
     await suche();
     await warteAuf('AltGesetz');
-    io.lokal.set('importindizes/de-bund.xml', neuerBund('NeuGesetz'));
+    importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', neuerBund('NeuGesetz'));
     await act(async () => fremd());
     await warteAuf('NeuGesetz');
     expect(document.body.textContent).not.toContain('AltGesetz');
@@ -116,9 +122,9 @@ it.each(ansichten)(
     const sperre = new Promise<void>((r) => {
       freigeben = r;
     });
-    const lesen = io.lesen.getMockImplementation();
+    const lesen = importindexAnsichtNativ.lesen.getMockImplementation();
     if (!lesen) throw Error('Dateileser fehlt');
-    io.lesen.mockImplementation(async (p: string) => {
+    importindexAnsichtNativ.lesen.mockImplementation(async (p: string) => {
       await sperre;
       return lesen(p);
     });
@@ -129,9 +135,9 @@ it.each(ansichten)(
     });
     expect(document.body.textContent).not.toContain('AltGesetz');
     expect(document.body.textContent).not.toContain('wird importiert');
-    expect(io.netz).not.toHaveBeenCalled();
+    expect(importindexAnsichtNativ.netz).not.toHaveBeenCalled();
     expect(oeffnen).not.toHaveBeenCalled();
-    io.lokal.set('importindizes/de-bund.xml', neuerBund('NeuGesetz'));
+    importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', neuerBund('NeuGesetz'));
     await act(async () => freigeben());
     await warteAuf('NeuGesetz');
   },
@@ -143,20 +149,20 @@ it.each(ansichten)(
     const sperre = new Promise<void>((r) => {
       freigeben = r;
     });
-    const ressourcen = io.ressourcen.getMockImplementation();
-    if (!ressourcen) throw Error('Ressourcenleser fehlt');
+    const lesen = importindexAnsichtNativ.lesen.getMockImplementation();
+    if (!lesen) throw Error('Dateileser fehlt');
     let erster = true;
-    io.ressourcen.mockImplementation(async (p: string) => {
-      if (erster && p.includes('praefixstrukturen')) {
+    importindexAnsichtNativ.lesen.mockImplementation(async (p: string) => {
+      if (erster && p === 'importindizes/de-bw.xml') {
         erster = false;
         await sperre;
       }
-      return ressourcen(p);
+      return lesen(p);
     });
     await anzeigen(mobil);
     await suche();
     await vi.waitFor(() => expect(erster).toBe(false));
-    io.lokal.set('importindizes/de-bund.xml', neuerBund('NeuGesetz'));
+    importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', neuerBund('NeuGesetz'));
     await act(async () => fremd());
     await warteAuf('NeuGesetz');
     await act(async () => freigeben());
@@ -171,18 +177,25 @@ it.each(ansichten)(
     await suche();
     await warteAuf('AltGesetz');
     await act(async () => root.render(null));
-    const lesungen = indexLesungen().length + io.ressourcen.mock.calls.length;
+    const lesungen = indexLesungen().length + importindexAnsichtNativ.ressourcen.mock.calls.length;
     await anzeigen(mobil);
     await suche();
     expect(document.body.textContent).toContain('AltGesetz');
     expect(document.body.textContent).not.toContain('werden geladen');
-    expect(indexLesungen().length + io.ressourcen.mock.calls.length).toBe(lesungen);
+    expect(indexLesungen().length + importindexAnsichtNativ.ressourcen.mock.calls.length).toBe(
+      lesungen,
+    );
   },
 );
 it.each(ansichten)(
   'behält Teilergebnisse ohne Wiederholen beim Tippen; neuer Bedarf und erneutes Öffnen erlauben einen Versuch (mobil: %s)',
   async (mobil) => {
-    io.fehler = true;
+    importindexAnsichtNativ.fehler = true;
+    // Ein installierter Normtreffer macht die reine Normeingabe „1“ indexfrei.
+    importindexAnsichtNativ.lokal.set(
+      'cache/suchverzeichnis.json',
+      suchverzeichnisTestdatei([gesetzMitNormen(['§ 1'])]),
+    );
     await anzeigen(mobil);
     await suche();
     await warteAuf('AltGesetz');
@@ -191,7 +204,8 @@ it.each(ansichten)(
     await suche('Geset');
     await suche('Gesetz');
     expect(indexLesungen()).toHaveLength(lesungen);
-    await suche('');
+    await suche('1');
+    await warteAuf('TestG');
     await suche();
     await warteAuf('AltGesetz');
     expect(indexLesungen()).toHaveLength(lesungen + 9);
@@ -206,8 +220,21 @@ it.each(ansichten)(
   },
 );
 it('lädt ohne Indexbedarf nach einem Signal erst beim späteren Bedarf', async () => {
-  await anzeigen(false);
+  // 30 installierte Gesetze der Rangliste füllen die leere Eingabe ohne Importangebote.
+  importindexAnsichtNativ.lokal.set(
+    'cache/suchverzeichnis.json',
+    suchverzeichnisTestdatei(
+      DREISSIG_RANGLISTENREFERENZEN.map(({ kurztitel, normgeber }) =>
+        gesetzMitNormen(['§ 1'], { kurztitel, normgeber }),
+      ),
+    ),
+  );
   const lesungen = indexLesungen().length;
+  await anzeigen(false);
+  await warteAuf('VwGO');
+  expect(document.querySelectorAll('[data-idx]')).toHaveLength(30);
+  expect(document.body.textContent).not.toContain('werden geladen');
+  expect(indexLesungen()).toHaveLength(lesungen);
   await act(async () => fremd());
   expect(indexLesungen()).toHaveLength(lesungen);
   await suche();
@@ -251,24 +278,24 @@ it('hält erst nach beiden Startbarrieren einmalig und teilt einen bereits laufe
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1000);
   });
-  expect(io.lesen).not.toHaveBeenCalled();
+  expect(importindexAnsichtNativ.lesen).not.toHaveBeenCalled();
   await act(async () => root.render(<Bereithalten start vorbereitung={vorbereitung} />));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1000);
   });
-  expect(io.lesen).not.toHaveBeenCalled();
+  expect(importindexAnsichtNativ.lesen).not.toHaveBeenCalled();
   await act(async () => freigeben());
   await act(async () => {
     await vi.advanceTimersByTimeAsync(249);
   });
-  expect(io.lesen).not.toHaveBeenCalled();
+  expect(importindexAnsichtNativ.lesen).not.toHaveBeenCalled();
   let ladefreigabe!: () => void;
   const sperre = new Promise<void>((r) => {
     ladefreigabe = r;
   });
-  const lesen = io.lesen.getMockImplementation();
+  const lesen = importindexAnsichtNativ.lesen.getMockImplementation();
   if (!lesen) throw Error('Dateileser fehlt');
-  io.lesen.mockImplementation(async (p: string) => {
+  importindexAnsichtNativ.lesen.mockImplementation(async (p: string) => {
     await sperre;
     return lesen(p);
   });
@@ -292,7 +319,7 @@ it('hält erst nach beiden Startbarrieren einmalig und teilt einen bereits laufe
 });
 it.each(['Abbau', 'Teilfehler'])('wiederholt Bereithalten nicht nach %s', async (fall) => {
   vi.useFakeTimers();
-  io.fehler = fall === 'Teilfehler';
+  importindexAnsichtNativ.fehler = fall === 'Teilfehler';
   const vorbereitung = { current: Promise.resolve() };
   await act(async () => root.render(<Bereithalten start vorbereitung={vorbereitung} />));
   if (fall === 'Abbau') await act(async () => root.render(null));
@@ -309,7 +336,7 @@ it.each(['Abbau', 'Teilfehler'])('wiederholt Bereithalten nicht nach %s', async 
 
 function FruehesSignal() {
   useLayoutEffect(() => {
-    io.lokal.set('importindizes/de-bund.xml', neuerBund('NeuGesetz'));
+    importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', neuerBund('NeuGesetz'));
     fremd();
     angebot().click();
   }, []);
@@ -350,10 +377,13 @@ it('aktualisiert die offene Suche auch nach einer echten lokalen Dateiübernahme
 
 it('verbindet schnelle Eingabe, Trefferregeln und warme Zweitöffnung im echten Overlay mit dem Referenzbestand', async () => {
   const bestand = erzeugeSuchmessungBestand();
-  io.lokal.set('cache/suchverzeichnis.json', suchverzeichnisTestdatei(bestand.gesetze));
+  importindexAnsichtNativ.lokal.set(
+    'cache/suchverzeichnis.json',
+    suchverzeichnisTestdatei(bestand.gesetze),
+  );
   for (const [normgeber, eintraege] of Object.entries(bestand.importindex)) {
     const quelle = normgeber === 'eu' ? 'eu' : normgeber === 'de-bw' ? 'de-bw' : 'de-bund';
-    io.lokal.set(
+    importindexAnsichtNativ.lokal.set(
       `importindizes/${normgeber}.xml`,
       importindexFixture(
         quelle,
@@ -405,12 +435,14 @@ it('verbindet schnelle Eingabe, Trefferregeln und warme Zweitöffnung im echten 
   });
   expect(document.querySelectorAll('[data-idx]')).toHaveLength(30);
   await act(async () => root.render(null));
-  const lesungen = indexLesungen().length + io.ressourcen.mock.calls.length;
+  const lesungen = indexLesungen().length + importindexAnsichtNativ.ressourcen.mock.calls.length;
   await act(async () => root.render(overlay));
   await suche('g');
   expect(document.querySelectorAll('[data-idx]')).toHaveLength(30);
   expect(document.body.textContent).not.toContain('werden geladen');
-  expect(indexLesungen().length + io.ressourcen.mock.calls.length).toBe(lesungen);
+  expect(indexLesungen().length + importindexAnsichtNativ.ressourcen.mock.calls.length).toBe(
+    lesungen,
+  );
 });
 
 it.each([false, true])(
@@ -426,30 +458,36 @@ it.each([false, true])(
           )
           .join(''),
       );
-    io.lokal.set('importindizes/de-bund.xml', index(['AltGesetz', 'ZweitGesetz']));
+    importindexAnsichtNativ.lokal.set(
+      'importindizes/de-bund.xml',
+      index(['AltGesetz', 'ZweitGesetz']),
+    );
     await anzeigen(false);
     await suche();
     await warteAuf('ZweitGesetz');
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })));
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })));
-    io.lokal.set('importindizes/de-bund.xml', index(['NeuGesetz']));
+    importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', index(['NeuGesetz']));
     await act(async () => fremd());
     await warteAuf('NeuGesetz');
     if (erweitern) {
-      io.lokal.set('importindizes/de-bund.xml', index(['NeuGesetz', 'ZweitGesetz']));
+      importindexAnsichtNativ.lokal.set(
+        'importindizes/de-bund.xml',
+        index(['NeuGesetz', 'ZweitGesetz']),
+      );
       await act(async () => fremd());
       await warteAuf('ZweitGesetz');
     }
     expect(document.querySelector('input')?.value).toBe('Gesetz');
     expect(angebot().style.background).toContain('color-mix');
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })));
-    await vi.waitFor(() => expect(io.netz).toHaveBeenCalled());
-    expect(io.netz.mock.calls[0]?.[0]).toContain('neugesetz');
+    await vi.waitFor(() => expect(importindexAnsichtNativ.netz).toHaveBeenCalled());
+    expect(importindexAnsichtNativ.netz.mock.calls[0]?.[0]).toContain('neugesetz');
   },
 );
 
 function indexLesungen() {
-  return io.lesen.mock.calls.filter(
+  return importindexAnsichtNativ.lesen.mock.calls.filter(
     ([pfad]) => !String(pfad).includes('cache/suchverzeichnis.json'),
   );
 }

@@ -1,16 +1,10 @@
-// useNachbereitungBeiImport.ts
-// Vier unabhängige Nachbereitungsmodi für GesetzesXML-Dateiimporte.
-import { NACHBEREITUNG_BEI_IMPORT_KEY } from '@/lib/einstellungen/einstellungen.index';
-import {
-  parseNachbereitungBeiImport,
-  type NachbereitungBeiImport,
-} from '@/lib/einstellungen/einstellungen.index';
-import { useLocalStorageState } from '@/hooks/einstellungen/useLocalStorageState';
+// Bindet den Modus der Nachbereitung importierter Gesetzes-XML-Dateien an die Oberfläche.
+import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
+import { useEinstellung } from '@/hooks/einstellungen/useEinstellung';
 
 export function useNachbereitungBeiImport() {
-  const [nachbereitungBeiImport, setNachbereitungBeiImport] =
-    useLocalStorageState<NachbereitungBeiImport>(NACHBEREITUNG_BEI_IMPORT_KEY, 'aus', {
-      parse: parseNachbereitungBeiImport,
-    });
+  const [nachbereitungBeiImport, setNachbereitungBeiImport] = useEinstellung(
+    einstellungen.nachbereitungBeiImport,
+  );
   return { nachbereitungBeiImport, setNachbereitungBeiImport };
 }

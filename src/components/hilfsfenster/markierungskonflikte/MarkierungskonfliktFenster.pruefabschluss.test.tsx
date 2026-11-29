@@ -1,20 +1,27 @@
 // @vitest-environment jsdom
 // Echte Integration von Fenster und Konfliktseitenleiste: Prüfabschluss und zusammenhängende Ladeergebnisse.
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
+import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { MarkierungskonfliktAnzeigeErgebnis } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungskonfliktAnzeigeErgebnis } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 const m = vi.hoisted(() => ({
   laden: vi.fn(),
-  moeglichkeit: vi.fn(),
   pruefen: vi.fn(),
   verknuepfen: vi.fn(),
   neuLaden: undefined as (() => void) | undefined,
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
+vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', async () => ({
+  // Reine Zeilenauffächerung ohne Dateizugriff bleibt echt.
+  ...(await (await import('@/test/markierungen/konfliktzeilenEcht')).konfliktzeilenEcht()),
   ladeMarkierungskonflikteFuerAnzeige: m.laden,
-  ermittleAktuelleVerknuepfungsMoeglichkeit: m.moeglichkeit,
+  // Reine Ableitung aus gespeicherten Befunden, ohne Quellenzugriff.
+  bietetSammelverknuepfungAn: (
+    await vi.importActual<
+      typeof import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index')
+    >('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index')
+  ).bietetSammelverknuepfungAn,
   pruefeAlleMarkierungen: m.pruefen,
   verknuepfeMitAktuellenNormen: m.verknuepfen,
   ermittleFehlendeGesetze: () => [],
@@ -53,12 +60,33 @@ vi.mock('./KonfliktListe', () => ({
 import Fenster from './MarkierungskonfliktFenster';
 let root: Root;
 let container: HTMLDivElement;
+const pauschalUnpassend = {
+  schluessel: 'm',
+  ausgangsstelle: normAusgangsstelle('§ 1'),
+  bezeichnungAnzeige: '§ 1',
+  markierungstyp: 'kommentar' as const,
+  eigenerKonflikt: 'pauschalerBezugUnpassend' as const,
+  zielKonflikte: [],
+};
 const bestand: MarkierungskonfliktAnzeigeErgebnis = {
   pruefstatus: 'aktuell',
-  gesetze: [
-    { gesetz: gesetzesreferenz({ kurztitel: 'BGB' }), fehlendesGesetz: true, eintraege: [] },
-  ],
+  gesetze: [{ gesetz: gesetzesreferenz({ kurztitel: 'BGB' }), eintraege: [pauschalUnpassend] }],
 };
+/** Verweis mit genau einem Zielkonflikt der angegebenen Art. */
+function verweisMitZielkonflikt(typ: 'zielNormUnpassend' | 'zielNormFehlt') {
+  return {
+    eintraege: [
+      {
+        ...pauschalUnpassend,
+        eigenerKonflikt: undefined,
+        markierungstyp: 'verweismarkierung' as const,
+        zielKonflikte: [
+          { gesetz: gesetzesreferenz({ kurztitel: 'GG' }), typ, bezeichnungenAnzeige: [] },
+        ],
+      },
+    ],
+  };
+}
 function offen<T>() {
   let resolve!: (wert: T) => void;
   let reject!: (fehler: Error) => void;
@@ -84,7 +112,6 @@ beforeEach(async () => {
   vi.resetAllMocks();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   m.laden.mockImplementation(async () => structuredClone(bestand));
-  m.moeglichkeit.mockResolvedValue({ moeglich: true, fehler: [] });
   container = document.createElement('div');
   document.body.append(container);
   root = createRoot(container);
@@ -95,33 +122,54 @@ afterEach(async () => {
   container.remove();
   vi.unstubAllGlobals();
 });
-it('zeigt den Haken erst nach dem Neuladen und der fertigen Ermittlung des Angebots', async () => {
+it('zeigt den Haken nach dem Neuladen ohne gesonderte Angebotsermittlung', async () => {
   const laden = offen<MarkierungskonfliktAnzeigeErgebnis>();
-  const angebot = offen<{ moeglich: boolean; fehler: [] }>();
   m.laden.mockReturnValue(laden.promise);
-  m.moeglichkeit.mockReturnValue(angebot.promise);
   m.pruefen.mockImplementation(async () => m.neuLaden!());
   await act(async () => button('Alle Markierungen neu prüfen')!.click());
   expect(button('Prüfung durchgeführt ✓')).toBeUndefined();
   expect(button('Prüfung läuft …')?.disabled).toBe(true);
   await act(async () => laden.resolve(structuredClone(bestand)));
-  expect(button('Prüfung durchgeführt ✓')).toBeUndefined();
-  await act(async () => angebot.resolve({ moeglich: true, fehler: [] }));
   expect(button('Prüfung durchgeführt ✓')).toBeDefined();
   expect(button('Mit aktuellen Normen verknüpfen')?.disabled).toBe(false);
+  expect(m.verknuepfen).not.toHaveBeenCalled();
 });
-it('behält den Verknüpfungsbutton beim Nachladen bis Liste und Angebot gemeinsam bereit sind', async () => {
+it('behält den Verknüpfungsbutton beim Nachladen und gibt ihn mit der Liste frei', async () => {
   const vorher = button('Mit aktuellen Normen verknüpfen');
   expect(vorher).toBeDefined();
-  const angebot = offen<{ moeglich: boolean; fehler: [] }>();
-  m.moeglichkeit.mockReturnValue(angebot.promise);
+  const laden = offen<MarkierungskonfliktAnzeigeErgebnis>();
+  m.laden.mockReturnValue(laden.promise);
   await act(async () => m.neuLaden!());
   expect(button('Mit aktuellen Normen verknüpfen')).toBe(vorher);
   expect(vorher!.disabled).toBe(true);
-  await act(async () => angebot.resolve({ moeglich: true, fehler: [] }));
+  await act(async () => laden.resolve(structuredClone(bestand)));
   expect(button('Mit aktuellen Normen verknüpfen')).toBe(vorher);
   expect(vorher!.disabled).toBe(false);
 });
+
+it.each([
+  ['nur fehlendem Gesetz', 'aktuell', { fehlendesGesetz: true as const, eintraege: [] }, false],
+  ['unpassender Zielnorm', 'aktuell', verweisMitZielkonflikt('zielNormUnpassend'), true],
+  [
+    'ausschließlich fehlenden Zielnormen',
+    'aktuell',
+    verweisMitZielkonflikt('zielNormFehlt'),
+    false,
+  ],
+  ['ausstehender Prüfung', 'ausstehend', { eintraege: [pauschalUnpassend] }, false],
+  ['fehlgeschlagener Prüfung', 'fehlgeschlagen', { eintraege: [pauschalUnpassend] }, true],
+] as const)(
+  'bietet die Sammelverknüpfung bei %s allein aus gespeicherten Befunden an',
+  async (_fall, pruefstatus, block, angeboten) => {
+    m.laden.mockResolvedValue({
+      pruefstatus,
+      gesetze: [{ gesetz: gesetzesreferenz({ kurztitel: 'BGB' }), ...block }],
+    });
+    await act(async () => m.neuLaden?.());
+    expect(button('Mit aktuellen Normen verknüpfen') !== undefined).toBe(angeboten);
+    expect(m.verknuepfen).not.toHaveBeenCalled();
+  },
+);
 
 it.each(['Ergebnis', 'Fehler'] as const)(
   'bündelt gleichzeitige Auslöser und verwirft überholtes %s',
@@ -140,82 +188,29 @@ it.each(['Ergebnis', 'Fehler'] as const)(
       else alt.reject(new Error('überholter Lesefehler'));
     });
     expect(m.laden).toHaveBeenCalledTimes(3); // Ein gemeinsamer Nachlauf für beide weiteren Auslöser.
-    expect(m.moeglichkeit).toHaveBeenCalledTimes(2);
-    expect(m.moeglichkeit).toHaveBeenLastCalledWith(bestand.gesetze, expect.any(Function));
     expect(button('Mit aktuellen Normen verknüpfen')).toBe(vorher);
     expect(container.textContent).not.toContain('Keine Markierungskonflikte vorhanden.');
     expect(container.textContent).not.toContain('konnten nicht geladen werden');
   },
 );
 
-it.each(['Ergebnis', 'Fehler'] as const)(
-  'verwirft überholtes Angebots-%s und wartet mit dem Prüfabschluss auf den Nachlauf',
-  async (art) => {
-    const vorher = button('Mit aktuellen Normen verknüpfen');
-    const alt = offen<{ moeglich: boolean; fehler: [] }>();
-    const frisch = offen<{ moeglich: boolean; fehler: [] }>();
-    const melden = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      m.laden
-        .mockResolvedValueOnce({ pruefstatus: 'aktuell', gesetze: [] })
-        .mockResolvedValueOnce(structuredClone(bestand));
-      m.moeglichkeit.mockReturnValueOnce(alt.promise).mockReturnValueOnce(frisch.promise);
-      await act(async () => button('Alle Markierungen neu prüfen')!.click());
-      expect(m.moeglichkeit).toHaveBeenCalledTimes(2);
-      expect(m.moeglichkeit).toHaveBeenLastCalledWith([], expect.any(Function));
-      await act(async () => {
-        m.neuLaden!();
-        m.neuLaden!();
-      });
-      expect(m.laden).toHaveBeenCalledTimes(2);
-      await act(async () => {
-        if (art === 'Ergebnis') alt.resolve({ moeglich: false, fehler: [] });
-        else alt.reject(new Error('überholter Angebotsfehler'));
-      });
-      expect(m.laden).toHaveBeenCalledTimes(3);
-      expect(m.moeglichkeit).toHaveBeenCalledTimes(3);
-      expect(m.moeglichkeit).toHaveBeenLastCalledWith(bestand.gesetze, expect.any(Function));
-      expect(button('Mit aktuellen Normen verknüpfen')).toBe(vorher);
-      expect(vorher!.disabled).toBe(true);
-      expect(button('Prüfung läuft …')?.disabled).toBe(true);
-      expect(button('Prüfung durchgeführt ✓')).toBeUndefined();
-      expect(container.textContent).toContain('Konfliktliste');
-      expect(container.textContent).not.toContain('Keine Markierungskonflikte vorhanden.');
-      expect(container.textContent).not.toContain('konnten nicht geladen werden');
-      await act(async () => frisch.resolve({ moeglich: true, fehler: [] }));
-      expect(button('Mit aktuellen Normen verknüpfen')).toBe(vorher);
-      expect(vorher!.disabled).toBe(false);
-      expect(button('Prüfung durchgeführt ✓')).toBeDefined();
-    } finally {
-      melden.mockRestore();
-    }
-  },
-);
-
-it.each(['Liste', 'Angebot'] as const)(
-  'bestätigt nach gescheiterter Aktualisierung von %s keinen Prüfabschluss',
-  async (teil) => {
-    const fehler = new Error('unlesbar');
-    const melden = vi.spyOn(console, 'error').mockImplementation(() => {});
-    try {
-      if (teil === 'Liste') m.laden.mockRejectedValue(fehler);
-      else m.moeglichkeit.mockRejectedValue(fehler);
-      await act(async () => button('Alle Markierungen neu prüfen')!.click());
-      expect(button('Prüfung durchgeführt ✓')).toBeUndefined();
-      expect(container.textContent).toContain(
-        'Die Markierungen konnten nicht vollständig geprüft werden.',
-      );
-      expect(container.textContent).toContain(
-        teil === 'Liste'
-          ? 'Die Markierungskonflikte konnten nicht geladen werden.'
-          : 'Die Verknüpfungsmöglichkeiten konnten nicht geladen werden.',
-      );
-      expect(button('Alle Markierungen neu prüfen')!.disabled).toBe(false);
-    } finally {
-      melden.mockRestore();
-    }
-  },
-);
+it('bestätigt nach gescheiterter Aktualisierung der Liste keinen Prüfabschluss', async () => {
+  const melden = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    m.laden.mockRejectedValue(new Error('unlesbar'));
+    await act(async () => button('Alle Markierungen neu prüfen')!.click());
+    expect(button('Prüfung durchgeführt ✓')).toBeUndefined();
+    expect(container.textContent).toContain(
+      'Die Markierungen konnten nicht vollständig geprüft werden.',
+    );
+    expect(container.textContent).toContain(
+      'Die Markierungskonflikte konnten nicht geladen werden.',
+    );
+    expect(button('Alle Markierungen neu prüfen')!.disabled).toBe(false);
+  } finally {
+    melden.mockRestore();
+  }
+});
 
 const erklaerung =
   'Diese Aktion aktualisiert nur Verknüpfungen von Verweisen und Kommentaren, die sich auf die gesamte Norm beziehen, sowie Verknüpfungen zu Zielnormen, die in den Gesetzen auf dem Gerät vorhanden sind. Konflikte an spezifischen Textstellen müssen einzeln geprüft werden.';

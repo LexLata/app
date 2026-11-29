@@ -13,7 +13,7 @@
 // Persistenz/Tauri – beides bleibt Aufgabe des Hooks, der aus diesem Plan die
 // tatsächlichen Tab-Objekte konstruiert und die Seiteneffekte ausführt.
 
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type {
   FensterGeometrie,
   GespeichertesFenster,

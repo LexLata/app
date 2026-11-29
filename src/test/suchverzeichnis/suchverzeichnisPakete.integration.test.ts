@@ -207,7 +207,7 @@ it('entwertet bei nicht lesbaren Dateistempeln auch einen zuvor vollständigen S
     expect((await neu.persistenz.leseSuchverzeichnis()).abgeglichen).toBe(false);
     expect(
       neu.banner
-        .getSnapshot()
+        .leseBannerStand()
         .some((b) =>
           b.gliederung?.kategorien.some((k) =>
             k.gruppen.some(

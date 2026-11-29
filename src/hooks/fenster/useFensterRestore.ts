@@ -50,8 +50,8 @@ import {
 } from '@/lib/persistenz/fenster/fenster.index';
 import { geschlossenenTabPushen } from '@/lib/persistenz/fenster/fenster.index';
 import { leererVerlauf } from '@/lib/domain/app/tabVerlauf';
-import type { Tab, TabVerlauf } from '@/lib/domain/appTypes';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { Tab, TabVerlauf } from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { useAppTabs } from '@/hooks/tabs/useAppTabs';
 import { ladeStartTab, ladeStartTabs, pruefeSitzungsreferenzen } from './fensterStartTabs';
 import { fensterRestorePlanErstellen } from '@/lib/domain/app/fensterRestorePlan';

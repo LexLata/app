@@ -1,31 +1,31 @@
 // @vitest-environment jsdom
 import {
-  tabFuerTest,
+  tabImTestbestand,
   holeTabGesetzFuerTest,
   bestandszugriffFuerTest,
 } from '@/test/tabs/tabBestandFuerTest';
 import { suchverzeichnisTestdatei } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // Gesamtabnahme durch Bedienung des echten Overlays und seiner Trefferzeilen.
 import { act, useState, useEffect, useRef } from 'react';
-import { initialisiereMarkierungen } from '@/lib/markierungen/markierungen.index';
+import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { strToU8, zipSync } from 'fflate';
 import { HauptansichtFixture } from '@/test/hauptfenster/HauptansichtFixture';
 import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
 import { ladeLesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { EinklappZustand, Tab } from '@/lib/domain/appTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { EinklappZustand, Tab } from '@/lib/domain/app/appTypes';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OeffnenOverlay } from '@/components/overlays/overlays.index';
+import { OeffnenOverlay } from '@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
 import { OeffnenScreenFixture } from '@/test/suchverzeichnis/OeffnenScreenFixture';
-import { importiereGesetze } from '@/lib/import/import.index';
+import { importiereGesetze } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import { loeseNormzielNachImportAuf } from '@/lib/gesetz-laden/gesetz-laden.index';
 import {
   parseSuchanfrage,
   leiteSuchverzeichniseintragAb,
 } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { useOeffnenLinkNavigation } from '@/hooks/fenster/useOeffnenLinkNavigation';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import { MELDUNGSGRUND_HINWEIS } from '@/lib/domain/app/aktionsMeldung';
 import { gesetzDarstellung, normaleNorm, gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import { artikelkontextGesetz } from '@/test/gesetz/artikelkontext';
@@ -65,12 +65,11 @@ vi.mock('@tauri-apps/plugin-fs', async () => {
     const datei = io.dateien.get(relativ);
     if (datei !== undefined) return datei;
     if (pfad.startsWith('/daten/')) throw new Error('Datei fehlt: ' + pfad);
-    if (pfad.includes('praefixstrukturen'))
-      return `<praefixstrukturen version="1"><infos><verarbeitungszeit>2026-10-01T00:00:00Z</verarbeitungszeit><normgeber>${pfad.endsWith('de-bund.xml') ? 'de-bund' : 'de-bw'}</normgeber></infos><inhalt><gesetz>LBO</gesetz></inhalt></praefixstrukturen>`;
     if (pfad.endsWith('de-bund.xml'))
       return importindexFixture(
         'de-bund',
-        '<gesetz><kurztitel>LBO</kurztitel><langtitel>Landesbauordnung</langtitel><abrufkennung>lbo</abrufkennung></gesetz>',
+        '<gesetz><kurztitel>LBO</kurztitel><langtitel>Landesbauordnung</langtitel><abrufkennung>lbo</abrufkennung></gesetz>' +
+          '<gesetz><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><abrufkennung>bgb</abrufkennung></gesetz>',
       );
     return europaRessourceFixture(pfad);
   });
@@ -220,7 +219,7 @@ it('zeigt nur das Importangebot und öffnet nach Import die Hauptnorm', async ()
     ),
   );
   await tippen('1 LBO');
-  expect(dom.host.textContent?.replaceAll('\u00a0', ' ')).toContain('§ 1');
+  expect(dom.host.textContent?.replaceAll('\u00a0', ' ')).not.toContain('§ 1');
   expect(dom.host.textContent?.replaceAll('\u00a0', ' ')).not.toContain('Anlage 1');
   expect(dom.host.querySelectorAll('[data-idx]')).toHaveLength(1);
   await taste('Enter');
@@ -239,7 +238,7 @@ it('zeigt nur das Importangebot und öffnet nach Import die Hauptnorm', async ()
 
 it('Tab, Suche und gespeichertes Lesezeichen verwenden dasselbe aktive EG-Element', async () => {
   const key = 'tab-' + gesetzesreferenzSchluessel(eg);
-  const tabsRef: { current: Tab[] } = { current: [tabFuerTest({ id: 'tab', gesetz: eg })] };
+  const tabsRef: { current: Tab[] } = { current: [tabImTestbestand({ id: 'tab', gesetz: eg })] };
   const einklappZustandRef: { current: Record<string, EinklappZustand> } = {
     current: {
       [key]: { ueberschriften: new Set(), normen: new Set(), aktivesElementId: '246a-3' },
@@ -395,7 +394,7 @@ it.each([
     expect(io.dateien.get('gesetze/LBO_de-bund.xml')).toContain('id="1"');
     // Der fehlgeschlagene Normsprung hängt als Hinweis am importierten Gesetz
     // oder steht (mobil, ohne Vorgangsergebnis) als eigener Satz.
-    const importiert = getSnapshot().flatMap(
+    const importiert = leseBannerStand().flatMap(
       (banner) =>
         banner.gliederung?.kategorien.flatMap((k) => k.gruppen.flatMap((g) => g.namen)) ?? [],
     );
@@ -403,16 +402,81 @@ it.each([
       importiert
         .find((n) => n.name === 'LBO')
         ?.hinweise.includes(MELDUNGSGRUND_HINWEIS.normNichtGefunden) ||
-        getSnapshot().some((banner) =>
+        leseBannerStand().some((banner) =>
           banner.text.includes('Sprung zur gewünschten Norm ist fehlgeschlagen'),
         ),
     ).toBe(true);
     if (!cachefehler) {
       expect(io.dateien.get('cache/suchverzeichnis.json')).toContain('LBO');
       expect(
-        getSnapshot().some((banner) => banner.text.includes('Suche noch nicht vorbereitet')),
+        leseBannerStand().some((banner) => banner.text.includes('Suche noch nicht vorbereitet')),
       ).toBe(false);
     }
+  },
+);
+
+it.each([
+  ['desktop', '999', undefined],
+  ['mobil', '999', undefined],
+  ['desktop', '1', '1'],
+  ['mobil', '1', '1'],
+] as const)(
+  'importiert über %s bei reiner Normeingabe %s ohne installierten Treffer das Importangebot der Gesetzesrangliste und öffnet Norm %s',
+  async (weg, suchtext, ziel) => {
+    io.dateien.set('cache/suchverzeichnis.json', suchverzeichnisTestdatei([]));
+    const bgbXML = bundXML
+      .replaceAll('lbo', 'bgb')
+      .replace('LBO', 'BGB')
+      .replace('Landesbauordnung', 'Bürgerliches Gesetzbuch');
+    io.fetch.mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => zipSync({ 'bgb.xml': strToU8(bgbXML) }).buffer,
+    });
+    const oeffnen = vi.fn();
+    await act(async () =>
+      dom.root.render(
+        weg === 'desktop' ? (
+          <OeffnenOverlay
+            gesetze={[]}
+            aktivesGesetz={null}
+            onSchliessen={() => {}}
+            onGesetzOeffnen={oeffnen}
+            onNeuenTabOeffnen={() => {}}
+            onInstalliertOeffnen={suchtrefferOeffnenFuerTest([], oeffnen, () => {})}
+          />
+        ) : (
+          <OeffnenScreenFixture onGesetzGewaehlt={oeffnen} />
+        ),
+      ),
+    );
+    await tippen(suchtext);
+    // Desktop bietet zusätzlich EU-Gesetze der Rangliste an, Mobile nur Bundesrecht.
+    await act(async () =>
+      vi.waitFor(() =>
+        expect(dom.host.querySelectorAll('[data-idx]')).toHaveLength(weg === 'mobil' ? 1 : 6),
+      ),
+    );
+    // BGB steht als Ranglistenerster vorn; das Importangebot behauptet keine Normnummer.
+    expect(dom.host.querySelector('[data-idx]')?.textContent).toContain('BGB');
+    expect(dom.host.querySelector('[data-idx]')?.textContent).not.toMatch(/§|999/);
+    await act(async () => dom.host.querySelector<HTMLElement>('[data-idx]')?.click());
+    await act(async () => vi.waitFor(() => expect(oeffnen).toHaveBeenCalled()));
+    expect(oeffnen).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ kurztitel: 'BGB' }),
+      ziel,
+    );
+    const importiert = leseBannerStand().flatMap(
+      (banner) =>
+        banner.gliederung?.kategorien.flatMap((k) => k.gruppen.flatMap((g) => g.namen)) ?? [],
+    );
+    const normsprungGemeldet =
+      !!importiert
+        .find((n) => n.name === 'BGB')
+        ?.hinweise.includes(MELDUNGSGRUND_HINWEIS.normNichtGefunden) ||
+      leseBannerStand().some((banner) =>
+        banner.text.includes('die gewünschte Norm im importierten Gesetz nicht gefunden wurde'),
+      );
+    expect(normsprungGemeldet).toBe(ziel === undefined);
   },
 );
 
@@ -454,7 +518,7 @@ it.each([false, true])(
     const xmlId = await loeseNormzielNachImportAuf(importiert, parseSuchanfrage('1 LBO'));
     expect(xmlId).toBeUndefined();
     expect(
-      getSnapshot().some((banner) =>
+      leseBannerStand().some((banner) =>
         banner.text.includes('Sprung zur gewünschten Norm ist fehlgeschlagen'),
       ),
     ).toBe(true);
@@ -505,7 +569,7 @@ describe('Importangebot bei anderswo gespeichertem Gesetz', () => {
     return hinweis?.textContent ? hinweis : null;
   }
   function fehlerBanner() {
-    return getSnapshot().filter((banner) => banner.typ === 'fehler');
+    return leseBannerStand().filter((banner) => banner.typ === 'fehler');
   }
 
   it('öffnet ein inzwischen anderswo gespeichertes Gesetz mit Normsprung ohne Fehlermeldung', async () => {

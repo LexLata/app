@@ -1,8 +1,6 @@
 // OverlayHost.tsx
 //
-// Rendert das aktive App-Overlay und verdrahtet seine Aktionen. Der Hook für
-// die Alle-Gesetze-Volltextsuche lebt hier unabhängig vom kurzlebigen Overlay:
-// Sein fensterlokaler Suchtext bleibt beim Schließen der Suche erhalten.
+// Rendert das aktive App-Overlay und verdrahtet seine Aktionen.
 //
 // Einstellungen ('einstellungen' als AktivesOverlay-Wert existiert seit der
 // Umstellung auf ein eigenes Fenster nicht mehr) läuft komplett separat:
@@ -12,41 +10,47 @@
 
 import type { Suchverzeichniseintrag } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import type { GesetzLader } from '@/lib/gesetz-laden/gesetz-laden.index';
-import type { RefObject } from 'react';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { EinklappZustand } from '@/lib/domain/appTypes';
+import { Suspense, type RefObject } from 'react';
+import { Star } from '@phosphor-icons/react';
+import {
+  OverlayKopfzeile,
+  OverlayRahmen,
+  OVERLAY_BREITE_KOMPAKT,
+} from './overlay-rahmen/overlay-rahmen.index';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { EinklappZustand } from '@/lib/domain/app/appTypes';
 import { istErlaubt } from '@/lib/domain/einfuehrung/einfuehrung.index';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { referenzVon } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
+import { Gesetzesuebersicht } from '@/components/hauptfenster/gesetze/gesetzesuebersicht/gesetzesuebersicht.index';
+import { AktualisierenOverlay } from '@/components/hauptfenster/gesetze/aktualisieren/aktualisieren.index';
+import { GesetzInfoOverlay } from '@/components/hauptfenster/gesetze/gesetzesinformation/gesetzesinformation.index';
+import { FavoritenHinzufuegenOverlay } from '@/components/seitenleisten/seitenleisten.index';
+import { VerlaufOverlay } from '@/components/hauptfenster/verlauf/verlauf.index';
+import { ImportindexOverlay } from '@/components/hauptfenster/importindex-overlay/importindex-overlay.index';
 import {
-  useVolltextSuchtext,
-  Gesetzesuebersicht,
-  AktualisierenOverlay,
-  GesetzInfoOverlay,
-  OeffnenOverlay,
-  VolltextSucheOverlay,
-  FavoritenHinzufuegenOverlay,
-  VerlaufOverlay,
-  ExportOverlay,
-  DateiImportOverlay,
-  ImportindexOverlay,
   DatenschutzOverlay,
   UeberOverlay,
   TastenkuerzelOverlay,
-} from '@/components/overlays/overlays.index';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+} from '@/components/hilfe/hilfe.index';
+import { OeffnenOverlay } from '@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
+import { Volltextsuche } from '@/components/hauptfenster/volltextsuche/volltextsuche.index';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type {
   AktivesOverlay,
   ElementOeffnenParams,
   SuchOverlayVorbelegung,
   Tab,
   TabVerlauf,
-} from '@/lib/domain/appTypes';
+} from '@/lib/domain/app/appTypes';
 import { leererVerlauf } from '@/lib/domain/app/tabVerlauf';
 import type { Gesetzeskurzbefehl } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
-import { useDateiImportZustand } from '@/lib/import-export/import-export.index';
+import {
+  DateiImportOverlay,
+  ExportOverlay,
+} from './dateiaustausch-bedienung/dateiaustausch-bedienung.index';
 
 import type { GesetzestextansichtProps } from '@/components/gesetzestextansicht/gesetzestextansicht.index';
 
@@ -137,14 +141,6 @@ export function AppOverlayHost({
   const suchverzeichniseintraege = alleSuchverzeichniseintraege.filter(
     (e) => e.status === 'in-ordnung',
   );
-  const volltextSuchstand = useVolltextSuchtext(
-    alleSuchverzeichniseintraege,
-    suchverzeichnisWirdVorbereitet ?? true,
-    ladeGesetz,
-    aktivesOverlay === 'volltextAlle',
-    suchverzeichnisWirdAktualisiert,
-  );
-  const dateiImportZustand = useDateiImportZustand();
   return (
     <>
       {aktivesOverlay === 'uebersicht' && (
@@ -250,31 +246,27 @@ export function AppOverlayHost({
         />
       )}
 
-      {(aktivesOverlay === 'volltextAlle' ||
-        (aktivesOverlay === 'volltextSuche' && !!aktivesGesetz)) &&
-        (aktivesOverlay === 'volltextSuche' && aktivesGesetz ? (
-          <VolltextSucheOverlay
-            gesetz={aktivesGesetz}
-            onSchliessen={onSchliessen}
-            onNormNavigieren={(gesetz, normXmlId) =>
-              elementOeffnen({ gesetz, xmlId: normXmlId, modus: 'aktiver-tab' })
-            }
-            minimalistischerModus={minimalistischerModus}
-            onModusUmschalten={() => onVolltextModusWechseln('volltextAlle')}
-          />
-        ) : (
-          <VolltextSucheOverlay
-            suchstand={volltextSuchstand}
-            onSchliessen={onSchliessen}
-            onNormNavigieren={(gesetzesreferenz, normXmlId) =>
-              gesetzesreferenzOeffnen({ gesetzesreferenz, xmlId: normXmlId, nurInstalliert: true })
-            }
-            minimalistischerModus={minimalistischerModus}
-            onModusUmschalten={
-              aktivesGesetz ? () => onVolltextModusWechseln('volltextSuche') : undefined
-            }
-          />
-        ))}
+      <Volltextsuche
+        modus={
+          aktivesOverlay === 'volltextAlle' || aktivesOverlay === 'volltextSuche'
+            ? aktivesOverlay
+            : null
+        }
+        aktivesGesetz={aktivesGesetz}
+        suchverzeichniseintraege={alleSuchverzeichniseintraege}
+        suchverzeichnisWirdVorbereitet={suchverzeichnisWirdVorbereitet}
+        suchverzeichnisWirdAktualisiert={suchverzeichnisWirdAktualisiert}
+        ladeGesetz={ladeGesetz}
+        onSchliessen={onSchliessen}
+        onNormImAktivenGesetzOeffnen={(gesetz, normXmlId) =>
+          elementOeffnen({ gesetz, xmlId: normXmlId, modus: 'aktiver-tab' })
+        }
+        onInstallierteNormOeffnen={(gesetzesreferenz, normXmlId) =>
+          gesetzesreferenzOeffnen({ gesetzesreferenz, xmlId: normXmlId, nurInstalliert: true })
+        }
+        minimalistischerModus={minimalistischerModus}
+        onModusWechseln={onVolltextModusWechseln}
+      />
 
       {aktivesOverlay === 'verlauf' && !!aktiverTab && (
         <VerlaufOverlay
@@ -302,7 +294,18 @@ export function AppOverlayHost({
       )}
 
       {aktivesOverlay === 'favoritenHinzufuegen' && !!aktivesGesetz && (
-        <FavoritenHinzufuegenOverlay gesetz={aktivesGesetz} onSchliessen={onSchliessen} />
+        <Suspense
+          fallback={
+            <OverlayRahmen onSchliessen={onSchliessen} breite={OVERLAY_BREITE_KOMPAKT}>
+              <OverlayKopfzeile
+                icon={Star}
+                titel={`Favoriten hinzufügen: ${aktivesGesetz.kurztitel}`}
+              />
+            </OverlayRahmen>
+          }
+        >
+          <FavoritenHinzufuegenOverlay gesetz={aktivesGesetz} onSchliessen={onSchliessen} />
+        </Suspense>
       )}
       {aktivesOverlay === 'export' && (
         <ExportOverlay
@@ -311,9 +314,8 @@ export function AppOverlayHost({
         />
       )}
 
-      {aktivesOverlay === 'dateiImport' && dateiImportZustand.art !== 'kein' && (
+      {aktivesOverlay === 'dateiImport' && (
         <DateiImportOverlay
-          zustand={dateiImportZustand}
           onSchliessen={onDateiImportSchliessen}
           onNeuLaden={onNeuLadenNachDateiImport ?? onNeuLadenNachImport}
         />

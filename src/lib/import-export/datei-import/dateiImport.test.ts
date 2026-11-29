@@ -16,11 +16,11 @@
 // weniger aussagekräftig als ein echtes kleines Test-ZIP.
 
 import { gesetzDarstellung, gesetzInfos, gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
 import { entpackeZip, verarbeiteDateien } from './dateiImport';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 const { pruefeSchemaversion, vorgang } = vi.hoisted(() => ({
   pruefeSchemaversion: vi.fn().mockResolvedValue(undefined),
@@ -53,10 +53,12 @@ type GesetzVerarbeitet =
 const verarbeiteGesetzDatei = vi.fn<(...args: unknown[]) => Promise<GesetzVerarbeitet>>();
 const vergleicheMitBestand =
   vi.fn<(...args: unknown[]) => Promise<'neu' | 'unveraendert' | 'geaendert'>>();
-vi.mock('@/lib/import/import.index', () => ({
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
   mitGesetzDateiImport: (...args: unknown[]) => vorgang(...args),
   verarbeiteGesetzDatei: (...args: unknown[]) => verarbeiteGesetzDatei(...args),
   vergleicheMitBestand: (...args: unknown[]) => vergleicheMitBestand(...args),
+}));
+vi.mock('@/lib/import/importindex/importindex.index', () => ({
   uebernehmeImportindexDatei: (...args: [string]) => uebernehmeImportindexDatei(...args),
 }));
 
@@ -564,7 +566,7 @@ it('ordnet Versions- und Referenzbefunde im gemischten Batch nur der betroffenen
   expect(ergebnis.fehler).toEqual([]);
 });
 
-describe('verarbeiteDateien: ImportFehler je Grund', () => {
+describe('verarbeiteDateien: DateiImportFehler je Grund', () => {
   it('Nachbereitungsfehler -> genau ein Fehler nachbereitung mit Datei und Detail', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     erkenneDateiFormat.mockReturnValue('bja-xml');

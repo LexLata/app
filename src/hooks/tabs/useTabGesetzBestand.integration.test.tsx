@@ -5,7 +5,7 @@ import { act, StrictMode, useLayoutEffect, useRef } from 'react';
 import { beforeEach, expect, it } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { useTabGesetzBestand } from './useTabGesetzBestand';
-import type { Tab } from '@/lib/domain/appTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
 const dom = domTestWurzel();
 let zugang: ReturnType<typeof useTabGesetzBestand>;
 const referenz = { kurztitel: 'BGB', normgeber: 'de-bund' };

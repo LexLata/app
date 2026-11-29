@@ -5,8 +5,8 @@ import { act, createElement } from 'react';
 import { assert, expect, it } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { gesetzDarstellung, normaleNorm } from '@/test/gesetz/gesetzFabriken';
-import { tabFuerTest, holeTabGesetzFuerTest } from '@/test/tabs/tabBestandFuerTest';
-import { initialisiereMarkierungen } from '@/lib/markierungen/markierungen.index';
+import { tabImTestbestand, holeTabGesetzFuerTest } from '@/test/tabs/tabBestandFuerTest';
+import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { useMarkierungen } from './useMarkierungen';
 const dom = domTestWurzel();
 it('meldet Rückgängig und Wiederholen nach Markieren, Rückgängig und Wiederholen', async () => {
@@ -31,7 +31,7 @@ it('meldet Rückgängig und Wiederholen nach Markieren, Rückgängig und Wiederh
   function Probe() {
     hook = useMarkierungen({
       holeTabGesetz: holeTabGesetzFuerTest,
-      tabsRef: { current: [tabFuerTest({ id: 'tab', gesetz })] },
+      tabsRef: { current: [tabImTestbestand({ id: 'tab', gesetz })] },
       aktiverTabIdRef: { current: 'tab' },
       markierungenDeaktiviertRef: { current: false },
     });

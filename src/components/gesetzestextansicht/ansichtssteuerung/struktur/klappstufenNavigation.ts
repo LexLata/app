@@ -4,7 +4,7 @@
 // Sichtbarkeit, Zielstufe, Fokuswechsel und strukturelles Ankerziel.
 // DOM-Korrekturen und geometrische Offsets liegen im Scrollmodul.
 
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 
 // Die vier Idealzustände (siehe Dateikopf von useStrukturZustand.ts).
 export type Stufe = 1 | 2 | 3 | 4;

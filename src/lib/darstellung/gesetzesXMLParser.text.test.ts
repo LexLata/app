@@ -11,7 +11,7 @@
 
 import { describe, it, expect } from 'vitest';
 import { parseGesetzesXML } from './gesetzesXMLParser';
-import type { NormDarstellung } from '@/lib/domain/gesetzTypes';
+import type { NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 function normXml(inner: string): string {
   return `<?xml version="1.0"?><gesetz id="g1"><infos><normgeber>de-bund</normgeber><langtitel>T</langtitel><kurztitel>K</kurztitel></infos><inhalt><norm id="n1"><bezeichnung>§ 1</bezeichnung>${inner}</norm></inhalt></gesetz>`;

@@ -1,10 +1,10 @@
 // Gemeinsame lokale Anzeigezeitpunkte; jeder Zugriff liest den aktuellen Fensterstand.
 import type { Anzeigezeitpunkte } from '@/lib/domain/app/oeffnen/oeffnen.index';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   gesetzesreferenzSchluessel,
   istGesetzesreferenzSchluessel,
-} from '@/lib/domain/gesetzesreferenz';
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   istRecord,
   ladeJSON,

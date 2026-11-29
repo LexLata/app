@@ -14,7 +14,7 @@ import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { describe, it, expect, assert } from 'vitest';
 import fc from 'fast-check';
 import { verlaufEintragHinzufuegen } from '@/lib/domain/app/tabVerlauf';
-import type { TabVerlauf, VerlaufEintrag } from '@/lib/domain/appTypes';
+import type { TabVerlauf, VerlaufEintrag } from '@/lib/domain/app/appTypes';
 
 describe('Property: verlaufEintragHinzufuegen mit position außerhalb [0, eintraege.length)', () => {
   it('MUTATIONSTEST: bei ungültiger position bleibt die bestehende Reihenfolge unverändert (nur Dedupe + Voranstellen), keine Verschiebung und kein undefined-Eintrag', () => {

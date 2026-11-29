@@ -5,7 +5,7 @@
 import { beginneMessspanne } from '@/lib/utils/perfMessung';
 
 import { useEffect, useEffectEvent, useState } from 'react';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { loeseLesezeichenOderFavoritAuf } from '@/lib/domain/norm/norm.index';
 import { favoritenIndexFuerTaste } from './favoritenTastenkuerzel';
 

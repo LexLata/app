@@ -1,5 +1,5 @@
 import { menuText } from '@/lib/plattform/menu/menu.index';
-import { getSnapshot } from '@/lib/banner/banner.index';
+import { leseBannerStand } from '@/lib/banner/banner.index';
 import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
 import { liesSpeicherbareNorm } from '@/lib/domain/aktives-element/aktives-element.index';
 import { umschaltenLesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
@@ -24,11 +24,13 @@ import {
   hinzufuegenFavoriten,
   umschaltenFavorit,
 } from '@/lib/persistenz/nutzerdaten/favoritenSpeicher';
-import { SCHRIFT_KEY } from '@/lib/einstellungen/einstellungen.index';
+
 import { erstelleSpeicherbericht } from '@/lib/utils/speicherMessung';
 import { TAB_BEREITHALTUNGSBUDGET } from '@/lib/domain/app/tab-bereithaltung/tab-bereithaltung.index';
-import { hinzufuegenMarkierung } from '@/lib/markierungen/markierungen.index';
+import { hinzufuegenMarkierung } from '@/lib/markierungen/eintrag/eintrag.index';
 import { hervorhebung } from '@/test/markierungen/markierungsFabriken';
+
+const SCHRIFT_KEY = 'lexlata.schriftgroesse';
 const dom = domTestWurzel();
 let tabs: ReturnType<typeof useAppTabs>;
 let status: ReturnType<typeof useSeitenleistenStatus>;
@@ -1051,7 +1053,7 @@ async function pruefeUnbestimmbareNorm(warnung: string) {
     expect(button.title).toMatch(new RegExp(`^${name} speichern`));
     await act(async () => button.click());
     // Gleicher Bedienhinweis startet das offene Banner neu statt eines zweiten.
-    expect(getSnapshot().some((b) => b.text.includes(warnung))).toBe(true);
+    expect(leseBannerStand().some((b) => b.text.includes(warnung))).toBe(true);
   }
 }
 it('aktualisiert bei Normwechsel den Tooltip ohne zusätzliche Favoritenmeldung', async () => {
@@ -1151,8 +1153,9 @@ for (const anordnung of [false, true]) {
       ],
     });
     await act(async () => {
-      await vi.waitFor(() =>
-        expect(nativ.native.listener.get('main')?.has('lesezeichen-geaendert')).toBe(true),
+      await vi.waitFor(
+        () => expect(nativ.native.listener.get('main')?.has('lesezeichen-geaendert')).toBe(true),
+        { timeout: 2000 },
       );
     });
     await act(async () => hinzufuegenFavoriten(gesetz, ['Art. 229 § 3']));

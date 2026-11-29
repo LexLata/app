@@ -20,11 +20,11 @@ export function setzeRechteLeisteBreite(neu: number) {
   benachrichtigen();
 }
 
-export function subscribe(fn: () => void): () => void {
+export function abonniereRechteLeisteBreite(fn: () => void): () => void {
   listener.add(fn);
   return () => listener.delete(fn);
 }
 
-export function getSnapshot(): number {
+export function leseRechteLeisteBreite(): number {
   return breite;
 }

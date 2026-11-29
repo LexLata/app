@@ -13,12 +13,12 @@
 import { flushSync } from 'react-dom';
 import { istErlaubt, type EinfuehrungsAktion } from '@/lib/domain/einfuehrung/einfuehrung.index';
 import { findeTastenkuerzel } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
-import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { LesbarerSuchverzeichniseintrag } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import type { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
-import type { Tab, AktivesOverlay } from '@/lib/domain/appTypes';
+import type { Tab, AktivesOverlay } from '@/lib/domain/app/appTypes';
 import {
   type Gesetzeskurzbefehl,
   findeGesetzFuerEvent,

@@ -15,7 +15,7 @@
 // eigenständig (Button+Text- statt Label+Control-Muster, passt nicht zu den
 // beiden Zeilen-Komponenten).
 
-import type { EuFassung } from '@/lib/domain/euFassungsvertrag';
+import type { EuFassung } from '@/lib/domain/gesetz/euFassungsvertrag';
 import type { NachbereitungBeiImport } from '@/lib/einstellungen/einstellungen.index';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import { useTextRollen } from '@/hooks/stil/useTextRollen';

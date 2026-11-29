@@ -69,16 +69,16 @@
                 <zeroOrMore>
                   <choice>
                     <element name="unterstreichung">
-                      <ref name="markierungskonflikt" />
+                      <ref name="textmarkierungskonflikt" />
                     </element>
                     <element name="hervorhebung">
-                      <ref name="markierungskonflikt" />
+                      <ref name="textmarkierungskonflikt" />
                     </element>
                     <element name="kommentar">
-                      <ref name="markierungskonflikt" />
+                      <ref name="kommentarkonflikt" />
                     </element>
                     <element name="verweismarkierung">
-                      <ref name="markierungskonflikt" />
+                      <ref name="verweiskonflikt" />
                     </element>
                   </choice>
                 </zeroOrMore>
@@ -167,31 +167,6 @@
       </zeroOrMore>
       <ref name="nichtleer" />
     </element>
-  </define>
-  <define name="gliederungskennzahl">
-    <element name="gliederungskennzahl">
-      <zeroOrMore>
-        <attribute>
-          <anyName>
-            <except>
-              <name>praefix</name>
-            </except>
-          </anyName>
-          <text />
-        </attribute>
-      </zeroOrMore>
-      <data type="string">
-        <param name="pattern">([0-9]{3})+</param>
-      </data>
-    </element>
-  </define>
-  <define name="ausgangsstelle">
-    <choice>
-      <element name="bezeichnung">
-        <ref name="nichtleer" />
-      </element>
-      <ref name="gliederungskennzahl" />
-    </choice>
   </define>
   <define name="bezeichnung">
     <element name="bezeichnung">
@@ -408,51 +383,75 @@
       </interleave>
     </element>
   </define>
-  <define name="markierungskonflikt">
-    <zeroOrMore>
-      <attribute>
-        <anyName>
-          <except>
-            <name>typ</name>
-          </except>
-        </anyName>
-        <text />
-      </attribute>
-    </zeroOrMore>
-    <interleave>
-      <group>
-        <oneOrMore>
-          <choice>
-            <element name="konflikt">
-              <attribute name="typ">
-                <choice>
-                  <value>bezugstext-fehlt-oder-unpassend</value>
-                  <value>pauschaler-bezug-fehlt</value>
-                  <value>pauschaler-bezug-unpassend</value>
-                </choice>
-              </attribute>
-              <zeroOrMore>
-                <attribute>
-                  <anyName>
-                    <except>
-                      <name>gesetz</name>
-                      <name>normgeber</name>
-                      <name>typ</name>
-                    </except>
-                  </anyName>
-                  <text />
-                </attribute>
-              </zeroOrMore>
-              <empty />
-            </element>
-            <element name="konflikt">
-              <attribute name="typ">
-                <choice>
-                  <value>ziel-gesetz-fehlt</value>
-                  <value>ziel-norm-unpassend</value>
-                  <value>ziel-norm-fehlt</value>
-                </choice>
-              </attribute>
+  <!-- Ausgangsstelle wie im MarkierungsXML; nur hier zusätzlich entweder
+       aktuell (Anzeigebezeichnung) oder mehrdeutig="true". -->
+  <define name="ausgangsvorschau">
+    <optional>
+      <choice>
+        <attribute name="aktuell">
+          <text />
+        </attribute>
+        <attribute name="mehrdeutig">
+          <value>true</value>
+        </attribute>
+      </choice>
+    </optional>
+  </define>
+  <define name="konfliktAusgangsstelle">
+    <choice>
+      <element name="bezeichnung">
+        <ref name="ausgangsvorschau" />
+        <ref name="nichtleer" />
+      </element>
+      <element name="gliederungskennzahl">
+        <ref name="ausgangsvorschau" />
+        <zeroOrMore>
+          <attribute>
+            <anyName>
+              <except>
+                <name>praefix</name>
+                <name>aktuell</name>
+                <name>mehrdeutig</name>
+              </except>
+            </anyName>
+            <text />
+          </attribute>
+        </zeroOrMore>
+        <data type="string">
+          <param name="pattern">([0-9]{3})+</param>
+        </data>
+      </element>
+    </choice>
+  </define>
+  <define name="konflikte">
+    <oneOrMore>
+      <choice>
+        <element name="konflikt">
+          <attribute name="typ">
+            <choice>
+              <value>bezugstext-fehlt-oder-unpassend</value>
+              <value>pauschaler-bezug-fehlt</value>
+              <value>pauschaler-bezug-unpassend</value>
+            </choice>
+          </attribute>
+          <zeroOrMore>
+            <attribute>
+              <anyName>
+                <except>
+                  <name>gesetz</name>
+                  <name>normgeber</name>
+                  <name>typ</name>
+                </except>
+              </anyName>
+              <text />
+            </attribute>
+          </zeroOrMore>
+          <empty />
+        </element>
+        <element name="konflikt">
+          <attribute name="typ">
+            <value>ziel-gesetz-fehlt</value>
+          </attribute>
               <attribute name="gesetz">
                 <ref name="nichtleer" />
               </attribute>
@@ -471,50 +470,194 @@
                   <text />
                 </attribute>
               </zeroOrMore>
-              <empty />
+          <empty />
+        </element>
+        <element name="konflikt">
+          <attribute name="typ">
+            <value>ziel-norm-unpassend</value>
+          </attribute>
+              <attribute name="gesetz">
+                <ref name="nichtleer" />
+              </attribute>
+              <attribute name="normgeber">
+                <ref name="normgeber" />
+              </attribute>
+              <zeroOrMore>
+                <attribute>
+                  <anyName>
+                    <except>
+                      <name>gesetz</name>
+                      <name>normgeber</name>
+                      <name>typ</name>
+                    </except>
+                  </anyName>
+                  <text />
+                </attribute>
+              </zeroOrMore>
+          <oneOrMore>
+            <ref name="bezeichnung" />
+          </oneOrMore>
+        </element>
+        <element name="konflikt">
+          <attribute name="typ">
+            <value>ziel-norm-fehlt</value>
+          </attribute>
+              <attribute name="gesetz">
+                <ref name="nichtleer" />
+              </attribute>
+              <attribute name="normgeber">
+                <ref name="normgeber" />
+              </attribute>
+              <zeroOrMore>
+                <attribute>
+                  <anyName>
+                    <except>
+                      <name>gesetz</name>
+                      <name>normgeber</name>
+                      <name>typ</name>
+                    </except>
+                  </anyName>
+                  <text />
+                </attribute>
+              </zeroOrMore>
+          <oneOrMore>
+            <element name="bezeichnung">
+              <optional>
+                <attribute name="mehrdeutig">
+                  <value>true</value>
+                </attribute>
+              </optional>
+              <ref name="nichtleer" />
             </element>
-          </choice>
-        </oneOrMore>
-        <ref name="ausgangsstelle" />
+          </oneOrMore>
+        </element>
+      </choice>
+    </oneOrMore>
+  </define>
+  <define name="bezugstext">
+    <element name="bezugstext">
+      <zeroOrMore>
+        <attribute>
+          <anyName />
+          <text />
+        </attribute>
+      </zeroOrMore>
+      <text />
+    </element>
+  </define>
+  <define name="kommentartext">
+    <element name="kommentartext">
+      <zeroOrMore>
+        <attribute>
+          <anyName />
+          <text />
+        </attribute>
+      </zeroOrMore>
+      <text />
+    </element>
+  </define>
+  <define name="verweistext">
+    <element name="verweistext">
+      <zeroOrMore>
+        <attribute>
+          <anyName />
+          <text />
+        </attribute>
+      </zeroOrMore>
+      <text />
+    </element>
+  </define>
+  <define name="textbezug">
+    <ref name="textstelle" />
+    <ref name="bezugstext" />
+  </define>
+  <define name="konfliktZusatzelemente">
+    <zeroOrMore>
+      <element>
+        <anyName>
+          <except>
+            <name>konflikt</name>
+            <name>bezeichnung</name>
+            <name>gliederungskennzahl</name>
+            <name>markierungstyp</name>
+            <name>textstelle</name>
+            <name>bezugstext</name>
+            <name>kommentartext</name>
+            <name>text</name>
+            <name>verweistext</name>
+          </except>
+        </anyName>
+        <ref name="anyContent" />
+      </element>
+    </zeroOrMore>
+  </define>
+  <!-- Unterstreichung und Hervorhebung: stets mit Textbezug. -->
+  <define name="textmarkierungskonflikt">
+    <zeroOrMore>
+      <attribute>
+        <anyName>
+          <except>
+            <name>typ</name>
+          </except>
+        </anyName>
+        <text />
+      </attribute>
+    </zeroOrMore>
+    <interleave>
+      <group>
+        <ref name="konflikte" />
+        <ref name="konfliktAusgangsstelle" />
+        <ref name="textbezug" />
+      </group>
+      <ref name="konfliktZusatzelemente" />
+    </interleave>
+  </define>
+  <!-- Kommentar: Textbezug oder (nur pauschal) Kommentartext. -->
+  <define name="kommentarkonflikt">
+    <zeroOrMore>
+      <attribute>
+        <anyName>
+          <except>
+            <name>typ</name>
+          </except>
+        </anyName>
+        <text />
+      </attribute>
+    </zeroOrMore>
+    <interleave>
+      <group>
+        <ref name="konflikte" />
+        <ref name="konfliktAusgangsstelle" />
         <choice>
-          <ref name="textstelle" />
-          <element name="kommentartext">
-            <zeroOrMore>
-              <attribute>
-                <anyName />
-                <text />
-              </attribute>
-            </zeroOrMore>
-            <text />
-          </element>
-          <element name="verweistext">
-            <zeroOrMore>
-              <attribute>
-                <anyName />
-                <text />
-              </attribute>
-            </zeroOrMore>
-            <text />
-          </element>
+          <ref name="textbezug" />
+          <ref name="kommentartext" />
         </choice>
       </group>
-      <zeroOrMore>
-        <element>
-          <anyName>
-            <except>
-              <name>konflikt</name>
-              <name>bezeichnung</name>
-              <name>gliederungskennzahl</name>
-              <name>markierungstyp</name>
-              <name>textstelle</name>
-              <name>kommentartext</name>
-              <name>text</name>
-              <name>verweistext</name>
-            </except>
-          </anyName>
-          <ref name="anyContent" />
-        </element>
-      </zeroOrMore>
+      <ref name="konfliktZusatzelemente" />
+    </interleave>
+  </define>
+  <!-- Verweismarkierung: optional Textbezug, stets Verweistext. -->
+  <define name="verweiskonflikt">
+    <zeroOrMore>
+      <attribute>
+        <anyName>
+          <except>
+            <name>typ</name>
+          </except>
+        </anyName>
+        <text />
+      </attribute>
+    </zeroOrMore>
+    <interleave>
+      <group>
+        <ref name="konflikte" />
+        <ref name="konfliktAusgangsstelle" />
+        <optional>
+          <ref name="textbezug" />
+        </optional>
+        <ref name="verweistext" />
+      </group>
+      <ref name="konfliktZusatzelemente" />
     </interleave>
   </define>
 </grammar>

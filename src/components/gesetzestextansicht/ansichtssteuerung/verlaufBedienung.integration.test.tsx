@@ -10,7 +10,7 @@ import { useAnsichtssteuerung } from './useAnsichtssteuerung';
 import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
 import { gesetzDarstellung, normaleNorm } from '@/test/gesetz/gesetzFabriken';
 import { erstelleTestTextMessung } from '@/test/gesetz/testDarstellung';
-import type { Tab } from '@/lib/domain/appTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 
 vi.mock('@tanstack/react-virtual', () => ({

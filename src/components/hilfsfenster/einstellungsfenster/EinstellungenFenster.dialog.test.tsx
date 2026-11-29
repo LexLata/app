@@ -5,11 +5,8 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import EinstellungenFenster from './EinstellungenFenster';
-import { getSnapshot, alleBannerSchliessen } from '@/lib/banner/banner.index';
-import {
-  FARBSCHEMA_KEY,
-  meldeEinstellungenGeaendert,
-} from '@/lib/einstellungen/einstellungen.index';
+import { leseBannerStand, alleBannerSchliessen } from '@/lib/banner/banner.index';
+import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
 
 const mocks = vi.hoisted(() => ({
   confirm: vi.fn(),
@@ -144,10 +141,10 @@ it('zeigt Backupfehler unten neben dem Scrollinhalt und entfernt sie nach erfolg
     expect((meldung as HTMLElement).style.fontSize).toBe('15px');
     expect(mocks.schreiben).toHaveBeenCalledTimes(1);
     expect(host.querySelector('nav')?.style.overflowY).toBe('hidden');
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
     expect(protokoll).not.toHaveBeenCalled();
     await act(async () => {
-      meldeEinstellungenGeaendert();
+      einstellungen.farbschema.schreibe('hell');
       await vi.advanceTimersByTimeAsync(3000);
     });
     expect(host.querySelectorAll('nav [role="alert"]')).toHaveLength(1);
@@ -162,7 +159,7 @@ it('zeigt Backupfehler unten neben dem Scrollinhalt und entfernt sie nach erfolg
     expect(host.querySelectorAll('nav [role="alert"]')).toHaveLength(2);
     mocks.schreiben.mockResolvedValue(undefined);
     await act(async () => {
-      meldeEinstellungenGeaendert(FARBSCHEMA_KEY);
+      einstellungen.farbschema.schreibe('dunkel');
       await vi.advanceTimersByTimeAsync(1000);
     });
     expect(host.querySelector('nav')?.textContent).not.toContain(
@@ -173,12 +170,12 @@ it('zeigt Backupfehler unten neben dem Scrollinhalt und entfernt sie nach erfolg
     // Nach dem Abmelden erhält das Hauptfenster wieder seinen bisherigen Banner.
     mocks.fensterLabel = 'main';
     mocks.schreiben.mockRejectedValue(new Error('voll'));
-    meldeEinstellungenGeaendert(FARBSCHEMA_KEY);
+    einstellungen.farbschema.schreibe('dunkel');
     await vi.advanceTimersByTimeAsync(1000);
-    expect(getSnapshot()).toHaveLength(1);
-    expect(getSnapshot()[0]?.text).toContain('Backup konnte nicht geschrieben werden');
+    expect(leseBannerStand()).toHaveLength(1);
+    expect(leseBannerStand()[0]?.text).toContain('Backup konnte nicht geschrieben werden');
     mocks.schreiben.mockResolvedValue(undefined);
-    meldeEinstellungenGeaendert(FARBSCHEMA_KEY);
+    einstellungen.farbschema.schreibe('dunkel');
     await vi.advanceTimersByTimeAsync(1000);
   } finally {
     await act(async () => root.unmount());

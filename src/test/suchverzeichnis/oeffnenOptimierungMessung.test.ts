@@ -4,9 +4,110 @@ import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeich
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { cpus } from 'node:os';
+import { basename } from 'node:path';
 import { expect, it } from 'vitest';
-import { berechneTreffer } from '@/lib/domain/app/oeffnen/oeffnen.index';
+import {
+  berechneTreffer,
+  berechneVorlaeufigeVorschlaege,
+  vervollstaendigeVorschlaege,
+} from '@/lib/domain/app/oeffnen/oeffnen.index';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { erzeugeSuchmessungBestand } from '@/test/import/suchmessungBestand';
+
+// Messmatrix der Öffnen-Oberflächen: Vorschlagsvertrag mit warmem Index, Indexbedarf je Anfrage.
+const MATRIX_RANGLISTE = [
+  'GG',
+  'StGB',
+  'ZPO',
+  'VwGO',
+  'StPO',
+  'HGB',
+  'VwVfG',
+  'GVG',
+  'GBO',
+  'InsO',
+];
+// Aufruf: npx vitest run --mode messung <diese Datei>; Bericht je Arbeitsverzeichnis.
+it.skipIf(import.meta.env.MODE !== 'messung')(
+  'misst die Vorschlagsmatrix der Öffnen-Oberflächen',
+  async () => {
+    const bestand = erzeugeSuchmessungBestand();
+    const importindex = {
+      ...bestand.importindex,
+      'de-bund': [
+        ...MATRIX_RANGLISTE.map((kurztitel, i) => ({
+          kurztitel,
+          langtitel: `Ranglistengesetz ${i}`,
+          abrufkennung: `rang-${i}`,
+          normgeber: 'de-bund',
+        })),
+        ...bestand.importindex['de-bund'],
+      ],
+    };
+    const alle = alsSuchverzeichniseintraege(bestand.gesetze);
+    const zeitpunkte = new Map(
+      bestand.gesetze.slice(0, 30).map((g, i) => [gesetzesreferenzSchluessel(g), 1000 + i]),
+    );
+    const leer = alsSuchverzeichniseintraege([]);
+    const faelle = [
+      { fall: 'leer, kein Bestand, warmer Index', eingabe: '', eintraege: leer },
+      { fall: 'leer, 30 installierte mit Historie', eingabe: '', eintraege: alle, zeitpunkte },
+      { fall: 'reine Norm mit Treffern', eingabe: '§ 433', eintraege: alle },
+      { fall: 'reine Norm mit Treffern', eingabe: '1', eintraege: alle },
+      { fall: 'reine Norm mit Treffern', eingabe: '23', eintraege: alle },
+      { fall: 'reine Norm ohne Treffer', eingabe: '987654', eintraege: alle },
+      { fall: 'Gesetzeseingabe', eingabe: 'g', eintraege: alle },
+      { fall: 'Gesetzeseingabe', eingabe: 'bgb', eintraege: alle },
+      { fall: 'Gesetzeseingabe', eingabe: 'datenschutz', eintraege: alle },
+      { fall: 'Gesetzeseingabe', eingabe: '2301 pkhb', eintraege: alle },
+    ];
+    const messungen = faelle.map(({ fall, eingabe, eintraege, zeitpunkte: z }) => {
+      const suche = () => oberflaechenSuche(eingabe, eintraege, importindex, z);
+      for (let i = 0; i < 30; i++) suche();
+      const werte = Array.from({ length: 150 }, () => {
+        const start = performance.now();
+        suche();
+        return performance.now() - start;
+      }).sort((a, b) => a - b);
+      const { treffer, brauchtImportindex } = suche();
+      // Nur der Schritt ohne Index (Anzeige vor Eintreffen bzw. ohne Indexbedarf).
+      const ohneIndex = Array.from({ length: 150 }, () => {
+        const start = performance.now();
+        berechneVorlaeufigeVorschlaege(eingabe, eintraege, null, z);
+        return performance.now() - start;
+      }).sort((a, b) => a - b);
+      return {
+        fall,
+        eingabe,
+        medianMs: Number((werte[75] ?? NaN).toFixed(3)),
+        p95Ms: Number((werte[142] ?? NaN).toFixed(3)),
+        ohneIndexMedianMs: Number((ohneIndex[75] ?? NaN).toFixed(3)),
+        treffer: treffer.length,
+        importangebote: treffer.filter((t) => t.art === 'index').length,
+        brauchtImportindex,
+      };
+    });
+    await mkdir('.reports/suchoptimierung', { recursive: true });
+    await writeFile(
+      `.reports/suchoptimierung/matrix-${basename(process.cwd())}.json`,
+      JSON.stringify({ node: process.version, cpu: cpus()[0]?.model, messungen }, null, 2),
+    );
+  },
+  120000,
+);
+
+function oberflaechenSuche(
+  eingabe: string,
+  eintraege: Parameters<typeof berechneVorlaeufigeVorschlaege>[1],
+  index: NonNullable<Parameters<typeof vervollstaendigeVorschlaege>[1]>,
+  zeitpunkte?: ReadonlyMap<string, number>,
+) {
+  const vorlaeufig = berechneVorlaeufigeVorschlaege(eingabe, eintraege, null, zeitpunkte);
+  return {
+    treffer: vervollstaendigeVorschlaege(vorlaeufig, index),
+    brauchtImportindex: vorlaeufig.brauchtImportindex,
+  };
+}
 
 it.skipIf(!process.env.LEXLATA_OPTIMIERUNG)(
   'misst dieselben warmen Suchanfragen wiederholt',

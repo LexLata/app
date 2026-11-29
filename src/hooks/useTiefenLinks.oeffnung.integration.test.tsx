@@ -10,7 +10,7 @@ import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
 import { useTiefenLinks } from './useTiefenLinks';
 import { ladeGesetzBestand } from '@/test/tabs/gesetzBestandAbschluss';
 
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 const native = vi.hoisted(() => ({ getCurrent: vi.fn(), abruf: vi.fn() }));
@@ -100,7 +100,7 @@ for (const mobile of [false, true])
         } else expect(tabs.tabsRef.current.every((t) => !tabs.holeTabGesetz(t))).toBe(true);
         await vi.waitFor(() =>
           expect(
-            getSnapshot().some(
+            leseBannerStand().some(
               (b) =>
                 b.text.includes('Das Linkziel konnte nicht geöffnet werden.') &&
                 b.text.includes('lexlata://de-bund/bgb/433'),
@@ -115,7 +115,7 @@ for (const mobile of [false, true])
         const gesetze = await starten(mobile, ['de-bund']);
         await linkOeffnen(`lexlata://${code}/bgb/433`, art, gesetze);
         expect(
-          getSnapshot().some(
+          leseBannerStand().some(
             (b) =>
               b.text.includes('Das gültige Format') && b.text.includes('lexlata://de-bund/bgb/433'),
           ),
@@ -134,10 +134,10 @@ for (const art of ['kalt', 'warm'] as const)
     native.abruf.mockRejectedValue(new TypeError('Failed to fetch'));
     await linkOeffnen('lexlata://de-bund/bgb/433', art, gesetze);
     await vi.waitFor(() =>
-      expect(getSnapshot().some((b) => b.text.includes('Keine Internetverbindung'))).toBe(true),
+      expect(leseBannerStand().some((b) => b.text.includes('Keine Internetverbindung'))).toBe(true),
     );
     expect(
-      getSnapshot().some((b) => b.text.includes('Das Linkziel konnte nicht geöffnet werden.')),
+      leseBannerStand().some((b) => b.text.includes('Das Linkziel konnte nicht geöffnet werden.')),
     ).toBe(false);
     expect(native.abruf).toHaveBeenCalled();
   });

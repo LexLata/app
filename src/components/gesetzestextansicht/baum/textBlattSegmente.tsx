@@ -1,54 +1,17 @@
 // Segmentdarstellung für Unterstreichungen, Hervorhebungen, Verweise und Kommentare im TextBlatt.
 import type { MouseEvent } from 'react';
 import { pfadGleich, type Textpfad } from '@/lib/domain/textpfad/textpfad.index';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import {
   type MarkierungState,
   VerweisAnzeige,
   GetaggterVerweisText,
   KommentarSymbol,
+} from '@/components/gesetzestextansicht/markierung/markierung.index';
+import {
   mitFixierterLeerzeichenbreite,
   type GeschuetztesDarstellungssegment,
-} from '@/components/gesetzestextansicht/markierung/markierung.index';
-
-// ---------------------------------------------------------------------------
-// Geschütztes Leerzeichen ↔ Blocksatz
-// ---------------------------------------------------------------------------
-// schuetzeLeerzeichen()/schuetzeLeerzeichenZitat() (lib/domain/basis/textNachbearbeitung.ts)
-// fügen \u00A0 (geschütztes Leerzeichen) in den Rohtext ein, um einen
-// Zeilenumbruch an der Stelle zu verhindern ("§ 5", "Art. 12" bleiben
-// zusammen). Bei aktiviertem Blocksatz (Einstellung "Blocksatz",
-// useTextDarstellung.ts, CSS-Variable --text-align: justify) würde der
-// Browser aber auch DIESE Leerzeichen wie normale Wortzwischenräume
-// strecken – optisch sieht "§ 5" dann bei jeder Zeile unterschiedlich breit
-// auseinandergezogen aus, obwohl es zusammengehören soll.
-//
-// mitFixierterLeerzeichenbreite (Import von markierung.index, s.o. – dort
-// exportiert aus markierungsBausteine.tsx, wo auch
-// VerweisAnzeige sie braucht; baum/ darf einseitig aus markierung.index
-// importieren, daher hier keine eigene Kopie) packt jedes \u00A0 in eine
-// eigene inline-block-Box: Der Blocksatz-Algorithmus verteilt Extra-Weite
-// nur zwischen separaten Inline-Boxen, nicht innerhalb einer einzelnen
-// atomaren Box – das geschützte Leerzeichen behält so immer seine
-// natürliche (nicht gestreckte) Breite. Ohne Blocksatz ist der Effekt
-// visuell nicht wahrnehmbar (inline-block ohne feste width verhält sich
-// wie normaler Inline-Text).
-//
-// WICHTIG (Bugfix): text-decoration/background eines UMGEBENDEN Elements
-// wird von den meisten Browsern NICHT über eine inline-block-Kindbox hinweg
-// durchgemalt (bekannte CSS-Eigenheit – inline-block ist eine atomare Box,
-// vergleichbar mit einem Bild) – sichtbar als Lücke in der Unterstreichung
-// bzw. im Hervorhebungs-Hintergrund genau an der Stelle des geschützten
-// Leerzeichens. Deshalb NICHT wie zunächst versucht nur den äußeren
-// Container stylen, sondern optionalen `deko`-Style hier auf JEDES
-// Fragment (auch die nbsp-Box selbst) anwenden – jedes Fragment malt dann
-// seine eigene, lückenlos anschließende Dekoration.
-//
-// WICHTIG (Offset-Invariante): verändert NICHT die Gesamtzahl der Zeichen
-// im DOM-Textinhalt (nur zusätzliche Verschachtelung um bereits vorhandene
-// Zeichen) – die zeichenbasierte Offset-Zählung in textpfad.ts
-// (die den gesamten Textinhalt von [data-leaf] durchläuft) bleibt daher
-// unverändert korrekt.
+} from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
 
 // ---------------------------------------------------------------------------
 // Verweis-Anzeige (Verweismarkierung-Text) und Kommentar-Infosymbol (ⓘ)

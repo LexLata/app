@@ -1,7 +1,7 @@
 // Gemeinsame Typen, Fehleridentitäten und Konstanten der Gesetzpersistenz.
-import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW } from '@/lib/domain/normgeber';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { BeschaedigteTiteldateiFehler } from '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher.pruefen';
+import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW } from '@/lib/domain/gesetz/normgeber';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { BeschaedigteTiteldateiFehler } from '@/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtliche-titel.index';
 
 export { GESETZE_ORDNER } from '@/lib/persistenz/kern/kern.index';
 

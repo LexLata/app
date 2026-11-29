@@ -1,7 +1,7 @@
 // Umkehrbare, plattformübergreifende Dateinamen für Gesetzesreferenzen.
-import { kurztitelVergleichsform } from '@/lib/domain/kurztitelVergleich';
-import { liesPflichtNormgeber } from '@/lib/domain/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import { kurztitelVergleichsform } from '@/lib/domain/gesetz/kurztitelVergleich';
+import { liesPflichtNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 
 export const GESETZE_ORDNER = 'gesetze';
 export const MARKIERUNGEN_ORDNER = 'markierungen';

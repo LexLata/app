@@ -1,7 +1,7 @@
 // Fensterlokaler Bestand: Einzelzugriff, Tab-Schutz und Ereignisentwertung gehören zusammen.
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { leseGesetz, type GesetzLeseErgebnis } from '@/lib/persistenz/gesetz/gesetz.index';
 import { hoereGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 import { gleicheGesetzesdatenAb } from './gesetzesdaten';

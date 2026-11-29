@@ -1,7 +1,7 @@
 // einstellungenSpeicher.property.test.ts
 //
 // Property-Tests für den Export/Import-Rundtrip (baueEinstellungenXML ->
-// wendeEinstellungenXMLAn) sowie für einstellungenOhneVerarbeitungszeit – analog zum Muster in
+// wendeEinstellungenXMLAn) sowie für den Bestandsvergleich – analog zum Muster in
 // dateiImport.einfach.test.ts (Property: <verarbeitungszeit>-Tag-Inhalt darf
 // beliebig sein, ohne die Klassifizierung zu beeinflussen).
 //
@@ -13,9 +13,9 @@ import fc from 'fast-check';
 import { pruefeXmlWohlgeformtheit } from '@/test/plattform/xmlPruefung';
 import {
   baueEinstellungenXML,
-  einstellungenOhneVerarbeitungszeit,
+  vergleicheEinstellungsbestand,
   wendeEinstellungenXMLAn,
-} from './einstellungenSpeicher';
+} from './einstellungen.index';
 import { FARBSCHEMA_KEY } from '@/lib/einstellungen/speicherschluessel';
 import { APP_AKZENTFARBE_KEY } from '@/lib/einstellungen/speicherschluessel';
 import { SCHRIFT_KEY } from '@/lib/einstellungen/speicherschluessel';
@@ -93,29 +93,19 @@ describe('Property: baueEinstellungenXML/wendeEinstellungenXMLAn-Rundtrip', () =
   });
 });
 
-describe('Property: einstellungenOhneVerarbeitungszeit ist unabhängig vom verarbeitungszeit-Tag-Inhalt', () => {
-  it('liefert für beliebige verarbeitungszeit-Werte bei sonst identischem Inhalt dasselbe Ergebnis', () => {
+describe('Property: Der Bestandsvergleich ignoriert die Verarbeitungszeit', () => {
+  it('meldet beliebige Verarbeitungszeiten bei gleichem Inhalt als unverändert', () => {
+    localStorage.setItem(FARBSCHEMA_KEY, 'dunkel');
     fc.assert(
-      fc.property(sichererWert, sichererWert, (wertA, wertB) => {
-        const restXml =
-          '<einstellungen>\n    XXX\n    <farbschema>dunkel</farbschema>\n</einstellungen>';
-        // Replacer als Funktion (nicht als String!) übergeben: bei einem
-        // String-Replacement interpretiert JS "$`"/"$'"/"$&" im
-        // Ersetzungstext speziell – von fc.string() erzeugbare Werte wie
-        // "$`" würden die Ersetzung sonst verfälschen (Test-Bug, keine
-        // Eigenschaft von einstellungenOhneVerarbeitungszeit selbst).
-        const xmlA = restXml.replace(
-          'XXX',
-          () => `<verarbeitungszeit>${wertA}</verarbeitungszeit>`,
-        );
-        const xmlB = restXml.replace(
-          'XXX',
-          () => `<verarbeitungszeit>${wertB}</verarbeitungszeit>`,
-        );
-
-        expect(einstellungenOhneVerarbeitungszeit(xmlA)).toBe(
-          einstellungenOhneVerarbeitungszeit(xmlB),
-        );
+      fc.property(sichererWert, (verarbeitungszeit) => {
+        const eingang = [
+          '<?xml version="1.0" encoding="UTF-8"?>',
+          '<einstellungen version="1">',
+          `    <verarbeitungszeit>${verarbeitungszeit}</verarbeitungszeit>`,
+          '    <farbschema>dunkel</farbschema>',
+          '</einstellungen>',
+        ].join('\n');
+        expect(vergleicheEinstellungsbestand(eingang)).toBe('gleich');
       }),
     );
   });

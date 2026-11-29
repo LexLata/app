@@ -89,7 +89,7 @@ fi
 
 # 3) dependency-cruiser: Architektur + Zyklen. Auch hier auf Inhalt prüfen
 #    (unsere no-circular-Regel steht nun auf error, exit bleibt 0)
-out=$(npx --yes dependency-cruiser src scripts --config scripts/automatisch/dependency-cruiser.cjs --output-type err 2>&1)
+out=$(npx --yes dependency-cruiser src scripts --config scripts/pruefungen/architektur/module/dependency-cruiser.cjs --output-type err-long 2>&1)
 fund=$(echo "$out" | grep -v "no dependency violations found" | grep -i "violation" || true)
 zeile "dependency-cruiser" "dependency-cruiser.txt" "$fund"
 
@@ -145,7 +145,7 @@ jscpd_lauf() {
 
 jscpd_lauf "jscpd (Produktionscode)" "jscpd-prod.json" --ignore "**/*.test.ts"
 if [ -f "$AUDIT_DIR/jscpd-prod.json" ]; then
-  out=$(node scripts/automatisch/jscpd-baseline.mjs "$AUDIT_DIR/jscpd-prod.json" 2>&1); ec=$?
+  out=$(node scripts/pruefungen/codequalitaet/dateistruktur/jscpd-baseline.mjs "$AUDIT_DIR/jscpd-prod.json" 2>&1); ec=$?
   zeile "jscpd-Baseline (Produktionscode)" "jscpd-baseline-fehler.txt" "$([ $ec -ne 0 ] && echo "$out")"
 else
   zeile "jscpd-Baseline (Produktionscode)" "jscpd-baseline-fehler.txt" "Kein Produktionsbericht zum Baseline-Abgleich vorhanden."
@@ -170,7 +170,7 @@ zeile "knip" "knip.txt" "$([ $ec -ne 0 ] && echo "$out")"
 # 5b) doppelte-dateinamen: exit code zuverlässig (0 = keine Funde). Rein
 #     lokal (kein git-Netzwerkzugriff), daher hier statt bei den
 #     Registry-Checks weiter unten.
-out=$(node scripts/automatisch/doppelte-dateinamen.mjs 2>&1); ec=$?
+out=$(node scripts/pruefungen/codequalitaet/dateistruktur/doppelte-dateinamen.mjs 2>&1); ec=$?
 zeile "doppelte-dateinamen" "doppelte-dateinamen.txt" "$([ $ec -ne 0 ] && echo "$out")"
 
 # 6) npm audit: exit code zuverlässig (0 = keine bekannten Schwachstellen).
@@ -239,7 +239,7 @@ else
 fi
 
 # 9) Rust-AppData-Guard: exit code zuverlässig
-out=$(bash scripts/automatisch/rust-appdata-guard.sh 2>&1); ec=$?
+out=$(node scripts/pruefungen/plattform/rust-appdata-guard.mjs 2>&1); ec=$?
 zeile "Rust-AppData-Guard" "rust-appdata-guard.txt" "$([ $ec -ne 0 ] && echo "$out")"
 
 # 10) Rust: Tests + clippy + audit, nur falls cargo vorhanden

@@ -66,14 +66,54 @@ bestätigt keine inhaltliche Gleichwertigkeit. Speicherung und Vergleichsgrenzen
 
 ## Allgemeine Aktionen
 
-| Aktion                                            | Angezeigt                                                   | Umfang                                                                                                                                                       |
-| ------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Fehlende Rechtstexte aus dem Internet importieren | Mindestens ein `gesetzFehlt` oder `zielGesetzFehlt`         | Alle ermittelten fehlenden Gesetze; danach ein zweiter Durchgang für neu sichtbar gewordene fehlende Gesetze                                                 |
-| Mit aktuellen Normen verknüpfen                   | Mindestens ein aktualisierbarer Ausgangs- oder Elementstand | `pauschalerBezugUnpassend` sowie veränderte, eindeutig zugeordnete Zielnormen aller angezeigten Zielgesetze, unabhängig von weiteren Zielkonflikten          |
-| Alle betroffenen Markierungen löschen             | Mindestens ein Konflikt                                     | Ganze Datensätze bei `gesetzFehlt`, alle Titelmarkierungen bei `nichtamtlicheTitelXmlFehlt`, sonst jede konfliktbehaftete Markierung einmal; mit Bestätigung |
-| Alle Markierungen neu prüfen                      | Immer                                                       | Gesamter Markierungsbestand, auch bisher konfliktfreie Markierungen                                                                                          |
+| Aktion                                            | Angezeigt                                                                                                    | Umfang                                                                                                                                                       |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Fehlende Rechtstexte aus dem Internet importieren | Mindestens ein `gesetzFehlt` oder `zielGesetzFehlt`                                                          | Alle ermittelten fehlenden Gesetze; danach ein zweiter Durchgang für neu sichtbar gewordene fehlende Gesetze                                                 |
+| Mit aktuellen Normen verknüpfen                   | Mindestens ein gespeicherter `pauschalerBezugUnpassend` oder `zielNormUnpassend` in einem vorhandenen Gesetz | `pauschalerBezugUnpassend` sowie veränderte, eindeutig zugeordnete Zielnormen aller angezeigten Zielgesetze, unabhängig von weiteren Zielkonflikten          |
+| Alle betroffenen Markierungen löschen             | Mindestens ein Konflikt                                                                                      | Ganze Datensätze bei `gesetzFehlt`, alle Titelmarkierungen bei `nichtamtlicheTitelXmlFehlt`, sonst jede konfliktbehaftete Markierung einmal; mit Bestätigung |
+| Alle Markierungen neu prüfen                      | Immer                                                                                                        | Gesamter Markierungsbestand, auch bisher konfliktfreie Markierungen                                                                                          |
 
 Die allgemeinen Aktionen beziehen sich auf die gesamte angezeigte Liste, unabhängig von Auswahl und aufgeklappten Gesetzesgruppen; die Neuprüfung erfasst den gesamten Bestand.
+Ihr Angebot beruht allein auf dem gespeicherten Prüfstand und sagt nicht zu, dass die
+Ausführung tatsächlich etwas ändert; ohne tatsächlichen Kandidaten meldet die Aktion
+wie bisher, dass nichts geändert wurde.
+
+## Übersicht, Detailprüfung und Aktionen
+
+Der Ablauf gilt für Desktop und Mobile gleichermaßen; die öffentliche Grenze ist
+[markierungskonflikte.index](../../src/lib/markierungen/markierungskonflikte/markierungskonflikte.index.ts).
+
+1. **Übersicht:** `ladeMarkierungskonflikteFuerAnzeige` liest ausschließlich den
+   Prüfstand (`markierungskonflikte.xml`) und baut daraus die Konfliktvorschau.
+   Gesetzes- und Markierungsquellen werden dafür nicht gelesen; ein erforderlicher
+   vollständiger Neuaufbau geht nach dem bestehenden Wiederherstellungsvertrag vor.
+2. **Konfliktzeilen:** `konfliktzeilenVonEintrag` fächert einen Eintrag in
+   Konfliktzeilen (Zeilenschlüssel, Zeilenart, ggf. Zielgesetz und Zielnormen) in
+   Darstellungsreihenfolge auf; Symbole und Texte ergänzt die Oberfläche.
+3. **Detailprüfung:** `pruefeKonfliktDetail` prüft bei Auswahl die eine Markierung
+   bzw. den gesetzesweiten Konflikt anhand aktueller Quellen, berichtigt den
+   Prüfstand für diese Identität und liefert die vollständige Erläuterung und die
+   konkreten Einzelangebote (Verknüpfen, Entfernen). Bis zum Ergebnis sind die
+   Auswahlaktionen gesperrt.
+4. **Aktionen:** Jede verändernde Aktion prüft ihre Voraussetzungen unmittelbar vor
+   der Mutation unter den Sperren der betroffenen Quellen; ein Angebot ist keine
+   Mutationserlaubnis. Fehlende oder mehrdeutige Markierungsidentität verhindert
+   jede Änderung.
+   - Einzellöschung (`loescheAusgewaehlt` mit `art: 'markierung'`) nennt die
+     ausgewählte Konfliktzeile (Zeilenschlüssel und Zeilenart); gelöscht wird nur,
+     solange genau diese Konfliktzeile an der aktuell geprüften Markierung besteht.
+   - Gesetzesweite Löschungen und die Sammellöschung (`loescheAlleMitKonflikten`)
+     bestätigen Fehlen von Gesetz bzw. Titeldatei unter Sperre.
+   - Einzelverknüpfung, Entfernen und Sammelverknüpfung ermitteln die tatsächlich
+     zu ändernden Ziele erst bei Ausführung aus den aktuellen Quellen.
+   - Der Import fehlender Rechtstexte prüft jedes Gesetz bei Ausführung; bereits
+     vorhandene Gesetze werden nicht erneut geladen.
+5. **Nachprüfung:** Ändert eine Aktion nichts, weil der gespeicherte Befund überholt
+   ist, wird nur die betroffene Markierung (bei Sammelaktionen die eigenen
+   Markierungen des betroffenen Gesetzes) gezielt nachgeprüft; eine globale
+   Verifikation des gesamten Prüfstands findet nicht statt. Nach einer Änderung läuft
+   die Prüfung des geänderten Bestands; die Sammellöschung schließt wie bisher mit
+   einer vollständigen Prüfung ab.
 
 ### Grenzen des Neuverknüpfens
 
@@ -86,14 +126,14 @@ Die allgemeinen Aktionen beziehen sich auf die gesamte angezeigte Liste, unabhä
 
 ## Prüfabläufe
 
-| Auslöser                                                                   | Prüfumfang                                                                                          | Grenze                                                                                                             |
-| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| Import, Inhaltsaktualisierung oder Löschung eines Gesetzes                 | Alle Markierungen der betroffenen Gesetze; in anderen Gesetzen nur Zielkonflikte zu diesen Gesetzen | Sonstige Konflikte bleiben erhalten; reine Aktualitätsprüfungen ohne Inhaltsänderung lösen diese Prüfung nicht aus |
-| Änderung nichtamtlicher Titel                                              | Markierungen des zugehörigen Gesetzes                                                               | Keine Prüfung anderer Gesetze                                                                                      |
-| Einzeländerung einer Markierung                                            | Betroffene Markierung und gesetzesweiter Befund einer fehlenden Titeldatei                          | Keine Neuprüfung anderer Markierungen                                                                              |
-| Sammeländerung oder Import einer Markierungsdatei                          | Alle Markierungen des betroffenen Gesetzes                                                          | Keine Prüfung anderer Gesetze                                                                                      |
-| Anzeige vorhandener Befunde                                                | Verifikation bekannter Konflikte                                                                    | Entdeckt keine neuen Konflikte bisher konfliktfreier Markierungen; erforderlicher vollständiger Neuaufbau geht vor |
-| „Alle Markierungen neu prüfen“ oder erforderlicher vollständiger Neuaufbau | Alle Gesetze auf dem Gerät und sämtliche Markierungsdateien, auch zu fehlenden Gesetzen             | Erfasst auch bisher konfliktfreie Markierungen und Änderungen durch externe Programme                              |
+| Auslöser                                                                    | Prüfumfang                                                                                          | Grenze                                                                                                             |
+| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| Import, Inhaltsaktualisierung oder Löschung eines Gesetzes                  | Alle Markierungen der betroffenen Gesetze; in anderen Gesetzen nur Zielkonflikte zu diesen Gesetzen | Sonstige Konflikte bleiben erhalten; reine Aktualitätsprüfungen ohne Inhaltsänderung lösen diese Prüfung nicht aus |
+| Änderung nichtamtlicher Titel                                               | Markierungen des zugehörigen Gesetzes                                                               | Keine Prüfung anderer Gesetze                                                                                      |
+| Einzeländerung einer Markierung                                             | Betroffene Markierung und gesetzesweiter Befund einer fehlenden Titeldatei                          | Keine Neuprüfung anderer Markierungen                                                                              |
+| Sammeländerung oder Import einer Markierungsdatei                           | Alle Markierungen des betroffenen Gesetzes                                                          | Keine Prüfung anderer Gesetze                                                                                      |
+| Auswahl eines Konflikts (Detailprüfung) oder überholter Befund einer Aktion | Ausgewählte Markierung samt aller Verweisziele bzw. gesetzesweiter Befund                           | Keine Neuprüfung anderer Markierungen; hebt globalen Vollbedarf oder Fehlerstand nicht auf                         |
+| „Alle Markierungen neu prüfen“ oder erforderlicher vollständiger Neuaufbau  | Alle Gesetze auf dem Gerät und sämtliche Markierungsdateien, auch zu fehlenden Gesetzen             | Erfasst auch bisher konfliktfreie Markierungen und Änderungen durch externe Programme                              |
 
 Ein fehlender, unbekannter oder unterbrochener Prüfstand erfordert einen
 vollständigen Neuaufbau. Nach Fehlern ist die automatische vollständige
@@ -103,23 +143,36 @@ Statusbedeutung und Abschlussbedingungen:
 [Prüfstatus](xml-formate/markierungen.md#prüfstatus).
 
 Prüfbedarf wird vor der Quellenänderung dauerhaft vorgemerkt. Prüfungen und
-Anzeigeverifikationen laufen durch eine gemeinsame fensterlokale Warteschlange
+Anzeigeaufträge laufen durch eine gemeinsame fensterlokale Warteschlange
 und eine fensterübergreifende Konfliktdateisperre; vollständige Prüfungen warten
 auf laufende Quellenänderungen. Prüfungen unterbrechen die Konfliktdateisperre,
 während sie ihre Quellen lesen; Vormerken und Speichern anderer Vorgänge laufen
 in dieser Zeit weiter. Danach meldet die native Sperrverwaltung, ob sich
 inzwischen Prüfvorgänge oder die Konfliktdatei geändert haben; dann wird
 (höchstens dreimal, danach unter der Sperre) neu gelesen, sodass kein
-veralteter Prüfstand geschrieben wird. Die Anzeigeverifikation liest weiter
-unter der Sperre. Neu entdeckte Konflikte stoßen das Öffnen des
-Markierungskonfliktfensters an; reine Verifikation vorhandener Befunde öffnet es nicht erneut.
+veralteter Prüfstand geschrieben wird. Neu entdeckte Konflikte stoßen das Öffnen des
+Markierungskonfliktfensters an; Einzelprüfungen aus dem geöffneten Fenster öffnen es nicht erneut.
+
+Jeder Prüfpfad speichert neben den Konflikten die Vorschauangaben der Markierung
+(aktuelle Anzeigebezeichnung oder Mehrdeutigkeit der Ausgangsstelle, Bezugstext,
+Verweistext, betroffene Zielnormbezeichnungen) aus den ohnehin geladenen
+Quellen; eine zusätzliche Quellenlesung findet dafür nicht statt. Selektive
+Prüfungen und Detailprüfungen aktualisieren diese Angaben auch dann,
+wenn Konfliktart und Identität gleich bleiben, ersetzen nur die Befunde der
+geprüften Zielgesetze und ordnen die Zielkonflikte wieder in Verweisreihenfolge.
+Ungeprüfte Einträge bleiben samt Vorschau unverändert. Geänderte
+Vorschauangaben allein, etwa eine weitere betroffene Zielnorm bei gleichem
+Konflikttyp, gelten nicht als neuer Konflikt.
 
 Zentrale Einstiegspunkte:
 
 - [markierungskonflikteSpeicher.ts](../../src/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.ts): Auslöser, Warteschlange und Prüfumfang.
-- [markierungskonfliktPruefung.ts](../../src/lib/markierungen/gemeinsam/markierungskonfliktPruefung.ts): fachliche Konfliktkriterien.
-- [markierungs-xml](../../src/lib/markierungen/markierungs-xml/markierungs-xml.index.ts): alleiniges Lesen und Bauen von MarkierungskonflikteXML; der Konfliktspeicher übernimmt nur Dateizugriff, Sperre und Meldung.
-- [markierungskonflikteAnzeige.ts](../../src/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige.ts): Verifikation und Anzeige vorhandener Befunde.
+- [markierungskonfliktPruefung.ts](../../src/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktPruefung.ts): fachliche Konfliktkriterien.
+- [markierungs-xml](../../src/lib/markierungen/intern/markierungs-xml/markierungs-xml.index.ts): alleiniges Lesen und Bauen von MarkierungskonflikteXML; der Konfliktspeicher übernimmt nur Dateizugriff, Sperre und Meldung.
+- [markierungskonflikteAnzeige.ts](../../src/lib/markierungen/markierungskonflikte/markierungskonflikteAnzeige.ts): Übersicht aus dem gespeicherten Prüfstand.
+- [markierungskonflikteZeilen.ts](../../src/lib/markierungen/markierungskonflikte/markierungskonflikteZeilen.ts): Konfliktzeilen und Konfliktvoraussetzung der Einzellöschung.
+- [markierungskonflikteDetail.ts](../../src/lib/markierungen/markierungskonflikte/markierungskonflikteDetail.ts): Detailprüfung der Auswahl.
+- [konfliktaktionen](../../src/lib/markierungen/markierungskonflikte/konfliktaktionen/): geschützte Lösch-, Verknüpfungs- und Importaktionen.
 
 ## Fehler und Grenzen
 

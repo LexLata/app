@@ -1,6 +1,6 @@
 // Gesetz mit Gliederungsartikeln und Überschriften für die Artikelkontext-Abnahme.
 import { gesetzDarstellung, gliederungsartikel, normaleNorm } from './gesetzFabriken';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 const artikel = (nummer: string): DarstellungsElement => ({
   typ: 'norm',
   data: gliederungsartikel({

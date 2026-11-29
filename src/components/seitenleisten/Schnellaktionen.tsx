@@ -5,7 +5,7 @@ import {
   abonniereSpeicherbareNorm,
   liesSpeicherbareNorm,
 } from '@/lib/domain/aktives-element/aktives-element.index';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { Lesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import type { ReactElement } from 'react';
 import { usePlattform } from '@/hooks/utils/usePlattform';

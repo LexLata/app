@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import {
   alleBannerSchliessen,
   bannerDauerMs,
-  getSnapshot,
+  leseBannerStand,
   zeigeAktionsMeldungsBanner,
 } from './banner.index';
 import { gliedereVorgangsergebnis } from './aktionsMeldungsBanner';
@@ -155,7 +155,7 @@ describe('zeigeAktionsMeldungsBanner', () => {
   it('zeigt ein Ergebnis mit Befund dauerhaft, eines ohne Befund als Erfolg für 5 s', () => {
     zeigeAktionsMeldungsBanner([fehler('AAG', 'keineVerbindung'), fehler('BGB', 'beschaeftigt')]);
     zeigeAktionsMeldungsBanner([], importiert(['AAG']));
-    const banner = getSnapshot();
+    const banner = leseBannerStand();
     expect(banner).toHaveLength(2);
     expect(banner.map((b) => b.art)).toEqual(['vorgangsergebnis', 'erfolg']);
     expect(banner.map((b) => bannerDauerMs(b))).toEqual([undefined, 5000]);

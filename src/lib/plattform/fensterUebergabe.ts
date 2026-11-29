@@ -1,8 +1,8 @@
 // Holt flüchtige Fensterübergaben ab und prüft ihre JSON-Nutzlast vor der Übernahme;
 // native Fehler behalten den bisherigen Null-Fallback.
 import { rufeBefehl } from './tauri-befehle/tauri-befehle.index';
-import { liesJSON } from '@/lib/domain/uebergabePruefung';
-import { istTabUebertragung } from '@/lib/domain/appUebertragungPruefung';
+import { liesJSON } from '@/lib/domain/uebergabe/uebergabePruefung';
+import { istTabUebertragung } from '@/lib/domain/uebergabe/appUebertragungPruefung';
 
 type UebergabeBefehl =
   'tab_uebertragung_abholen' | 'verweismarkierung_kontext_abholen' | 'kommentar_kontext_abholen';

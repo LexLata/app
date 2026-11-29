@@ -3,13 +3,13 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 // @vitest-environment jsdom
 // Charakterisiert vor dem Schnitt die App-Anbindung, Einstellungen und Reihenfolge der Starteffekte.
 
-import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { act, useEffect, type ComponentProps } from 'react';
 import type { useAppTabs } from '@/hooks/tabs/useAppTabs';
 import type { Gesetzestextansicht } from '@/components/gesetzestextansicht/gesetzestextansicht.index';
 import type { Tableiste } from '@/components/tableiste/Tableiste';
 import type { Seitenleistenanordnung } from '@/components/seitenleisten/seitenleisten.index';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { assert, beforeEach, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { useHintergrundAktualisierung } from '@/hooks/useHintergrundAktualisierung';
@@ -180,7 +180,9 @@ vi.mock('@/components/seitenleisten/seitenleisten.index', async (importOriginal)
     },
   };
 });
-vi.mock('@/components/hauptfenster/BannerHost', () => ({ BannerHost: () => null }));
+vi.mock('@/components/hauptfenster/meldungsanzeige/meldungsanzeige.index', () => ({
+  BannerHost: () => null,
+}));
 
 vi.mock('@/components/gesetzestextansicht/gesetzestextansicht.index', () => ({
   Gesetzestextansicht: (props: ComponentProps<typeof Gesetzestextansicht>) => {

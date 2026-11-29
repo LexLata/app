@@ -1,5 +1,5 @@
 import { richteNativeEreignisgrenzeEin } from '@/test/start/nativeEreignisgrenze';
-import { referenzVon } from '@/lib/domain/gesetzesreferenz';
+import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }));
 import '@tauri-apps/api/event';
 // useGesetzOeffnen.test.ts
@@ -9,18 +9,18 @@ import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
 import { tabVerlaeufeLesen } from '@/test/hauptfenster/tabVerlaeufeLesen';
 import { gesetzMitNormen, gliederungsartikel } from '@/test/gesetz/gesetzFabriken';
 import { verweisziel } from '@/test/markierungen/verweiszielFabrik';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { dateiBasis } from '@/lib/persistenz/kern/kern.index';
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { GesetzLadeabschluss } from '@/lib/persistenz/gesetz/gesetz.index';
 import { useAppTabs } from './useAppTabs';
 import { useGesetzOeffnen } from './useGesetzOeffnen';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
-import { beurteileMarkierungsImport } from '@/lib/markierungen/markierungen.index';
+import type { Verweisziel } from '@/lib/markierungen/markierungsmodell.types';
 import { useTiefenLinks } from '@/hooks/useTiefenLinks';
 import { useAppAktionen } from '@/hooks/useAppAktionen';
 import {
@@ -31,14 +31,16 @@ import { speichereAktivierung } from '@/lib/persistenz/nutzerdaten/aktivierungSp
 import {
   alleBannerSchliessen,
   bannerDauerMs,
-  getSnapshot,
+  leseBannerStand,
   bannerSchliessen,
-  subscribe,
+  abonniereBannerStand,
 } from '@/lib/banner/banner.index';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 
 const importieren = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/import/import.index', () => ({ importiereGesetzesreferenz: importieren }));
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
+  importiereGesetzesreferenz: importieren,
+}));
 const linksNative = vi.hoisted(() => ({ getCurrent: vi.fn(), empfangen: vi.fn() }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: 'main' }) }));
 vi.mock('@tauri-apps/plugin-deep-link', () => ({ getCurrent: linksNative.getCurrent }));
@@ -105,7 +107,6 @@ async function starten(liste: GesetzDarstellung[] = []) {
       verlaufNavigieren: tabs.verlaufNavigieren,
       gesetzesreferenzOeffnen: navigation.gesetzesreferenzOeffnen,
       gesetzInfoInTabsPatchen: vi.fn(),
-      aktivesOverlay: null,
       setAktivesOverlay: vi.fn(),
     });
     links = useTiefenLinks({
@@ -197,14 +198,14 @@ describe('Sofortimport und sofort bestimmter Tab', () => {
       // Bis zum erfolgreichen Import bleibt das alte Gesetz sichtbar.
       expect(tabs.holeTabGesetz(tabs.tabsRef.current.find((t) => t.id === id))).toBe(ausgang);
       expect(tabs.tabsRef.current).toHaveLength(1);
-      expect(getSnapshot()[0]).toMatchObject({ text: 'TestG wird importiert …', laedt: true });
-      expect(getSnapshot()[0]?.aktion).toBeUndefined();
+      expect(leseBannerStand()[0]).toMatchObject({ text: 'TestG wird importiert …', laedt: true });
+      expect(leseBannerStand()[0]?.aktion).toBeUndefined();
       await erfolg(ziel, lauf);
       expect(tabs.tabsRef.current.find((t) => t.id === id)).toMatchObject({
         gesetzesreferenz: referenzVon(ziel),
         ...(art !== 'ganzesGesetz' ? { initialNorm: 'n1' } : {}),
       });
-      expect(getSnapshot()).toEqual([]);
+      expect(leseBannerStand()).toEqual([]);
     },
   );
   it.each(['immer-neu', 'bevorzugt-vorhanden', 'aktiver-tab', 'immer-aktiver-tab'] as const)(
@@ -263,13 +264,13 @@ describe('Sofortimport und sofort bestimmter Tab', () => {
       ),
     );
     expect(importieren).toHaveBeenCalledOnce();
-    expect(getSnapshot()).toHaveLength(1);
+    expect(leseBannerStand()).toHaveLength(1);
     await erfolg(ziel, lauf);
     expect(tabs.tabsRef.current).toHaveLength(2);
     const neu = tabs.tabsRef.current.find((t) => t.id !== ersterTabId());
     expect(neu?.initialNorm).toBe('n1');
     expect(tabs.aktiverTabIdRef.current).toBe(neu?.id);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
   it('füllt nach Tabwechsel den Ausgangstab, ohne ihn zu aktivieren, und ignoriert den Mehrfachklick', async () => {
     await starten();
@@ -282,7 +283,7 @@ describe('Sofortimport und sofort bestimmter Tab', () => {
     const leer = tabs.aktiverTabId!;
     await klick(() => navigation.handleLesezeichenOeffnen('§ 9', ziel));
     expect(importieren).toHaveBeenCalledOnce();
-    expect(getSnapshot()).toHaveLength(1);
+    expect(leseBannerStand()).toHaveLength(1);
     await erfolg(ziel, lauf);
     expect(tabs.tabsRef.current.find((t) => t.id === id)?.initialNorm).toBe('n0');
     expect(tabs.holeTabGesetz(tabs.tabsRef.current.find((t) => t.id === leer))).toBeUndefined();
@@ -307,7 +308,7 @@ describe('Sofortimport und sofort bestimmter Tab', () => {
     await klick(() => navigation.handleVerweisKlick('start', verweis, neu));
     await klick(() => navigation.handleVerweisKlick('start', verweis, neu));
     expect(importieren).toHaveBeenCalledOnce();
-    expect(getSnapshot()).toHaveLength(1);
+    expect(leseBannerStand()).toHaveLength(1);
     await erfolg(ziel, lauf);
     expect(tabs.tabsRef.current).toHaveLength(neu ? 2 : 1);
     expect(
@@ -320,10 +321,10 @@ describe('Sofortimport und sofort bestimmter Tab', () => {
     const lauf = spaeter<unknown>();
     importieren.mockReturnValue(lauf.promise);
     await klick(() => navigation.handleLesezeichenOeffnen('', ziel));
-    bannerSchliessen(getSnapshot()[0]!.id);
+    bannerSchliessen(leseBannerStand()[0]!.id);
     await erfolg(ziel, lauf);
     expect(tabs.holeTabGesetz(tabs.tabsRef.current[0])).toEqual(ziel);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
 });
 
@@ -338,9 +339,11 @@ it('erhält einen passenden geladenen Tab und seine Ansicht während frischer Be
   const lauf = spaeter<GesetzLadeabschluss>();
   laden.mockReturnValue(lauf.promise);
   const bannerZustaende: string[][] = [];
-  const abmelden = subscribe(() => bannerZustaende.push(getSnapshot().map((b) => b.text)));
+  const abmelden = abonniereBannerStand(() =>
+    bannerZustaende.push(leseBannerStand().map((b) => b.text)),
+  );
   await klick(() => navigation.handleLesezeichenOeffnen('§ 9', g));
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
   expect(importieren).not.toHaveBeenCalled();
   expect(tabs.holeTabGesetz(tabs.tabsRef.current[0])).toBe(g);
   expect(tabs.scrollPositionenRef.current[`${id}-${gesetzesreferenzSchluessel(g)}`]).toEqual({
@@ -398,7 +401,7 @@ it.each(['verweis', 'lesezeichen', 'element'])(
         tabs.verlaufLesen(tabs.aktiverTabIdRef.current!)?.eintraege.map((eintrag) => eintrag.xmlId),
       ).toEqual(['n0']);
     }
-    expect(getSnapshot()[0]).toMatchObject({
+    expect(leseBannerStand()[0]).toMatchObject({
       text: 'Norm nicht gefunden.',
       art: 'bedienhinweis',
     });
@@ -414,10 +417,10 @@ it('belässt den Tiefenlink-Hinweis bei fehlender Norm ohne automatisches Schlie
       'aktiver-tab',
     ),
   );
-  expect(getSnapshot()[0]?.text).toContain('Das Linkziel konnte nicht geöffnet werden.');
+  expect(leseBannerStand()[0]?.text).toContain('Das Linkziel konnte nicht geöffnet werden.');
   // Tiefenlinkziel fehlt: Bedienhinweis, nichts geöffnet, sofort sichtbar.
-  expect(getSnapshot()[0]?.art).toBe('bedienhinweis');
-  expect(getSnapshot().map((b) => bannerDauerMs(b))).toEqual([5000]);
+  expect(leseBannerStand()[0]?.art).toBe('bedienhinweis');
+  expect(leseBannerStand().map((b) => bannerDauerMs(b))).toEqual([5000]);
 });
 
 describe('verlässlicher Bestand und abgeschlossene Fehler', () => {
@@ -439,14 +442,14 @@ describe('verlässlicher Bestand und abgeschlossene Fehler', () => {
       await klick(() => navigation.handleLesezeichenOeffnen('§ 9', g));
       expect(importieren).not.toHaveBeenCalled();
       expect(tabs.tabsRef.current[0]?.initialNorm).toBe('start');
-      expect(getSnapshot()[0]).toMatchObject({ laedt: false, typ: 'warnung' });
-      expect(getSnapshot()[0]?.text).not.toBe('Norm nicht gefunden.');
-      expect(getSnapshot()[0]?.text).not.toContain('/privater');
-      expect(getSnapshot()[0]?.aktion?.label).toBe('Erneut versuchen');
+      expect(leseBannerStand()[0]).toMatchObject({ laedt: false, typ: 'warnung' });
+      expect(leseBannerStand()[0]?.text).not.toBe('Norm nicht gefunden.');
+      expect(leseBannerStand()[0]?.text).not.toContain('/privater');
+      expect(leseBannerStand()[0]?.aktion?.label).toBe('Erneut versuchen');
       laden.mockResolvedValue(bestand([g]));
-      await klick(() => getSnapshot()[0]!.aktion!.onClick());
+      await klick(() => leseBannerStand()[0]!.aktion!.onClick());
       expect(tabs.tabsRef.current[0]?.initialNorm).toBe('n0');
-      expect(getSnapshot()).toEqual([]);
+      expect(leseBannerStand()).toEqual([]);
     },
   );
   it.each(['ordner', 'ziel', 'wurf'])(
@@ -472,10 +475,10 @@ describe('verlässlicher Bestand und abgeschlossene Fehler', () => {
       expect(tabs.tabsRef.current).toHaveLength(1);
       expect(tabs.tabsRef.current[0]?.gesetzesreferenz).toBeUndefined();
       expect(tabs.tabsRef.current[0]?.ladezustand).toBeUndefined();
-      expect(getSnapshot()).toHaveLength(1);
-      expect(getSnapshot()[0]?.aktion?.label).toBe('Erneut versuchen');
-      expect(getSnapshot()[0]?.laedt).toBe(false);
-      await klick(() => getSnapshot()[0]!.aktion!.onClick());
+      expect(leseBannerStand()).toHaveLength(1);
+      expect(leseBannerStand()[0]?.aktion?.label).toBe('Erneut versuchen');
+      expect(leseBannerStand()[0]?.laedt).toBe(false);
+      await klick(() => leseBannerStand()[0]!.aktion!.onClick());
       expect(tabs.tabsRef.current[0]?.initialNorm).toBe('n0');
       expect(importieren).toHaveBeenCalledOnce();
     },
@@ -496,8 +499,10 @@ describe('verlässlicher Bestand und abgeschlossene Fehler', () => {
       expect(tabs.tabsRef.current).toHaveLength(1);
       expect(tabs.tabsRef.current[0]?.gesetzesreferenz).toBeUndefined();
       expect(tabs.tabsRef.current[0]?.ladezustand).toBeUndefined();
-      expect(getSnapshot()[0]?.text).toBe('Das Gesetz konnte nicht verlässlich geladen werden.');
-      expect(getSnapshot()[0]?.aktion).toBeDefined();
+      expect(leseBannerStand()[0]?.text).toBe(
+        'Das Gesetz konnte nicht verlässlich geladen werden.',
+      );
+      expect(leseBannerStand()[0]?.aktion).toBeDefined();
     },
   );
   it.each(['import', 'nichtVerfuegbar', 'wurf'])(
@@ -517,15 +522,15 @@ describe('verlässlicher Bestand und abgeschlossene Fehler', () => {
           ladeabschluss: bestand([]),
         });
       await klick(() => navigation.handleLesezeichenOeffnen('§ 9', g));
-      expect(getSnapshot()[0]?.laedt).toBe(false);
-      expect(getSnapshot()[0]?.text).not.toContain('private');
-      expect(Boolean(getSnapshot()[0]?.aktion)).toBe(art !== 'nichtVerfuegbar');
-      expect(getSnapshot().map((b) => bannerDauerMs(b))).toEqual([undefined]);
+      expect(leseBannerStand()[0]?.laedt).toBe(false);
+      expect(leseBannerStand()[0]?.text).not.toContain('private');
+      expect(Boolean(leseBannerStand()[0]?.aktion)).toBe(art !== 'nichtVerfuegbar');
+      expect(leseBannerStand().map((b) => bannerDauerMs(b))).toEqual([undefined]);
       if (art !== 'nichtVerfuegbar') {
         await erfolg(g);
-        await klick(() => getSnapshot()[0]!.aktion!.onClick());
+        await klick(() => leseBannerStand()[0]!.aktion!.onClick());
         expect(tabs.tabsRef.current[0]?.initialNorm).toBe('n0');
-        expect(getSnapshot()).toEqual([]);
+        expect(leseBannerStand()).toEqual([]);
       }
     },
   );
@@ -543,12 +548,12 @@ describe('verlässlicher Bestand und abgeschlossene Fehler', () => {
       expect(tabs.verlaufLesen(ersterTabId())?.eintraege.map((eintrag) => eintrag.xmlId)).toEqual([
         'n0',
       ]);
-      expect(getSnapshot()[0]).toMatchObject({
+      expect(leseBannerStand()[0]).toMatchObject({
         text: 'Norm nicht gefunden.',
         laedt: false,
         art: 'bedienhinweis',
       });
-      expect(getSnapshot()[0]?.aktion).toBeUndefined();
+      expect(leseBannerStand()[0]?.aktion).toBeUndefined();
     },
   );
 });
@@ -564,9 +569,9 @@ describe('Aktualität und Reihenfolge', () => {
       ref.normgeber === 'de-bw' ? alt.promise : neu.promise,
     );
     await klick(() => navigation.handleLesezeichenOeffnen('§ 9', a));
-    const altesBanner = getSnapshot()[0]!.id;
+    const altesBanner = leseBannerStand()[0]!.id;
     await klick(() => navigation.handleLesezeichenOeffnen('Art. 10', b));
-    expect(getSnapshot().some((banner) => banner.id === altesBanner)).toBe(false);
+    expect(leseBannerStand().some((banner) => banner.id === altesBanner)).toBe(false);
     await erfolg(b, neu);
     const fertig = structuredClone({
       tabs: tabs.tabsRef.current,
@@ -574,7 +579,7 @@ describe('Aktualität und Reihenfolge', () => {
     });
     await erfolg(a, alt);
     expect({ tabs: tabs.tabsRef.current, verlauf: tabVerlaeufeLesen(tabs) }).toEqual(fertig);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
   it.each(['schliessen', 'navigation'])(
     'bewahrt %s vor einem alten Abschluss und einer alten Wiederholungsaktion',
@@ -589,14 +594,14 @@ describe('Aktualität und Reihenfolge', () => {
         ladeabschluss: bestand([]),
       });
       await klick(() => navigation.handleLesezeichenOeffnen('§ 9', ziel));
-      const wiederholen = getSnapshot()[0]!.aktion!.onClick;
+      const wiederholen = leseBannerStand()[0]!.aktion!.onClick;
       act(() => {
         if (art === 'schliessen') tabs.tabSchliessen(tabs.aktiverTabId!);
         else navigation.elementOeffnen({ gesetz: start, xmlId: 'n0', modus: 'immer-aktiver-tab' });
       });
       await klick(wiederholen);
       expect(importieren).toHaveBeenCalledOnce();
-      expect(getSnapshot()).toEqual([]);
+      expect(leseBannerStand()).toEqual([]);
       expect(Object.keys(tabVerlaeufeLesen(tabs))).toHaveLength(art === 'navigation' ? 1 : 0);
     },
   );
@@ -612,7 +617,7 @@ describe('Aktualität und Reihenfolge', () => {
     expect(tabs.tabsRef.current.some((t) => t.id === id)).toBe(false);
     expect(tabs.holeTabGesetz(tabs.tabsRef.current[0])).toBeUndefined();
     expect(tabVerlaeufeLesen(tabs)).toEqual({});
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
   it('lässt die Verlaufsfrist des Ausgangstabs während des Imports weiterlaufen', async () => {
     vi.useFakeTimers();
@@ -676,7 +681,7 @@ describe('strikte gemeinsame Zielauflösung und Referenzregressionen', () => {
     expect(tabs.verlaufLesen(tabs.aktiverTabId!)?.eintraege).toEqual([
       { gesetzesreferenz: { kurztitel: 'TestG', normgeber: 'de-bund' }, xmlId },
     ]);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
   it.each([
     ['§ 90', '§ 9a'],
@@ -689,7 +694,7 @@ describe('strikte gemeinsame Zielauflösung und Referenzregressionen', () => {
     await klick(() => navigation.elementOeffnen({ gesetz: g, bezeichnung: '§ 9' }));
     expect(tabs.tabsRef.current).toEqual(vorher);
     expect(tabVerlaeufeLesen(tabs)).toEqual({});
-    expect(getSnapshot()[0]?.text).toBe('Norm nicht gefunden.');
+    expect(leseBannerStand()[0]?.text).toBe('Norm nicht gefunden.');
   });
   it.each([false, true])(
     'findet den exakten Treffer unabhängig von Reihenfolge %s',
@@ -734,7 +739,7 @@ describe('strikte gemeinsame Zielauflösung und Referenzregressionen', () => {
       const vorher = structuredClone(tabs.tabsRef.current);
       await klick(() => navigation.elementOeffnen({ gesetz: g, bezeichnung }));
       expect(tabs.tabsRef.current).toEqual(vorher);
-      expect(getSnapshot()[0]?.text).toBe('Norm nicht gefunden.');
+      expect(leseBannerStand()[0]?.text).toBe('Norm nicht gefunden.');
     }
   });
   it.each([false, true])(
@@ -806,7 +811,7 @@ describe('strikte gemeinsame Zielauflösung und Referenzregressionen', () => {
     await klick(() => navigation.handleLesezeichenOeffnen('', bw));
     expect(tabs.tabsRef.current).toHaveLength(1);
     expect(tabs.holeTabGesetz(tabs.tabsRef.current[0])).toBe(bund);
-    expect(getSnapshot()[0]?.typ).toBe('warnung');
+    expect(leseBannerStand()[0]?.typ).toBe('warnung');
   });
   it('prüft XML-ID nach dem Import exakt ohne Bezeichnungsersatz', async () => {
     const g = gesetz('de-bw', '§ 9');
@@ -828,7 +833,7 @@ describe('strikte gemeinsame Zielauflösung und Referenzregressionen', () => {
       g,
     );
     expect(tabs.tabsRef.current.find((t) => t.id === tabs.aktiverTabId)?.initialNorm).toBe('n0');
-    expect(getSnapshot()[0]?.text).toBe('Norm nicht gefunden.');
+    expect(leseBannerStand()[0]?.text).toBe('Norm nicht gefunden.');
   });
 });
 
@@ -913,7 +918,7 @@ it('lässt eine alte Wiederholungsaktion keinen bereits gestarteten Wiederholung
     ladeabschluss: bestand([]),
   });
   await klick(() => navigation.handleLesezeichenOeffnen('§ 9', g));
-  const wiederholen = getSnapshot()[0]!.aktion!.onClick;
+  const wiederholen = leseBannerStand()[0]!.aktion!.onClick;
   const lauf = spaeter<GesetzLadeabschluss>();
   laden.mockReturnValue(lauf.promise);
   const vorWiederholung = laden.mock.calls.length;
@@ -922,10 +927,10 @@ it('lässt eine alte Wiederholungsaktion keinen bereits gestarteten Wiederholung
     wiederholen();
   });
   expect(laden.mock.calls.length - vorWiederholung).toBe(1);
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
   await act(async () => lauf.fertig(bestand([g])));
   expect(tabs.tabsRef.current[0]?.initialNorm).toBe('n0');
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });
 
 it.each(['kalt', 'warm'] as const)(
@@ -943,14 +948,14 @@ it.each(['kalt', 'warm'] as const)(
     expect(importieren).toHaveBeenCalledExactlyOnceWith({ kurztitel: 'TestG', normgeber: 'de-bw' });
     expect(tabs.tabsRef.current).toHaveLength(1);
     expect(tabs.holeTabGesetz(tabs.tabsRef.current[0])).toBeUndefined();
-    expect(getSnapshot()[0]).toMatchObject({ text: 'TestG wird importiert …', laedt: true });
+    expect(leseBannerStand()[0]).toMatchObject({ text: 'TestG wird importiert …', laedt: true });
     const importiert = gesetz('de-bw', '§ 90');
     await erfolg(importiert, lauf);
     const tabId = tabs.aktiverTabId!;
     expect(tabs.holeTabGesetz(tabs.tabsRef.current.find((t) => t.id === tabId))).toBe(importiert);
     expect(tabs.tabsRef.current.find((t) => t.id === tabId)?.initialNorm).toBe('n0');
     expect(tabs.verlaufLesen(tabId)?.eintraege.map((eintrag) => eintrag.xmlId)).toEqual(['n0']);
-    expect(getSnapshot()[0]).toMatchObject({
+    expect(leseBannerStand()[0]).toMatchObject({
       text: expect.stringContaining('Das Linkziel konnte nicht geöffnet werden.'),
       laedt: false,
       aktion: undefined,
@@ -1023,7 +1028,7 @@ describe('Ausdrückliche Verlaufsnavigation', () => {
     );
     expect(tabs.tabsRef.current.find((t) => t.id === tabId)?.initialNorm).toBe('n0');
     expect(tabs.verlaufLesen(tabId)!.eintraege).toHaveLength(2);
-    expect(getSnapshot()[0]).toMatchObject({
+    expect(leseBannerStand()[0]).toMatchObject({
       text: 'Norm nicht gefunden.',
       laedt: false,
       aktion: undefined,
@@ -1039,9 +1044,9 @@ describe('Ausdrückliche Verlaufsnavigation', () => {
     });
     await klick(() => aktionen.verlaufSchrittUndOeffnen('zurueck'));
     expect(importieren).not.toHaveBeenCalled();
-    expect(getSnapshot()[0]?.aktion?.label).toBe('Erneut versuchen');
+    expect(leseBannerStand()[0]?.aktion?.label).toBe('Erneut versuchen');
     laden.mockResolvedValue(bestand([ziel]));
-    await klick(() => getSnapshot()[0]!.aktion!.onClick());
+    await klick(() => leseBannerStand()[0]!.aktion!.onClick());
     expect(tabs.tabsRef.current.find((t) => t.id === tabId)?.initialNorm).toBe('n1');
     await klick(() =>
       tabs.verlaufAktivierung(tabId, { gesetzesreferenz: ziel, xmlId: 'n1' }, 'vorgegeben'),
@@ -1058,8 +1063,8 @@ describe('Ausdrückliche Verlaufsnavigation', () => {
       ladeabschluss: bestand([]),
     });
     await klick(() => aktionen.verlaufSchrittUndOeffnen('zurueck'));
-    expect(getSnapshot()[0]?.aktion?.label).toBe('Erneut versuchen');
-    const wiederholen = getSnapshot()[0]!.aktion!.onClick;
+    expect(leseBannerStand()[0]?.aktion?.label).toBe('Erneut versuchen');
+    const wiederholen = leseBannerStand()[0]!.aktion!.onClick;
     const lauf = spaeter<unknown>();
     importieren.mockReturnValue(lauf.promise);
     act(() => tabs.erstelleLeerenTab());
@@ -1074,7 +1079,7 @@ describe('Ausdrückliche Verlaufsnavigation', () => {
     );
     expect(tabs.verlaufLesen(tabId)?.position).toBe(1);
     expect(tabs.verlaufLesen(tabId)!.eintraege).toHaveLength(2);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   });
   it.each(['navigation', 'schliessen'])(
     'entwertet den alten Verlaufauftrag durch %s',
@@ -1096,7 +1101,7 @@ describe('Ausdrückliche Verlaufsnavigation', () => {
           gesetzesreferenz: referenzVon(start),
           initialNorm: 'n0',
         });
-      expect(getSnapshot()).toEqual([]);
+      expect(leseBannerStand()).toEqual([]);
     },
   );
 });
@@ -1135,13 +1140,13 @@ describe('Ausdrückliche Tabwiederöffnung', () => {
         ladeabschluss: bestand([]),
       }),
     );
-    expect(getSnapshot().at(-1)).toMatchObject({
+    expect(leseBannerStand().at(-1)).toMatchObject({
       laedt: false,
       aktion: { label: 'Erneut versuchen' },
     });
     expect(tabs.tabs).toHaveLength(1);
     await erfolg(ziel);
-    await klick(() => getSnapshot().at(-1)!.aktion!.onClick());
+    await klick(() => leseBannerStand().at(-1)!.aktion!.onClick());
     expect(tabs.tabs).toHaveLength(2);
     const tabId = tabs.aktiverTabId!;
     expect(tabs.tabsRef.current.find((t) => t.id === tabId)).toMatchObject({
@@ -1175,8 +1180,8 @@ describe('Ausdrückliche Tabwiederöffnung', () => {
       aktiv: tabs.aktiverTabIdRef.current,
       verlauf: tabVerlaeufeLesen(tabs),
     }).toEqual(vorher);
-    expect(getSnapshot()).toHaveLength(1);
-    expect(getSnapshot()[0]).toMatchObject({ typ: 'warnung', laedt: false, aktion: undefined });
+    expect(leseBannerStand()).toHaveLength(1);
+    expect(leseBannerStand()[0]).toMatchObject({ typ: 'warnung', laedt: false, aktion: undefined });
   });
 
   it.each(['vorhanden', 'fehlt'])(
@@ -1195,7 +1200,7 @@ describe('Ausdrückliche Tabwiederöffnung', () => {
       expect(tabs.holeTabGesetz(tab)).toBe(ziel);
       expect(tab.initialNorm).toBe('n0');
       expect(tabs.verlaufLesen(tab.id)).toEqual(verlauf);
-      expect(getSnapshot()).toEqual([]);
+      expect(leseBannerStand()).toEqual([]);
     },
   );
 
@@ -1209,7 +1214,7 @@ describe('Ausdrückliche Tabwiederöffnung', () => {
     expect(tabs.holeTabGesetz(tab)).toBe(ziel);
     expect(tab.initialNorm).toBe('n0');
     expect(tabs.verlaufLesen(tab.id)).toEqual(verlauf);
-    expect(getSnapshot().at(-1)).toMatchObject({
+    expect(leseBannerStand().at(-1)).toMatchObject({
       text: 'Norm nicht gefunden.',
       laedt: false,
       aktion: undefined,
@@ -1257,7 +1262,7 @@ describe('Ausdrückliche Tabwiederöffnung', () => {
         expect(tabs.verlaufLesen(tab.id)).toEqual(verlauf);
         if (art === 'wechsel') expect(tabs.aktiverTabId).toBe(leer);
       }
-      expect(getSnapshot()).toEqual([]);
+      expect(leseBannerStand()).toEqual([]);
     },
   );
 
@@ -1275,7 +1280,7 @@ describe('Ausdrückliche Tabwiederöffnung', () => {
     expect(tabs.tabsRef.current).toBe(vorher);
     expect(importieren).not.toHaveBeenCalled();
     laden.mockResolvedValue(bestand([ziel]));
-    await klick(() => getSnapshot().at(-1)!.aktion!.onClick());
+    await klick(() => leseBannerStand().at(-1)!.aktion!.onClick());
     const tabId = tabs.aktiverTabId!;
     expect(tabs.tabsRef.current.find((t) => t.id === tabId)).toMatchObject({
       gesetzesreferenz: referenzVon(ziel),
@@ -1325,7 +1330,7 @@ it('öffnet die frische Norm statt sie anhand des alten sichtbaren Bestands abzu
     initialNorm: 'n0',
   });
   expect(importieren).not.toHaveBeenCalled();
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });
 
 it.each(['bevorzugt-vorhanden', 'aktiver-tab', 'immer-neu', 'immer-aktiver-tab'] as const)(
@@ -1345,7 +1350,7 @@ it.each(['bevorzugt-vorhanden', 'aktiver-tab', 'immer-neu', 'immer-aktiver-tab']
     );
     expect(tabs.tabsRef.current).toEqual(vorher.tabs);
     expect(tabs.aktiverTabIdRef.current).toBe(vorher.aktiv);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
     await act(async () => pruefung.fertig(bestand([start, ziel])));
     const tab = tabs.tabsRef.current.find((tab) => tab.id === tabs.aktiverTabIdRef.current)!;
     expect(tab).toMatchObject({ gesetzesreferenz: referenzVon(ziel), initialNorm: 'n0' });
@@ -1354,7 +1359,7 @@ it.each(['bevorzugt-vorhanden', 'aktiver-tab', 'immer-neu', 'immer-aktiver-tab']
     );
     expect(tabs.verlaufLesen(tab.id)?.eintraege.map((eintrag) => eintrag.xmlId)).toEqual(['n0']);
     expect(importieren).not.toHaveBeenCalled();
-    expect(getSnapshot()[0]?.text).toBe('Norm nicht gefunden.');
+    expect(leseBannerStand()[0]?.text).toBe('Norm nicht gefunden.');
   },
 );
 
@@ -1371,11 +1376,11 @@ it('ändert bei fehlendem Gesetz keinen Tab und zeigt erst nach zuverlässiger P
   );
   expect(tabs.tabsRef.current).toHaveLength(1);
   expect(tabs.aktiverTabIdRef.current).toBe(aktiv);
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
   expect(importieren).not.toHaveBeenCalled();
   await act(async () => pruefung.fertig(bestand([])));
   expect(importieren).toHaveBeenCalledOnce();
-  expect(getSnapshot()[0]).toMatchObject({ text: 'TestG wird importiert …', laedt: true });
+  expect(leseBannerStand()[0]).toMatchObject({ text: 'TestG wird importiert …', laedt: true });
 });
 
 it.each(['wechsel', 'navigation', 'schliessen'] as const)(
@@ -1388,7 +1393,7 @@ it.each(['wechsel', 'navigation', 'schliessen'] as const)(
     const pruefung = spaeter<GesetzLadeabschluss>();
     laden.mockReturnValueOnce(pruefung.promise).mockResolvedValue(bestand([alt]));
     await klick(() => navigation.handleLesezeichenOeffnen('§ 9', alt));
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
     await klick(() => {
       if (art === 'wechsel') tabs.erstelleLeerenTab();
       else if (art === 'navigation')
@@ -1404,7 +1409,7 @@ it.each(['wechsel', 'navigation', 'schliessen'] as const)(
       expect(tab).toMatchObject({ gesetzesreferenz: referenzVon(alt), initialNorm: 'n0' });
     else expect(tab).toBeUndefined();
     expect(tabs.aktiverTabIdRef.current).toBe(aktiv);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
     expect(importieren).not.toHaveBeenCalled();
   },
 );
@@ -1418,14 +1423,14 @@ it('lässt umgekehrte Vorprüfungsabschlüsse weder das neue Ziel noch dessen Fe
   await klick(() => navigation.handleLesezeichenOeffnen('§ 9', alt));
   await klick(() => navigation.handleLesezeichenOeffnen('§ 10', alt));
   await act(async () => zweitePruefung.fertig({ liste: [], ordnerLesbar: false, befunde: [] }));
-  const banner = getSnapshot()[0]!;
+  const banner = leseBannerStand()[0]!;
   await act(async () => erstePruefung.fertig(bestand([gesetz('de-bund', '§ 9')])));
-  expect(getSnapshot()).toEqual([banner]);
+  expect(leseBannerStand()).toEqual([banner]);
   expect(tabs.tabsRef.current[0]?.initialNorm).toBe('start');
   laden.mockResolvedValue(bestand([gesetz('de-bund', '§ 10')]));
   await klick(() => banner.aktion!.onClick());
   expect(tabs.holeTabGesetz(tabs.tabsRef.current[0])?.elemente[0]?.data.bezeichnung).toBe('§ 10');
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });
 
 it.each(['bevorzugt-vorhanden', 'aktiver-tab', 'immer-neu', 'immer-aktiver-tab'] as const)(
@@ -1452,7 +1457,7 @@ it.each(['bevorzugt-vorhanden', 'aktiver-tab', 'immer-neu', 'immer-aktiver-tab']
     } else expect(tab.id).toBe(zielId);
     expect(tabs.tabsRef.current).toHaveLength(modus === 'immer-neu' ? 3 : 2);
     expect(importieren).not.toHaveBeenCalled();
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   },
 );
 
@@ -1483,7 +1488,7 @@ it.each(['xml', 'mehrdeutig', 'fehlend'] as const)(
     const tab = tabs.tabsRef.current.find((tab) => tab.id === tabs.aktiverTabIdRef.current)!;
     expect(tab).toMatchObject({ gesetzesreferenz: referenzVon(alt), initialNorm: 'n0' });
     expect(tabs.verlaufLesen(tab.id)?.eintraege.map((eintrag) => eintrag.xmlId)).toEqual(['n0']);
-    expect(getSnapshot()[0]?.text).toBe('Norm nicht gefunden.');
+    expect(leseBannerStand()[0]?.text).toBe('Norm nicht gefunden.');
     expect(importieren).not.toHaveBeenCalled();
   },
 );
@@ -1509,7 +1514,7 @@ it('überholt während der Vorprüfung keine spätere Navigation im anderweitig 
   await act(async () => pruefung.fertig(bestand([start, ziel])));
   expect(tabs.tabsRef.current.find((t) => t.id === zielId)).toEqual(vorher);
   expect(tabs.aktiverTabIdRef.current).toBe(zielId);
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });
 
 it('dedupliziert Mehrfachklicks während der bannerlosen Bestandsprüfung samt erfolgreichem Verlauf', async () => {
@@ -1533,7 +1538,7 @@ it('dedupliziert Mehrfachklicks während der bannerlosen Bestandsprüfung samt e
   });
   expect(laden).toHaveBeenCalledOnce();
   expect(tabs.tabsRef.current).toHaveLength(1);
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
   await act(async () => pruefung.fertig(bestand([g])));
   expect(tabs.tabsRef.current[0]?.initialNorm).toBe('n0');
   expect(tabs.verlaufLesen(ersterTabId())?.eintraege).toEqual(
@@ -1543,7 +1548,7 @@ it('dedupliziert Mehrfachklicks während der bannerlosen Bestandsprüfung samt e
     })),
   );
   expect(importieren).not.toHaveBeenCalled();
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });
 
 it('öffnet ein zuvor ungeladenes Gesetz bei frisch fehlender Norm mit Hinweis', async () => {
@@ -1557,7 +1562,7 @@ it('öffnet ein zuvor ungeladenes Gesetz bei frisch fehlender Norm mit Hinweis',
       'aktiver-tab',
     ),
   );
-  expect(getSnapshot()[0]?.text).toBe('Norm nicht gefunden.');
+  expect(leseBannerStand()[0]?.text).toBe('Norm nicht gefunden.');
   expect(importieren).not.toHaveBeenCalled();
   expect(tabs.holeTabGesetz(tabs.tabsRef.current[0])).toBe(ziel);
   expect(tabs.tabsRef.current[0]?.initialNorm).toBe('n0');
@@ -1642,7 +1647,7 @@ it.each(['navigation', 'schliessen'] as const)(
           .filter((t) => tabs.holeTabGesetz(t) === ziel)
           .map((t) => t.initialNorm),
       ).toEqual(['n1']);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   },
 );
 
@@ -1660,14 +1665,14 @@ it('E3: verwirft die ältere Öffnung samt Normfehler und aktiviert nach Tabwech
   await klick(() => tabs.erstelleLeerenTab());
   const aktiv = tabs.aktiverTabIdRef.current;
   await act(async () => a.fertig(bestand([ausgang, ziel])));
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
   expect(tabs.tabsRef.current).toHaveLength(2);
   await act(async () => b.fertig(bestand([ausgang, ziel])));
   expect(
     tabs.tabsRef.current.filter((t) => tabs.holeTabGesetz(t) === ziel).map((t) => t.initialNorm),
   ).toEqual(['n0']);
   expect(tabs.aktiverTabIdRef.current).toBe(aktiv);
-  expect(getSnapshot()).toEqual([]);
+  expect(leseBannerStand()).toEqual([]);
 });
 
 it.each(['aktiver-tab', 'immer-aktiver-tab'] as const)(
@@ -1685,14 +1690,14 @@ it.each(['aktiver-tab', 'immer-aktiver-tab'] as const)(
     await klick(() => navigation.gesetzesreferenzOeffnen({ gesetzesreferenz: ziel }, modus));
     expect(tabs.tabsRef.current).toEqual(vorher);
     expect(tabs.aktiverTabIdRef.current).toBe(id);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
     await act(async () => pruefung.fertig(bestand([ausgang])));
     expect(tabs.tabsRef.current).toEqual(vorher);
     expect(tabs.holeTabGesetz(tabs.tabsRef.current[0])).toBe(ausgang);
     expect(
       tabs.scrollPositionenRef.current[id + '-' + gesetzesreferenzSchluessel(ausgang)],
     ).toEqual(position);
-    expect(getSnapshot()[0]).toMatchObject({ text: 'TestG wird importiert …', laedt: true });
+    expect(leseBannerStand()[0]).toMatchObject({ text: 'TestG wird importiert …', laedt: true });
     expect(importieren).toHaveBeenCalledOnce();
   },
 );
@@ -1724,41 +1729,34 @@ it('E3: lässt nach einer älteren Navigation im Ausgangstab nur die neuere Öff
   ).toEqual(['n1']);
 });
 
-it.each([
-  ['externes Gesetz', true],
-  ['externes Gesetz', false],
-  ['Ausgangsgesetz', true],
-  ['Ausgangsgesetz', false],
-] as const)('öffnet das gespeicherte ganze %s (mit Bezugstext=%s)', async (art, mitBezugstext) => {
-  const ausgang = gesetz('de-bund', '§ 1');
-  const ziel = art === 'Ausgangsgesetz' ? ausgang : gesetz('de-bw', '§ 90');
-  await starten([ausgang, ...(ziel === ausgang ? [] : [ziel])]);
-  const xml = `<markierungen version="1"><infos><gesetz normgeber="de-bund">TestG</gesetz></infos>
-    <inhalt><verweismarkierung><bezeichnung>§ 1</bezeichnung>
-    ${mitBezugstext ? '<textstelle><zeichenbereich start="0" ende="2"/></textstelle><bezugstext>GG</bezugstext>' : '<elementstand><textlaenge>42</textlaenge></elementstand>'}
-    <verweisinhalt><verweistext>GG</verweistext><verweisziel>
-    <gesetz normgeber="${ziel.normgeber}">TestG</gesetz><verweistextZeichenbereich start="0" ende="2"/>
-    </verweisziel></verweisinhalt></verweismarkierung></inhalt></markierungen>`;
-  const zielnorm = beurteileMarkierungsImport(xml, ausgang).eintraege[0]!.verweisinhalt!
-    .verweisziele[0]!;
-  expect(zielnorm).toMatchObject({ typ: 'ganzesGesetz' });
-  expect(zielnorm.elementstand).toBeUndefined();
-  await klick(() => navigation.handleVerweisKlick('n0', zielnorm, false));
-  const tab = tabs.tabsRef.current.find((t) => t.id === tabs.aktiverTabId)!;
-  expect(tabs.holeTabGesetz(tab)).toBe(ziel);
-  expect(tab.initialNorm).toBe(ziel === ausgang ? 'start' : 'n0');
-  expect(
-    tabs.verlaufLesen(tab.id)?.eintraege.map((e) => [e.gesetzesreferenz.normgeber, e.xmlId]),
-  ).toEqual(
-    ziel === ausgang
-      ? undefined // V10: vorhandenes Gesetz ohne Ziel wird nur aktiviert.
-      : [
-          ['de-bw', 'n0'],
-          ['de-bund', 'n0'],
-        ],
-  );
-  expect(importieren).not.toHaveBeenCalled();
-});
+it.each(['externes Gesetz', 'Ausgangsgesetz'] as const)(
+  'öffnet das gespeicherte ganze %s',
+  async (art) => {
+    const ausgang = gesetz('de-bund', '§ 1');
+    const ziel = art === 'Ausgangsgesetz' ? ausgang : gesetz('de-bw', '§ 90');
+    await starten([ausgang, ...(ziel === ausgang ? [] : [ziel])]);
+    const zielnorm: Verweisziel = {
+      typ: 'ganzesGesetz',
+      gesetz: { kurztitel: ziel.kurztitel, normgeber: ziel.normgeber },
+      verweistextZeichenbereich: [0, 2],
+    };
+    await klick(() => navigation.handleVerweisKlick('n0', zielnorm, false));
+    const tab = tabs.tabsRef.current.find((t) => t.id === tabs.aktiverTabId)!;
+    expect(tabs.holeTabGesetz(tab)).toBe(ziel);
+    expect(tab.initialNorm).toBe(ziel === ausgang ? 'start' : 'n0');
+    expect(
+      tabs.verlaufLesen(tab.id)?.eintraege.map((e) => [e.gesetzesreferenz.normgeber, e.xmlId]),
+    ).toEqual(
+      ziel === ausgang
+        ? undefined // V10: vorhandenes Gesetz ohne Ziel wird nur aktiviert.
+        : [
+            ['de-bw', 'n0'],
+            ['de-bund', 'n0'],
+          ],
+    );
+    expect(importieren).not.toHaveBeenCalled();
+  },
+);
 
 function aktiveTabId(): string {
   const id = tabs.aktiverTabId;
@@ -2085,7 +2083,7 @@ it.each(['kalt', 'warm'] as const)(
     });
     expect(importieren).toHaveBeenCalledWith({ kurztitel: 'TestG', normgeber: 'bund' });
     expect(
-      getSnapshot().some(
+      leseBannerStand().some(
         (b) =>
           b.text.includes('Das Linkziel konnte nicht geöffnet werden.') &&
           b.text.includes('lexlata://de-bund/bgb/433'),
@@ -2118,7 +2116,7 @@ it.each(['', ' gesetz="TestG" normgeber="de-bund"'])(
     expect(tabs.holeTabGesetz(tab)).toMatchObject({ kurztitel: 'TestG', normgeber: 'de-bund' });
     expect(tab.initialNorm).toBe('ziel');
     expect(importieren).not.toHaveBeenCalled();
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
   },
 );
 
@@ -2136,6 +2134,6 @@ it.each([
     const tab = tabs.tabsRef.current.find((t) => t.id === tabs.aktiverTabIdRef.current);
     assert(tab);
     if (xmlId) expect(tab.initialNorm).toBe(xmlId);
-    else expect(getSnapshot().at(-1)?.text).toBe('Norm nicht gefunden.');
+    else expect(leseBannerStand().at(-1)?.text).toBe('Norm nicht gefunden.');
   },
 );

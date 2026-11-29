@@ -1,6 +1,6 @@
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 // @vitest-environment jsdom
-import { tabFuerTest, holeTabGesetzFuerTest } from '@/test/tabs/tabBestandFuerTest';
+import { tabImTestbestand, holeTabGesetzFuerTest } from '@/test/tabs/tabBestandFuerTest';
 
 import {
   normaleNorm,
@@ -8,11 +8,11 @@ import {
   gliederungsartikel,
   gesetzMitNormen,
 } from '@/test/gesetz/gesetzFabriken';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { act, createElement } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import { alleBannerSchliessen, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 import { useLesezeichenUndFavoriten } from './useLesezeichenUndFavoriten';
 import {
   pruefeFavoritenImport,
@@ -57,7 +57,7 @@ async function zeichne(aktivesElementId = 'n', kollision = false, basis = gesetz
   function Probe() {
     hook = useLesezeichenUndFavoriten({
       holeTabGesetz: holeTabGesetzFuerTest,
-      tabsRef: { current: [tabFuerTest({ id: 'tab', gesetz: g })] },
+      tabsRef: { current: [tabImTestbestand({ id: 'tab', gesetz: g })] },
       aktiverTabIdRef: { current: 'tab' },
       einklappZustandRef: {
         current: {
@@ -99,13 +99,13 @@ it.each(['Favorit', 'Lesezeichen'] as const)(
   async (art) => {
     await zeichne('u');
     await act(async () => expect(await hook[`handle${art}Speichern`]()).toBe(false));
-    expect(getSnapshot().at(-1)?.text).toBe(
+    expect(leseBannerStand().at(-1)?.text).toBe(
       `Überschriften können nicht als ${art === 'Favorit' ? 'Favoriten' : 'Lesezeichen'} gespeichert werden.`,
     );
     await zeichne('a', true);
     expect(hook.aktivesElementBezeichnungErmitteln()).toBeNull();
     await act(async () => expect(await hook[`handle${art}Speichern`]()).toBe(false));
-    expect(getSnapshot().at(-1)?.text).toContain('Die Bezeichnung „1“ führt zu Art. 1.');
+    expect(leseBannerStand().at(-1)?.text).toContain('Die Bezeichnung „1“ führt zu Art. 1.');
     expect(io.schreiben).not.toHaveBeenCalled();
   },
 );
@@ -115,7 +115,7 @@ it.each(['Favorit', 'Lesezeichen'] as const)(
     await zeichne();
     io.schreiben.mockRejectedValueOnce(new Error('Schreiben fehlgeschlagen'));
     await act(async () => expect(await hook[`handle${art}Speichern`]()).toBe(false));
-    expect(getSnapshot().at(-1)).toMatchObject({
+    expect(leseBannerStand().at(-1)).toMatchObject({
       typ: 'fehler',
       text: `${art} konnte nicht gespeichert werden.`,
     });
@@ -130,7 +130,7 @@ it.each(['FavoritSpeichern', 'LesezeichenSpeichern', 'AlleLesezeichenEntfernen']
     await act(async () => {
       await hook[`handle${art}`]();
     });
-    expect(getSnapshot()).toEqual([
+    expect(leseBannerStand()).toEqual([
       expect.objectContaining({ text: 'Die Datei wird noch bearbeitet. Bitte erneut versuchen.' }),
     ]);
     expect(io.emitTo).not.toHaveBeenCalled();
@@ -170,7 +170,7 @@ it.each(['Favorit', 'Lesezeichen'] as const)(
         ? await ladeFavoriten(g)
         : (await ladeLesezeichen()).map((e) => e.bezeichnung),
     ).toEqual(['§ 1', '§ 2']);
-    expect(getSnapshot()).toEqual([]);
+    expect(leseBannerStand()).toEqual([]);
     const mehrdeutig = {
       ...g,
       elemente: [
@@ -187,7 +187,7 @@ it.each(['Favorit', 'Lesezeichen'] as const)(
     };
     await zeichne('0', false, mehrdeutig);
     await act(async () => expect(await hook[`handle${art}Speichern`]()).toBe(false));
-    expect(getSnapshot().at(-1)?.text).toBe(
+    expect(leseBannerStand().at(-1)?.text).toBe(
       `§ 1 kann nicht als ${art} gespeichert werden: Die Bezeichnung „1“ passt zu mehreren Normen und ist nicht eindeutig.`,
     );
   },

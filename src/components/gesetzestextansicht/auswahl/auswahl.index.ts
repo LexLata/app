@@ -1,11 +1,11 @@
 // auswahl.index.ts
 //
-// Öffentliche Schnittstelle des gesetzestextansicht/auswahl-Submoduls: die
+// Interface des gesetzestextansicht/auswahl-Submoduls: die
 // Auswahlleiste, die bei Textauswahl im Gesetzestext erscheint
 // (Unterstreichen/Hervorheben/Verweismarkierung/Kommentar anlegen, Verweis
 // kopieren).
 //
-// REGEL (dependency-cruiser, siehe scripts/automatisch/modulgrenzen.cjs,
+// REGEL (dependency-cruiser, siehe scripts/pruefungen/architektur/module/modulgrenzen.cjs,
 // Regel 'nur-auswahl-index-darf-von-aussen-genutzt-werden'): Code
 // außerhalb von src/components/gesetzestextansicht/auswahl/** – das schließt
 // Gesetzestextansicht.tsx und die übrigen Submodule von gesetzestextansicht mit ein

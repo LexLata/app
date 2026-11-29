@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import type {
   AnzeigeKonfliktEintrag,
   AnzeigeGesetzKonflikte,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 export const konfliktBeispielReihenfolge = [
   'mkh-gesetz.xml',
   'mkn-gesetz.xml',

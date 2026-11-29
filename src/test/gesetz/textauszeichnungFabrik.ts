@@ -1,7 +1,7 @@
 // Fabriken für vollständige Textauszeichnungen mit gezielt gesetzten Zeichenbereichen.
-import type { GetaggterVerweis } from '@/lib/domain/gesetzTypes';
+import type { GetaggterVerweis } from '@/lib/domain/gesetz/gesetzTypes';
 import type { Textauszeichnung } from '@/lib/darstellung/darstellung.index';
-import type { MarkierungsTyp, VerweisInhalt } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsTyp, VerweisInhalt } from '@/lib/markierungen/markierungsmodell.types';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 
 export function getaggterVerweis(angaben: Partial<GetaggterVerweis> = {}): GetaggterVerweis {

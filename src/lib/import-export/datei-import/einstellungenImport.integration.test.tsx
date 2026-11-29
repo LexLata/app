@@ -1,21 +1,22 @@
 // @vitest-environment jsdom
 // Echte Timerbesitzer, UI-Abgrenzung und Reset im Einstellungenimport; nur native APIs ersetzt.
 import {
-  io,
+  einstellungenImportNativ,
   richteEinstellungenImportProbeEin,
 } from '@/test/einstellungen/einstellungenImportNativeAttrappe';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
   wendeEinstellungenXMLAn,
   setzeEinstellungenZurueck,
-  meldeEinstellungenGeaendert,
+  einstellungen,
+  merkeLetztenExportOrdner,
   stelleEinstellungenAusBackupWiederHer,
 } from '@/lib/einstellungen/einstellungen.index';
 import { erzeugeImportAbschluss } from './dateiImport.einfach';
+import { importierePfade } from '@/test/import/dateiImportTesthilfe';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
 const PFAD = 'einstellungen/einstellungen-backup.xml';
 const FARBE = 'lexlata.farbschema';
-const SCHRIFT = 'lexlata.schriftgroesse';
 function xml(farbe = 'hell') {
   return `<einstellungen version="1"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><farbschema>${farbe}</farbschema></einstellungen>`;
 }
@@ -40,27 +41,29 @@ it('zwei Importbesitzer und UI-Änderung teilen den Timer; ein späterer UI-Auft
   wendeEinstellungenXMLAn(xml(), a.meldungEmpfangen);
   await vi.advanceTimersByTimeAsync(600);
   wendeEinstellungenXMLAn(xml('dunkel'), b.meldungEmpfangen);
-  localStorage.setItem(SCHRIFT, '20');
-  meldeEinstellungenGeaendert(SCHRIFT);
+  einstellungen.schriftgroesse.schreibe(20);
   expect(a.hatOffeneFolgelaeufe()).toBe(true);
   expect(b.hatOffeneFolgelaeufe()).toBe(true);
   await vi.advanceTimersByTimeAsync(999);
-  expect(io.dateien.has(PFAD)).toBe(false);
+  expect(einstellungenImportNativ.dateien.has(PFAD)).toBe(false);
   await vi.advanceTimersByTimeAsync(1);
   await Promise.all([a.warte(), b.warte()]);
   expect(a.hatOffeneFolgelaeufe()).toBe(false);
   expect(b.hatOffeneFolgelaeufe()).toBe(false);
-  expect(io.dateien.get(PFAD)).toContain('<schriftgroesse>20</schriftgroesse>');
-  expect(io.invoke.mock.calls.filter(([name]) => name === 'atomar_datei_schreiben')).toHaveLength(
-    1,
+  expect(einstellungenImportNativ.dateien.get(PFAD)).toContain(
+    '<schriftgroesse>20</schriftgroesse>',
   );
-  io.invoke.mockRejectedValue(new Error('Spätere UI-Änderung'));
-  localStorage.setItem(SCHRIFT, '22');
-  meldeEinstellungenGeaendert(SCHRIFT);
+  expect(
+    einstellungenImportNativ.invoke.mock.calls.filter(
+      ([name]) => name === 'atomar_datei_schreiben',
+    ),
+  ).toHaveLength(1);
+  einstellungenImportNativ.invoke.mockRejectedValue(new Error('Spätere UI-Änderung'));
+  einstellungen.schriftgroesse.schreibe(22);
   await vi.advanceTimersByTimeAsync(1000);
   expect(meldungenA).toEqual([]);
   expect(meldungenB).toEqual([]);
-  expect(io.banner).toHaveBeenCalledTimes(1);
+  expect(einstellungenImportNativ.banner).toHaveBeenCalledTimes(1);
 });
 
 it('Reset schließt vorgesehene Importbackups ohne Schreibwiederholung ab und Wiederherstellung bleibt möglich', async () => {
@@ -72,9 +75,9 @@ it('Reset schließt vorgesehene Importbackups ohne Schreibwiederholung ab und Wi
   expect(abschluss.hatOffeneFolgelaeufe()).toBe(false);
   expect(meldungen).toEqual([expect.objectContaining({ anlass: 'sicherung' })]);
   await vi.advanceTimersByTimeAsync(1000);
-  expect(io.dateien.has(PFAD)).toBe(false);
+  expect(einstellungenImportNativ.dateien.has(PFAD)).toBe(false);
   expect(localStorage.getItem(FARBE)).toBeNull();
-  io.dateien.set(PFAD, xml('dunkel'));
+  einstellungenImportNativ.dateien.set(PFAD, xml('dunkel'));
   expect(await stelleEinstellungenAusBackupWiederHer()).toBe('wiederhergestellt');
   expect(localStorage.getItem(FARBE)).toBe('dunkel');
 });
@@ -83,10 +86,10 @@ it('nach Timerbeginn geplante UI-Änderung bekommt ihren eigenen Backupfehler', 
   const halt = angehalten(),
     meldungen: AktionsMeldung[] = [];
   const abschluss = erzeugeImportAbschluss(meldungen);
-  const gesund = io.invoke.getMockImplementation();
+  const gesund = einstellungenImportNativ.invoke.getMockImplementation();
   if (!gesund) throw new Error('Native Testimplementation fehlt');
   let schreibzahl = 0;
-  io.invoke.mockImplementation(async (name, args) => {
+  einstellungenImportNativ.invoke.mockImplementation(async (name, args) => {
     if (name === 'atomar_datei_schreiben') {
       schreibzahl++;
       if (schreibzahl === 1) await halt.promise;
@@ -97,13 +100,73 @@ it('nach Timerbeginn geplante UI-Änderung bekommt ihren eigenen Backupfehler', 
   wendeEinstellungenXMLAn(xml(), abschluss.meldungEmpfangen);
   await vi.advanceTimersByTimeAsync(1000);
   expect(abschluss.hatOffeneFolgelaeufe()).toBe(true);
-  localStorage.setItem(SCHRIFT, '24');
-  meldeEinstellungenGeaendert(SCHRIFT);
+  einstellungen.schriftgroesse.schreibe(24);
   halt.weiter();
   await vi.advanceTimersByTimeAsync(0);
   await abschluss.warte();
   await vi.advanceTimersByTimeAsync(1000);
   expect(meldungen).toEqual([]);
-  expect(io.banner).toHaveBeenCalledOnce();
+  expect(einstellungenImportNativ.banner).toHaveBeenCalledOnce();
   expect(schreibzahl).toBe(2);
 });
+
+const IMPORTPFAD = '/import/Einstellungen.xml';
+
+it.each([false, true])(
+  'übernimmt neue Einstellungen ohne exportierbaren Bestand (gemerkter Exportordner: %s)',
+  async (mitExportordner) => {
+    if (mitExportordner) merkeLetztenExportOrdner('/export');
+    einstellungenImportNativ.dateien.set(IMPORTPFAD, xml('dunkel'));
+
+    const lauf = importierePfade([IMPORTPFAD]);
+    await vi.advanceTimersByTimeAsync(1000);
+    const ergebnis = await lauf;
+
+    expect(ergebnis.konflikte).toEqual([]);
+    expect(ergebnis.berichtEintraege).toMatchObject([
+      { aktion: 'neu', kategorie: 'einstellungen' },
+    ]);
+    expect(localStorage.getItem(FARBE)).toBe('dunkel');
+    expect(einstellungenImportNativ.dateien.get(PFAD)).toContain('<farbschema>dunkel</farbschema>');
+  },
+);
+
+it.each([
+  { farbe: 'hell', konflikte: 0 },
+  { farbe: 'dunkel', konflikte: 1 },
+])(
+  'klassifiziert den Eingang mit Farbschema $farbe vor jeder Änderung',
+  async ({ farbe, konflikte }) => {
+    einstellungen.farbschema.schreibe('hell');
+    await vi.advanceTimersByTimeAsync(1000);
+    const backup = einstellungenImportNativ.dateien.get(PFAD);
+    expect(backup).toContain('<farbschema>hell</farbschema>');
+    const eingang = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<einstellungen version="1">',
+      '    <verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit>',
+      `    <farbschema>${farbe}</farbschema>`,
+      '</einstellungen>',
+    ].join('\n');
+    expect(eingang).not.toBe(backup);
+    einstellungenImportNativ.dateien.set(IMPORTPFAD, eingang);
+    einstellungenImportNativ.invoke.mockClear();
+
+    const ergebnis = await importierePfade([IMPORTPFAD]);
+    expect(ergebnis.konflikte).toHaveLength(konflikte);
+    if (konflikte) {
+      expect(ergebnis.berichtEintraege).toEqual([]);
+      expect(ergebnis.konflikte[0]).toMatchObject({ art: 'einstellungen', importInhalt: eingang });
+    } else {
+      expect(ergebnis.berichtEintraege).toMatchObject([
+        { aktion: 'unveraendert', kategorie: 'einstellungen' },
+      ]);
+    }
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(localStorage.getItem(FARBE)).toBe('hell');
+    expect(einstellungenImportNativ.dateien.get(PFAD)).toBe(backup);
+    expect(einstellungenImportNativ.invoke.mock.calls.map(([name]) => name)).not.toContain(
+      'atomar_datei_schreiben',
+    );
+  },
+);

@@ -2,14 +2,14 @@
 // Echte Textquellen im Overlay-Host: Datenschutz und Über LexLata, geöffnet per Menüereignis.
 import { act, useState, type ComponentProps } from 'react';
 import { useMenueEvents } from '@/hooks/eingabe/useMenueEvents';
-import type { AktivesOverlay } from '@/lib/domain/appTypes';
+import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { AppOverlayHost } from './OverlayHost';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { parseMiniMarkdown } from '@/lib/utils/miniMarkdown';
-import { schuetzeLeerzeichen } from '@/lib/domain/basis/textNachbearbeitung';
+import { schuetzeLeerzeichen } from '@/lib/domain/gesetz/darstellung/textNachbearbeitung';
 import { UiGroesseProvider } from '@/hooks/einstellungen/UiGroesseProvider';
 
 const menue = vi.hoisted(() => ({ listener: new Map<string, () => void>() }));

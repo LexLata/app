@@ -16,7 +16,7 @@ import type {
   SatzDarstellung,
   UeberschriftDarstellung,
   UnterabsatzDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 
 const ermittleItemKey = (el: DarstellungsElement, kontext: HoehenKontext, schrift: number) =>
   erstelleItemKeyFunktion(
@@ -428,7 +428,7 @@ it('Höhen- und Scrollschätzung verwenden die explizite Messgrundlage der jewei
 });
 
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
-import { normTextLaenge } from '@/lib/domain/gesetzDarstellungAuswertung';
+import { normTextLaenge } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 it.each([
   { aussen: true, unterabsatz: false, verschachtelt: false, zahl: true },
   { aussen: false, unterabsatz: false, verschachtelt: false, zahl: false },

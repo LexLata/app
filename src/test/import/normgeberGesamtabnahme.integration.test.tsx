@@ -2,12 +2,12 @@ import { geladenesTabGesetz } from '@/test/tabs/tabFabriken';
 // @vitest-environment jsdom
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // Gesamtabnahme eigener Normgeber über echten Import, Öffnung, Persistenz und erneuten Appzustand.
-import { io, vorbereiten } from './gemischterZipNativeAttrappe';
+import { gemischterZipNativ, vorbereiten } from './gemischterZipNativeAttrappe';
 import { zipSync, strToU8 } from 'fflate';
 import { readFileSync } from 'node:fs';
-import { importiereGesetze } from '@/lib/import/import.index';
+import { importiereGesetze } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import { berechneTreffer } from '@/lib/domain/app/oeffnen/oeffnen.index';
-import type { Navigationsziel } from '@/lib/domain/appTypes';
+import type { Navigationsziel } from '@/lib/domain/app/appTypes';
 import { act, useEffect, useState } from 'react';
 import { assert, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
@@ -18,16 +18,13 @@ import { ladeGesetzBestand } from '@/test/tabs/gesetzBestandAbschluss';
 
 import { useAppTabs } from '@/hooks/tabs/useAppTabs';
 import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
-import { GesetzInfoOverlay } from '@/components/overlays/overlays.index';
-import {
-  hinzufuegenMarkierung,
-  initialisiereMarkierungen,
-  ladeMarkierungen,
-} from '@/lib/markierungen/markierungen.index';
+import { GesetzInfoOverlay } from '@/components/hauptfenster/gesetze/gesetzesinformation/gesetzesinformation.index';
+import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
+import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { ladeLesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import { ladeAlleGesetzeskurzbefehle } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
 import { ladeFavoriten, umschaltenFavorit } from '@/lib/persistenz/nutzerdaten/favoritenSpeicher';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 const netz = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: netz.fetch }));
@@ -76,7 +73,7 @@ async function oeffnen() {
   expect(tabs.verlaufLesen(aktiv!.id)?.eintraege.at(-1)?.xmlId).toBe('n');
 }
 it('behält importiertes at-bund, Markierung und Favorit nach neu aufgebautem Appzustand und zeigt den Code in den Informationen', async () => {
-  io.dateien.set('/import/TestG.xml', xml);
+  gemischterZipNativ.dateien.set('/import/TestG.xml', xml);
   expect((await importierePfade(['/import/TestG.xml'])).fehler).toEqual([]);
   await act(async () =>
     dom.root.render(<Appzustand gesetze={(await ladeGesetzBestand()).liste} />),
@@ -96,11 +93,15 @@ it('behält importiertes at-bund, Markierung und Favorit nach neu aufgebautem Ap
   // Die gesamte Hookinstanz wird entfernt; nachfolgend ausschließlich aus Dateien frisch lesen.
   await act(async () => dom.root.render(null));
   const neu = await ladeGesetzBestand();
-  expect(io.dateien.get('gesetze/TestG_at-bund.xml')).toContain('<normgeber>at-bund</normgeber>');
-  expect(io.dateien.get('markierungen/TestG_at-bund-markierungen.xml')).toContain(
+  expect(gemischterZipNativ.dateien.get('gesetze/TestG_at-bund.xml')).toContain(
+    '<normgeber>at-bund</normgeber>',
+  );
+  expect(gemischterZipNativ.dateien.get('markierungen/TestG_at-bund-markierungen.xml')).toContain(
     'normgeber="at-bund"',
   );
-  expect(io.dateien.get('favoriten/TestG_at-bund-favoriten.xml')).toContain('normgeber="at-bund"');
+  expect(gemischterZipNativ.dateien.get('favoriten/TestG_at-bund-favoriten.xml')).toContain(
+    'normgeber="at-bund"',
+  );
   expect(await ladeMarkierungen(ref)).toEqual([{ ...markierung, erstellt: expect.any(String) }]);
   expect(await ladeFavoriten(ref)).toEqual(['1']);
   await act(async () => dom.root.render(<Appzustand gesetze={neu.liste} />));
@@ -116,7 +117,7 @@ it('behält importiertes at-bund, Markierung und Favorit nach neu aufgebautem Ap
 });
 
 it('öffnet den XML-Verweis aus de-bund auf die mitgelieferte EMRK und findet dieselbe europarat-Referenz in der Suche', async () => {
-  io.dateien.set(
+  gemischterZipNativ.dateien.set(
     'resources/europa/EMRK_europarat.xml',
     readFileSync('src-tauri/resources/europa/EMRK_europarat.xml', 'utf8'),
   );
@@ -128,7 +129,7 @@ it('öffnet den XML-Verweis aus de-bund auf die mitgelieferte EMRK und findet di
       )
     ).fehlgeschlagene,
   ).toEqual([]);
-  io.dateien.set(
+  gemischterZipNativ.dateien.set(
     '/import/VerweisG.xml',
     '<gesetz version="1"><infos><kurztitel>VerweisG</kurztitel><normgeber>de-bund</normgeber></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text>Siehe <verweis gesetz="EMRK" normgeber="europarat" norm="Art. 1">Art. 1 EMRK</verweis>.</text></norm></inhalt></gesetz>',
   );
@@ -177,7 +178,7 @@ it('importiert Bundes- und Landesrecht über ihre Indizes bis zu den gespeichert
     ['de-bund', 'gesetze-im-internet.de'],
     ['de-bw', 'landesrecht-bw.de'],
   ]) {
-    io.dateien.set(
+    gemischterZipNativ.dateien.set(
       `importindizes/${code}.xml`,
       `<importindex version="1"><infos><verarbeitungszeit>2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>${code}</normgeber><datenquelle name="${datenquellenname}"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>`,
     );
@@ -188,9 +189,9 @@ it('importiert Bundes- und Landesrecht über ihre Indizes bis zu den gespeichert
     ok: true,
     arrayBuffer: async () => zipSync({ 'gesetz.xml': strToU8(bundXML) }).buffer,
   });
-  const original = io.invoke.getMockImplementation();
+  const original = gemischterZipNativ.invoke.getMockImplementation();
   assert(original);
-  io.invoke.mockImplementation(async (name, args) => {
+  gemischterZipNativ.invoke.mockImplementation(async (name, args) => {
     if (name === 'lade_gesetz_html_bw')
       return '<html><head><title>Landesrecht BW - TestG | Landesnorm Baden-Württemberg | Gesamtausgabe | Testgesetz (TestG) vom 1. Januar 2000</title><meta charset="utf-8"></head><body><div class="docLayoutText"><h4 style="font-family: Arial">§ 1 Titel</h4><p>Ein erster Satz.</p></div></body></html>';
     return original(name, args);
@@ -201,7 +202,9 @@ it('importiert Bundes- und Landesrecht über ihre Indizes bis zu den gespeichert
     expect(ergebnis.erfolgreiche).toEqual([
       expect.objectContaining({ kurztitel: 'TestG', normgeber: code }),
     ]);
-    expect(io.dateien.get(`gesetze/TestG_${code}.xml`)).toContain(`<normgeber>${code}</normgeber>`);
+    expect(gemischterZipNativ.dateien.get(`gesetze/TestG_${code}.xml`)).toContain(
+      `<normgeber>${code}</normgeber>`,
+    );
   }
   expect((await ladeGesetzBestand()).liste.map((g) => g.normgeber).sort()).toEqual([
     'de-bund',
@@ -229,19 +232,21 @@ it.each([
   ];
   for (const [pfad, inhalt] of dateien) {
     assert(pfad !== undefined && inhalt !== undefined);
-    io.dateien.set(pfad, inhalt);
+    gemischterZipNativ.dateien.set(pfad, inhalt);
   }
   await expect(ladeFavoriten(ref)).resolves.toEqual([]);
   await expect(ladeLesezeichen()).resolves.toEqual([]);
   await expect(ladeAlleGesetzeskurzbefehle()).resolves.toEqual({});
   for (const [pfad, inhalt] of dateien) {
-    expect(io.dateien.get(pfad + '.sicherung')).toBe(inhalt);
-    expect(io.dateien.get(pfad ?? '')).not.toBe(inhalt);
+    expect(gemischterZipNativ.dateien.get(pfad + '.sicherung')).toBe(inhalt);
+    expect(gemischterZipNativ.dateien.get(pfad ?? '')).not.toBe(inhalt);
   }
-  expect(io.dateien.has('favoriten/TestG_at-bund-favoriten.xml')).toBe(false);
+  expect(gemischterZipNativ.dateien.has('favoriten/TestG_at-bund-favoriten.xml')).toBe(false);
   await expect(ladeLesezeichen()).resolves.toEqual([]);
   await expect(ladeAlleGesetzeskurzbefehle()).resolves.toEqual({});
   expect(
-    io.invoke.mock.calls.filter(([name]) => name === 'archiviere_beschaedigte_datei'),
+    gemischterZipNativ.invoke.mock.calls.filter(
+      ([name]) => name === 'archiviere_beschaedigte_datei',
+    ),
   ).toHaveLength(3);
 });

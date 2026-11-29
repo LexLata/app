@@ -29,7 +29,7 @@ import type {
   ListenEintragDarstellung,
   UnterabsatzDarstellung,
   ZusatzArt,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 
 /** Hierarchischer Kontext für die Existenzprüfung (siehe Kopfkommentar) –
  *  entspricht AmbiguerPunkt.absatzKontext/unterabsatzKontext/satzKontext/

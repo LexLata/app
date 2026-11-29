@@ -24,9 +24,9 @@ import type {
   GesetzDarstellung,
   DarstellungsElement,
   NormDarstellung,
-} from '@/lib/domain/gesetzTypes';
-import { elementSuchBezeichnung } from '@/lib/domain/gesetzDarstellungAuswertung';
-import { normPraefixQuelle } from '@/lib/domain/basis/normPraefixe';
+} from '@/lib/domain/gesetz/gesetzTypes';
+import { elementSuchBezeichnung } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
+import { normPraefixQuelle } from '@/lib/domain/gesetz/normPraefixe';
 
 import { findeUebergeordnetenArtikel } from '@/lib/domain/norm/normStrukturPruefung';
 export { findeUebergeordnetenArtikel } from '@/lib/domain/norm/normStrukturPruefung';

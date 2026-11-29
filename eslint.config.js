@@ -8,7 +8,7 @@ import sonarjs from 'eslint-plugin-sonarjs';
 import keineUnskaliertenPx from './eslint-rules/keine-unskalierten-px.cjs';
 import textanzeigeVerbindlich from './eslint-rules/textanzeige-verbindlich.cjs';
 import tauriInvokeGrenze from './eslint-rules/tauri-invoke-grenze.cjs';
-import interfaceDurchreichen from './eslint-rules/interface-durchreichen.cjs';
+import interfaceWeiterreichen from './eslint-rules/interface-weiterreichen.cjs';
 
 export default tseslint.config(
   { linterOptions: { reportUnusedDisableDirectives: 'error' } },
@@ -50,7 +50,7 @@ export default tseslint.config(
       lexlata: {
         rules: {
           'keine-unskalierten-px': keineUnskaliertenPx,
-          'interface-durchreichen': interfaceDurchreichen,
+          'interface-weiterreichen': interfaceWeiterreichen,
           'tauri-invoke-grenze': tauriInvokeGrenze,
           'textanzeige-verbindlich': textanzeigeVerbindlich,
         },
@@ -135,9 +135,9 @@ export default tseslint.config(
   },
   {
     // Modul-Interfaces reichen keine Namen um- oder von außen durch
-    // (eslint-rules/interface-durchreichen.cjs), ausnahmslos.
-    files: ['src/**/*.index.ts'],
-    rules: { 'lexlata/interface-durchreichen': 'error' },
+    // (eslint-rules/interface-weiterreichen.cjs), ausnahmslos.
+    files: ['src/**/*.{index,types}.ts'],
+    rules: { 'lexlata/interface-weiterreichen': 'error' },
   },
   {
     // src/mobile/* nutzt aktuell KEIN Skalierungssystem (useUiSkalierungsFaktor

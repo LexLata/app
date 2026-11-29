@@ -24,7 +24,9 @@ vi.mock('@/lib/persistenz/kern/kern.index', async (original) => ({
 }));
 import { sichereBeiUngueltigemInhalt } from '@/lib/persistenz/kern/kern.index';
 import { stelleEinstellungenAusBackupWiederHer } from '@/lib/einstellungen/einstellungen.index';
-import { FARBSCHEMA_KEY } from '@/lib/einstellungen/einstellungen.index';
+
+const FARBSCHEMA_KEY = 'lexlata.farbschema';
+
 const gueltig =
   '<einstellungen version="1"><verarbeitungszeit>2026-10-16T12:00:00Z</verarbeitungszeit><farbschema>dunkel</farbschema></einstellungen>';
 beforeEach(() => {

@@ -5,7 +5,7 @@ import { emitTo } from '@tauri-apps/api/event';
 import { expect, vi } from 'vitest';
 import { act } from 'react';
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
-import type { MarkierungsAktion } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsAktion } from '@/lib/markierungen/eintrag/eintrag.index';
 
 type SchliessenHandler = (event: { preventDefault(): void }) => Promise<void>;
 
@@ -106,7 +106,7 @@ vi.mock('@/lib/banner/banner.index', async (original) => {
   native.echterBanner.mockImplementation(echt.zeigeBanner);
   return { ...echt, zeigeBanner: native.banner };
 });
-vi.mock('@/components/hauptfenster/BannerHost', () => ({
+vi.mock('@/components/hauptfenster/meldungsanzeige/meldungsanzeige.index', () => ({
   BannerHost: () => {
     native.bannerHost();
     return null;

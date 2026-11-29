@@ -6,10 +6,10 @@ import { verweisziel } from '@/test/markierungen/verweiszielFabrik';
 import { act } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import type { VerweisInhalt, Verweisziel } from '@/lib/markierungen/markierungen.index';
+import type { VerweisInhalt, Verweisziel } from '@/lib/markierungen/markierungsmodell.types';
 import { MarkierungCtx } from './markierungContext';
 import { GetaggterVerweisText, VerweisAnzeige } from './markierungsBausteine';
-import { geschuetzterBlatttext } from './darstellungstext';
+import { geschuetzterZitattext } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
 
 const dom = domTestWurzel();
 beforeEach(() => document.body.append(dom.host));
@@ -92,7 +92,7 @@ it('verwendet beim getaggten Verweis weiterhin das erste tatsächliche Ziel', as
         value={{ markierungenNachXmlId: new Map(), onVerweisKlick: navigation }}
       >
         <GetaggterVerweisText
-          text={geschuetzterBlatttext('vor § 1')}
+          text={geschuetzterZitattext('vor § 1')}
           ausgangsXmlId="n1"
           verweis={getaggterVerweis({ zielBezeichnung: '§ 1' })}
         />

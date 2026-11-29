@@ -1,5 +1,5 @@
 // Bestimmt die stabile XML-ID der beim erstmaligen Zeigen aktiven Stelle.
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { ladeAktivierungXmlId } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
 
 export function startelementFuerGesetz(

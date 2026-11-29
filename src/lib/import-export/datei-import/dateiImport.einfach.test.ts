@@ -17,7 +17,6 @@ import {
   ohneZeitstempel,
   klassifiziereEinfacheDatei,
   verarbeiteEinfacheDatei,
-  meldeAenderung,
 } from './dateiImport.einfach';
 import type { EinfacheFormatKonfiguration } from './dateiImport.einfach';
 import {
@@ -33,20 +32,11 @@ import {
   leseLesezeichenRohtext,
 } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import {
-  beurteileMarkierungsImport,
-  zusammenfuehrenMarkierungen,
-  leseMarkierungenRohtext,
-} from '@/lib/markierungen/markierungen.index';
-import {
   zusammenfuehrenGesetzeskurzbefehle,
   leseGesetzeskurzbefehleRohtext,
 } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
-import {
-  baueEinstellungenXML,
-  keineEinstellungExplizitGesetzt,
-  wendeEinstellungenXMLAn,
-} from '@/lib/einstellungen/einstellungen.index';
 import { emitTo } from '@tauri-apps/api/event';
+import { exists, readTextFile } from '@tauri-apps/plugin-fs';
 
 vi.mock('@/lib/persistenz/nutzerdaten/favoritenSpeicher', () => ({
   pruefeFavoritenImport: () => 1,
@@ -62,25 +52,23 @@ vi.mock('@/lib/persistenz/nutzerdaten/lesezeichenSpeicher', () => ({
   zusammenfuehrenLesezeichen: vi.fn(),
   leseLesezeichenRohtext: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/markierungen.index', async (original) => ({
-  liesMarkierungsGesetz: (await original<typeof import('@/lib/markierungen/markierungen.index')>())
-    .liesMarkierungsGesetz,
-  beurteileMarkierungsImport: vi.fn(),
-  istMarkierungsImportUnveraendert: vi.fn(() => false),
-  zusammenfuehrenMarkierungen: vi.fn(),
-  leseMarkierungenRohtext: vi.fn(),
+vi.mock('@tauri-apps/api/path', () => ({
+  localDataDir: async () => '/daten',
+  join: async (...teile: string[]) => teile.join('/'),
+}));
+vi.mock('@tauri-apps/plugin-fs', () => ({
+  exists: vi.fn(async () => false),
+  readDir: vi.fn(async () => {
+    throw new Error('Ordner fehlt');
+  }),
+  readTextFile: vi.fn(async () => {
+    throw new Error('Datei fehlt');
+  }),
 }));
 vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', () => ({
   pruefeGesetzeskurzbefehleImport: () => 1,
   zusammenfuehrenGesetzeskurzbefehle: vi.fn(),
   leseGesetzeskurzbefehleRohtext: vi.fn(),
-}));
-vi.mock('@/lib/einstellungen/einstellungen.index', async (original) => ({
-  ...(await original<typeof import('@/lib/einstellungen/einstellungen.index')>()),
-  baueEinstellungenXML: vi.fn(),
-  einstellungenOhneVerarbeitungszeit: vi.fn((s: string) => s),
-  keineEinstellungExplizitGesetzt: vi.fn(),
-  wendeEinstellungenXMLAn: vi.fn(() => ({ aenderungsstand: 'vollstaendig', fehler: [] })),
 }));
 vi.mock('@tauri-apps/api/event', () => ({
   emitTo: vi.fn(),
@@ -270,11 +258,6 @@ describe('klassifiziereEinfacheDatei', () => {
 describe('verarbeiteEinfacheDatei: Verdrahtung pro Format', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(beurteileMarkierungsImport).mockReturnValue({
-      eintraege: [],
-      ausgeschlossen: 0,
-      meldungen: [],
-    });
     vi.mocked(emitTo).mockResolvedValue(undefined);
   });
 
@@ -341,29 +324,17 @@ describe('verarbeiteEinfacheDatei: Verdrahtung pro Format', () => {
   });
 
   describe('markierung-xml', () => {
-    it('kein Bestand: liest/importiert über markierungSpeicher.dateiImport, meldet mit Kurztitel', async () => {
-      vi.mocked(leseMarkierungenRohtext).mockResolvedValue(null);
-      vi.mocked(beurteileMarkierungsImport).mockReturnValue({
-        eintraege: [],
-        ausgeschlossen: 0,
-        meldungen: [],
-      });
+    it('kein Bestand: ordnet nach Gesetz zu und meldet mit Kurztitel', async () => {
+      vi.mocked(exists).mockResolvedValue(false);
 
       const ergebnis = await verarbeiteEinfacheDatei(
         'markierung-xml',
-        '<x><infos><gesetz normgeber="de-bund">ZPO</gesetz></infos></x>',
+        '<markierungen><infos><gesetz normgeber="de-bund">ZPO</gesetz></infos></markierungen>',
       );
 
-      expect(leseMarkierungenRohtext).toHaveBeenCalledWith(
-        gesetzesreferenz({ kurztitel: 'ZPO' }),
-        expect.any(Function),
-      );
-      expect(zusammenfuehrenMarkierungen).toHaveBeenCalledWith(
-        gesetzesreferenz({ kurztitel: 'ZPO' }),
-        [],
-        true,
-        expect.any(Function),
-        expect.any(Function),
+      expect(readTextFile).toHaveBeenCalledWith(
+        '/daten/LexLata/markierungen/ZPO_de-bund-markierungen.xml',
+        undefined,
       );
       expect(emitTo).toHaveBeenCalledWith({ kind: 'Any' }, 'markierungen-geaendert', {
         gesetz: gesetzesreferenz({ kurztitel: 'ZPO' }),
@@ -378,11 +349,13 @@ describe('verarbeiteEinfacheDatei: Verdrahtung pro Format', () => {
     });
 
     it('Konflikt: anzeigename und kurztitel korrekt befüllt', async () => {
-      vi.mocked(leseMarkierungenRohtext).mockResolvedValue('<x><a>alt</a></x>');
+      vi.mocked(readTextFile).mockResolvedValueOnce(
+        '<markierungen><inhalt><a>alt</a></inhalt></markierungen>',
+      );
 
       const ergebnis = await verarbeiteEinfacheDatei(
         'markierung-xml',
-        '<x><infos><gesetz normgeber="de-bund">ZPO</gesetz></infos><a>neu</a></x>',
+        '<markierungen><infos><gesetz normgeber="de-bund">ZPO</gesetz></infos><a>neu</a></markierungen>',
       );
 
       expect(ergebnis).toMatchObject({
@@ -393,27 +366,22 @@ describe('verarbeiteEinfacheDatei: Verdrahtung pro Format', () => {
     });
 
     it('ordnet die Markierungsdatei nach getrimmtem Kurztitel und Normgeber unter infos zu', async () => {
-      vi.mocked(leseMarkierungenRohtext).mockClear();
-      vi.mocked(leseMarkierungenRohtext).mockResolvedValue(null);
-      vi.mocked(beurteileMarkierungsImport).mockReturnValue({
-        eintraege: [],
-        ausgeschlossen: 0,
-        meldungen: [],
-      });
+      vi.mocked(readTextFile).mockClear();
+      vi.mocked(exists).mockResolvedValue(false);
 
       await verarbeiteEinfacheDatei(
         'markierung-xml',
         '<markierungen><infos><gesetz normgeber="de-bw"><!--x-->  BGB  </gesetz></infos><inhalt/></markierungen>',
       );
 
-      expect(leseMarkierungenRohtext).toHaveBeenCalledWith(
-        { kurztitel: 'BGB', normgeber: 'de-bw' },
-        expect.any(Function),
+      expect(readTextFile).toHaveBeenCalledWith(
+        '/daten/LexLata/markierungen/BGB_de-bw-markierungen.xml',
+        undefined,
       );
     });
 
     it('weist eine Markierungsdatei ohne Gesetzesreferenz unter infos vor dem Bestandszugriff zurück', async () => {
-      vi.mocked(leseMarkierungenRohtext).mockClear();
+      vi.mocked(readTextFile).mockClear();
 
       await expect(
         verarbeiteEinfacheDatei(
@@ -427,7 +395,7 @@ describe('verarbeiteEinfacheDatei: Verdrahtung pro Format', () => {
           '<markierungen><infos><gesetz normgeber="A_B">ZPO</gesetz></infos></markierungen>',
         ),
       ).rejects.toThrow('Normgeber');
-      expect(leseMarkierungenRohtext).not.toHaveBeenCalled();
+      expect(readTextFile).not.toHaveBeenCalled();
     });
   });
 
@@ -535,59 +503,6 @@ describe('verarbeiteEinfacheDatei: Verdrahtung pro Format', () => {
         art: 'gesetzeskurzbefehle',
         anzeigename: 'Gesetzeskurzbefehle',
         kurztitel: undefined,
-      });
-    });
-  });
-
-  describe('einstellungen-xml (Sonderfall, kein EinfacheFormatKonfiguration-Eintrag)', () => {
-    it('noch keine Einstellung explizit gesetzt: wendet XML direkt an, art "neu"', async () => {
-      vi.mocked(keineEinstellungExplizitGesetzt).mockReturnValue(true);
-
-      const ergebnis = await verarbeiteEinfacheDatei('einstellungen-xml', '<einstellungen/>');
-
-      expect(wendeEinstellungenXMLAn).toHaveBeenCalledWith(
-        '<einstellungen/>',
-        expect.any(Function),
-      );
-      expect(ergebnis).toMatchObject({
-        art: 'neu',
-        kategorie: 'einstellungen',
-        name: 'Einstellungen',
-        meldungen: [],
-        abschluss: expect.any(Object),
-      });
-    });
-
-    it('Einstellung bereits gesetzt UND inhaltlich identisch (ohne verarbeitungszeit-Tag) -> "unveraendert"', async () => {
-      vi.mocked(keineEinstellungExplizitGesetzt).mockReturnValue(false);
-      vi.mocked(baueEinstellungenXML).mockReturnValue('<einstellungen><a>1</a></einstellungen>');
-
-      const ergebnis = await verarbeiteEinfacheDatei(
-        'einstellungen-xml',
-        '<einstellungen><a>1</a></einstellungen>',
-      );
-
-      expect(wendeEinstellungenXMLAn).not.toHaveBeenCalled();
-      expect(ergebnis).toEqual({
-        art: 'unveraendert',
-        kategorie: 'einstellungen',
-        name: 'Einstellungen',
-      });
-    });
-
-    it('Einstellung bereits gesetzt UND inhaltlich unterschiedlich -> Konflikt', async () => {
-      vi.mocked(keineEinstellungExplizitGesetzt).mockReturnValue(false);
-      vi.mocked(baueEinstellungenXML).mockReturnValue('<einstellungen><a>1</a></einstellungen>');
-
-      const ergebnis = await verarbeiteEinfacheDatei(
-        'einstellungen-xml',
-        '<einstellungen><a>2</a></einstellungen>',
-      );
-
-      expect(ergebnis).toEqual({
-        art: 'einstellungen',
-        anzeigename: 'Einstellungen',
-        importInhalt: '<einstellungen><a>2</a></einstellungen>',
       });
     });
   });
@@ -703,29 +618,19 @@ it.each(['markierung-xml', 'nichtamtlicheTitel-xml'] as const)(
   'dekodiert auch die Zuordnung für %s genau einmal',
   async (format) => {
     const gesetz = `&<>"' &amp; &lt;`;
-    vi.mocked(leseMarkierungenRohtext).mockResolvedValue(null);
+    vi.mocked(exists).mockResolvedValue(false);
     vi.mocked(leseNichtamtlicheTitelRohtext).mockResolvedValue(null);
-    vi.mocked(beurteileMarkierungsImport).mockReturnValue({
-      eintraege: [],
-      ausgeschlossen: 0,
-      meldungen: [],
-    });
     const xml =
       '<x><infos><gesetz normgeber="de-bund">&amp;&lt;&gt;&quot;&apos; &amp;amp; &amp;lt;</gesetz></infos></x>';
-    await verarbeiteEinfacheDatei(format, xml);
     if (format === 'markierung-xml') {
-      expect(leseMarkierungenRohtext).toHaveBeenCalledWith(
-        gesetzesreferenz({ kurztitel: gesetz }),
-        expect.any(Function),
-      );
-      expect(zusammenfuehrenMarkierungen).toHaveBeenCalledWith(
-        gesetzesreferenz({ kurztitel: gesetz }),
-        [],
-        true,
-        expect.any(Function),
-        expect.any(Function),
-      );
+      expect(
+        await verarbeiteEinfacheDatei(
+          format,
+          xml.replace('<x>', '<markierungen>').replace('</x>', '</markierungen>'),
+        ),
+      ).toMatchObject({ name: gesetz });
     } else {
+      await verarbeiteEinfacheDatei(format, xml);
       expect(leseNichtamtlicheTitelRohtext).toHaveBeenCalledWith(
         gesetzesreferenz({ kurztitel: gesetz }),
         expect.any(Function),
@@ -744,23 +649,25 @@ it.each(['favoriten-xml', 'markierung-xml', 'nichtamtlicheTitel-xml'] as const)(
   '%s ordnet infos/gesetz zu und ignoriert abweichende Verweisziele',
   async (format) => {
     vi.mocked(leseFavoritenRohtext).mockResolvedValue(null);
-    vi.mocked(leseMarkierungenRohtext).mockResolvedValue(null);
+    vi.mocked(exists).mockResolvedValue(false);
     vi.mocked(leseNichtamtlicheTitelRohtext).mockResolvedValue(null);
-    vi.mocked(beurteileMarkierungsImport).mockReturnValue({
-      eintraege: [],
-      ausgeschlossen: 0,
-      meldungen: [],
-    });
     const xml =
       '<x><infos><gesetz normgeber="de-bund">BGB</gesetz></infos><inhalt><verweisziel><gesetz normgeber="de-bund">GG</gesetz></verweisziel></inhalt></x>';
-    const ergebnis = await verarbeiteEinfacheDatei(format, xml);
+    const ergebnis = await verarbeiteEinfacheDatei(
+      format,
+      format === 'markierung-xml'
+        ? xml.replace('<x>', '<markierungen>').replace('</x>', '</markierungen>')
+        : xml,
+    );
     expect(ergebnis).toMatchObject({ name: 'BGB' });
-    const leser =
-      format === 'favoriten-xml'
-        ? leseFavoritenRohtext
-        : format === 'markierung-xml'
-          ? leseMarkierungenRohtext
-          : leseNichtamtlicheTitelRohtext;
+    if (format === 'markierung-xml') {
+      expect(readTextFile).toHaveBeenLastCalledWith(
+        '/daten/LexLata/markierungen/BGB_de-bund-markierungen.xml',
+        undefined,
+      );
+      return;
+    }
+    const leser = format === 'favoriten-xml' ? leseFavoritenRohtext : leseNichtamtlicheTitelRohtext;
     expect(leser).toHaveBeenCalledWith(
       gesetzesreferenz({ kurztitel: 'BGB' }),
       expect.any(Function),
@@ -849,7 +756,10 @@ it('Markierungsdatei-Import erreicht am tatsächlichen Meldeweg zwei verschieden
     const abmeldenB = await eventAPI.listen('markierungen-geaendert', b);
     fenster = 'import';
     const gesetz = { kurztitel: 'BGB', normgeber: 'de-bund' };
-    await meldeAenderung('markierung', gesetz);
+    await verarbeiteEinfacheDatei(
+      'markierung-xml',
+      '<markierungen><infos><gesetz normgeber="de-bund">BGB</gesetz></infos></markierungen>',
+    );
     expect(a).toHaveBeenCalledExactlyOnceWith({ payload: { gesetz } });
     expect(b).toHaveBeenCalledExactlyOnceWith({ payload: { gesetz } });
     await abmeldenA();

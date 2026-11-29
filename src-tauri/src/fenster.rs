@@ -21,6 +21,7 @@ pub(crate) mod beenden;
 pub(crate) mod beenden_anfrage;
 mod hilfsfenster;
 pub(crate) mod hinweise;
+pub(crate) mod laufzeitereignisse;
 mod menu_normstatus;
 mod menu_sync;
 pub mod navigation;

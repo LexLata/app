@@ -21,12 +21,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
   ladeAlleGesetze: mocks.laden,
   ladeGesetzesXML: mocks.xml,
-  hatNormenOhneTitel: () => false,
+  ergaenzeMitgelieferteNichtamtlicheTitel: async () => {},
   leseGesetzInfos: () => ({ kurztitel: 'BGB', normgeber: 'de-bund' }),
   warteAufSpeicherBatchAbschluss: mocks.warte,
   loescheGesetz: mocks.loesche,
 }));
-vi.mock('@/lib/import/import.index', () => ({ repariereGesetze: mocks.repariere }));
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
+  repariereGesetze: mocks.repariere,
+}));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ save: mocks.save }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ writeTextFile: mocks.write }));
 vi.mock('@/lib/plattform/menu/menu.index', () => ({ setzeAktiv: vi.fn() }));
@@ -37,7 +39,7 @@ vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', () => ({
 }));
 
 import { useGesetzVerwaltung } from './useGesetzVerwaltung';
-import { alleBannerSchliessen, bannerDauerMs, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, bannerDauerMs, leseBannerStand } from '@/lib/banner/banner.index';
 
 const dom = domTestWurzel();
 async function renderVerwaltung(params: Parameters<typeof useGesetzVerwaltung>[0]) {
@@ -120,17 +122,17 @@ describe('Gesetzexport', () => {
         verwaltung.handleExportieren({ kurztitel: 'bgb', normgeber: 'de-bund' }),
       ).resolves.toBeUndefined();
       if (fall === 'abbruch') {
-        expect(getSnapshot()).toEqual([]);
+        expect(leseBannerStand()).toEqual([]);
         expect(mocks.write).not.toHaveBeenCalled();
       } else {
-        expect(getSnapshot()).toEqual([
+        expect(leseBannerStand()).toEqual([
           expect.objectContaining({
             text: 'Die Datei konnte nicht exportiert werden.',
             typ: 'fehler',
           }),
         ]);
         // P2-A3: fehlgeschlagener Export bleibt stehen.
-        expect(getSnapshot().map((b) => bannerDauerMs(b))).toEqual([undefined]);
+        expect(leseBannerStand().map((b) => bannerDauerMs(b))).toEqual([undefined]);
       }
     },
   );
@@ -141,15 +143,17 @@ describe('Löschen (P2-A3)', () => {
     mocks.loesche.mockRejectedValue(new Error('gesperrt'));
     const verwaltung = await renderVerwaltung({ gesetzeTabsSchliessen: vi.fn() });
     await verwaltung.handleLoeschen({ kurztitel: 'bgb', normgeber: 'de-bund' });
-    expect(getSnapshot().map((b) => [b.art, bannerDauerMs(b)])).toEqual([['bedienhinweis', 5000]]);
+    expect(leseBannerStand().map((b) => [b.art, bannerDauerMs(b)])).toEqual([
+      ['bedienhinweis', 5000],
+    ]);
   });
 
   it('lässt den Hinweis stehen, wenn gelöscht, aber andere Fenster nicht benachrichtigt wurden', async () => {
     mocks.loesche.mockResolvedValue({ benachrichtigung: 'fehlgeschlagen', fehler: new Error('x') });
     const verwaltung = await renderVerwaltung({ gesetzeTabsSchliessen: vi.fn() });
     await verwaltung.handleLoeschen({ kurztitel: 'bgb', normgeber: 'de-bund' });
-    expect(getSnapshot()).toHaveLength(1);
-    expect(getSnapshot().map((b) => bannerDauerMs(b))).toEqual([undefined]);
+    expect(leseBannerStand()).toHaveLength(1);
+    expect(leseBannerStand().map((b) => bannerDauerMs(b))).toEqual([undefined]);
   });
 
   it('lässt den Hinweis stehen, wenn gelöscht, aber der Gesetzeskurzbefehl nicht entfernt wurde', async () => {
@@ -158,8 +162,8 @@ describe('Löschen (P2-A3)', () => {
     ladeAlleGesetzeskurzbefehle.mockResolvedValue({});
     const verwaltung = await renderVerwaltung({ gesetzeTabsSchliessen: vi.fn() });
     await verwaltung.handleLoeschen({ kurztitel: 'bgb', normgeber: 'de-bund' });
-    expect(getSnapshot()).toHaveLength(1);
-    expect(getSnapshot().map((b) => bannerDauerMs(b))).toEqual([undefined]);
+    expect(leseBannerStand()).toHaveLength(1);
+    expect(leseBannerStand().map((b) => bannerDauerMs(b))).toEqual([undefined]);
   });
 });
 

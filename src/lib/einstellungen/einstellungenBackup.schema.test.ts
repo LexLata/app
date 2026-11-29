@@ -1,6 +1,6 @@
 // Validiert die tatsächlich an die Dateilogik übergebene Backup-Datei gegen RelaxNG.
 import { afterEach, expect, it, vi } from 'vitest';
-import { pruefeSchema } from '@/../scripts/automatisch/schema-hilfe';
+import { pruefeSchema } from '@/../scripts/pruefungen/fachlogik/schema/schema-hilfe';
 import { meldeEinstellungenGeaendert } from '@/lib/einstellungen/einstellungenBackup';
 const schreiben = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/persistenz/kern/kern.index', () => ({

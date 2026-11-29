@@ -9,8 +9,8 @@ import type {
   GesetzDarstellung,
   AbsatzDarstellung,
   NormZusatztext,
-} from '@/lib/domain/gesetzTypes';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+} from '@/lib/domain/gesetz/gesetzTypes';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import type { Schriftart } from '@/lib/stil/gesetzTextDarstellung';
 
 import type { FavoritenEintrag } from '@/components/seitenleisten/seitenleisten.index';

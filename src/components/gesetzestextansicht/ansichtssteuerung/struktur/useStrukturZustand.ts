@@ -2,7 +2,7 @@
 // Einzige Quelle für Einklappen und Aktivierung; alle Änderungen sind semantische
 // Operationen. Geometrie, DOM, Timer und Scrollausführung liegen außerhalb.
 import { messeAufruf } from '@/lib/utils/perfMessung';
-import { ermittleElternIndizes } from '@/lib/domain/gesetzHierarchie';
+import { ermittleElternIndizes } from '@/lib/domain/gesetz/darstellung/gesetzHierarchie';
 import { useMemo, useState } from 'react';
 import { xmlIdZuSprungZiel, type SprungZiel } from '@/lib/domain/norm/norm.index';
 import type {

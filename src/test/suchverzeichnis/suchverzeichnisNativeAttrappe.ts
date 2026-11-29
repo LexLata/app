@@ -1,7 +1,7 @@
 // Native Datei- und Sperrattrappe für öffentliche Suchverzeichnis- und Importabnahmen.
 import { beforeEach, vi } from 'vitest';
-import { initialisiereMarkierungen } from '@/lib/markierungen/markierungen.index';
-const io = vi.hoisted(() => ({
+import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
+const suchverzeichnisNativ = vi.hoisted(() => ({
   dateien: new Map<string, string>(),
   invoke: vi.fn(),
   lesen: vi.fn(),
@@ -17,7 +17,10 @@ const io = vi.hoisted(() => ({
   /** Ordnerauflistungen (readDir und nativer Stempelbefehl) in Aufrufreihenfolge. */
   auflistungen: new Array<string>(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: io.invoke, isTauri: () => false }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: suchverzeichnisNativ.invoke,
+  isTauri: () => false,
+}));
 vi.mock('@tauri-apps/api/path', () => ({
   localDataDir: async () => '/daten',
   join: async (...t: string[]) => t.join('/'),
@@ -27,13 +30,13 @@ vi.mock('@tauri-apps/api/event', () => ({ emit: vi.fn(), emitTo: vi.fn() }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: 'main' }) }));
 const relativ = (p: string) => p.replace('/daten/LexLata/', '');
 vi.mock('@tauri-apps/plugin-fs', () => ({
-  exists: async (p: string) => io.dateien.has(relativ(p)),
+  exists: async (p: string) => suchverzeichnisNativ.dateien.has(relativ(p)),
   mkdir: async () => {},
-  readTextFile: (p: string) => io.lesen(relativ(p)),
+  readTextFile: (p: string) => suchverzeichnisNativ.lesen(relativ(p)),
   readDir: async (pfad: string) => {
-    io.auflistungen.push(relativ(pfad));
-    if (io.ordnerFehler) throw Error('gesperrt');
-    return [...io.dateien.keys()]
+    suchverzeichnisNativ.auflistungen.push(relativ(pfad));
+    if (suchverzeichnisNativ.ordnerFehler) throw Error('gesperrt');
+    return [...suchverzeichnisNativ.dateien.keys()]
       .filter(
         (p) =>
           p.startsWith(relativ(pfad) + '/') && !p.slice(relativ(pfad).length + 1).includes('/'),
@@ -45,76 +48,77 @@ export const ref = { kurztitel: 'Probe', normgeber: 'de-bund' };
 export const xml =
   '<gesetz><infos><kurztitel>Probe</kurztitel><langtitel>Probegesetz</langtitel><normgeber>de-bund</normgeber><verarbeitungszeit>2025-01-02T03:04:05Z</verarbeitungszeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text><absatz>Inhalt</absatz></text></norm></inhalt></gesetz>';
 async function erwerbeSperre(pfad: string): Promise<string> {
-  if (pfad === 'markierungskonflikte.xml' && io.pruefungBlockieren) await io.pruefwarte;
-  if (pfad === 'cache/suchverzeichnis.json' && io.sperrfehler > 0) {
-    io.sperrfehler--;
+  if (pfad === 'markierungskonflikte.xml' && suchverzeichnisNativ.pruefungBlockieren)
+    await suchverzeichnisNativ.pruefwarte;
+  if (pfad === 'cache/suchverzeichnis.json' && suchverzeichnisNativ.sperrfehler > 0) {
+    suchverzeichnisNativ.sperrfehler--;
     throw 'wartefrist';
   }
-  const vor = io.sperren.get(pfad);
-  const token = `${pfad}-${++io.nummer}`;
-  const jetzt = new Promise<void>((resolve) => io.freigaben.set(token, resolve));
-  io.sperren.set(pfad, jetzt);
+  const vor = suchverzeichnisNativ.sperren.get(pfad);
+  const token = `${pfad}-${++suchverzeichnisNativ.nummer}`;
+  const jetzt = new Promise<void>((resolve) => suchverzeichnisNativ.freigaben.set(token, resolve));
+  suchverzeichnisNativ.sperren.set(pfad, jetzt);
   await vor;
   return token;
 }
 
 beforeEach(() => {
   initialisiereMarkierungen();
-  io.dateien.clear();
-  io.stempel.clear();
-  io.sperren.clear();
-  io.freigaben.clear();
-  io.sperrfehler = 0;
-  io.ordnerFehler = false;
-  io.pruefwarte = Promise.resolve();
-  io.pruefungBlockieren = false;
-  io.zeit = 1;
-  io.auflistungen = [];
-  io.invoke.mockReset();
-  io.lesen.mockReset();
-  io.lesen.mockImplementation(async (p) => {
-    const t = io.dateien.get(p);
+  suchverzeichnisNativ.dateien.clear();
+  suchverzeichnisNativ.stempel.clear();
+  suchverzeichnisNativ.sperren.clear();
+  suchverzeichnisNativ.freigaben.clear();
+  suchverzeichnisNativ.sperrfehler = 0;
+  suchverzeichnisNativ.ordnerFehler = false;
+  suchverzeichnisNativ.pruefwarte = Promise.resolve();
+  suchverzeichnisNativ.pruefungBlockieren = false;
+  suchverzeichnisNativ.zeit = 1;
+  suchverzeichnisNativ.auflistungen = [];
+  suchverzeichnisNativ.invoke.mockReset();
+  suchverzeichnisNativ.lesen.mockReset();
+  suchverzeichnisNativ.lesen.mockImplementation(async (p) => {
+    const t = suchverzeichnisNativ.dateien.get(p);
     if (t === undefined) throw Error('fehlt');
     return t;
   });
-  io.invoke.mockImplementation(async (name, args) => {
+  suchverzeichnisNativ.invoke.mockImplementation(async (name, args) => {
     if (name === 'gesetz_dateistempel_lesen') {
-      io.auflistungen.push('gesetze');
-      if (io.ordnerFehler) throw Error('gesperrt');
-      return [...io.dateien]
+      suchverzeichnisNativ.auflistungen.push('gesetze');
+      if (suchverzeichnisNativ.ordnerFehler) throw Error('gesperrt');
+      return [...suchverzeichnisNativ.dateien]
         .filter(([p]) => p.startsWith('gesetze/') && p.toLowerCase().endsWith('.xml'))
         .map(([p, t]) => ({
           name: p.slice(8),
           dateistempel: {
             groesse: String(t.length),
-            aenderungszeit: String(io.stempel.get(p) ?? 1),
+            aenderungszeit: String(suchverzeichnisNativ.stempel.get(p) ?? 1),
           },
         }));
     }
     if (name === 'datei_sperre_erwerben') return erwerbeSperre(args.relativerPfad);
-    if (name === 'datei_sperre_freigeben') io.freigaben.get(args.token)?.();
+    if (name === 'datei_sperre_freigeben') suchverzeichnisNativ.freigaben.get(args.token)?.();
     if (name === 'datei_sperre_fortsetzen') return true;
     if (name === 'atomar_datei_schreiben') {
-      io.dateien.set(args.relativerPfad, args.inhalt);
-      io.stempel.set(args.relativerPfad, ++io.zeit);
+      suchverzeichnisNativ.dateien.set(args.relativerPfad, args.inhalt);
+      suchverzeichnisNativ.stempel.set(args.relativerPfad, ++suchverzeichnisNativ.zeit);
     }
-    if (name === 'app_daten_loeschen') io.dateien.delete(args.relativerPfad);
-    if (name === 'pruefvorgang_registrieren') return `v-${++io.nummer}`;
-    if (name === 'pruefvorgang_quellen_abwarten') return io.pruefwarte;
+    if (name === 'app_daten_loeschen') suchverzeichnisNativ.dateien.delete(args.relativerPfad);
+    if (name === 'pruefvorgang_registrieren') return `v-${++suchverzeichnisNativ.nummer}`;
+    if (name === 'pruefvorgang_quellen_abwarten') return suchverzeichnisNativ.pruefwarte;
     // Dieser Befehl liefert einen booleschen Budgetentscheid, keinen Prüfstand.
     if (name === 'pruefvorgang_wiederholung_uebernehmen') return false;
     if (name.startsWith('pruefvorgang_'))
       return { offeneQuellen: 0, offenePruefungen: 0, vollbedarf: false };
     if (name === 'archiviere_beschaedigte_datei') {
-      const inhalt = io.dateien.get(args.relativerPfad);
+      const inhalt = suchverzeichnisNativ.dateien.get(args.relativerPfad);
       if (inhalt === undefined || inhalt !== args.erwarteterInhalt)
         return { status: 'veraendert', sicherungspfad: null };
       const sicherungspfad = `${args.relativerPfad}.bak`;
-      io.dateien.set(sicherungspfad, inhalt);
-      io.dateien.delete(args.relativerPfad);
+      suchverzeichnisNativ.dateien.set(sicherungspfad, inhalt);
+      suchverzeichnisNativ.dateien.delete(args.relativerPfad);
       return { status: 'archiviert', sicherungspfad };
     }
   });
 });
 
-export { io };
+export { suchverzeichnisNativ };

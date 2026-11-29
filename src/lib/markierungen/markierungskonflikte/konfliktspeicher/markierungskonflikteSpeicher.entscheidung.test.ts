@@ -19,7 +19,7 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 import { bereichPfad } from '@/test/gesetz/textpfadFabrik';
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
 import { zielnormTestdaten } from '@/test/markierungen/verweiszielFabrik';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { describe, expect, it } from 'vitest';
 import {
   berechneNeueKonflikte,
@@ -27,13 +27,16 @@ import {
   entscheidePatchBlock,
   signaturenGespeicherterKonflikte,
 } from './markierungskonflikteSpeicher.entscheidung';
-import type { GespeicherteGesetzKonflikte } from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+import type { GespeicherteGesetzKonflikte } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import {
   baueMarkierungskonflikteXML,
   liesMarkierungskonflikteXML,
-} from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
-import type { GesetzDarstellung, NormDarstellung } from '@/lib/domain/gesetzTypes';
-import type { MarkierungsEintrag, Verweisziel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+} from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
+import type { GesetzDarstellung, NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type {
+  MarkierungsEintrag,
+  Verweisziel,
+} from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 
 /** Gespeicherte Konflikte aus einem einzelnen Gesetzesblock der Konfliktdatei. */
@@ -384,6 +387,24 @@ describe('berechneNeueKonflikte', () => {
     expect(berechneNeueKonflikte(new Set(['BGB']), vorher, nachher)).toBe(false);
   });
 
+  it('neu betroffene Zielnorm und geänderte Vorschau bei gleicher Signatur -> false (keine neue Konfliktmeldung)', () => {
+    const block = (normen: string, bezugstext: string) =>
+      `<gesetz kurztitel="BGB" normgeber="de-bund"><verweismarkierung><konflikt typ="ziel-norm-fehlt" gesetz="StGB" normgeber="de-bund">${normen}</konflikt><bezeichnung>§ 1</bezeichnung><textstelle><zeichenbereich start="0" ende="3"/></textstelle><bezugstext>${bezugstext}</bezugstext><verweistext>§§ 1, 2 StGB</verweistext></verweismarkierung></gesetz>`;
+    const vorher = bestand([['BGB', block('<bezeichnung>§ 1</bezeichnung>', 'Alt')]]);
+    const nachher = bestand([
+      [
+        'BGB',
+        block(
+          '<bezeichnung>§ 1</bezeichnung><bezeichnung mehrdeutig="true">§ 2</bezeichnung>',
+          'Neu',
+        ),
+      ],
+    ]);
+    expect(vorher.get('BGB')?.eintraege).toHaveLength(1);
+    expect(nachher.get('BGB')?.eintraege).toHaveLength(1);
+    expect(berechneNeueKonflikte(new Set(['BGB']), vorher, nachher)).toBe(false);
+  });
+
   it('Verschiebung zielGesetzFehlt -> zielNormUnpassend bei sonst unveränderter Signatur zählt als neue Signatur (typ ist Teil der Signatur) -> true', () => {
     const vorher = bestand([
       [
@@ -397,7 +418,7 @@ describe('berechneNeueKonflikte', () => {
     const nachher = bestand([
       [
         'BGB',
-        '<gesetz kurztitel="BGB" normgeber="de-bund"><verweismarkierung><bezeichnung>§ 1</bezeichnung><verweistext>§ 1</verweistext><konflikt typ="ziel-norm-unpassend" gesetz="StGB" normgeber="de-bund"/></verweismarkierung></gesetz>',
+        '<gesetz kurztitel="BGB" normgeber="de-bund"><verweismarkierung><bezeichnung>§ 1</bezeichnung><verweistext>§ 1</verweistext><konflikt typ="ziel-norm-unpassend" gesetz="StGB" normgeber="de-bund"><bezeichnung>§ 1</bezeichnung></konflikt></verweismarkierung></gesetz>',
       ],
     ]);
     expect(berechneNeueKonflikte(new Set(['BGB']), vorher, nachher)).toBe(true);

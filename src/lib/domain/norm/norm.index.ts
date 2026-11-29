@@ -1,4 +1,4 @@
-/** Öffentliche Schnittstelle für Identität, Auflösung und Struktur von Normen. */
+/** Interface für Identität, Auflösung und Struktur von Normen. */
 
 export { IdVergabe, berechneId } from '@/lib/domain/norm/bezeichnungZuId';
 

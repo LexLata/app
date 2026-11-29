@@ -12,18 +12,16 @@ import {
   ermittleDateiordner,
   verbindeDateipfad,
 } from '@/lib/plattform/dateipfade';
-import { LETZTER_EXPORT_ORDNER_KEY } from '@/lib/einstellungen/einstellungen.index';
+import {
+  leseLetztenExportOrdner,
+  merkeLetztenExportOrdner,
+} from '@/lib/einstellungen/einstellungen.index';
 
 export async function waehleExportZiel(
   dateiname: string,
   dialogFilter: { name: string; extensions: string[] },
 ): Promise<string | null> {
-  let ordner: string | null = null;
-  try {
-    ordner = localStorage.getItem(LETZTER_EXPORT_ORDNER_KEY);
-  } catch {
-    // Ohne verfügbare Einstellungsablage beginnt der Dialog in Downloads.
-  }
+  let ordner = leseLetztenExportOrdner();
   let defaultPath = dateiname;
   try {
     ordner ||= await downloadsOrdner();
@@ -34,7 +32,7 @@ export async function waehleExportZiel(
   const pfad = await nativeDateiSpeichern({ defaultPath, filters: [dialogFilter] });
   if (!pfad) return null;
   try {
-    localStorage.setItem(LETZTER_EXPORT_ORDNER_KEY, await ermittleDateiordner(pfad));
+    merkeLetztenExportOrdner(await ermittleDateiordner(pfad));
   } catch {
     // Der bestätigte Dateipfad bleibt auch ohne erfolgreiches Merken nutzbar.
   }

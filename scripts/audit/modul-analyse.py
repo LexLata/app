@@ -27,8 +27,8 @@ SCHRITT 2 -- Cluster bilden (Union-Find, in baue_module):
         teilen sich eine Hilfsdatei in lib/domain),
     (b) eine "gemeinsame" Datei OBERHALB von mehreren Interface-Kandidaten,
         die von mehreren von ihnen importiert wird (z.B. eine Datei in
-        components/overlays/, importiert von mehreren Interfaces in
-        components/overlays/standard/ UND .../suche/).
+        components/beispiel/, importiert von mehreren Interfaces in
+        components/beispiel/ansicht-a/ UND .../ansicht-b/).
   Ist M selbst ein Interface-Kandidat, wird es zusätzlich mit den
   Kandidaten vereinigt, die es erreichen (sonst würde z.B. eine Datei B,
   die nur von genau einem anderen Kandidaten A importiert wird, fälschlich
@@ -95,7 +95,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).parent.parent / "werkzeuge"))
+sys.path.insert(0, str(Path(__file__).parent.parent / "gemeinsam"))
 from _madge_helfer import run_madge_json  # noqa: E402
 
 TEST_RE = re.compile(r"\.test\.tsx?$")
@@ -412,7 +412,7 @@ def render(module: dict, deps: dict, unzugeordnet: list, importers: dict, scope_
     # Cluster, die im Scope sichtbar sind, nach ihrem (gemeinsamen) Ordner
     # gruppieren -- so bekommt jeder Ordner nur EINE dicke Trennlinie, auch
     # wenn mehrere unabhängige Cluster darin liegen (z.B. viele einzelne
-    # components/overlays/standard/*.tsx).
+    # components/beispiel/ansicht-a/*.tsx).
     sichtbare_cluster = []
     for wurzel, inhalt in module.items():
         alle_dateien = inhalt["dateien"] | inhalt["interfaces"]

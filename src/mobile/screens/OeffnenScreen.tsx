@@ -7,30 +7,36 @@
 //
 // v1 bewusst NUR Bundesrecht (Landesrecht BW-Import braucht natives
 // WebView-Rendering, siehe Mobile-Plan) – von sucheKandidatenAlleQuellen()
-// wird daher nur .bund verwendet, bw/eu werden bewusst verworfen,
-// wodurch berechneTreffer aus oeffnen.ts (unverändert, keine
-// Anpassung nötig) für diese Quellen automatisch keine Treffer liefert.
+// wird daher nur .bund verwendet, bw/eu werden bewusst als leere Quellen
+// übergeben, wodurch der Vorschlagsvertrag aus oeffnen.index.ts für diese
+// Quellen keine Importangebote liefert.
 
 import { loeseNormzielNachImportAuf } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { useSuchverzeichnis } from '@/hooks/useSuchverzeichnis';
-import { SuchleisteKeinErgebnis } from '@/components/overlays/overlays.index';
-import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW, NORMGEBER_EU } from '@/lib/domain/normgeber';
+import { SuchleisteKeinErgebnis } from '@/components/suchanzeige/suchanzeige.index';
+import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW, NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
 import { TextAnzeige, TextAttributElement } from '@/components/textanzeige/textanzeige.index';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { importiereGesetze } from '@/lib/import/import.index';
-import { TrefferZeile } from '@/components/overlays/overlays.index';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import type { ImportindexSucheEintrag } from '@/lib/domain/importindex/importindexSucheEintrag';
+import { importiereGesetze } from '@/lib/import/gesetzesimport/gesetzesimport.index';
+import {
+  TrefferZeile,
+  useImportindexSuchbestand,
+} from '@/components/oeffnen-bausteine/oeffnen-bausteine.index';
 import {
   parseSuchanfrage,
-  berechneTreffer,
-  brauchtImportindexPruefung,
+  berechneVorlaeufigeVorschlaege,
+  vervollstaendigeVorschlaege,
   trefferSchluessel,
   type SucheTreffer,
 } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { ladeAnzeigezeitpunkte } from '@/lib/persistenz/nutzerdaten/zuletztAngezeigtSpeicher';
-import { useImportindexSuchbestand } from '@/hooks/useImportindexSuchbestand';
 import { useCustomTastatur } from '@/mobile/useCustomTastatur';
 import { CustomTastatur } from '@/mobile/components/CustomTastatur';
+
+/** Gemeinsames leeres Array für Landes- und Europaangebote, die Mobile v1 nicht anbietet. */
+const NICHT_UNTERSTUETZTE_QUELLE: ImportindexSucheEintrag[] = [];
 
 interface OeffnenScreenProps {
   /** Zuletzt angezeigtes Gesetz (falls vorhanden) – nur für die Priorisierung
@@ -53,7 +59,7 @@ export function OeffnenScreen({
   onGesetzImportiert,
   customTastaturAktiv,
 }: OeffnenScreenProps) {
-  const { eintraege, wirdVorbereitet, vorbereitungsText } = useSuchverzeichnis();
+  const { eintraege, gelesen, wirdVorbereitet, vorbereitungsText } = useSuchverzeichnis();
   const [anzeigezeitpunkte] = useState(ladeAnzeigezeitpunkte);
   const [suchtext, setSuchtext] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
@@ -99,13 +105,37 @@ export function OeffnenScreen({
     setCursorLeftPx(EINGABE_PADDING_LINKS + textBreiteBisCursor - el.scrollLeft);
   }, [suchtext, tastatur.cursorPosition]);
 
+  // Installierte Vorschläge und Indexbedarf je Anfrage einmal; beim Eintreffen des Index wiederverwendet.
+  const vorlaeufig = useMemo(
+    () =>
+      berechneVorlaeufigeVorschlaege(
+        suchtext,
+        eintraege,
+        zuletztGezeigtesGesetz,
+        anzeigezeitpunkte,
+      ),
+    [suchtext, eintraege, zuletztGezeigtesGesetz, anzeigezeitpunkte],
+  );
   const {
     bestand,
     fehler: importindexFehler,
     wartet: wartetAufImportindex,
     istAktuell: importindexIstAktuell,
-  } = useImportindexSuchbestand(brauchtImportindexPruefung(suchtext));
+    // Vor dem ersten Lesen ist der installierte Bestand unbekannt, nicht leer.
+  } = useImportindexSuchbestand(gelesen && vorlaeufig.brauchtImportindex);
   const bundImportindex = bestand?.[NORMGEBER_DE_BUND];
+  // Stabile Identität je Bundbestand: die Vorberechnung im Modul oeffnen gilt je Array.
+  const importindexEintraege = useMemo(
+    () =>
+      bundImportindex
+        ? {
+            [NORMGEBER_DE_BUND]: bundImportindex,
+            [NORMGEBER_DE_BW]: NICHT_UNTERSTUETZTE_QUELLE,
+            [NORMGEBER_EU]: NICHT_UNTERSTUETZTE_QUELLE,
+          }
+        : null,
+    [bundImportindex],
+  );
 
   const [importVorgang, setImportVorgang] = useState<
     | { status: 'idle' }
@@ -114,28 +144,21 @@ export function OeffnenScreen({
   >({ status: 'idle' });
 
   const anfrage = parseSuchanfrage(suchtext);
-  const treffer: SucheTreffer[] = useMemo(() => {
-    const importindexEintraege = bundImportindex
-      ? {
-          [NORMGEBER_DE_BUND]: bundImportindex,
-          [NORMGEBER_DE_BW]: [],
-          [NORMGEBER_EU]: [],
-        }
-      : null;
-    // Mobile kennt diese Einstellung nicht; false hält ihren Standard für Parameter sechs fest.
-    return berechneTreffer(
-      suchtext,
-      eintraege,
-      zuletztGezeigtesGesetz,
-      importindexEintraege,
-      false,
-      anzeigezeitpunkte,
-    );
-  }, [suchtext, eintraege, zuletztGezeigtesGesetz, bundImportindex, anzeigezeitpunkte]);
-  const zeilen: { treffer: SucheTreffer; schluessel: string }[] = useMemo(() => {
-    const schluessel = trefferSchluessel(treffer);
-    return treffer.map((t, i) => ({ treffer: t, schluessel: schluessel[i] ?? String(i) }));
-  }, [treffer]);
+  // Mobile kennt die Durchführungsakt-Einstellung nicht; false hält ihren Standard fest.
+  const {
+    treffer,
+    zeilen,
+  }: {
+    treffer: SucheTreffer[];
+    zeilen: { treffer: SucheTreffer; schluessel: string }[];
+  } = useMemo(() => {
+    const liste = vervollstaendigeVorschlaege(vorlaeufig, importindexEintraege, false);
+    const schluessel = trefferSchluessel(liste);
+    return {
+      treffer: liste,
+      zeilen: liste.map((t, i) => ({ treffer: t, schluessel: schluessel[i] ?? String(i) })),
+    };
+  }, [vorlaeufig, importindexEintraege]);
 
   useEffect(() => {
     const t = setTimeout(() => inputRef.current?.focus(), 150);
@@ -149,7 +172,7 @@ export function OeffnenScreen({
     tastatur.schliessen();
   }
 
-  function trefferAuswaehlen(treffer_: NonNullable<ReturnType<typeof berechneTreffer>>[number]) {
+  function trefferAuswaehlen(treffer_: SucheTreffer) {
     if (importVorgang.status === 'laeuft') return;
 
     if (treffer_.art === 'installiert') {
@@ -344,7 +367,6 @@ export function OeffnenScreen({
                   markiert={false}
                   zielnorm={zielBez}
                   artikelNummer={ziel?.artikelNummer ?? undefined}
-                  anfrage={anfrage}
                   onClick={() => trefferAuswaehlen(treffer_)}
                   onMausBewegung={() => {}}
                 />

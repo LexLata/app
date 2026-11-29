@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Der Einstieg der echten Hauptansicht öffnet die Suche und bleibt während der Einführung gesperrt.
+// Der Einstieg der echten Hauptansicht öffnet die Suche und blendet den Einstieg im ersten Schritt der Einführung aus.
 import { nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { act, useState } from 'react';
 import { assert, beforeEach, expect, it, vi } from 'vitest';
@@ -50,12 +50,17 @@ beforeEach(() => {
   HTMLElement.prototype.scrollIntoView = nichts;
 });
 it.each([false, true])(
-  'zeigt Lupe und Suchkürzel und beachtet die Einführungssperre (%s)',
+  'zeigt den Sucheinstieg außerhalb des ersten Einführungsschritts (Einführung aktiv: %s)',
   async (einfuehrungAktiv) => {
     await act(async () => dom.root.render(<Probe einfuehrungAktiv={einfuehrungAktiv} />));
     const link = Array.from(dom.host.querySelectorAll('button')).find(
       (b) => b.textContent === 'Gesetz oder Norm öffnen',
     );
+    if (einfuehrungAktiv) {
+      expect(link).toBeUndefined();
+      expect(dom.host.querySelector('kbd')).toBeNull();
+      return;
+    }
     assert(link);
     expect(link.nextElementSibling?.tagName).toBe('KBD');
     expect(link.nextSibling).toBe(link.nextElementSibling);
@@ -63,8 +68,6 @@ it.each([false, true])(
     expect(dom.host.textContent).not.toContain('Gesetze verwalten');
     expect(dom.host.querySelector('kbd')?.textContent?.replaceAll('\u202f', '')).toBe('⌘O');
     await act(async () => link.click());
-    expect(dom.host.querySelector('output')?.textContent).toBe(
-      einfuehrungAktiv ? 'Suche geschlossen' : 'Suche offen',
-    );
+    expect(dom.host.querySelector('output')?.textContent).toBe('Suche offen');
   },
 );

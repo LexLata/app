@@ -13,13 +13,11 @@ import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { normtextPfad } from '@/test/gesetz/textpfadFabrik';
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
 import { zielnormTestdaten } from '@/test/markierungen/verweiszielFabrik';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import type {
-  GesetzKonflikte,
-  MarkierungsEintrag,
-} from '@/lib/markierungen/gemeinsam/gemeinsam.index';
-import { identitaetsSchluessel } from '@/lib/markierungen/gemeinsam/gemeinsam.index';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type { GesetzKonflikte } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/intern/markierungstypen/markierungstypen.index';
+import { identitaetsSchluessel } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
 
 const appDatenSpeicher = new Map<string, string>();
 
@@ -46,12 +44,12 @@ import {
 // ---------------------------------------------------------------------------
 // Zugriff auf Gesetzesblöcke (folgt dem Interface von markierungs-xml)
 // ---------------------------------------------------------------------------
-import type { GespeicherteGesetzKonflikte } from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+import type { GespeicherteGesetzKonflikte } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import {
   aktualisiereEinzelneMarkierung,
   aktualisiereZielkonflikte,
   erstelleGespeicherteGesetzKonflikte,
-} from '@/lib/markierungen/markierungs-xml/markierungs-xml.index';
+} from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 
 type Block = GespeicherteGesetzKonflikte;
 const baue = (konflikte: GesetzKonflikte): Block => erstelleGespeicherteGesetzKonflikte(konflikte);
@@ -146,8 +144,16 @@ const NEU: GesetzKonflikte = {
       markierungstyp: 'verweismarkierung',
       eigenerKonflikt: 'pauschalerBezugUnpassend',
       zielKonflikte: [
-        { gesetz: { kurztitel: 'PolG', normgeber: 'de-bw' }, typ: 'zielNormUnpassend' },
-        { gesetz: { kurztitel: 'PolG', normgeber: 'de-bw' }, typ: 'zielNormFehlt' },
+        {
+          gesetz: { kurztitel: 'PolG', normgeber: 'de-bw' },
+          typ: 'zielNormUnpassend',
+          bezeichnungen: [{ bezeichnung: '§ 7' }],
+        },
+        {
+          gesetz: { kurztitel: 'PolG', normgeber: 'de-bw' },
+          typ: 'zielNormFehlt',
+          bezeichnungen: [{ bezeichnung: '§ 8', befund: 'fehlt' }],
+        },
       ],
       verweistext: '§§ 7, 8 "PolG"',
     },
@@ -157,6 +163,7 @@ const NEU: GesetzKonflikte = {
       eigenerKonflikt: 'bezugstextFehltOderUnpassend',
       zielKonflikte: [],
       textstelle: { pfad: normtextPfad({}), zeichenbereichStart: 3, zeichenbereichEnde: 7 },
+      bezugstext: 'Text',
     },
   ],
 };
@@ -211,7 +218,8 @@ describe('Charakterisierung MarkierungskonflikteXML', () => {
             markierungstyp: 'kommentar',
             bereich: undefined,
             eigenerKonflikt: 'pauschalerBezugFehlt',
-            zielKonflikte: [{ gesetz: STGB, typ: 'zielGesetzFehlt' }],
+            zielKonflikte: [{ gesetz: STGB, typ: 'zielGesetzFehlt', bezeichnungen: [] }],
+            kommentarText: 'Notiz <1>',
             schluessel: identitaetsSchluessel(kommentar),
           },
         ],
@@ -287,11 +295,16 @@ describe('Charakterisierung MarkierungskonflikteXML', () => {
         '            <textstelle>',
         '                <zeichenbereich start="3" ende="7"/>',
         '            </textstelle>',
+        '            <bezugstext>Text</bezugstext>',
         '        </unterstreichung>',
         '        <verweismarkierung>',
         '            <konflikt typ="pauschaler-bezug-unpassend"/>',
-        '            <konflikt typ="ziel-norm-unpassend" gesetz="PolG" normgeber="de-bw"/>',
-        '            <konflikt typ="ziel-norm-fehlt" gesetz="PolG" normgeber="de-bw"/>',
+        '            <konflikt typ="ziel-norm-unpassend" gesetz="PolG" normgeber="de-bw">',
+        '                <bezeichnung>§ 7</bezeichnung>',
+        '            </konflikt>',
+        '            <konflikt typ="ziel-norm-fehlt" gesetz="PolG" normgeber="de-bw">',
+        '                <bezeichnung>§ 8</bezeichnung>',
+        '            </konflikt>',
         '            <bezeichnung>§ 2</bezeichnung>',
         '            <verweistext>§§ 7, 8 &quot;PolG&quot;</verweistext>',
         '        </verweismarkierung>',

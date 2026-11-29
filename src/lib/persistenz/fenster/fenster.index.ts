@@ -1,5 +1,5 @@
-// Fassade der Fenster-Persistenz: Fensterzustand und Stapel geschlossener
-// Tabs. Die Schnittstelle ist auf hooks/fenster und lib/domain/fenster
+// Interface der Fenster-Persistenz: Fensterzustand und Stapel geschlossener
+// Tabs. Das Interface ist auf hooks/fenster und lib/domain/fenster
 // zugeschnitten; externe Aufrufer verwenden ausschließlich diese Datei.
 
 export type {

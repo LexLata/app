@@ -1,7 +1,7 @@
 // Bestehende Szenarioergebnisse aus öffentlichen Einzelzugriffen samt Befunden bündeln.
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import { istGleichesGesetz } from '@/lib/domain/gesetzesreferenz';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { referenzAusDateiBasis } from '@/lib/persistenz/kern/kern.index';
 import type { GesetzLadeBefund, GesetzLadeabschluss } from '@/lib/persistenz/gesetz/gesetz.index';
 type GesetzBestandLeser = (

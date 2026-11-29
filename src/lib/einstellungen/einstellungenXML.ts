@@ -1,23 +1,20 @@
 // Schlüsselzuordnung, XML-Abbildung und Übernahme des Einstellungsbestands;
 // ohne Backup-Auslösung, damit Import und Wiederherstellung getrennt bleiben.
-import {
-  EU_FASSUNG_KEY,
-  EU_DURCHFUEHRUNGSAKT_SUCHE_KEY,
-} from '@/lib/einstellungen/speicherschluessel';
+import { EU_FASSUNG_KEY, EU_DURCHFUEHRUNGSAKT_SUCHE_KEY } from './speicherschluessel';
 import { escapeXML, isoZeitstempel, liesXmlWurzel, xmlText } from '@/lib/utils/xmlVerarbeitung';
-import { AUTO_AKTUALISIERUNGS_INTERVALL_KEY as INTERVALL_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { LEISTEN_TAUSCHEN_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { APP_UPDATES_AUTOMATISCH_SUCHEN_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { APP_AKZENTFARBE_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { FARBSCHEMA_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { GESETZESTEXT_AKZENTFARBE_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { HERVORHEBUNGSFARBE_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { LINUX_TITELLEISTEN_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { MARKIERUNGEN_DEAKTIVIERT_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { MINIMALISTISCHER_MODUS_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { NACHBEREITUNG_BEI_IMPORT_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { PLATTFORMFREMDE_UI_KEY } from '@/lib/einstellungen/speicherschluessel';
-import { SEITENLEISTEN_TASTENKUERZEL_KEY } from '@/lib/einstellungen/speicherschluessel';
+import { AUTO_AKTUALISIERUNGS_INTERVALL_KEY as INTERVALL_KEY } from './speicherschluessel';
+import { LEISTEN_TAUSCHEN_KEY } from './speicherschluessel';
+import { APP_UPDATES_AUTOMATISCH_SUCHEN_KEY } from './speicherschluessel';
+import { APP_AKZENTFARBE_KEY } from './speicherschluessel';
+import { FARBSCHEMA_KEY } from './speicherschluessel';
+import { GESETZESTEXT_AKZENTFARBE_KEY } from './speicherschluessel';
+import { HERVORHEBUNGSFARBE_KEY } from './speicherschluessel';
+import { LINUX_TITELLEISTEN_KEY } from './speicherschluessel';
+import { MARKIERUNGEN_DEAKTIVIERT_KEY } from './speicherschluessel';
+import { MINIMALISTISCHER_MODUS_KEY } from './speicherschluessel';
+import { NACHBEREITUNG_BEI_IMPORT_KEY } from './speicherschluessel';
+import { PLATTFORMFREMDE_UI_KEY } from './speicherschluessel';
+import { SEITENLEISTEN_TASTENKUERZEL_KEY } from './speicherschluessel';
 import {
   SCHRIFT_KEY,
   LEISTEN_SCHRIFT_KEY,
@@ -30,13 +27,13 @@ import {
   STRUKTURKONTEXTLEISTE_GROESSE_KEY,
   LESBARE_ZEILENLAENGE_KEY,
   LESBARE_ZEILENLAENGE_BREITE_KEY,
-} from '@/lib/einstellungen/speicherschluessel';
-import { UI_GROESSE_KEY } from '@/lib/einstellungen/speicherschluessel';
+} from './speicherschluessel';
+import { UI_GROESSE_KEY } from './speicherschluessel';
 import {
   ABKUERZUNGEN_AKTIV_KEY as ZITAT_ABKUERZUNGEN_AKTIV_KEY,
   OHNE_PUNKT_KEY as ZITAT_OHNE_PUNKT_KEY,
   ROEMISCHE_ABSAETZE_KEY as ZITAT_ROEMISCHE_ABSAETZE_KEY,
-} from '@/lib/einstellungen/speicherschluessel';
+} from './speicherschluessel';
 
 // ---------------------------------------------------------------------------
 // Key-Listen
@@ -84,13 +81,7 @@ export const EXPORTIERBARE_SCHLUESSEL: readonly string[] = Object.values(
   XML_TAG_ZU_SPEICHERSCHLUESSEL,
 );
 
-/** Prüft, ob AKTUELL keine der exportierbaren Einstellungen explizit
- *  gesetzt ist (reiner Default-Zustand, noch nie geändert). Wird von
- *  dateiImport.ts genutzt, um einen Import in genau diesem Fall wie
- *  "kein Bestand vorhanden" zu behandeln (sofort übernehmen, kein
- *  Konflikt/keine Nutzer-Rückfrage) – anders als bei echten Dateien gibt es
- *  hier sonst nie ein "kein Bestand", da baueEinstellungenXML() immer eine
- *  (ggf. leere) Vergleichsbasis liefert. */
+/** Erkennt, ob der Schlüsselbestand exportierbare Einstellungen enthält. */
 export function istEinstellungsbestandLeer(schluessel: readonly string[]): boolean {
   return !schluessel.some((key) => EXPORTIERBARE_SCHLUESSEL.includes(key));
 }
@@ -106,14 +97,8 @@ export function keineEinstellungExplizitGesetzt(): boolean {
   return istEinstellungsbestandLeer(gesetzt);
 }
 
-/** Baut die Export-XML frisch aus dem AKTUELLEN localStorage-Zustand –
- *  wird sowohl vom eigentlichen Export (exportSpeicher.ts) als auch vom
- *  Import-Konfliktvergleich (dateiImport.ts, als Vergleichsbasis
- *  statt des Backups) verwendet. Keys
- *  ohne expliziten localStorage-Wert (noch nie geändert, siehe
- *  useLocalStorageState.ts) werden ausgelassen statt mit ihrem Default
- *  aufgefüllt – Reset entspricht dadurch "Key ganz entfernen", nicht
- *  "Key mit Enstellungen.xml-Default überschreiben". */
+/** Baut die Export-XML aus dem aktuellen Speicherbestand für Export, Backup
+ *  und Importvergleich. Einstellungen ohne gespeicherten Wert bleiben aus. */
 export function baueEinstellungenXML(): string {
   const zeilen: string[] = [];
   for (const [tag, schluessel] of Object.entries(XML_TAG_ZU_SPEICHERSCHLUESSEL)) {
@@ -139,13 +124,21 @@ export function baueEinstellungenXML(): string {
  *  (Zeitstempel soll allein keinen Konflikt auslösen) – analog zu
  *  ohneZeitstempel/gesetzesXMLOhneVeraenderlicheFelder an den entsprechenden Stellen für die
  *  anderen Export-Kategorien. */
-export function einstellungenOhneVerarbeitungszeit(xml: string): string {
+function einstellungenOhneVerarbeitungszeit(xml: string): string {
   return xml.replace(/<verarbeitungszeit>[^<]*<\/verarbeitungszeit>/, '');
+}
+
+export function vergleicheEinstellungsbestand(xml: string): 'leer' | 'gleich' | 'abweichend' {
+  if (keineEinstellungExplizitGesetzt()) return 'leer';
+  const bestand = baueEinstellungenXML();
+  return einstellungenOhneVerarbeitungszeit(bestand) === einstellungenOhneVerarbeitungszeit(xml)
+    ? 'gleich'
+    : 'abweichend';
 }
 
 /** Löst ein StorageEvent AUF DIESEM Fenster manuell aus – das native
  *  `storage`-Event feuert per Web-Standard NIE im schreibenden Fenster
- *  selbst (siehe useLocalStorageState.ts-Kopfkommentar), sondern nur in
+ *  selbst, sondern nur in
  *  ANDEREN Fenstern desselben Ursprungs. Andere Fenster bekommen die
  *  Änderung dadurch bereits automatisch mit (funktioniert schon heute
  *  fensterübergreifend für dieselben Keys); nur das aktuelle Fenster

@@ -17,13 +17,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { sicherungenImDatenordnerSatz } from '@/lib/domain/app/meldungsgruppen';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import VerweismarkierungFenster from './VerweismarkierungFenster';
-import { importiereGesetzesreferenz } from '@/lib/import/import.index';
+import { importiereGesetzesreferenz } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import {
   type VerweismarkierungKontext,
-  hinzufuegenMarkierung,
-  ladeMarkierungen,
   speichereVerweismarkierung,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
+import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
 import { markierungsFensterGesetzLader } from '@/test/markierungen/markierungsFensterGesetzLader';
 const markierungsEinzelzugriffFuerTest = markierungsFensterGesetzLader();
 

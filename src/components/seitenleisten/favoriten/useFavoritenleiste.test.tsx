@@ -4,7 +4,7 @@ import { normaleNorm, gesetzDarstellung, gesetzMitNormen } from '@/test/gesetz/g
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { useFavoritenleiste } from './useFavoritenleiste';
 const laden = vi.hoisted(() => vi.fn());
 vi.mock('@/lib/persistenz/nutzerdaten/favoritenSpeicher', () => ({ ladeFavoriten: laden }));

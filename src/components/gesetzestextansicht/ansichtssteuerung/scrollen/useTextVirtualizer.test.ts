@@ -5,7 +5,7 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, assert, expect, it, vi } from 'vitest';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import { normaleNorm } from '@/test/gesetz/gesetzFabriken';
 import { erstelleTestTextMessung } from '@/test/gesetz/testDarstellung';
 import { useScrollSteuerung } from './useScrollSteuerung';

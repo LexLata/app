@@ -46,9 +46,12 @@
 // hier bewusst der einzige Unterschied zu primaer()/sekundaer(); Farblogik,
 // Textrolle und Sperr-Verhalten bleiben identisch, damit ein Button mit
 // gleichem Zustand (z. B. deaktiviert) in jeder Größe gleich aussieht.
-import type { CSSProperties } from 'react';
+import type { Properties } from 'csstype';
 import type { TextRolle } from '@/lib/stil/textRollen';
 import type { RadiusRollen } from '@/lib/stil/radiusRollen';
+
+// Gleicher Typ wie React-`CSSProperties`; Werte bleiben direkt an `style` übergebbar.
+type CSSProperties = Properties<string | number>;
 
 // Rohe (unskalierte) Padding-Basiswerte – EINZIGE Quelle, aus der sowohl
 // BASIS/BASIS_KOMPAKT selbst als auch die Faktor-Overrides (paddingFaktor/

@@ -30,7 +30,7 @@
 
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { AuswahlleisteState } from '@/components/gesetzestextansicht/auswahl/useAuswahlleiste';
-import type { MarkierungsEintrag } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import type { Textpfad } from '@/lib/domain/textpfad/textpfad.index';
 import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
 import { pxSkaliert } from '@/lib/stil/paddingRollen';
@@ -192,7 +192,7 @@ export function Auswahlleiste({
 
   // aktiv: gilt für die vier Hinzufügen-Symbole (U/H/§/💬) – ausgegraut bei
   // ueberspannt (Auswahl über mehrere Normteile) ODER blockiert (bestehender
-  // Verweis/Kommentar im Weg, siehe pruefeMarkierungAnStelle), bleiben in
+  // Verweis/Kommentar im Weg, siehe beurteileMarkierungsauswahl), bleiben in
   // beiden Fällen klickbar, die Handler zeigen dann selbst das Banner.
   // zeigeEntfernen bewusst UNABHÄNGIG von aktiv: das Entfernen-Symbol soll
   // gerade bei blockiert weiterhin aktiv bleiben (Entfernen löst die

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Prüft echte Erstabfrage, Präferenzspeicher und Restore bis zur nativen Dekoration.
 import { act, useEffect, useRef, StrictMode } from 'react';
-import { alleBannerSchliessen, bannerDauerMs, getSnapshot } from '@/lib/banner/banner.index';
+import { alleBannerSchliessen, bannerDauerMs, leseBannerStand } from '@/lib/banner/banner.index';
 import { beforeEach, expect, it, vi } from 'vitest';
 import App from '@/App';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
@@ -10,8 +10,10 @@ import {
   linuxTitelleistenPraeferenzSofortAnwenden,
   linuxTitelleistenPraeferenzLesen,
 } from '@/hooks/einstellungen/useLinuxTitelleistenPraeferenz';
-import { LINUX_TITELLEISTEN_KEY } from '@/lib/einstellungen/einstellungen.index';
+
 import { exportiere, loeseImportKonflikt } from '@/lib/import-export/import-export.index';
+
+const LINUX_TITELLEISTEN_KEY = 'lexlata.linuxTitelleistenPraeferenz';
 
 const nativ = vi.hoisted(() => ({
   hinweiseAktiv: false,
@@ -110,7 +112,9 @@ vi.mock('@/hooks/eingabe/useMenueEvents', () => ({ useMenueEvents: vi.fn() }));
 vi.mock('@/components/tableiste/Tableiste', () => ({ Tableiste: () => null }));
 vi.mock('@/components/hauptfenster/Willkommensansicht', () => ({ Willkommensansicht: () => null }));
 vi.mock('@/components/hauptfenster/OverlayHost', () => ({ AppOverlayHost: () => null }));
-vi.mock('@/components/hauptfenster/BannerHost', () => ({ BannerHost: () => null }));
+vi.mock('@/components/hauptfenster/meldungsanzeige/meldungsanzeige.index', () => ({
+  BannerHost: () => null,
+}));
 
 const dom = domTestWurzel();
 beforeEach(() => {
@@ -128,12 +132,19 @@ beforeEach(() => {
   nativ.setDecorations.mockReset().mockResolvedValue(undefined);
   nativ.show.mockReset().mockResolvedValue(undefined);
 });
-const abfrage = () => dom.host.querySelector('[data-overlay-aktiv]');
+const abfrage = () => dom.host.querySelector<HTMLElement>('[data-overlay-aktiv]');
 it.each(['eigene', 'nativ'] as const)(
   'führt die Erstabfrage für %s bis zum nativen Aufruf fort',
   async (wahl) => {
     await act(async () => dom.root.render(<App />));
-    expect(abfrage()).not.toBeNull();
+    const overlay = abfrage();
+    expect(overlay?.querySelectorAll('button')).toHaveLength(2);
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+      overlay?.click();
+    });
+    expect(abfrage()).toBe(overlay);
+    expect(nativ.setDecorations).not.toHaveBeenCalled();
     const text = wahl === 'eigene' ? 'Eigene Titelleiste' : 'Native Titelleiste';
     const button = [...dom.host.querySelectorAll('button')].find((b) => b.textContent === text)!;
     await act(async () => button.click());
@@ -244,9 +255,9 @@ it('übernimmt im echten App-Einstieg genau einmal und bestätigt erst den sicht
     if (command === 'gesetz_dateistempel_lesen') return [];
     if (command === 'hauptfenster_hinweise_lesen') return [{ kennung, hinweis }];
     if (command === 'hauptfenster_hinweis_bestaetigen') {
-      expect(getSnapshot()).toHaveLength(1);
-      expect(getSnapshot()[0]).toMatchObject(hinweis);
-      expect(getSnapshot().map((b) => bannerDauerMs(b))).toEqual([undefined]);
+      expect(leseBannerStand()).toHaveLength(1);
+      expect(leseBannerStand()[0]).toMatchObject(hinweis);
+      expect(leseBannerStand().map((b) => bannerDauerMs(b))).toEqual([undefined]);
       bestaetigungen++;
     }
     return false;
@@ -267,7 +278,7 @@ it('übernimmt im echten App-Einstieg genau einmal und bestätigt erst den sicht
     ),
   );
   await vi.waitFor(() => expect(bestaetigungen).toBeGreaterThan(1));
-  expect(getSnapshot()).toHaveLength(1);
+  expect(leseBannerStand()).toHaveLength(1);
   await act(async () => dom.root.render(null));
   expect(nativ.invoke).toHaveBeenCalledWith('hauptfenster_hinweise_abmelden', expect.any(Object));
 });
@@ -282,8 +293,8 @@ it('übernimmt im echten App-Einstieg einen später geweckten Hinweis und entfer
     if (command === 'gesetz_dateistempel_lesen') return [];
     if (command === 'hauptfenster_hinweise_lesen') return offen ? [{ kennung, hinweis }] : [];
     if (command === 'hauptfenster_hinweis_bestaetigen') {
-      expect(getSnapshot()).toHaveLength(1);
-      expect(getSnapshot()[0]).toMatchObject(hinweis);
+      expect(leseBannerStand()).toHaveLength(1);
+      expect(leseBannerStand()[0]).toMatchObject(hinweis);
       offen = false;
       bestaetigt = true;
     }
@@ -299,13 +310,13 @@ it('übernimmt im echten App-Einstieg einen später geweckten Hinweis und entfer
   await vi.waitFor(() =>
     expect(nativ.invoke).toHaveBeenCalledWith('hauptfenster_hinweise_lesen', expect.any(Object)),
   );
-  expect(getSnapshot()).toHaveLength(0);
+  expect(leseBannerStand()).toHaveLength(0);
   await act(async () => {
     offen = true;
     nativ.empfang.get('hauptfenster-hinweise-verfuegbar')!();
   });
   await vi.waitFor(() => expect(bestaetigt).toBe(true));
-  expect(getSnapshot()).toHaveLength(1);
+  expect(leseBannerStand()).toHaveLength(1);
   await act(async () => dom.root.render(null));
   expect(nativ.empfang.has('hauptfenster-hinweise-verfuegbar')).toBe(false);
 });

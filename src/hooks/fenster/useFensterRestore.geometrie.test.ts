@@ -2,7 +2,7 @@
 import { gesetzesreferenz, gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { FensterGeometrie } from '@/lib/persistenz/fenster/fenster.index';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { useFensterRestore } from './useFensterRestore';
 
 const adapter = vi.hoisted(() => ({

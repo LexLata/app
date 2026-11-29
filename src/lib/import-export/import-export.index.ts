@@ -1,11 +1,11 @@
-// Öffentliche Schnittstelle des lib/import-export-Moduls (Deep Module nach
-// Ousterhout: schmale Schnittstelle, viel verborgene Logik).
+// Interface des lib/import-export-Moduls (Deep Module nach
+// Ousterhout: schmales Interface, viel verborgene Logik).
 // Bündelt den Dateiimport samt Konfliktauflösung und die Speicheroperationen
 // für den Export. Die innere Fassade erhält die dynamische
 // Ladegrenze der Datei-/Dialogimplementierung.
 //
 // REGEL (durchgesetzt über dependency-cruiser, siehe
-// scripts/automatisch/modulgrenzen.cjs): Code außerhalb von
+// scripts/pruefungen/architektur/module/modulgrenzen.cjs): Code außerhalb von
 // src/lib/import-export/** darf ausschließlich aus DIESER Datei
 // importieren, nie direkt aus den Unterordnern.
 
@@ -20,19 +20,18 @@ export type {
   BerichtEintrag,
   DateiImportErgebnis,
   DateiImportZustand,
-  ImportFehler,
+  DateiImportFehler,
 } from '@/lib/import-export/datei-import/datei-import.index';
 
 export {
   gliedereImportbericht,
   betroffenesGesetz,
-  meldungAlsImportFehler,
+  meldungAlsDateiImportFehler,
   waehleImportDateien,
   starteDateiImport,
   abonniereDateiImportZustand,
   verwerfeDateiImportErgebnis,
   leseDateiImportZustand,
-  useDateiImportZustand,
   istReinerImportErfolg,
   dateiImportErfolgstext,
   ermittleImportAktionen,

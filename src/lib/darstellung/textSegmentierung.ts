@@ -5,10 +5,10 @@
 // Zeichen-Bereichen in Segmente für die Darstellung (segmentiere) sowie das
 // Formatieren getaggter Zitate (formatiereGetaggtesZitat).
 
-import type { GetaggterVerweis } from '@/lib/domain/gesetzTypes';
+import type { GetaggterVerweis } from '@/lib/domain/gesetz/gesetzTypes';
 import type { Textauszeichnung } from './textauszeichnung';
-import type { MarkierungsTyp } from '@/lib/markierungen/markierungen.index';
-import type { VerweisInhalt } from '@/lib/markierungen/markierungen.index';
+import type { MarkierungsTyp } from '@/lib/markierungen/markierungsmodell.types';
+import type { VerweisInhalt } from '@/lib/markierungen/markierungsmodell.types';
 
 export interface TextSegment {
   text: string;

@@ -1,7 +1,7 @@
 # Gesetz (kanonisch)
 
-Teil der [XML-Formate](../xml-formate.md). Bau: [src/lib/import/basis/gesetzesXMLBauer.ts](../../../src/lib/import/basis/gesetzesXMLBauer.ts),
-[xmlSerialisierung.ts](../../../src/lib/import/basis/xmlSerialisierung.ts). Parse: [src/lib/darstellung/gesetzesXMLParser.ts](../../../src/lib/darstellung/gesetzesXMLParser.ts).
+Teil der [XML-Formate](../xml-formate.md). Bau: [src/lib/import/intern/gesetzesxml-erzeugung/gesetzesXMLBauer.ts](../../../src/lib/import/intern/gesetzesxml-erzeugung/gesetzesXMLBauer.ts),
+[xmlSerialisierung.ts](../../../src/lib/import/intern/gesetzesxml-erzeugung/xmlSerialisierung.ts). Parse: [src/lib/darstellung/gesetzesXMLParser.ts](../../../src/lib/darstellung/gesetzesXMLParser.ts).
 Fließtextregeln: [Textaufbereitung](textaufbereitung.md).
 
 ## Lese- und Schreibschema
@@ -140,7 +140,7 @@ nicht übernommen. Die mitgelieferte EMRK trägt `letzteNeuerung`.
   einzelne Bindestriche, etwa `de-bund`, `at-bund` oder `de-by`.
   Fehlende und ungültige Werte werden als Formatfehler abgelehnt; alte
   gespeicherte Schreibweisen mit Großbuchstaben werden nicht übersetzt.
-- Das [Register](../../../src/lib/domain/normgeber.ts) enthält bekannte Codes
+- Das [Register](../../../src/lib/domain/gesetz/normgeber.ts) enthält bekannte Codes
   und Anzeigenamen: `de-bund` → „Bund“, `de-bw` → „Baden-Württemberg“,
   `eu` → „EU“, `europarat` → „Europarat“. Andere gültige Codes erscheinen
   unverändert, auch `unbekannt`. Anzeigenamen werden nicht gespeichert.
@@ -209,7 +209,7 @@ Die Volltextsuche findet ihn über die nächste Norm.
   nicht aus einem Präfix der Kennzahl; es gibt keine Präfixgarantie.
   Nur amtlich vergebene Kennzahlen sind über Aktualisierungen hinweg stabil;
   erzeugte Kennzahlen können sich durch Einfügungen ändern. Ein gemeinsamer
-  [Zähler](../../../src/lib/domain/gliederungskennzahl.ts) für Bund, BW und EU
+  [Zähler](../../../src/lib/domain/gesetz/gliederungskennzahl.ts) für Bund, BW und EU
   reserviert amtliche Kennzahlen und vergibt freie Werte in Zehnerschritten;
   ab der hundertsten Gliederung derselben Ebene wird die Vergabe ausdrücklich abgelehnt.
 - Gliederungsartikel sind Normen mit `gliederungskennzahl`; sobald es eine gibt,

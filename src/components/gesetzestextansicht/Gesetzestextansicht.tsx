@@ -3,7 +3,7 @@
 import { messeSichtbareDarstellung } from '@/lib/utils/perfMessung';
 import { meldeSpeicherauskunft } from '@/lib/utils/speicherMessung';
 import { meldeScrollMessziel } from '@/lib/utils/scrollMesslaufAnmeldung';
-import { UeberlagerterScrollbereich } from '@/components/scrollbereich/UeberlagerterScrollbereich';
+import { UeberlagerterScrollbereich } from '@/components/bedienbausteine/scrollbereich/scrollbereich.index';
 import {
   useTextDarstellungsModell,
   TextDarstellungsRahmen,

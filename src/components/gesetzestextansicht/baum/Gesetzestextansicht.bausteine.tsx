@@ -4,7 +4,7 @@
 
 import { memo, type ReactElement } from 'react';
 import type { VirtuelleTextListe } from '@/components/gesetzestextansicht/Gesetzestextansicht.renderTypes';
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 import { STANDARD_RAND_INLINE } from '@/components/gesetzestextansicht/Gesetzestextansicht.layout';
 import { UeberschriftZeile } from '@/components/gesetzestextansicht/baum/ueberschriftZeile';
 import { NormBlock } from '@/components/gesetzestextansicht/baum/normBlock';

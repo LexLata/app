@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
-// Prüft Bereithaltung und Verwerfen über die öffentliche Hook-Schnittstelle.
+// Prüft Bereithaltung und Verwerfen über Aufruf und Rückgabe des Hooks.
 import { act, useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { gesetzDarstellung, normaleNorm } from '@/test/gesetz/gesetzFabriken';
-import type { Tab } from '@/lib/domain/appTypes';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { TAB_BEREITHALTUNGSBUDGET } from '@/lib/domain/app/tab-bereithaltung/tab-bereithaltung.index';
 import { richteMesskonsoleEin } from '@/lib/utils/speicherMessung';
 import { useTabBereithaltung } from './useTabBereithaltung';

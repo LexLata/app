@@ -14,14 +14,14 @@
 import type { useAppTabs as Tabsteuerung } from '@/hooks/tabs/useAppTabs';
 import { istErlaubt } from '@/lib/domain/einfuehrung/einfuehrung.index';
 import { useCallback, useEffect, useEffectEvent, useRef, useState, type RefObject } from 'react';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { findeFavoritfaehigeNorm } from '@/lib/domain/norm/norm.index';
 import type {
   ElementOeffnenParams,
   AktivesOverlay,
   EinklappZustand,
   Tab,
-} from '@/lib/domain/appTypes';
+} from '@/lib/domain/app/appTypes';
 import { useEinfuehrung } from '@/hooks/einfuehrung/useEinfuehrung';
 import { useAktuellerWertRef } from '@/hooks/utils/useAktuellerWertRef';
 

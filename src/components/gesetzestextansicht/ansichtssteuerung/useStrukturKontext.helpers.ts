@@ -4,8 +4,11 @@ import {
   STRUKTURKONTEXTLEISTE_GROESSE_WERTE,
 } from '@/lib/stil/gesetzTextDarstellung';
 import type { TextMessung } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
-import { ueberschriftVollTitel, normVollTitel } from '@/lib/domain/gesetzDarstellungAuswertung';
-import type { NormDarstellung, UeberschriftDarstellung } from '@/lib/domain/gesetzTypes';
+import {
+  ueberschriftVollTitel,
+  normVollTitel,
+} from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
+import type { NormDarstellung, UeberschriftDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 export interface KontextEintrag {
   // Genau eines der beiden ist gesetzt:

@@ -2,10 +2,10 @@
 // Nur native Zugriffe, Dateisynchronisierung und die Hook-Laufzeit werden ersetzt.
 import { tabFuerTest } from '@/test/tabs/tabFabriken';
 import { normaleNorm } from '@/test/gesetz/gesetzFabriken';
-import { referenzVon } from '@/lib/domain/gesetzesreferenz';
+import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { ElementOeffnenParams, Tab, TabUebertragung } from '@/lib/domain/appTypes';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { ElementOeffnenParams, Tab, TabUebertragung } from '@/lib/domain/app/appTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { alleBannerSchliessen } from '@/lib/banner/banner.index';
 import { useTiefenLinks } from './useTiefenLinks';
 import { useFensterstartInitialisierung } from './useFensterstartInitialisierung';
@@ -14,7 +14,6 @@ const umgebung = vi.hoisted(() => ({
   invoke: vi.fn(),
   startPruefung: vi.fn(async () => {}),
   restoreFehler: false,
-  titelKandidaten: false,
   label: 'main',
   fensterFehler: false,
   refs: [] as Array<{ current: unknown }>,
@@ -25,10 +24,9 @@ const umgebung = vi.hoisted(() => ({
   uebertragungAbholen: vi.fn(),
   letzterTabLesen: vi.fn(),
   synchronisiereIndizes: vi.fn(),
-  synchronisiereTitel: vi.fn(),
 }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({
-  pruefeMarkierungenBeimStart: umgebung.startPruefung,
+vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', () => ({
+  pruefeMarkierungenNachQuellenaktualisierung: umgebung.startPruefung,
 }));
 vi.mock('react', () => ({
   useState: (anfang: unknown) => [typeof anfang === 'function' ? anfang() : anfang, vi.fn()],
@@ -70,12 +68,11 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: umgebung.invoke, isTauri: () =>
 vi.mock('@/lib/plattform/tauriHelpers.ts', () => ({
   letzterTabAnfrageLesen: umgebung.letzterTabLesen,
 }));
-vi.mock('@/lib/import/import.index', () => ({
+vi.mock('@/lib/import/importindex/importindex.index', () => ({
   synchronisiereStartupImportindizes: umgebung.synchronisiereIndizes,
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
-  hatNormenOhneTitel: () => umgebung.titelKandidaten,
-  synchronisiereNichtamtlicheTitelFuerGesetze: umgebung.synchronisiereTitel,
+  ergaenzeMitgelieferteNichtamtlicheTitel: async () => {},
 }));
 
 const bgb: GesetzDarstellung = {
@@ -191,11 +188,9 @@ async function starteFenster(
 beforeEach(() => {
   vi.clearAllMocks();
   alleBannerSchliessen();
-  umgebung.synchronisiereTitel.mockReset().mockResolvedValue(false);
   umgebung.listener.clear();
   umgebung.invoke.mockReset();
   umgebung.restoreFehler = false;
-  umgebung.titelKandidaten = false;
   umgebung.fensterFehler = false;
   umgebung.getCurrent.mockResolvedValue(null);
   umgebung.letzterTabLesen.mockResolvedValue(false);

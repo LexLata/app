@@ -1,8 +1,9 @@
-// Bereinigt erst nach dem Abgleich und nur nach frischer Bestätigung einer fehlenden Datei.
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+// Bereinigt fehlende Gesetze nur bei vorhandenem Bestand nach abgeschlossenem Abgleich.
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { bereinigeGesetzeskurzbefehleBeimStart } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
 import {
+  leseGesetzesreferenzen,
   leseSuchverzeichnis,
   pruefeGesetzExistenz,
   mitSuchverzeichnisFuerKurzbefehlsbereinigung,
@@ -20,8 +21,11 @@ export async function bereinigeGesetzeskurzbefehleNachAbgleich() {
     },
     (uebernehmen) =>
       mitSuchverzeichnisFuerKurzbefehlsbereinigung(async (frisch) => {
-        // Schließt auch Entwertung während einer späteren oder der eigenen Einzelprüfung aus.
-        await uebernehmen((gesetz) => fehltImAbgeglichenenVerzeichnis(frisch, gesetz));
+        // Der Ordner kann seit der Einzelprüfung geleert oder entfernt worden sein.
+        const bestand = frisch.abgeglichen ? await leseGesetzesreferenzen().catch(() => []) : [];
+        await uebernehmen(
+          (gesetz) => bestand.length > 0 && fehltImAbgeglichenenVerzeichnis(frisch, gesetz),
+        );
       }),
   );
 }

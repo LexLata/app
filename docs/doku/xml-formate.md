@@ -21,7 +21,7 @@ Dateivertrag und Wiederaufbau: [Abgeleitete Daten](abgeleitete-daten.md).
 | Einstellungen            | `einstellungen`        | Export und `einstellungen/einstellungen-backup.xml`                                                                               | [nutzerdaten.md](xml-formate/nutzerdaten.md#einstellungen-export)            | [einstellungen.rng](../schema/einstellungen.rng)               |
 | Importindex              | `importindex`          | `importindizes/de-bund.xml`, `importindizes/de-bw.xml`, `importindizes/eu.xml`                                                    | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#importindex)         | [importindex.rng](../schema/importindex.rng)                   |
 | Nichtamtliche Titel      | `nichtamtlicheTitel`   | `nichtamtliche-titel/{Kurztitel}_{Normgeber}-nichtamtliche-titel.xml`; Ressource unter `src-tauri/resources/nichtamtliche-titel/` | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#nichtamtliche-titel) | [nichtamtliche-titel.rng](../schema/nichtamtliche-titel.rng)   |
-| PräfixstrukturXML        | `praefixstrukturen`    | Ressource `praefixstrukturen/de-bund.xml` unter `src-tauri/resources/`, `de-bw.xml`                                               | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#präfixstrukturxml)   | [praefixstrukturen.rng](../schema/praefixstrukturen.rng)       |
+| PräfixstrukturXML        | `praefixstrukturen`    | Datengrundlage `docs/daten/praefixstrukturen/de-bund.xml`, `de-bw.xml`; von der App derzeit nicht genutzt                         | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#präfixstrukturxml)   | [praefixstrukturen.rng](../schema/praefixstrukturen.rng)       |
 | Datenbankindex (Entwurf) | `datenbankindex`       | `datenbankindex.xml`                                                                                                              | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#datenbankindex)      | [datenbankindex.rng](../schema/datenbankindex.rng)             |
 | Grundbestand             | `grundbestand`         | frei wählbar (Entwicklerlauf); mitgeliefert: `docs/doku/testdaten/wichtigste-gesetze.xml`                                         | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#grundbestand)        | [grundbestand.rng](../schema/grundbestand.rng)                 |
 
@@ -92,7 +92,7 @@ eingefroren).
   Unveränderliche Version-1-Markierungsdateien liegen in
   [src/test/musterdateien/markierungen-v1](../../src/test/musterdateien/markierungen-v1);
   jede künftige App-Version muss sie lesen können
-  ([Lesetest](../../src/lib/markierungen/markierungs-xml/markierungsXML.musterdateien.test.ts)).
+  ([Lesetest](../../src/lib/markierungen/intern/markierungs-xml/markierungsXML.musterdateien.test.ts)).
   Der Formatumbau vor dem Release
   behält Version 1; Alpha-Dateien werden nicht migriert. Dateien unter alten
   Namen werden nicht mehr gefunden. Der gesonderte Schutz beschädigter

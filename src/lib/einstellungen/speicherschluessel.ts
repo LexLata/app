@@ -1,5 +1,5 @@
 // speicherschluessel.ts
-// Gemeinsame Speicheradressen für Einstellungs-Hooks, Export, Import und Reset.
+// Interne Speicheradressen für Laufzeitzugriff, Export, Import und Zurücksetzen.
 export const APP_AKZENTFARBE_KEY = 'lexlata.appAkzentfarbe';
 export const AUTO_AKTUALISIERUNGS_INTERVALL_KEY = 'lexlata.autoAktualisierungIntervall';
 export const LETZTER_EXPORT_ORDNER_KEY = 'lexlata.letzterExportOrdner';

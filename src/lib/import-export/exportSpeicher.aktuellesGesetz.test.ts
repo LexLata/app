@@ -1,5 +1,5 @@
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const leseGesetzesreferenzen = vi.fn();
@@ -33,11 +33,10 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => {
   };
 });
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(async () => () => {}), emitTo: vi.fn() }));
-vi.mock('@/lib/markierungen/markierungen.index', () => ({ MARKIERUNGEN_ORDNER: 'markierungen' }));
 vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', () => ({
   leseGesetzeskurzbefehleFuerExport: vi.fn(async () => []),
 }));
-vi.mock('@/lib/import/import.index', () => ({
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
   importindexDateiPfad: vi.fn(),
   IMPORTINDEX_BUNDESRECHT_DATEINAME: 'de-bund.xml',
   IMPORTINDEX_LANDESRECHT_BW_DATEINAME: 'de-bw.xml',

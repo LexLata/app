@@ -7,11 +7,12 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useEuFassung } from '@/hooks/einstellungen/useEuFassung';
 import { useEuDurchfuehrungsaktSuche } from '@/hooks/einstellungen/useEuDurchfuehrungsaktSuche';
 import {
-  EU_DURCHFUEHRUNGSAKT_SUCHE_KEY,
   baueEinstellungenXML,
   leseEuFassung,
   wendeEinstellungenXMLAn,
 } from '@/lib/einstellungen/einstellungen.index';
+
+const EU_DURCHFUEHRUNGSAKT_SUCHE_KEY = 'lexlata.euDurchfuehrungsaktSuche';
 // Externe Dateigrenze: Das Backup läuft echt, schreibt aber nicht in den Datenordner.
 vi.mock('@/lib/persistenz/kern/dateizugriff/dateizugriff.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),

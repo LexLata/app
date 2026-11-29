@@ -8,7 +8,7 @@ import type {
   DarstellungsElement,
   GesetzDarstellung,
   NormDarstellung,
-} from '@/lib/domain/gesetzTypes';
+} from '@/lib/domain/gesetz/gesetzTypes';
 import { loeseNormEindeutigAuf, verweisZuXmlId } from '@/lib/domain/norm/norm.index';
 
 function norm(

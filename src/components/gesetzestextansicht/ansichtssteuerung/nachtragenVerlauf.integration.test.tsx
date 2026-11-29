@@ -12,13 +12,15 @@ import { useAnsichtssteuerung } from '@/components/gesetzestextansicht/ansichtss
 import { erstelleTestTextMessung } from '@/test/gesetz/testDarstellung';
 import { verlaufPfeilzustaende } from '@/lib/domain/app/tabVerlauf';
 import { gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { GesetzLadeabschluss } from '@/lib/persistenz/gesetz/gesetz.index';
-import type { Tab } from '@/lib/domain/appTypes';
+import type { Tab } from '@/lib/domain/app/appTypes';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 
 const importieren = vi.hoisted(() => vi.fn());
-vi.mock('@/lib/import/import.index', () => ({ importiereGesetzesreferenz: importieren }));
+vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
+  importiereGesetzesreferenz: importieren,
+}));
 // Keine Scrollgeometrie erforderlich: geprüft werden echte Aktivierungsechos.
 vi.mock('@tanstack/react-virtual', () => ({
   useVirtualizer: () => ({ getVirtualItems: () => [], getTotalSize: () => 0 }),

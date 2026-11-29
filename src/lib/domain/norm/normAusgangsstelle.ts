@@ -3,11 +3,11 @@ import type {
   DarstellungsElement,
   GesetzDarstellung,
   NormDarstellung,
-} from '@/lib/domain/gesetzTypes';
-import type { Ausgangsstelle } from '@/lib/domain/ausgangsstelle';
+} from '@/lib/domain/gesetz/gesetzTypes';
+import type { Ausgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 import { vollstaendigeBezeichnung } from './normAufloesung';
 import { findeUebergeordnetenArtikel } from './normStrukturPruefung';
-import { normSammelbereichAufloesbar } from '@/lib/domain/gesetzDarstellungAuswertung';
+import { normSammelbereichAufloesbar } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import { istErwaegungsgrundBezeichnung, gleicheNormBezeichnung } from './verweisAufloesung';
 
 /** Bewahrt Quellschreibweise und tatsächlichen Artikelkontext in einer vollen Bezeichnung. */

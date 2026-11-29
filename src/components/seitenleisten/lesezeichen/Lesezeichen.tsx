@@ -3,7 +3,7 @@ import { kurzformAusBezeichnung } from '@/lib/domain/norm/norm.index';
 import { useState } from 'react';
 import type { Lesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import { TextAnzeige, TextAttributElement } from '@/components/textanzeige/textanzeige.index';
-import { GAP_KOPF, type TastenkuerzelInfo } from './lesezeichenHilfen';
+import { GAP_KOPF, type LesezeichenTastenkuerzel } from './lesezeichenHilfen';
 
 // ---------------------------------------------------------------------------
 // Kopfzeile-Komponente (Gesetzesname)
@@ -63,7 +63,7 @@ export function LesezeichenItem({
 }: {
   eintrag: Lesezeichen;
   aktiv: boolean;
-  tastenkuerzel: TastenkuerzelInfo;
+  tastenkuerzel: LesezeichenTastenkuerzel;
   fontGroesse: number;
   lineHeight: number;
   paddingBlock: number;

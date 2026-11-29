@@ -2,25 +2,15 @@
 // Wendet die bestehende Farbschema-Einstellung vor dem Rendern in jedem Fenster an.
 import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
 import { isTauri } from '@tauri-apps/api/core';
-import { FARBSCHEMA_KEY } from '@/lib/einstellungen/einstellungen.index';
+import { einstellungen, type Farbschema } from '@/lib/einstellungen/einstellungen.index';
 import { fensterFarbschemaAnwenden } from '@/lib/plattform/fensterFarbschema';
 import { istMobilePlattform } from '@/lib/plattform/tauriHelpers';
-export type Farbschema = 'system' | 'hell' | 'dunkel';
 
 // Serialisiert native Aktualisierungen, damit ein langsamer vorheriger Aufruf
 // einen schnellen Hell-/Dunkel-Wechsel nicht nachträglich überschreibt.
 let nativeAnwendung: Promise<void> = Promise.resolve();
 // Spiegel der zuletzt angewendeten Einstellung für Sitzungen ohne localStorage.
 let angewendetesSchema: Farbschema = 'system';
-
-function gespeichertesSchema(): Farbschema {
-  try {
-    const wert = localStorage.getItem(FARBSCHEMA_KEY);
-    return wert === 'hell' || wert === 'dunkel' ? wert : 'system';
-  } catch {
-    return 'system';
-  }
-}
 
 export function farbschemaAnwenden(farbschema: Farbschema): Promise<void> {
   angewendetesSchema = farbschema;
@@ -52,17 +42,14 @@ export async function initialisiereFensterFarbschema(): Promise<() => void> {
     if (angewendetesSchema === 'system') void farbschemaAnwenden('system');
     void systemMelden();
   };
-  const einstellungsWechsel = (ereignis: StorageEvent) => {
-    if (ereignis.key === FARBSCHEMA_KEY || ereignis.key === null) {
-      void farbschemaAnwenden(gespeichertesSchema());
-    }
-  };
   medienabfrage.addEventListener('change', systemWechsel);
-  window.addEventListener('storage', einstellungsWechsel);
-  await farbschemaAnwenden(gespeichertesSchema());
+  const abmelden = einstellungen.farbschema.beobachte(() => {
+    void farbschemaAnwenden(einstellungen.farbschema.lese());
+  });
+  await farbschemaAnwenden(einstellungen.farbschema.lese());
   await systemMelden();
   return () => {
     medienabfrage.removeEventListener('change', systemWechsel);
-    window.removeEventListener('storage', einstellungsWechsel);
+    abmelden();
   };
 }

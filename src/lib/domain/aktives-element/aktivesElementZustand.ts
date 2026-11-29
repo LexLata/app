@@ -1,7 +1,7 @@
 // aktivesElementZustand.ts
 // Flüchtiger fensterlokaler Stand der aktiven, eindeutig speicherbaren Norm.
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { istGleichesGesetz, referenzVon } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { istGleichesGesetz, referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 export interface SpeicherbareNorm {
   gesetz: Gesetzesreferenz;
   bezeichnung: string;

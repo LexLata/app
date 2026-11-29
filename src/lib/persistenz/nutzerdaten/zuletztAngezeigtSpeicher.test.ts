@@ -1,7 +1,7 @@
 // Prüft den gemeinsamen lokalen Speicher zuletzt angezeigter Gesetze.
 import { assert, afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { ladeAnzeigezeitpunkte, merkeAnzeige } from './zuletztAngezeigtSpeicher';
 
 const a = gesetzesreferenz({ kurztitel: 'A' });

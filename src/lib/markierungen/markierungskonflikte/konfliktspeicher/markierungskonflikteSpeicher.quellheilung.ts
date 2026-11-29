@@ -1,12 +1,12 @@
 // Sammelt Quellenfehler und heilt bestätigte beschädigte Quellen über ihre Schutzpfade.
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   BeschaedigteMarkierungsdateiFehler,
   ladeEintraege,
   ladeEintraegeFuerPruefung,
-} from '@/lib/markierungen/eintrag/eintrag.index';
+} from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
 import {
   BeschaedigteGesetzdateiFehler,
   BeschaedigteTiteldateiFehler,

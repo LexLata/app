@@ -1,6 +1,6 @@
 // Tab-Meldungen: gleiche Bezeichnungen auslassen, Scrollvorschau auf 100 ms drosseln.
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { ermittleTabBezeichnung } from './struktur/struktur.index';
 
 export function useTabBezeichnung(

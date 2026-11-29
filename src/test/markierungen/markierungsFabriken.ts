@@ -4,9 +4,9 @@ import type {
   MarkierungsEintrag,
   MarkierungsTyp,
   VerweisInhalt,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/markierungsmodell.types';
 import type { Textstelle } from '@/lib/domain/textpfad/textpfad.index';
-import type { Ausgangsstelle } from '@/lib/domain/ausgangsstelle';
+import type { Ausgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 import { normAusgangsstelle } from './ausgangsstelleFabrik';
 import { normtextPfad } from '@/test/gesetz/textpfadFabrik';
 

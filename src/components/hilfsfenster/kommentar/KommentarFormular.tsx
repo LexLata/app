@@ -12,7 +12,7 @@
 
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import { type RefObject } from 'react';
-import type { KommentarKontext } from '@/lib/markierungen/markierungen.index';
+import type { KommentarKontext } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import { useTextRollen } from '@/hooks/stil/useTextRollen';
 import { useButtonRollen } from '@/hooks/stil/useButtonRollen';
 import { FensterEingabeFeld } from '@/components/hilfsfenster/gemeinsam/FensterEingabeFeld';

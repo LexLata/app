@@ -20,7 +20,7 @@ export {
 
 export { normalisierteDateiBasis } from './gesetzDateiname';
 
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 
 /** Vorhandene Datei in tatsächlicher Schreibweise, sonst der neue kanonische Pfad.
  * Mehrere Dateien derselben Referenz und Zugriffsfehler werden durchgereicht. */

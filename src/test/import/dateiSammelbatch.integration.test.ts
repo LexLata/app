@@ -2,14 +2,14 @@
 // Sammelbatch des Datei-Imports: Nur native Grenzen (Dateisystem, Tauri)
 // sind ersetzt; Datei-Import, Gesetzspeicher und Suchverzeichnis laufen echt.
 // Die Markierungskonfliktprüfung hängt als Batch-Subscriber am
-// Speicher-Batch; hier steht ein über die öffentliche Schnittstelle
-// beiSpeicherBatchAbgeschlossen angemeldeter Subscriber für sie.
+// Speicher-Batch; hier steht ein über beiSpeicherBatchAbgeschlossen (Interface)
+// angemeldeter Subscriber für sie.
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetzTypes';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
-import { mitGesetzDateiImport } from '@/lib/import/import.index';
+import { mitGesetzDateiImport } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import {
   beiSpeicherBatchAbgeschlossen,
   speichereGesetz,

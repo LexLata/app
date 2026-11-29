@@ -1,6 +1,6 @@
 // Gesetzestextansicht.renderTypes.ts
 // Schmales DOM-Renderangebot der Virtualisierung ohne deren Instanz.
-import type { DarstellungsElement } from '@/lib/domain/gesetzTypes';
+import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
 /** Rein darstellungsbezogene Zeile; enthält keine Virtualizer-Instanz. */
 interface VirtuelleTextZeile {
   readonly index: number;

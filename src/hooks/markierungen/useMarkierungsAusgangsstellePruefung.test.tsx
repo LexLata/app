@@ -5,8 +5,8 @@ import { elementstand as testElementstand } from '@/test/markierungen/elementsta
 import { act, useEffect } from 'react';
 import { expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import type { GesetzDarstellung } from '@/lib/domain/gesetzTypes';
-import type { KommentarKontext } from '@/lib/markierungen/markierungen.index';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import type { KommentarKontext } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 import { useMarkierungsAusgangsstellePruefung } from './useVerweismarkierungUndKommentarHilfsfenster';
 
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';

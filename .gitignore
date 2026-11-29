@@ -33,6 +33,7 @@ dist-ssr
 # ausgeschlossen:
 src-tauri/gen/apple/DerivedData/
 src-tauri/gen/apple/build/
+src-tauri/gen/apple/assets/
 src-tauri/gen/apple/*.xcodeproj/xcuserdata/
 src-tauri/gen/apple/*.xcodeproj/project.xcworkspace/xcuserdata/
 src-tauri/gen/android/.gradle/
@@ -63,3 +64,7 @@ arbeitsdaten/
 
 # TypeScript-Build-Informationen
 *.tsbuildinfo
+
+# Python-Bytecode
+__pycache__/
+*.pyc

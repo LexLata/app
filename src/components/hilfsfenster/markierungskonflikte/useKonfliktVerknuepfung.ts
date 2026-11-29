@@ -1,39 +1,36 @@
-// Live-Verknüpfungsangebote und Verknüpfungsaktionen; Effekte in bisheriger Reihenfolge.
+// Verknüpfungsaktionen; Einzelangebote stammen ausschließlich aus der Detailprüfung.
 
-import type { Auswahl } from '@/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers';
+import {
+  type Auswahl,
+  bestaetigteZeile,
+} from '@/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers';
 import {
   formatiereEinzelVerknuepfung,
   formatiereVerknuepfungsBericht,
   entfernungsBestaetigung,
 } from '@/components/hilfsfenster/markierungskonflikte/konfliktTexte';
+import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type {
   AnzeigeGesetzKonflikte,
-  MarkierungsEintrag,
-} from '@/lib/markierungen/markierungen.index';
+  KonfliktDetailErgebnis,
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import {
   aktualisiereAusgangsVerknuepfungMitErgebnis,
   aktualisiereVerknuepfungMitErgebnis,
-  ermittleAktuelleVerknuepfungsMoeglichkeit,
-  ladeAktuelleMarkierung,
   verknuepfeMitAktuellenNormen,
-} from '@/lib/markierungen/markierungen.index';
+} from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { nativeBestaetigung } from '@/lib/plattform/tauriHelpers';
-import { useEffect, useEffectEvent, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { erzeugeAktionsMeldungsSammlung, schliesseKonfliktMeldungenAb } from './konfliktMeldungen';
 import type { useKonfliktaktionslauf } from './useKonfliktaktionslauf';
 
 export function useKonfliktVerknuepfung({
   auswahl,
+  detail,
   gesetze,
   aktionsAbschlussOffen,
   verknuepfungsMoeglichkeit,
-  registriereAbschluss,
   onAktionsNachfehler,
   aktionsStartErlaubt,
-  auswahlIdentitaet,
-  setAktionsFehler,
-  setEinzelImportFehler,
   ausfuehren,
   setVerknuepfungsMeldung,
   setVerknuepfungsFehler,
@@ -41,134 +38,54 @@ export function useKonfliktVerknuepfung({
   setHilfeOffen,
 }: {
   auswahl: Auswahl | null;
+  /** Bestätigtes Detailergebnis zur aktuellen Auswahl, sonst null. */
+  detail: KonfliktDetailErgebnis | null;
   gesetze: AnzeigeGesetzKonflikte[];
   aktionsAbschlussOffen: boolean;
   verknuepfungsMoeglichkeit: { moeglich: boolean; fehler: string | null };
-  registriereAbschluss?: (lauf: Promise<unknown>) => void;
   onAktionsNachfehler?: () => void;
   aktionsStartErlaubt: ReturnType<typeof useKonfliktaktionslauf>['aktionsStartErlaubt'];
-  auswahlIdentitaet: string | null;
-  setAktionsFehler: ReturnType<typeof useKonfliktaktionslauf>['setAktionsFehler'];
-  setEinzelImportFehler: ReturnType<typeof useKonfliktaktionslauf>['setEinzelImportFehler'];
   ausfuehren: ReturnType<typeof useKonfliktaktionslauf>['ausfuehren'];
   setVerknuepfungsMeldung: Dispatch<SetStateAction<string | null>>;
   setVerknuepfungsFehler: Dispatch<SetStateAction<string | null>>;
   setAllgemeineRueckmeldung: Dispatch<SetStateAction<boolean>>;
   setHilfeOffen: Dispatch<SetStateAction<boolean>>;
 }) {
-  const [liveMarkierung, setLiveMarkierung] = useState<{
-    auswahl: Auswahl;
-    eintrag: MarkierungsEintrag;
-  } | null>(null);
   const verknuepfungMoeglich = !aktionsAbschlussOffen && verknuepfungsMoeglichkeit.moeglich;
-  const [ausgangAngebot, setAusgangAngebot] = useState<Auswahl | null>(null);
-  const ausgangMoeglich =
-    !aktionsAbschlussOffen && ausgangAngebot !== null && ausgangAngebot === auswahl;
-  const liveEintrag =
-    !aktionsAbschlussOffen && liveMarkierung?.auswahl === auswahl
-      ? liveMarkierung.eintrag
-      : undefined;
   const moeglichkeitsFehler = verknuepfungsMoeglichkeit.fehler;
-  useEffect(() => {
-    let aktuell = true;
-    setAusgangAngebot(null);
-    if (aktionsAbschlussOffen || aktionsStartErlaubt.current?.() === false) return;
-    if (auswahl?.art === 'zeile' && auswahl.zeile.zeilenart === 'pauschalerBezugUnpassend') {
-      const umfang = [
-        { gesetz: auswahl.gesetz, eintraege: [{ ...auswahl.eintrag, zielKonflikte: [] }] },
-      ];
-      const sammlung = erzeugeAktionsMeldungsSammlung();
-      const lauf = ermittleAktuelleVerknuepfungsMoeglichkeit(umfang, sammlung.meldungEmpfangen)
-        .then(async (ergebnis) => {
-          const lokal = await schliesseKonfliktMeldungenAb(sammlung, true);
-          if (!aktuell) return;
-          if (lokal) setAktionsFehler({ text: lokal, bereich: 'auswahl', auswahlIdentitaet });
-          setAusgangAngebot(ergebnis.moeglich ? auswahl : null);
-          if (ergebnis.fehler.length > 0)
-            setAktionsFehler({
-              text: lokal ?? 'Die Ausgangsstelle konnte nicht geladen werden.',
-              bereich: 'auswahl',
-              auswahlIdentitaet,
-            });
-        })
-        .catch(async (fehler: unknown) => {
-          const lokal = await schliesseKonfliktMeldungenAb(sammlung, false);
-          if (!aktuell) return;
-          console.error('Ausgangsstelle konnte nicht geladen werden:', fehler);
-          setAktionsFehler({
-            text: lokal ?? 'Die Ausgangsstelle konnte nicht geladen werden.',
-            bereich: 'auswahl',
-            auswahlIdentitaet,
-          });
-        });
-      registriereAbschluss?.(lauf);
-    }
-    return () => {
-      aktuell = false;
-    };
-  }, [
-    auswahl,
-    auswahlIdentitaet,
-    aktionsAbschlussOffen,
-    registriereAbschluss,
-    aktionsStartErlaubt,
-    setAktionsFehler,
-  ]);
-
-  const zeile = auswahl?.art === 'zeile' ? auswahl.zeile : null;
-  const registriereLiveAbschluss = useEffectEvent((lauf: Promise<unknown>) =>
-    registriereAbschluss?.(lauf),
-  );
-  const brauchtLiveEintrag =
-    !!zeile?.zielgesetz &&
-    (zeile.zeilenart === 'zielNormUnpassend' ||
-      zeile.zeilenart === 'zielNormFehlt' ||
-      zeile.zeilenart === 'zielNormNichtEindeutig');
-
-  useEffect(() => {
-    setLiveMarkierung(null);
-    if (aktionsAbschlussOffen || aktionsStartErlaubt.current?.() === false) return;
-    setEinzelImportFehler(null);
-    setAktionsFehler((vorher) => (vorher?.bereich === 'auswahl' ? null : vorher));
-    if (auswahl?.art === 'zeile' && brauchtLiveEintrag) {
-      let aktuell = true;
-      const sammlung = erzeugeAktionsMeldungsSammlung();
-      const lauf = ladeAktuelleMarkierung(
-        auswahl.gesetz,
-        auswahl.eintrag.schluessel,
-        sammlung.meldungEmpfangen,
-      )
-        .then(async (e) => {
-          const lokal = await schliesseKonfliktMeldungenAb(sammlung, true);
-          if (aktuell && lokal)
-            setAktionsFehler({ text: lokal, bereich: 'auswahl', auswahlIdentitaet });
-          if (aktuell) setLiveMarkierung(e ? { auswahl, eintrag: e } : null);
-        })
-        .catch(async (fehler: unknown) => {
-          const lokal = await schliesseKonfliktMeldungenAb(sammlung, false);
-          if (!aktuell) return;
-          console.error('Markierung konnte nicht geladen werden:', fehler);
-          setAktionsFehler({
-            text: lokal ?? 'Die Markierung konnte nicht geladen werden.',
-            bereich: 'auswahl',
-            auswahlIdentitaet,
-          });
-        });
-      registriereLiveAbschluss(lauf);
-      return () => {
-        aktuell = false;
-      };
-    }
-  }, [
-    auswahl,
-    auswahlIdentitaet,
-    aktionsAbschlussOffen,
-    brauchtLiveEintrag,
-    zeile,
-    aktionsStartErlaubt,
-    setAktionsFehler,
-    setEinzelImportFehler,
-  ]);
+  // Zeile und Angebote nur aus dem bestätigten Detailergebnis.
+  const zeile = auswahl && detail ? bestaetigteZeile(auswahl, detail) : null;
+  const markierungsdetail = detail?.art === 'markierung' ? detail : undefined;
+  const ausgangMoeglich =
+    !aktionsAbschlussOffen &&
+    zeile?.zeilenart === 'pauschalerBezugUnpassend' &&
+    !!markierungsdetail?.angebote.ausgang;
+  const zielZeilenart =
+    zeile?.zeilenart === 'zielNormUnpassend' ||
+    zeile?.zeilenart === 'zielNormFehlt' ||
+    zeile?.zeilenart === 'zielNormNichtEindeutig'
+      ? zeile.zeilenart
+      : undefined;
+  function zielAktionMoeglich(aktion: 'verknuepfen' | 'entfernen'): boolean {
+    return !!zeile?.verweisziele.some((v) =>
+      markierungsdetail?.angebote.ziele.some(
+        (a) =>
+          a[aktion] &&
+          a.zeilenart === zielZeilenart &&
+          a.bezeichnung === v.bezeichnung &&
+          !!zeile.zielgesetz &&
+          istGleichesGesetz(a.gesetz, zeile.zielgesetz),
+      ),
+    );
+  }
+  const zielAngebot =
+    !aktionsAbschlussOffen && markierungsdetail?.markierung && zeile?.zielgesetz && zielZeilenart
+      ? {
+          eintrag: markierungsdetail.markierung,
+          verknuepfen: zielAktionMoeglich('verknuepfen'),
+          entfernen: zielAktionMoeglich('entfernen'),
+        }
+      : undefined;
 
   function zeigeVerknuepfungsErgebnis(anzeige: { meldung: string | null; fehler: string | null }) {
     setVerknuepfungsMeldung(anzeige.meldung);
@@ -209,20 +126,13 @@ export function useKonfliktVerknuepfung({
             meldungEmpfangen,
           );
         } else {
-          const { zeile } = auswahl;
-          if (
-            !zeile.zielgesetz ||
-            (zeile.zeilenart !== 'zielNormUnpassend' &&
-              zeile.zeilenart !== 'zielNormNichtEindeutig' &&
-              zeile.zeilenart !== 'zielNormFehlt')
-          )
-            return;
+          if (!zeile?.zielgesetz || !zielZeilenart) return;
           ergebnis = await aktualisiereVerknuepfungMitErgebnis(
             auswahl.gesetz,
             auswahl.eintrag.schluessel,
             zeile.zielgesetz,
             art === 'entfernen' ? 'entfernen' : 'verknuepfen',
-            { zeilenart: zeile.zeilenart, verweisziele: zeile.verweisziele },
+            { zeilenart: zielZeilenart, verweisziele: zeile.verweisziele },
             meldungEmpfangen,
           );
         }
@@ -236,7 +146,7 @@ export function useKonfliktVerknuepfung({
   return {
     verknuepfungMoeglich,
     ausgangMoeglich,
-    liveEintrag,
+    zielAngebot,
     moeglichkeitsFehler,
     zeile,
     verknuepfen,

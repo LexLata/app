@@ -46,7 +46,7 @@ einschließlich Leerraum, ausdrücklicher Umbrüche und Wortgrenzen.
   und verändert nie die Zeichen zwischen ihnen. Elementstand und Zeichenbereiche
   hängen allein von der Zeichenfolge des dargestellten Textes ab, nicht von der
   Lage der Verweis-Tags
-  ([verweisTagger.textstabilitaet.test.ts](../../../src/lib/import/basis/verweisTagger.textstabilitaet.test.ts)).
+  ([verweisTagger.textstabilitaet.test.ts](../../../src/lib/import/intern/gesetzesxml-nachbereitung/verweisTagger.textstabilitaet.test.ts)).
 
 Beispiel:
 

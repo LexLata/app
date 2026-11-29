@@ -27,7 +27,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({ readTextFile, readFile }));
 const open = vi.hoisted(() => vi.fn());
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open }));
 
-import { importierePfade, waehleImportDateien } from './gesetzDateiImport';
+import { importierePfade, oeffneImportDateiDialog } from './gesetzDateiImport';
 
 function leeresErgebnis(): DateiImportErgebnis {
   return { konflikte: [], berichtEintraege: [], fehler: [] };
@@ -167,7 +167,7 @@ describe('importierePfade', () => {
 
 it('liefert gewählte Originalpfade unverändert aus der zentralen Dialogübergabe, ohne zu lesen', async () => {
   open.mockResolvedValue(['/Art. 1/§ 2.xml']);
-  await expect(waehleImportDateien()).resolves.toEqual(['/Art. 1/§ 2.xml']);
+  await expect(oeffneImportDateiDialog()).resolves.toEqual(['/Art. 1/§ 2.xml']);
   expect(open).toHaveBeenCalledWith({
     multiple: true,
     filters: [{ name: 'Gesetzesdatei', extensions: ['xml', 'html', 'htm', 'zip'] }],
@@ -177,12 +177,12 @@ it('liefert gewählte Originalpfade unverändert aus der zentralen Dialogüberga
 });
 it.each([null, []])('liefert bei Abbruch %s null ohne Lesen', async (rueckgabe) => {
   open.mockResolvedValue(rueckgabe);
-  await expect(waehleImportDateien()).resolves.toBeNull();
+  await expect(oeffneImportDateiDialog()).resolves.toBeNull();
   expect(readTextFile).not.toHaveBeenCalled();
   expect(verarbeiteDateien).not.toHaveBeenCalled();
 });
 it('reicht Dateidialogfehler unverändert weiter', async () => {
   const fehler = new Error('Dateidialog');
   open.mockRejectedValue(fehler);
-  await expect(waehleImportDateien()).rejects.toBe(fehler);
+  await expect(oeffneImportDateiDialog()).rejects.toBe(fehler);
 });

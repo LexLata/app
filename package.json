@@ -1,7 +1,7 @@
 {
   "name": "lexlata",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Desktop-Anwendung zum Lesen, Durchsuchen und Annotieren von Rechtstexten",
   "license": "AGPL-3.0-or-later",
   "author": "LexLata <lexlata@mailbox.org>",
@@ -24,55 +24,62 @@
     "tauri": "tauri",
     "test": "vitest run",
     "test:watch": "vitest",
-    "pruefen": "node scripts/automatisch/pruefen.mjs",
-    "vollpruefen": "node scripts/automatisch/pruefen.mjs --voll",
-    "pruefen:typen": "tsc --noEmit",
-    "pruefen:tests": "node scripts/automatisch/wegwerf-heimat.mjs vitest run",
-    "pruefen:rust": "cd src-tauri && node ../scripts/automatisch/wegwerf-heimat.mjs cargo test",
-    "pruefen:rust-clippy": "cd src-tauri && cargo clippy --all-targets -- -D warnings",
-    "pruefen:unterdrueckungen": "node scripts/automatisch/unterdrueckungen-begruendet.mjs",
-    "pruefen:lint": "node scripts/automatisch/lint-geaendert.mjs",
+    "pruefen": "node scripts/pruefungen/ablauf/pruefen.mjs",
+    "vollpruefen": "node scripts/pruefungen/ablauf/pruefen.mjs --voll",
+    "pruefen:format": "node scripts/pruefungen/codequalitaet/formatieren.mjs",
     "pruefen:lint-voll": "eslint . --max-warnings 0",
-    "pruefen:textanzeige-ausnahmen": "node scripts/automatisch/textanzeige-ausnahmen.mjs",
-    "pruefen:knip-unterdrueckung": "node scripts/automatisch/keine-knip-unterdrueckung.mjs",
-    "pruefen:checkbox": "node scripts/automatisch/checkbox-einheitlich.mjs",
+    "pruefen:typen": "tsc --noEmit",
+    "pruefen:tests": "node scripts/pruefungen/ablauf/wegwerf-heimat.mjs vitest run",
+    "pruefen:rust": "cd src-tauri && node ../scripts/pruefungen/ablauf/wegwerf-heimat.mjs cargo test",
+    "pruefen:rust-clippy": "cd src-tauri && cargo clippy --all-targets -- -D warnings",
+    "pruefen:unterdrueckungen": "node scripts/pruefungen/codequalitaet/unterdrueckungen-begruendet.mjs",
+    "pruefen:lint": "node scripts/pruefungen/codequalitaet/lint-geaendert.mjs",
+    "pruefen:textanzeige-ausnahmen": "node scripts/pruefungen/fachlogik/textanzeige-ausnahmen.mjs",
+    "pruefen:knip-unterdrueckung": "node scripts/pruefungen/codequalitaet/keine-knip-unterdrueckung.mjs",
+    "pruefen:checkbox": "node scripts/pruefungen/fachlogik/checkbox-einheitlich.mjs",
     "pruefen:knip": "knip",
-    "pruefen:modulgrenzen": "dependency-cruiser src scripts --config scripts/automatisch/dependency-cruiser.cjs --output-type err",
-    "pruefen:modulzyklen": "node scripts/automatisch/modulzyklen-pruefen.mjs",
+    "pruefen:modulgrenzen": "node scripts/pruefungen/architektur/module/modulgrenzen-pruefen.mjs",
+    "pruefen:modulzyklen": "node scripts/pruefungen/architektur/module/modulzyklen-pruefen.mjs",
+    "pruefen:skriptstruktur": "node scripts/pruefungen/architektur/skriptstruktur-pruefen.mjs",
     "pruefen:lockfile": "lockfile-lint --path package-lock.json --type npm --validate-https --allowed-hosts npm --validate-integrity",
-    "pruefen:pfade": "node scripts/automatisch/pfad-kleinschreibung.mjs",
-    "pruefen:ressourcen-schemaversion": "node scripts/automatisch/ressourcen-schemaversion-pruefen.mjs",
-    "pruefen:kopfkommentare": "node scripts/automatisch/kopfkommentare.mjs",
-    "pruefen:dateinamen": "node scripts/automatisch/doppelte-dateinamen.mjs",
-    "pruefen:version": "node scripts/automatisch/versionsabgleich.mjs",
-    "pruefen:zeilenlimit": "node scripts/automatisch/zeilenlimit-pruefen.mjs",
-    "pruefen:doku": "node scripts/automatisch/doku-pruefen.mjs",
-    "pruefen:duplikate": "node scripts/automatisch/jscpd-pruefen.mjs",
-    "pruefen:drittlizenzen": "node scripts/automatisch/drittlizenzen-aktuell.mjs",
+    "pruefen:pfade": "node scripts/pruefungen/codequalitaet/dateistruktur/pfad-kleinschreibung.mjs",
+    "pruefen:ressourcen-schemaversion": "node scripts/pruefungen/fachlogik/schema/ressourcen-schemaversion-pruefen.mjs",
+    "pruefen:kopfkommentare": "node scripts/pruefungen/codequalitaet/dateistruktur/kopfkommentare.mjs",
+    "pruefen:dateinamen": "node scripts/pruefungen/codequalitaet/dateistruktur/doppelte-dateinamen.mjs",
+    "pruefen:version": "node scripts/pruefungen/veroeffentlichung/versionsabgleich.mjs",
+    "pruefen:zeilenlimit": "node scripts/pruefungen/codequalitaet/dateistruktur/zeilenlimit-pruefen.mjs",
+    "pruefen:ordnergroesse": "node scripts/pruefungen/codequalitaet/dateistruktur/ordnergroesse-pruefen.mjs",
+    "pruefen:doku": "node scripts/pruefungen/codequalitaet/doku-pruefen.mjs",
+    "pruefen:duplikate": "node scripts/pruefungen/codequalitaet/dateistruktur/jscpd-pruefen.mjs",
+    "pruefen:drittlizenzen": "node scripts/pruefungen/veroeffentlichung/drittlizenzen-aktuell.mjs",
     "lint": "eslint .",
     "format": "prettier --write .",
     "prepare": "husky",
-    "version": "node scripts/automatisch/versionsabgleich.mjs --nachziehen",
+    "version": "node scripts/pruefungen/veroeffentlichung/versionsabgleich.mjs --nachziehen",
     "versionsnummer": "npm version --no-git-tag-version",
     "audit": "bash scripts/audit/audit.sh",
-    "mutation": "bash scripts/werkzeuge/mutation.sh",
+    "mutation": "bash scripts/werkzeuge/mutation/mutation.sh",
     "lockfile-lint": "lockfile-lint --path package-lock.json --type npm --validate-https --allowed-hosts npm --validate-integrity",
-    "gesetzesxml": "node scripts/werkzeuge/praefixstrukturen.mjs",
-    "quelldateien": "node scripts/werkzeuge/praefixstrukturen.mjs",
-    "grundbestand": "node scripts/werkzeuge/praefixstrukturen.mjs",
-    "praefixstrukturen": "node scripts/werkzeuge/praefixstrukturen.mjs",
-    "titelvergleich": "node scripts/werkzeuge/titelvergleich.mjs",
-    "drittlizenzen": "node scripts/werkzeuge/drittlizenzen.mjs",
-    "praefixdiagnose": "node scripts/werkzeuge/praefixdiagnose.mjs",
-    "pruefen:typzusagen": "node scripts/automatisch/typzusagen-pruefen.mjs",
-    "vollpruefen:interface-namen": "node scripts/automatisch/interface-namen-pruefen.mjs",
-    "pruefen:ungenutzter-app-code": "node scripts/automatisch/ungenutzter-app-code.mjs",
-    "pruefen:modulgrenzen-attrappen": "node scripts/automatisch/modulgrenzen-attrappen.mjs"
+    "gesetzesxml": "node scripts/werkzeuge/ressourcen/entwicklerlauf.mjs",
+    "quelldateien": "node scripts/werkzeuge/ressourcen/entwicklerlauf.mjs",
+    "grundbestand": "node scripts/werkzeuge/ressourcen/entwicklerlauf.mjs",
+    "praefixstrukturen": "node scripts/werkzeuge/ressourcen/entwicklerlauf.mjs",
+    "titelvergleich": "node scripts/werkzeuge/ressourcen/titelvergleich.mjs",
+    "drittlizenzen": "node scripts/werkzeuge/veroeffentlichung/drittlizenzen.mjs",
+    "praefixdiagnose": "node scripts/werkzeuge/ressourcen/praefixdiagnose.mjs",
+    "modulauswertung": "node scripts/werkzeuge/architektur/modulauswertung.mjs",
+    "pruefen:typzusagen": "node scripts/pruefungen/codequalitaet/typzusagen-pruefen.mjs",
+    "pruefen:interface-namen": "node scripts/pruefungen/architektur/interfaces/interface-namen-pruefen.mjs",
+    "pruefen:ungenutzter-app-code": "node scripts/pruefungen/architektur/module/ungenutzter-app-code.mjs",
+    "pruefen:modulgrenzen-attrappen": "node scripts/pruefungen/architektur/module/modulgrenzen-attrappen.mjs",
+    "pruefen:weiterreichen": "node scripts/pruefungen/architektur/interfaces/weiterreichen-eindeutig.mjs",
+    "pruefen:exportnamen": "node scripts/pruefungen/architektur/interfaces/exportnamen-eindeutig.mjs",
+    "pruefen:rust-appdata": "node scripts/pruefungen/plattform/rust-appdata-guard.mjs"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@tanstack/react-virtual": "^3.13.26",
-    "@tauri-apps/api": "^2",
+    "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/plugin-deep-link": "^2",
     "@tauri-apps/plugin-dialog": "^2.7.1",
     "@tauri-apps/plugin-fs": "^2.5.1",
@@ -87,13 +94,14 @@
     "@eslint/js": "^10.0.1",
     "@stryker-mutator/core": "^10.0.0",
     "@stryker-mutator/vitest-runner": "^10.0.0",
-    "@tauri-apps/cli": "^2",
+    "@tauri-apps/cli": "~2.12.6",
     "@types/culori": "^4.0.1",
     "@types/node": "^26.2.0",
     "@types/react": "^19.1.8",
     "@types/react-dom": "^19.1.6",
     "@vitejs/plugin-react": "^6.1.0",
     "@vitest/coverage-v8": "^4.1.11",
+    "csstype": "^3.2.3",
     "culori": "^4.0.2",
     "dependency-cruiser": "^18.2.0",
     "eslint": "^10.8.1",
@@ -121,16 +129,16 @@
   },
   "overrides": {
     "typed-rest-client": {
-      "qs": "6.16.0"
+      "qs": "^6.17.1"
     }
   },
   "lint-staged": {
     "*.{ts,tsx}": [
       "eslint --fix",
       "prettier --write",
-      "node scripts/automatisch/wegwerf-heimat.mjs vitest related --run --passWithNoTests"
+      "node scripts/pruefungen/ablauf/wegwerf-heimat.mjs vitest related --run --passWithNoTests"
     ],
-    "*.{json,md,css}": [
+    "*.{json,md,css,js,mjs,cjs,yaml,yml,html}": [
       "prettier --write"
     ],
     "*.rs": [
@@ -146,7 +154,8 @@
   "knip": {
     "entry": [
       "src/main.tsx",
-      "scripts/werkzeuge/*.ts",
+      "scripts/werkzeuge/*/*.ts",
+      "scripts/gemeinsam/drittlizenzenAblauf.ts",
       "src/components/ziehvorschau/ziehvorschau.start.ts"
     ],
     "project": [
@@ -161,7 +170,7 @@
     ],
     "stryker": {
       "config": [
-        "scripts/werkzeuge/stryker.config.mjs"
+        "scripts/werkzeuge/mutation/stryker.config.mjs"
       ]
     },
     "vitest": {

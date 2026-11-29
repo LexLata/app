@@ -2,12 +2,12 @@
 // Hilfsfenster greifen über den echten Bestand gezielt auf die benötigten Quellen zu.
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { beforeEach, expect, it } from 'vitest';
-import { ladeGesetzeskandidaten } from '@/lib/import/import.index';
+import { ladeGesetzeskandidaten } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
-import { istMarkierungsAusgangsstelleZuordenbar } from '@/lib/markierungen/markierungen.index';
+import { istMarkierungsAusgangsstelleZuordenbar } from '@/lib/markierungen/eintrag/eintrag.index';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
-import { analysiereZitatZiele } from '@/lib/markierungen/zitat/zitat.index';
+import { analysiereZitatZiele } from '@/lib/markierungen/intern/zitat/zitat.index';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 const xml =
   '<gesetz><infos><normgeber>de-bund</normgeber><kurztitel>BGB</kurztitel><langtitel>BGB</langtitel></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><titel>Titel</titel><absatz>Text</absatz></norm></inhalt></gesetz>';
@@ -52,7 +52,6 @@ it('prüft eine ungeladene Ausgangsstelle mit Haltegrenze null ohne fremde Geset
       await istMarkierungsAusgangsstelleZuordenbar(
         {
           gesetz: { kurztitel: 'BGB', normgeber: 'de-bund' },
-          openerLabel: 'haupt',
           ausgangsstelle: normAusgangsstelle('§ 1'),
         },
         bestand.ladeGesetz,

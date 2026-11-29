@@ -3,18 +3,13 @@
 // Nur beim leeren Startbestand wird das geprüfte Backup vor dem ersten Render
 // wiederhergestellt. XML-Aufbau und Übernahme liegen intern in einstellungenXML.ts.
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
-import { LETZTER_EXPORT_ORDNER_KEY } from '@/lib/einstellungen/speicherschluessel';
+import { LETZTER_EXPORT_ORDNER_KEY } from './speicherschluessel';
 import {
   EXPORTIERBARE_SCHLUESSEL,
   uebernehmeEinstellungenXML,
   sendeStorageEvent,
 } from './einstellungenXML';
 import { loescheEinstellungenBackup, meldeEinstellungenGeaendert } from './einstellungenBackup';
-export {
-  baueEinstellungenXML,
-  keineEinstellungExplizitGesetzt,
-  einstellungenOhneVerarbeitungszeit,
-} from './einstellungenXML';
 
 // Zurücksetzen umfasst zusätzlich den nicht exportierbaren letzten Exportordner.
 const ALLE_SCHLUESSEL = [...EXPORTIERBARE_SCHLUESSEL, LETZTER_EXPORT_ORDNER_KEY];

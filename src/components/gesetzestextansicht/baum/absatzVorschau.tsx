@@ -5,7 +5,7 @@ import {
   useTextDarstellungsModell,
   TextDarstellungsRahmen,
 } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
-import { AbsatzListe as AbsatzBaum } from './absatzBausteine';
+import { AbsatzBaum } from './absatzBausteine';
 import type { AbsatzListeProps } from '@/components/gesetzestextansicht/Gesetzestextansicht.types';
 
 export function AbsatzListe(props: AbsatzListeProps) {
