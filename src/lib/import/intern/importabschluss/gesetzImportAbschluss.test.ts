@@ -741,8 +741,8 @@ describe('taggeGesetzesXML – Weitergabe des Normpräfix-Profils', () => {
     expect(taggeVerweise).toHaveBeenCalledExactlyOnceWith(
       xml,
       { kurztitel: 'CIC', normgeber: 'unbekannt' },
-      [],
-      { normpraefix: familie },
+      expect.objectContaining({ finde: expect.any(Function) }),
+      { normpraefix: familie, ausgangsstruktur: expect.objectContaining({ elemente: [] }) },
     );
     expect(leseGesamtenImportindex).not.toHaveBeenCalled();
   });

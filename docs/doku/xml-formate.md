@@ -17,6 +17,7 @@ Dateivertrag und Wiederaufbau: [Abgeleitete Daten](abgeleitete-daten.md).
 | Markierungskonflikte     | `markierungskonflikte` | `markierungskonflikte.xml` (AppData-Wurzel)                                                                                       | [markierungen.md](xml-formate/markierungen.md#markierungskonflikte)          | [markierungskonflikte.rng](../schema/markierungskonflikte.rng) |
 | Favoriten                | `favoriten`            | `favoriten/{Kurztitel}_{Normgeber}-favoriten.xml`                                                                                 | [nutzerdaten.md](xml-formate/nutzerdaten.md#favoriten)                       | [favoriten.rng](../schema/favoriten.rng)                       |
 | Lesezeichen              | `lesezeichen`          | `lesezeichen/lesezeichen.xml`                                                                                                     | [nutzerdaten.md](xml-formate/nutzerdaten.md#lesezeichen)                     | [lesezeichen.rng](../schema/lesezeichen.rng)                   |
+| Ausgewählte Gesetze      | `ausgewaehlteGesetze`  | `ausgewaehlte-gesetze/ausgewaehlte-gesetze.xml`                                                                                   | [nutzerdaten.md](xml-formate/nutzerdaten.md#ausgewählte-gesetze)             | [ausgewaehlte-gesetze.rng](../schema/ausgewaehlte-gesetze.rng) |
 | Gesetzeskurzbefehle      | `gesetzeskurzbefehle`  | `einstellungen/gesetzeskurzbefehle.xml`                                                                                           | [nutzerdaten.md](xml-formate/nutzerdaten.md#gesetzeskurzbefehle)             | [gesetzeskurzbefehle.rng](../schema/gesetzeskurzbefehle.rng)   |
 | Einstellungen            | `einstellungen`        | Export und `einstellungen/einstellungen-backup.xml`                                                                               | [nutzerdaten.md](xml-formate/nutzerdaten.md#einstellungen-export)            | [einstellungen.rng](../schema/einstellungen.rng)               |
 | Importindex              | `importindex`          | `importindizes/de-bund.xml`, `importindizes/de-bw.xml`, `importindizes/eu.xml`                                                    | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#importindex)         | [importindex.rng](../schema/importindex.rng)                   |
@@ -24,6 +25,7 @@ Dateivertrag und Wiederaufbau: [Abgeleitete Daten](abgeleitete-daten.md).
 | PräfixstrukturXML        | `praefixstrukturen`    | Datengrundlage `docs/daten/praefixstrukturen/de-bund.xml`, `de-bw.xml`; von der App derzeit nicht genutzt                         | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#präfixstrukturxml)   | [praefixstrukturen.rng](../schema/praefixstrukturen.rng)       |
 | Datenbankindex (Entwurf) | `datenbankindex`       | `datenbankindex.xml`                                                                                                              | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#datenbankindex)      | [datenbankindex.rng](../schema/datenbankindex.rng)             |
 | Grundbestand             | `grundbestand`         | frei wählbar (Entwicklerlauf); mitgeliefert: `docs/doku/testdaten/wichtigste-gesetze.xml`                                         | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#grundbestand)        | [grundbestand.rng](../schema/grundbestand.rng)                 |
+| Verweisaliase            | `verweisaliase`        | Ressource: `src/lib/domain/verweiserkennung/verweisaliase.xml`                                                                    | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#verweisaliase)       | [verweisaliase.rng](../schema/verweisaliase.rng)               |
 
 Querschnittsthema: [Textaufbereitung](xml-formate/textaufbereitung.md)
 (Leerraum und Zeichenkoordinaten im Fließtext; Teil des Markierungsformats,
@@ -103,7 +105,10 @@ Die Tabelle nennt relative AppData-Pfade; Kurztitel werden gemäß
 ihre Schreibweise, Ordner und Zusätze sind klein mit Bindestrichen.
 ZIP-Kategorien behalten ihre Anzeigenamen (etwa `Gesetze/`, `Markierungen/`);
 Lesezeichen liegen in der ZIP-Wurzel. Der Einstellungenexport heißt
-`Einstellungen/Einstellungen.xml` und hat keinen dauerhaften AppData-Pfad.
+`Einstellungen/Einstellungen.xml` und hat keinen dauerhaften AppData-Pfad. Das Wurzelattribut
+`plattform` enthält die Plattformart `desktop` oder `mobile`.
+Für Einzeldateien, vollständige Sammlungen und Backups gilt derselbe
+Einstellungen-Vertrag.
 
 ### Zeitstempel
 

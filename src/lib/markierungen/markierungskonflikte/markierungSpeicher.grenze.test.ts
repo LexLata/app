@@ -1,3 +1,4 @@
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 // Speichergrenze und ihre fachlichen Aufrufer mit echter XML-/Speicherlogik;
 // ersetzt sind ausschließlich native Dateioperationen, Gesetzesladen und Fenster-I/O.
@@ -45,10 +46,11 @@ const native = vi.hoisted(() => ({
   beimSchreiben: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: (befehl: string, ...argumente: unknown[]) =>
+  invoke: mitDatenordner((befehl: string, ...argumente: unknown[]) =>
     befehl === 'gesetz_dateistempel_lesen'
       ? Promise.resolve(gesetzDateistempelAttrappe(native.dateien))
       : native.invoke(befehl, ...argumente),
+  ),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn(async () => {}), listen: native.listen }));
 vi.mock('@tauri-apps/api/webview', () => ({
@@ -56,7 +58,6 @@ vi.mock('@tauri-apps/api/webview', () => ({
 }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: 'hilfe' }) }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...t: string[]) => t.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
@@ -784,7 +785,7 @@ it('Verweis-No-op beendet auch den vollständigen Speichern-Aufruf ohne Historie
         gesetz,
         openerLabel: 'main',
         ausgangsstelle: normAusgangsstelle('§ 1'),
-        bearbeiten: { zitatText: '§ 1', vorher: { verweisinhalt, elementstand } },
+        bearbeiten: { verweistext: '§ 1', vorher: { verweisinhalt, elementstand } },
       },
       markierungsEinzelzugriffFuerTest,
       '§ 1',
@@ -910,7 +911,7 @@ it.each([
               {
                 ...basis,
                 bearbeiten: {
-                  zitatText: '§ 9',
+                  verweistext: '§ 9',
                   vorher: { verweisinhalt: alt.verweisinhalt!, ...vorherAusgang },
                   textbezug: textbezug
                     ? {

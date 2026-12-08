@@ -13,5 +13,5 @@ disable-model-invocation: true
 ## Auftrag und Übergabe
 
 - Auftrag: Gib alle für den Teilauftrag nötigen Nutzerentscheidungen, Quellen und Abnahmekriterien mit.
-- Während der Subagent arbeitet keine Statusupdates für den Nutzer.
+- Bis zur Übergabe ausschließlich auf Rückfrage des Subagenten aktiv werden. Keine Statusupdates für den Nutzer.
 - Der Hauptagent prüft die Übergabe gezielt gegen Abnahmekriterien sowie an betroffenen Interfaces und Risikostellen; bei konkreten Befunden oder unzureichenden Nachweisen vertieft er die Prüfung.

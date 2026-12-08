@@ -11,7 +11,11 @@ const { invoke } = vi.hoisted(() => ({
   ),
 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke, isTauri: () => true }));
-vi.mock('@/lib/plattform/tauriHelpers', () => ({ istMobilePlattform: async () => false }));
+const plattform = vi.hoisted(() => ({ mobil: false }));
+vi.mock('@/lib/plattform/tauriHelpers', async (original) => ({
+  ...(await original<typeof import('@/lib/plattform/tauriHelpers')>()),
+  istMobilePlattform: async () => plattform.mobil,
+}));
 
 let dunkel: boolean;
 let systemWechsel: (() => void) | undefined;
@@ -22,6 +26,7 @@ beforeEach(() => {
   invoke.mockReset();
   invoke.mockResolvedValue(undefined);
   localStorage.clear();
+  plattform.mobil = false;
   dunkel = false;
   systemWechsel = undefined;
   vi.stubGlobal('matchMedia', () => ({
@@ -152,4 +157,39 @@ it('behält eine explizite Sitzungswahl bei, wenn localStorage nicht verfügbar 
   } finally {
     lesen.mockRestore();
   }
+});
+
+it('übernimmt gleichfenstrig bestätigte Werte auf Mobile ohne Fensteroperationen', async () => {
+  plattform.mobil = true;
+  const { initialisiereFensterFarbschema } = await import('./farbschemaAnwendung');
+  const { einstellungen, uebernehmeEinstellungen } =
+    await import('@/lib/einstellungen/einstellungen.index');
+  abmelden = await initialisiereFensterFarbschema();
+  expect(document.documentElement.dataset.farbschema).toBe('hell');
+  uebernehmeEinstellungen({ farbschema: 'dunkel', appAkzentfarbe: 'rot' });
+  await vi.waitFor(() => expect(document.documentElement.dataset.farbschema).toBe('dunkel'));
+  einstellungen.farbschema.schreibe('system');
+  await vi.waitFor(() => expect(document.documentElement.dataset.farbschema).toBe('hell'));
+  dunkel = true;
+  systemWechsel?.();
+  await vi.waitFor(() => expect(document.documentElement.dataset.farbschema).toBe('dunkel'));
+  expect(invoke).not.toHaveBeenCalledWith('fenster_farbschema_anwenden', expect.anything());
+  expect(invoke).not.toHaveBeenCalledWith('system_theme_melden', expect.anything());
+});
+
+it('wendet eine gleichfenstrig gespeicherte Wahl auf Desktop genau einmal nativ und im Dokument an', async () => {
+  const { initialisiereFensterFarbschema } = await import('./farbschemaAnwendung');
+  const { uebernehmeEinstellungen } = await import('@/lib/einstellungen/einstellungen.index');
+  abmelden = await initialisiereFensterFarbschema();
+  invoke.mockClear();
+  const fensteroperationen = () =>
+    invoke.mock.calls.filter(([befehl]) => befehl === 'fenster_farbschema_anwenden');
+  // Speicherweg des Einstellungsfensters (useEinstellungsbearbeitung, sofortige Übernahme).
+  uebernehmeEinstellungen({ farbschema: 'dunkel' });
+  await vi.waitFor(() => expect(fensteroperationen()).toHaveLength(1));
+  expect(fensteroperationen()[0]?.[1]).toEqual({ farbschema: 'dunkel', dunkel: true });
+  expect(document.documentElement.dataset.farbschema).toBe('dunkel');
+  expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe('dunkel');
+  await new Promise((fertig) => setTimeout(fertig, 0));
+  expect(fensteroperationen()).toHaveLength(1);
 });

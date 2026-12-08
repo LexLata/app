@@ -14,6 +14,8 @@ vi.mock('@/lib/persistenz/kern/kern.index', () => ({
   sicherstelleOrdner: vi.fn(async () => {}),
 }));
 vi.mock('@tauri-apps/api/path', () => ({ resolveResource: vi.fn(async (pfad: string) => pfad) }));
+vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'android' }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
   readTextFile: vi.fn(async (pfad: string) => {
     if (!bundle.has(pfad)) throw new Error('Bundle fehlt');
@@ -22,12 +24,14 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 }));
 import { leseBannerStand, alleBannerSchliessen } from '@/lib/banner/banner.index';
 import { readTextFile } from '@tauri-apps/plugin-fs';
+import { invoke } from '@tauri-apps/api/core';
 import { appDatenLesen, appDatenSchreiben } from '@/lib/persistenz/kern/kern.index';
 import { leseImportindexEintraege } from './importindexZugriff';
 import {
   leseReferenzVerzeichnis,
   mitImportindexVorgang,
   leseImportindexAbgleichsSnapshot,
+  istImportquelleVerfuegbar,
 } from './importindexbestand.index';
 import {
   uebernehmeImportindexDatei,
@@ -55,6 +59,13 @@ beforeEach(() => {
   speicher.clear();
   bundle.clear();
   bundle.set(resource, xml(2025));
+});
+
+it('gibt Landesrecht BW auch unter Android ohne native Rückfrage frei', async () => {
+  for (const normgeber of ['de-bund', 'de-bw', 'eu', 'europarat'] as const)
+    await expect(istImportquelleVerfuegbar(normgeber)).resolves.toBe(true);
+  await expect(istImportquelleVerfuegbar('de-by')).resolves.toBe(false);
+  expect(invoke).not.toHaveBeenCalled();
 });
 describe('geprüfter Zugriff', () => {
   it.each(['Suche', 'Referenzen'])(
@@ -102,6 +113,16 @@ describe('geprüfter Zugriff', () => {
     await expect(sucheImImportindex('de-bund', 'Unbekannt')).rejects.toThrow('Wiederherstellung');
     expect(readTextFile).toHaveBeenCalledTimes(1);
     expect(appDatenSchreiben).toHaveBeenCalledTimes(1);
+    // Ohne Fremdschreibung kein weiterer automatischer Versuch.
+    vi.mocked(appDatenLesen).mockRejectedValueOnce(new Error('weiter unlesbar'));
+    await expect(sucheImImportindex('de-bund', 'Unbekannt')).rejects.toThrow('weiter unlesbar');
+    expect(appDatenSchreiben).toHaveBeenCalledTimes(1);
+    // Fremdschreibung gibt die automatische Wiederherstellung wieder frei
+    // (hält zugleich den modulweiten Zustand für folgende Fälle sauber).
+    await stelleStandardWieder('de-bund');
+    speicher.delete(pfad);
+    expect((await sucheImImportindex('de-bund', 'BGB'))?.kurztitel).toBe('BGB');
+    expect(appDatenSchreiben).toHaveBeenCalledTimes(3);
   });
   it('bewahrt gültigen Bestand bei defektem optionalen Standard', async () => {
     speicher.set(pfad, xml(2026, 'de-bund', 'Bestand'));

@@ -6,6 +6,8 @@ LexLata ist eine Desktop-Anwendung zum Lesen, Durchsuchen und Annotieren von Rec
 - Landesrecht Baden-Württemberg (landesrecht-bw.de)
 - EU-Recht (EUR-Lex)
 
+Website: [lexlata.org](https://lexlata.org/)
+
 **Status: Alpha.** Die App befindet sich in aktiver Entwicklung. Es ist nicht ausgeschlossen, dass Gesetze und Nutzerdaten durch ein Update verloren gehen. Daten können jedoch jederzeit exportiert werden.
 
 ## Download

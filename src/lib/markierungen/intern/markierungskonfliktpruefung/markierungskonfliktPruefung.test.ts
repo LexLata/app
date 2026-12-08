@@ -591,7 +591,7 @@ describe('berechneZielKonflikte', () => {
     ]);
   });
 
-  it('Edge-Case: von zwei Zitaten auf dasselbe Zielgesetz passt eines noch -> nur das andere landet in bezeichnungen', () => {
+  it('Edge-Case: von zwei Verweistextabschnitten auf dasselbe Zielgesetz passt eines noch -> nur das andere landet in bezeichnungen', () => {
     const ziel = gesetz('StGB', [
       norm('222', '§ 222', { titel: 'Alt', textLaenge: 20 }),
       norm('223', '§ 223', { titel: 'Neu', textLaenge: 20 }),

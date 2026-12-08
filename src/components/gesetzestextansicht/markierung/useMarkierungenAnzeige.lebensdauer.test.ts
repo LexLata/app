@@ -6,6 +6,9 @@ import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 
+import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
+
 function spaeter<T>() {
   let fertig!: (wert: T) => void;
   let ablehnen!: (fehler: unknown) => void;
@@ -55,6 +58,7 @@ async function render(markierungenDeaktiviert = false) {
   const root = createRoot(document.getElementById('root')!);
   const entfernen = vi.fn();
   window.getSelection = () => ({ removeAllRanges: entfernen }) as unknown as Selection;
+  let anzeige = new Map<string, MarkierungsEintrag[]>();
   function Probe({
     titel = 'Test',
     normgeber = 'de-bund',
@@ -62,14 +66,14 @@ async function render(markierungenDeaktiviert = false) {
     titel?: string;
     normgeber?: string;
   }) {
-    useMarkierungenAnzeige(
+    anzeige = useMarkierungenAnzeige(
       {
         kurztitel: titel,
         normgeber,
         elemente: [],
       } as unknown as GesetzDarstellung,
       markierungenDeaktiviert,
-    );
+    ).markierungenNachXmlId;
     return null;
   }
   const anzeigen = async (titel = 'Test', normgeber = 'de-bund') => {
@@ -80,8 +84,55 @@ async function render(markierungenDeaktiviert = false) {
     await act(async () => root.unmount());
     aufraeumen = async () => {};
   };
-  return { importiert, registrierungen, listen, entfernen, anzeigen };
+  return { importiert, registrierungen, listen, entfernen, anzeigen, liesAnzeige: () => anzeige };
 }
+it('zeigt beim Gesetzwechsel bis zum Ladeabschluss keine Markierungen des vorherigen Gesetzes', async () => {
+  const alt = markierungsEintrag({ typ: 'kommentar', kommentarText: 'Alt' });
+  const neu = markierungsEintrag({ typ: 'kommentar', kommentarText: 'Neu' });
+  const neueZuordnung = spaeter<Map<string, MarkierungsEintrag[]>>();
+  laden.mockResolvedValueOnce(new Map([['n1', [alt]]])).mockReturnValueOnce(neueZuordnung.promise);
+  const h = await render();
+  await act(async () => {
+    h.importiert.fertig();
+    await vi.dynamicImportSettled();
+  });
+  expect(h.liesAnzeige().get('n1')).toEqual([alt]);
+
+  await h.anzeigen('Anderes');
+  const waehrendLaden = h.liesAnzeige();
+  expect(waehrendLaden.size).toBe(0);
+  await h.anzeigen('Anderes');
+  expect(h.liesAnzeige()).toBe(waehrendLaden);
+  await act(async () => neueZuordnung.fertig(new Map([['n1', [neu]]])));
+  expect(h.liesAnzeige().get('n1')).toEqual([neu]);
+});
+
+it('behält eine gleiche Anzeigezuordnung beim Nachladen und ersetzt sie bei geändertem Kommentar', async () => {
+  const alt = markierungsEintrag({ typ: 'kommentar', kommentarText: 'Alt' });
+  const neu = markierungsEintrag({ typ: 'kommentar', kommentarText: 'Neu' });
+  laden
+    .mockResolvedValueOnce(new Map([['n1', [alt]]]))
+    .mockResolvedValueOnce(new Map([['n1', [{ ...alt }]]]))
+    .mockResolvedValueOnce(new Map([['n1', [neu]]]));
+  const h = await render();
+  await act(async () => {
+    h.importiert.fertig();
+    await vi.dynamicImportSettled();
+  });
+  const registrierung = h.registrierungen[0];
+  if (!registrierung) throw new Error('Markierungslistener fehlt');
+  await act(async () => registrierung.ende.fertig(vi.fn()));
+  const ereignis = { payload: { gesetz: { kurztitel: 'Test', normgeber: 'de-bund' as const } } };
+  const vorher = h.liesAnzeige();
+  expect(vorher.get('n1')).toEqual([alt]);
+
+  await act(async () => registrierung.callback(ereignis));
+  expect(h.liesAnzeige()).toBe(vorher);
+
+  await act(async () => registrierung.callback(ereignis));
+  expect(h.liesAnzeige().get('n1')).toEqual([neu]);
+});
+
 describe('Markierungslistener-Lebensdauer', () => {
   it('beginnt nach Effektende keinen verspätet importierten Listener', async () => {
     const h = await render();

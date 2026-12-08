@@ -8,6 +8,7 @@ import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { pruefeReparaturreferenz } from './gesetzImportZiel';
 import { isoZeitstempel } from '@/lib/utils/xmlVerarbeitung';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
+import { pruefeAktualisierungsabbruch } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 import { speichereImportGesetz } from './gesetzImportSpeichern';
 import { ladeGesetzesXML, leseGesetz } from '@/lib/persistenz/gesetz/gesetz.index';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
@@ -78,6 +79,7 @@ export function taggeUndSpeichereGesetzesXML(
   zielpruefung?: GesetzImportZielpruefung,
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<AktualisierungsErgebnis>;
 export async function taggeUndSpeichereGesetzesXML(
   xmlString: string,
@@ -98,6 +100,7 @@ export async function taggeUndSpeichereGesetzesXML(
   zielpruefung?: GesetzImportZielpruefung,
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<ImportEinzelErgebnis | AktualisierungsErgebnis> {
   if (!kontext) {
     return mitReferenzKontext((eigenerKontext) => abschliessen(eigenerKontext), meldungEmpfangen);
@@ -107,6 +110,7 @@ export async function taggeUndSpeichereGesetzesXML(
   async function abschliessen(
     referenzKontext: ReferenzKontext,
   ): Promise<ImportEinzelErgebnis | AktualisierungsErgebnis> {
+    pruefeAktualisierungsabbruch(signal);
     const rohGesetz = parseGesetzesXML(xmlString);
     if (!rohGesetz) {
       return { art: 'fehler', fehler: { grund: 'format', meldung: parseFehlerText } };
@@ -129,6 +133,7 @@ export async function taggeUndSpeichereGesetzesXML(
       rohGesetz.normgeber,
       referenzKontext,
     );
+    pruefeAktualisierungsabbruch(signal);
     const gesetz = parseGesetzesXML(getaggtesXML);
     if (!gesetz) return { art: 'fehler', fehler: { grund: 'format', meldung: parseFehlerText } };
 
@@ -146,6 +151,7 @@ export async function taggeUndSpeichereGesetzesXML(
         bestehendesGesetz,
         zielpruefung,
         meldungEmpfangen,
+        signal,
       );
       if (ergebnis.art === 'erfolg') referenzKontext.merkeGespeichertesGesetz(ergebnis.gesetz);
       return ergebnis;
@@ -182,6 +188,7 @@ async function aktualisiereGesetzesXML(
   bestehendesGesetz?: GesetzAktualisierungsBestand,
   zielpruefung?: GesetzImportZielpruefung,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<AktualisierungsErgebnis> {
   const gelesen = await leseGesetz(referenzVon(gesetz), meldungEmpfangen);
   if (gelesen.status === 'nicht-lesbar')
@@ -222,6 +229,7 @@ async function aktualisiereGesetzesXML(
       false,
       zielpruefung,
       meldungEmpfangen,
+      signal,
     );
     if (fehler) return { art: 'fehler', fehler };
 
@@ -255,6 +263,7 @@ async function aktualisiereGesetzesXML(
     fortschritt,
     zielpruefung,
     meldungEmpfangen,
+    signal,
   );
   if (fehler) return { art: 'fehler', fehler };
 
@@ -268,6 +277,7 @@ async function speichereMitFortschritt(
   fortschritt?: (f: ImportFortschritt) => void,
   zielpruefung?: GesetzImportZielpruefung,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<ImportFehler | null> {
   fortschritt?.({ phase: 'speichern', meldung: 'Wird gespeichert …' });
   const fehler = await speichereMitFehlerErgebnis(
@@ -276,6 +286,7 @@ async function speichereMitFortschritt(
     undefined,
     zielpruefung,
     meldungEmpfangen,
+    signal,
   );
   if (fehler) return fehler;
   fortschritt?.({ phase: 'fertig', meldung: `${gesetz.kurztitel} erfolgreich ${aktion}.` });
@@ -288,8 +299,10 @@ async function speichereMitFehlerErgebnis(
   inhaltGeaendert?: boolean,
   zielpruefung?: GesetzImportZielpruefung,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<ImportFehler | null> {
   // Gezielte Prüfungsabbrüche bleiben erkennbar; sie sind keine Speicherfehler.
   await zielpruefung?.vorSchreiben();
+  pruefeAktualisierungsabbruch(signal);
   return speichereImportGesetz(gesetz, xml, inhaltGeaendert, meldungEmpfangen);
 }

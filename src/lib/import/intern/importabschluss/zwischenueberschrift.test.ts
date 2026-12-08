@@ -1,5 +1,6 @@
 // zwischenueberschrift.test.ts
 // Prüft Zwischenüberschriften und Vorgänger-Hinweise durch die XML-Pipeline.
+import { bereiteGesetzesbezeichnungenVor } from '@/lib/domain/verweiserkennung/verweiserkennung.index';
 import { describe, expect, it } from 'vitest';
 import {
   baueText,
@@ -60,7 +61,7 @@ describe('Zwischenüberschrift und Vorgänger-Hinweis', () => {
       const nachher = taggeVerweise(
         tokenisiereGesetzesXML(xml),
         { kurztitel: 'G', normgeber: 'eu' },
-        [],
+        bereiteGesetzesbezeichnungenVor([]),
       );
       const doc = new DOMParser().parseFromString(nachher, 'text/xml');
       expect(doc.querySelector('norm')?.getAttribute('vorgaenger') ?? undefined).toBe(vorgaenger);

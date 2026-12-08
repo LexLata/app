@@ -4,8 +4,8 @@ import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungN
 import { act, useLayoutEffect } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { VerlaufOverlay } from '@/components/hauptfenster/verlauf/verlauf.index';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { VerlaufOverlay } from '@/desktop/components/hauptfenster/verlauf-overlay/verlauf-overlay.index';
 const dom = domTestWurzel();
 const referenz = { kurztitel: 'A', normgeber: 'de-bund' };
 beforeEach(() => {

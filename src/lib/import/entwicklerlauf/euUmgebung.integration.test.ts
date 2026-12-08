@@ -1,14 +1,14 @@
 // @vitest-environment jsdom
 // euUmgebung.integration.test.ts
 // EU-Lauf mit echtem Index, Formex-Konvertierung und gefaktem externem Dateisystem und Netz.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { importindexFixture } from '@/test/import/europaImportFixtures';
 const io = vi.hoisted(() => ({ invoke: vi.fn(), fetch: vi.fn() }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: io.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(io.invoke) }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: io.fetch }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
@@ -62,7 +62,7 @@ function umgebung() {
     mitMeldungsempfaenger: async () => {
       throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
     },
-    referenzenFuer: async () => [],
+    gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
     meldeEinschraenkung: () => {},
   });
 }
@@ -230,7 +230,7 @@ async function offline(neu = false) {
       mitMeldungsempfaenger: async () => {
         throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
       },
-      referenzenFuer: async () => [],
+      gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
       meldeEinschraenkung: () => {},
     }),
   );

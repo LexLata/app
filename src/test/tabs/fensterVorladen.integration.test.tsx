@@ -4,7 +4,7 @@ import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungN
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useFensterVorladen } from '@/hooks/useFensterVorladen';
+import { useFensterVorladen } from '@/desktop/hooks/useFensterVorladen';
 import { useSuchverzeichnis } from '@/hooks/useSuchverzeichnis';
 import {
   erzeugeGeladeneGesetze,

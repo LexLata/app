@@ -5,7 +5,7 @@ import { act, createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useAppAkzentfarbe } from './useAppAkzentfarbe';
-import { useHervorhebungsfarbe } from './useHervorhebungsfarbe';
+import { useMarkierungsfarbe } from './useMarkierungsfarbe';
 import { useGesetzestextAkzentfarbe } from './useGesetzestextAkzentfarbe';
 
 beforeEach(() => {
@@ -18,12 +18,12 @@ it('spiegelt die drei Farbwahlwerte ausschließlich in ihre data-Attribute', asy
   const host = document.createElement('div');
   const root = createRoot(host);
   let farben!: ReturnType<typeof useAppAkzentfarbe> &
-    ReturnType<typeof useHervorhebungsfarbe> &
+    ReturnType<typeof useMarkierungsfarbe> &
     ReturnType<typeof useGesetzestextAkzentfarbe>;
   function Einstellungen() {
     farben = {
       ...useAppAkzentfarbe(),
-      ...useHervorhebungsfarbe(),
+      ...useMarkierungsfarbe(),
       ...useGesetzestextAkzentfarbe(),
     };
     return null;
@@ -36,7 +36,7 @@ it('spiegelt die drei Farbwahlwerte ausschließlich in ihre data-Attribute', asy
     setzeAttribut.mockClear();
     await act(async () => {
       farben.setAppAkzentfarbe('rot');
-      farben.setHervorhebungsfarbe('gruen');
+      farben.setMarkierungsfarbe('gruen');
       farben.setGesetzestextAkzentfarbe('orange');
     });
     expect(setzeAttribut.mock.calls).toEqual([

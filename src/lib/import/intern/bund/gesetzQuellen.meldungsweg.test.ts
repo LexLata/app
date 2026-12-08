@@ -1,6 +1,8 @@
 // Echte Dispatch-/Bund-/BW-Quellenketten bis Gesetz-/Titelpersistenz; native I/O und Netzwerk ersetzt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
+import { emrkFixture } from '@/test/import/europaImportFixtures';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { strToU8, zipSync } from 'fflate';
 import {
@@ -14,6 +16,7 @@ import { dateiAttrappen, gesetzDateistempelAttrappe } from '@/test/plattform/dat
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
 import {
   aktualisiereGesetz,
+  aktualisiereGesetze,
   importiereGesetze,
   importiereGesetzesreferenz,
 } from '@/lib/import/gesetzesimport/gesetzesimport.index';
@@ -31,6 +34,7 @@ import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierungsEinzelzugriffFuerTest';
 
 const io = vi.hoisted(() => ({
+  vorLesen: vi.fn<(pfad: string) => void>(),
   dateien: new Map<string, string>(),
   invoke: vi.fn(),
   fetch: vi.fn(),
@@ -43,7 +47,7 @@ const io = vi.hoisted(() => ({
   frischerFremdBefund: false,
   archivstatus: null as null | 'archiviert' | 'gesichert_aber_nicht_entfernt',
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: io.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(io.invoke), isTauri: () => true }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: io.fetch }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn() }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
@@ -51,12 +55,14 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   zeigeBanner: io.banner,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
 vi.mock('@tauri-apps/plugin-fs', () => {
   const basis = dateiAttrappen(io.dateien, async (pfad) => {
+    io.vorLesen(pfad);
+    if (pfad === 'resources/europa/EMRK_europarat.xml' && io.euFehler)
+      throw new Error('EU-Verzeichnis');
     const inhalt = io.dateien.get(pfad.replace('/daten/LexLata/', ''));
     if (inhalt === undefined) throw new Error('Datei fehlt.');
     return inhalt;
@@ -64,7 +70,6 @@ vi.mock('@tauri-apps/plugin-fs', () => {
   return {
     ...basis,
     readDir: async (pfad: string) => {
-      if (pfad === 'resources/europa' && io.euFehler) throw new Error('EU-Verzeichnis');
       if (pfad.endsWith('/gesetze') && io.gesetzOrdnerFehler) throw new Error('Gesetzordner');
       const eintraege = await basis.readDir(pfad);
       return eintraege.map((eintrag) => ({ ...eintrag, isFile: true }));
@@ -134,6 +139,7 @@ beforeEach(() => {
     'cache/suchverzeichnis.json',
     JSON.stringify({ version: 1, abgeglichen: true, eintraege: [] }),
   );
+  io.dateien.set('resources/europa/EMRK_europarat.xml', emrkFixture);
   io.euFehler = false;
   io.gesetzOrdnerFehler = false;
   io.gesetzOrdnerFehlerNachSchreiben = false;
@@ -157,11 +163,14 @@ beforeEach(() => {
     arrayBuffer: async () => zipSync({ 'gesetz.xml': strToU8(bundXML) }).buffer,
   }));
   io.invoke.mockImplementation(
-    async (name: string, args: { relativerPfad: string; inhalt: string }) => {
+    async (
+      name: string,
+      args: { relativerPfad: string; inhalt: string; vorgangskennung?: string },
+    ) => {
       if (name === 'lade_gesetz_html_bw') return bwHTML;
-      if (name === 'import_aktualisierung_starten') return 'importvorgang';
-      if (name === 'gesetz_import_sperre_versuchen_zu_erhalten') return true;
-      if (name === 'gesetz_import_sperre_freigeben' || name === 'import_aktualisierung_beenden')
+      if (name === 'import_aktualisierung_starten') return args?.vorgangskennung;
+      if (name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
+      if (name === 'gesetz_vorgangs_sperre_freigeben' || name === 'import_aktualisierung_beenden')
         return;
       if (name === 'archiviere_beschaedigte_datei' && io.archivstatus) {
         io.dateien.set(`${args.relativerPfad}.sicherung`, io.dateien.get(args.relativerPfad)!);
@@ -388,6 +397,263 @@ it('trennt parallele erfolgreiche Quellenimporte mit eigenen Titel-Folgefehlern'
   expect(io.banner).not.toHaveBeenCalled();
 });
 
+describe('P7b: Abbruch an der Netz- und Speichergrenze', () => {
+  function wartepunkt<T>() {
+    let aufloesen: ((wert: T) => void) | undefined;
+    const promise = new Promise<T>((resolve) => {
+      aufloesen = resolve;
+    });
+    if (!aufloesen) throw new Error('Wartepunkt konnte nicht eingerichtet werden.');
+    return { promise, resolve: aufloesen };
+  }
+
+  function vergleicheFreigaben(erwartet: boolean) {
+    for (const befehl of ['gesetz_vorgangs_sperre_freigeben', 'import_aktualisierung_beenden'])
+      expect(io.invoke.mock.calls.some(([name]) => name === befehl)).toBe(erwartet);
+  }
+
+  it.each([null, new Error('IPC nicht verfügbar')])(
+    'unterbindet Einzel- und Sammelarbeit bei fehlender Startbestätigung %s',
+    async (ablehnung) => {
+      const gesetz = await vorhandenes(quellen[0]);
+      const vorher = io.invoke.getMockImplementation();
+      if (!vorher) throw new Error('Die native Attrappe fehlt.');
+      io.invoke.mockImplementation(async (name, args) => {
+        if (name === 'import_aktualisierung_starten') {
+          if (ablehnung) throw ablehnung;
+          return null;
+        }
+        return vorher(name, args);
+      });
+      io.fetch.mockClear();
+      expect(await aktualisiereGesetz(gesetz)).toMatchObject({ art: 'fehler' });
+      expect(await aktualisiereGesetze([gesetz])).toMatchObject({
+        art: 'startAbgelehnt',
+        gepruefteReferenzen: [],
+        nichtBegonneneReferenzen: [gesetzesreferenz({ kurztitel: 'TestG' })],
+      });
+      expect(io.fetch).not.toHaveBeenCalled();
+      expect(
+        io.invoke.mock.calls.some(
+          ([name]) => name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten',
+        ),
+      ).toBe(false);
+      expect(
+        io.invoke.mock.calls.filter(([name]) => name === 'import_aktualisierung_beenden'),
+      ).toHaveLength(ablehnung ? 2 : 0);
+      expect(
+        io.invoke.mock.calls.some(([name]) => name === 'gesetz_vorgangs_sperre_freigeben'),
+      ).toBe(false);
+    },
+  );
+
+  it('bricht den Bund-Body ab und erhält die Datei samt Prüfzeitpunkt bytegleich', async () => {
+    const gesetz = await vorhandenes(quellen[0]);
+    const dateistand = new Map(io.dateien);
+    const steuerung = new AbortController();
+    const body = vi.fn<(signal: AbortSignal) => Promise<ArrayBuffer>>(
+      (signal) =>
+        new Promise((_resolve, reject) => {
+          signal.addEventListener('abort', () => reject('Request cancelled'), { once: true });
+        }),
+    );
+    io.fetch.mockImplementation(async (_url, { signal }) => ({
+      ok: true,
+      arrayBuffer: () => body(signal),
+    }));
+    const lauf = aktualisiereGesetz(gesetz, undefined, empfangen, steuerung.signal);
+    await vi.waitFor(() => expect(body).toHaveBeenCalledOnce());
+    vergleicheFreigaben(false);
+    steuerung.abort();
+    await expect(lauf).resolves.toEqual({ art: 'abgebrochen' });
+    expect(body.mock.calls[0]?.[0].aborted).toBe(true);
+    expect(io.dateien).toEqual(dateistand);
+    expect(schreiben()).toHaveLength(0);
+    expect(meldungen).toEqual([]);
+    vergleicheFreigaben(true);
+  });
+
+  it('stoppt die Sammelentnahme bei mehreren Abrufen und erhält Erfolg sowie echten Fehler', async () => {
+    const basis = await vorhandenes(quellen[0]);
+    const bestandsdatei = io.dateien.get('gesetze/TestG_de-bund.xml');
+    if (!bestandsdatei) throw new Error('Die Test-Gesetzesdatei fehlt.');
+    const kandidaten = Array.from({ length: 12 }, (_, nummer) => ({
+      ...basis,
+      kurztitel: `TestG${nummer}`,
+    }));
+    const index = io.dateien.get('importindizes/de-bund.xml');
+    if (!index) throw new Error('Der Test-Importindex fehlt.');
+    const eintrag = index.match(/<gesetz>.*?<\/gesetz>/)?.[0];
+    if (!eintrag) throw new Error('Der Test-Indexeintrag fehlt.');
+    io.dateien.set(
+      'importindizes/de-bund.xml',
+      index.replace(
+        eintrag,
+        kandidaten.map((gesetz) => eintrag.replaceAll('TestG', gesetz.kurztitel)).join(''),
+      ),
+    );
+    for (const gesetz of kandidaten) {
+      io.dateien.set(
+        `gesetze/${gesetz.kurztitel}_de-bund.xml`,
+        bestandsdatei.replaceAll('TestG', gesetz.kurztitel),
+      );
+    }
+    const vorher = new Map(io.dateien);
+    const steuerung = new AbortController();
+    const erfolg = wartepunkt<void>();
+    const fehler = wartepunkt<void>();
+    const abgebrocheneAbrufe: number[] = [];
+    io.fetch
+      .mockReset()
+      .mockImplementation(async (url: string, { signal }: { signal: AbortSignal }) => {
+        const nummer = Number(url.match(/testg(\d+)/)?.[1]);
+        if (nummer === 0) {
+          await erfolg.promise;
+          return new Response(
+            new Uint8Array(
+              zipSync({ 'gesetz.xml': strToU8(bundXML.replaceAll('TestG', 'TestG0')) }),
+            ),
+          );
+        }
+        if (nummer === 1) {
+          await fehler.promise;
+          return new Response(null, { status: 500 });
+        }
+        return new Promise((_resolve, reject) => {
+          signal.addEventListener(
+            'abort',
+            () => {
+              abgebrocheneAbrufe.push(nummer);
+              reject('Request canceled');
+            },
+            { once: true },
+          );
+        });
+      });
+    const lauf = aktualisiereGesetze(kandidaten, undefined, empfangen, steuerung.signal);
+    await vi.waitFor(() => expect(io.fetch).toHaveBeenCalledTimes(10));
+    erfolg.resolve();
+    await vi.waitFor(() => expect(io.fetch).toHaveBeenCalledTimes(11));
+    steuerung.abort();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(io.invoke.mock.calls.some(([name]) => name === 'import_aktualisierung_beenden')).toBe(
+      false,
+    );
+    fehler.resolve();
+    const ergebnis = await lauf;
+    expect(ergebnis).toMatchObject({
+      art: 'abgebrochen',
+      gepruefteReferenzen: kandidaten
+        .slice(0, 2)
+        .map(({ kurztitel, normgeber }) => ({ kurztitel, normgeber })),
+      fehlgeschlagene: [
+        { gesetz: { kurztitel: 'TestG1', normgeber: 'de-bund' }, fehler: { grund: 'download' } },
+      ],
+      unveraenderteGesetze: [{ kurztitel: 'TestG0' }],
+      nichtBegonneneReferenzen: [{ kurztitel: 'TestG11', normgeber: 'de-bund' }],
+    });
+    expect(ergebnis.abgebrocheneReferenzen).toHaveLength(9);
+    expect(abgebrocheneAbrufe).toHaveLength(9);
+    expect(io.fetch).toHaveBeenCalledTimes(11);
+    for (const { kurztitel } of kandidaten.slice(1)) {
+      const pfad = `gesetze/${kurztitel}_de-bund.xml`;
+      expect(io.dateien.get(pfad)).toBe(vorher.get(pfad));
+    }
+    expect(schreiben()).toHaveLength(1);
+    expect(
+      io.invoke.mock.calls.filter(([name]) => name === 'gesetz_vorgangs_sperre_freigeben'),
+    ).toHaveLength(11);
+    vergleicheFreigaben(true);
+  });
+
+  it('wartet nach Abbruch auf die nicht abbrechbare BW-WebView und verwirft danach ihre Ausgabe', async () => {
+    const gesetz = await vorhandenes(quellen[1]);
+    const dateistand = io.dateien.get('gesetze/TestG_de-bw.xml');
+    const steuerung = new AbortController();
+    const html = wartepunkt<string>();
+    const vorher = io.invoke.getMockImplementation();
+    if (!vorher) throw new Error('Die native Attrappe fehlt.');
+    io.invoke.mockImplementation(async (name, args) =>
+      name === 'lade_gesetz_html_bw' ? html.promise : vorher(name, args),
+    );
+    const lauf = aktualisiereGesetz(gesetz, undefined, empfangen, steuerung.signal);
+    await vi.waitFor(() =>
+      expect(io.invoke.mock.calls.some(([name]) => name === 'lade_gesetz_html_bw')).toBe(true),
+    );
+    steuerung.abort();
+    await vi.advanceTimersByTimeAsync(500);
+    vergleicheFreigaben(false);
+    html.resolve(bwHTML);
+    await expect(lauf).resolves.toEqual({ art: 'abgebrochen' });
+    expect(io.dateien.get('gesetze/TestG_de-bw.xml')).toBe(dateistand);
+    expect(schreiben()).toHaveLength(0);
+    vergleicheFreigaben(true);
+  });
+
+  it('verwirft die Aktualisierung bei Abbruch während der Bestandslektüre vor der Schreibgrenze', async () => {
+    const gesetz = await vorhandenes(quellen[0]);
+    const dateistand = new Map(io.dateien);
+    const steuerung = new AbortController();
+    io.vorLesen.mockImplementation((pfad) => {
+      if (pfad.endsWith('/gesetze/TestG_de-bund.xml')) steuerung.abort();
+    });
+    await expect(
+      aktualisiereGesetz(gesetz, undefined, empfangen, steuerung.signal),
+    ).resolves.toEqual({ art: 'abgebrochen' });
+    expect(io.dateien).toEqual(dateistand);
+    expect(schreiben()).toHaveLength(0);
+    vergleicheFreigaben(true);
+  });
+
+  it('erhält bestätigtes Schreiben und späte Befunde bei Abbruch während der Speicherung', async () => {
+    const gesetz = await vorhandenes(quellen[0]);
+    const pfad = 'gesetze/TestG_de-bund.xml';
+    const bestand = io.dateien.get(pfad);
+    if (!bestand) throw new Error('Das Test-Gesetz fehlt.');
+    io.dateien.set(pfad, bestand.replace('Weiterer Satz.', 'Alter Satz.'));
+    const steuerung = new AbortController();
+    const geschrieben = wartepunkt<void>();
+    const folgelauf = wartepunkt<void>();
+    const vorher = io.invoke.getMockImplementation();
+    if (!vorher) throw new Error('Die native Attrappe fehlt.');
+    io.invoke.mockImplementation(async (name, args) => {
+      if (name === 'atomar_datei_schreiben' && args.relativerPfad === pfad)
+        await geschrieben.promise;
+      return vorher(name, args);
+    });
+    io.abschliessen.mockImplementation(
+      async (_vorgang, _stand, empfaenger: AktionsMeldungEmpfaenger) => {
+        erfasseAktionsFolgelauf(
+          empfaenger,
+          folgelauf.promise.then(() => {
+            empfaenger({
+              text: 'Später Prüfabschluss',
+              typ: 'warnung',
+              art: 'hinweis',
+              anlass: 'pruefabschluss',
+              aenderungsstand: 'vollstaendig',
+            });
+          }),
+        );
+      },
+    );
+    const lauf = aktualisiereGesetz(gesetz, undefined, empfangen, steuerung.signal);
+    await vi.waitFor(() => expect(schreiben()).toHaveLength(1));
+    expect(io.dateien.get(pfad)).toContain('Alter Satz.');
+    steuerung.abort();
+    vergleicheFreigaben(false);
+    geschrieben.resolve();
+    await vi.advanceTimersByTimeAsync(200);
+    expect(io.dateien.get(pfad)).toContain('Weiterer Satz.');
+    vergleicheFreigaben(false);
+    folgelauf.resolve();
+    await expect(lauf).resolves.toMatchObject({ art: 'erfolg', kategorie: 'aktualisiert' });
+    expect(meldungen).toContainEqual(expect.objectContaining({ text: 'Später Prüfabschluss' }));
+    expect(schreiben()).toHaveLength(1);
+    vergleicheFreigaben(true);
+  });
+});
+
 describe('Hilfsfensterreichbarer Dispatch mit echtem Quellen-/Speicherabschluss', () => {
   it.each(quellen)(
     '$normgeber lässt unbetroffene Dateien auch beim Dispatch unverändert',
@@ -421,7 +687,8 @@ describe('Hilfsfensterreichbarer Dispatch mit echtem Quellen-/Speicherabschluss'
     expect(schreiben()).toHaveLength(1);
     expect(io.banner).not.toHaveBeenCalled();
     expect(io.invoke).toHaveBeenCalledWith('import_aktualisierung_beenden', {
-      vorgangskennung: 'importvorgang',
+      vorgangskennung: expect.any(String),
+      vorgang: { art: 'importOderReparatur' },
     });
   });
 
@@ -493,7 +760,10 @@ describe('Hilfsfensterreichbarer Dispatch mit echtem Quellen-/Speicherabschluss'
       const pfad = `gesetze/TestG_${quelle.normgeber}.xml`;
       io.dateien.set(pfad, io.dateien.get(pfad)!.replace('Weiterer Satz.', 'Alter Satz.'));
       io.abschliessen.mockRejectedValueOnce(new Error('Prüfabschluss'));
-      expect(await aktualisiereGesetz(gesetz, undefined, empfangen)).toMatchObject({
+      const aktualisierung = aktualisiereGesetz(gesetz, undefined, empfangen);
+      await vi.waitFor(() => expect(schreiben()).toHaveLength(1));
+      await vi.advanceTimersByTimeAsync(200);
+      expect(await aktualisierung).toMatchObject({
         art: 'erfolg',
         kategorie: 'aktualisiert',
       });
@@ -819,7 +1089,7 @@ describe('Gesetzesreferenzimport mit echter erster/frischer Bestandsladung und S
 
 it('Gesetzesreferenzimport erhält beim echten EU-Bündel den Titel-Folgefehler und Importabschluss', async () => {
   io.dateien.set(
-    'resources/europa/TestG_vollstaendig.xml',
+    'resources/europa/EMRK_europarat.xml',
     '<gesetz version="1"><infos><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><normgeber>eu</normgeber><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt><norm id="n"><bezeichnung>Art. 1</bezeichnung><text><absatz>Text</absatz></text></norm></inhalt></gesetz>',
   );
   titelScheitert('eu');
@@ -866,8 +1136,17 @@ it('Gesetzesreferenzimport lehnt nicht entfernte beschädigte Zieldatei nach ihr
 
 describe('Verweisimport-Aktionskern mit echten Import-/Aktualisierungs- und Speicherwegen', () => {
   const referenz = { kurztitel: 'testg', normgeber: 'de-bund' };
-  const versuchen = (ziele = [referenz], empfaenger = empfangen) =>
-    versucheFehlendeGesetzeImportieren(ziele, markierungsEinzelzugriffFuerTest, empfaenger);
+  const versuchen = (
+    ziele = [referenz],
+    empfaenger = empfangen,
+    freigaben: (typeof referenz)[] = [],
+  ) =>
+    versucheFehlendeGesetzeImportieren(
+      ziele,
+      markierungsEinzelzugriffFuerTest,
+      empfaenger,
+      freigaben,
+    );
 
   it.each(quellen)(
     '$normgeber leitet Meldungen der Importkette an seinen Empfänger',
@@ -1028,7 +1307,10 @@ describe('Verweisimport-Aktionskern mit echten Import-/Aktualisierungs- und Spei
               'gesetz.xml': strToU8(bundXML.replace('Ein erster Satz.', 'Geänderter Satz.')),
             }).buffer,
         }));
-      const ergebnis = await versuchen();
+      const auftrag = versuchen([referenz], empfangen, [referenz]);
+      await vi.waitFor(() => expect(schreiben()).toHaveLength(1));
+      await vi.advanceTimersByTimeAsync(200);
+      const ergebnis = await auftrag;
       expect(ergebnis).toMatchObject({
         mindestensEinErfolg: true,
         abschluesse: [

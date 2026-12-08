@@ -49,6 +49,8 @@ import {
   appDatenLoeschen,
   ermittleGesetzDateipfad,
   meldePersistenzBefund,
+  referenzAusDateiBasis,
+  appDatenExistiert,
 } from '@/lib/persistenz/kern/kern.index';
 
 // ---------------------------------------------------------------------------
@@ -173,32 +175,61 @@ export async function umschaltenFavorit(
   await mitGesetzDateiSperre(gesetz, FAVORITEN_ORDNER, FAVORITEN_SUFFIX, async (token) => {
     await sicherstelleOrdner(FAVORITEN_ORDNER);
     const bisherige = await ladeBezeichnungListe(gesetz, token);
-
-    if (bisherige.includes(bezeichnung)) {
-      // Entfernen
-      const aktualisiert = bisherige.filter((e) => e !== bezeichnung);
-      if (aktualisiert.length === 0) {
-        const pfad = await ermittleFavoritenDateipfad(gesetz);
-        await sichereNutzerdatenVorAenderung(pfad, token);
-        await appDatenLoeschen(pfad, token);
-      } else {
-        await nutzerdatenSchreiben(
-          await ermittleFavoritenDateipfad(gesetz),
-          baueXML(gesetz, aktualisiert),
-          token,
-        );
-      }
-    } else {
-      // Hinzufügen (sortiert einfügen, damit XML lesbar bleibt)
-      const aktualisiert = sortiereBezeichnung([...bisherige, bezeichnung]);
-      await nutzerdatenSchreiben(
-        await ermittleFavoritenDateipfad(gesetz),
-        baueXML(gesetz, aktualisiert),
-        token,
-      );
-    }
+    // Hinzufügen sortiert einfügen, damit XML lesbar bleibt.
+    await schreibeBezeichnungListe(
+      gesetz,
+      bisherige.includes(bezeichnung)
+        ? bisherige.filter((e) => e !== bezeichnung)
+        : sortiereBezeichnung([...bisherige, bezeichnung]),
+      token,
+    );
   });
   await nutzerdatenAenderungMelden('favoriten-geaendert');
+}
+
+/**
+ * Entfernt gezielt einen Favoriten (kein Toggle): Fehlt die Bezeichnung
+ * inzwischen, bleibt der Bestand unverändert und es wird nichts neu angelegt.
+ * Ist die Liste danach leer, wird die Datei gelöscht.
+ *
+ * Gibt zurück, ob tatsächlich ein Eintrag entfernt wurde.
+ */
+export async function entferneFavorit(
+  gesetz: Gesetzesreferenz,
+  bezeichnung: string,
+): Promise<boolean> {
+  const entfernt = await mitGesetzDateiSperre(
+    gesetz,
+    FAVORITEN_ORDNER,
+    FAVORITEN_SUFFIX,
+    async (token) => {
+      const bisherige = await ladeBezeichnungListe(gesetz, token);
+      if (!bisherige.includes(bezeichnung)) return false;
+      await schreibeBezeichnungListe(
+        gesetz,
+        bisherige.filter((e) => e !== bezeichnung),
+        token,
+      );
+      return true;
+    },
+  );
+  if (entfernt) await nutzerdatenAenderungMelden('favoriten-geaendert');
+  return entfernt;
+}
+
+/** Schreibt die Liste neu; eine leere Liste löscht die Datei vollständig. */
+async function schreibeBezeichnungListe(
+  gesetz: Gesetzesreferenz,
+  liste: string[],
+  token: string,
+): Promise<void> {
+  const pfad = await ermittleFavoritenDateipfad(gesetz);
+  if (liste.length > 0) {
+    await nutzerdatenSchreiben(pfad, baueXML(gesetz, liste), token);
+    return;
+  }
+  await sichereNutzerdatenVorAenderung(pfad, token);
+  await appDatenLoeschen(pfad, token);
 }
 
 /**
@@ -303,6 +334,31 @@ export async function zusammenfuehrenFavoriten(
     parseBezeichnungListe(importiertesXML, gesetz, meldungEmpfangen),
     ...(meldungEmpfangen ? [meldungEmpfangen] : []),
   );
+}
+
+/**
+ * Gesetze, für die eine Favoritendatei vorhanden ist: genau eine
+ * Verzeichnisauflistung, Referenzen ausschließlich aus gültigen, umkehrbar
+ * kodierten Dateinamen; kein Einlesen der Dateien. Vorhandensein bedeutet
+ * nicht, dass die Datei gültige oder auflösbare Favoriten enthält. Ohne
+ * Favoritenordner leer.
+ */
+export async function ladeGesetzeMitFavoritendatei(): Promise<Gesetzesreferenz[]> {
+  let eintraege;
+  try {
+    eintraege = await appDatenOrdnerLesen(FAVORITEN_ORDNER);
+  } catch (fehler) {
+    if (!(await appDatenExistiert(FAVORITEN_ORDNER))) return [];
+    throw fehler;
+  }
+  const gesetze: Gesetzesreferenz[] = [];
+  for (const eintrag of eintraege) {
+    const name = eintrag.name ?? '';
+    if (eintrag.isDirectory || !name.toLowerCase().endsWith(FAVORITEN_SUFFIX)) continue;
+    const referenz = referenzAusDateiBasis(name.slice(0, -FAVORITEN_SUFFIX.length));
+    if (referenz) gesetze.push(referenz);
+  }
+  return gesetze;
 }
 
 /** Liefert rohe Exportdateien; unlesbare Dateien und Ordner werden ausgelassen. */

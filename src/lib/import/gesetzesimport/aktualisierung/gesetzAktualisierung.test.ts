@@ -1,3 +1,9 @@
+const pruefeGesetzExistenz = vi.fn<() => Promise<'vorhanden' | 'fehlt' | 'unbekannt'>>();
+vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
+  ...(await original<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
+  pruefeGesetzExistenz: () => pruefeGesetzExistenz(),
+}));
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { alsSuchverzeichniseintrag } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // gesetzAktualisierung.test.ts
 //
@@ -26,8 +32,11 @@ import fc from 'fast-check';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 // Die automatische Vorprüfung liest den echten EU-Importindex über die Dateigrenze.
+vi.mock('@tauri-apps/api/core', async (original) => {
+  const kern = await original<typeof import('@tauri-apps/api/core')>();
+  return { ...kern, invoke: mitDatenordner(kern.invoke) };
+});
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
@@ -46,17 +55,16 @@ beforeEach(() => {
   fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
 });
 
-// vi.fn()-Instanzen DIREKT im Factory-Objekt (nicht als äußere const +
-// Indirektion) – gleiches Muster wie in den bestehenden vi.mock-Aufrufen im
-// Projekt (siehe verweismarkierungAktionen.test.ts), damit die Instanz
-// zuverlässig dieselbe bleibt, die auch von aktualisiereGesetz
-// über den dynamischen import() aufgelöst wird.
+// Alle Worker teilen dieselbe Quellenattrappe, auch beim ersten dynamischen Import.
+const quellen = vi.hoisted(() => ({ bund: vi.fn(), bw: vi.fn(), eu: vi.fn() }));
 vi.mock('@/lib/import/intern/bund/bund.index', () => ({
-  aktualisierungVomInternet: vi.fn(),
+  aktualisierungVomInternet: quellen.bund,
 }));
-vi.mock('@/lib/import/intern/eu/eu.index', () => ({ aktualisierungVomInternetEU: vi.fn() }));
+vi.mock('@/lib/import/intern/eu/eu.index', () => ({
+  aktualisierungVomInternetEU: quellen.eu,
+}));
 vi.mock('@/lib/import/intern/bw/bw.index', () => ({
-  aktualisierungGesetzVomInternetBW: vi.fn(),
+  aktualisierungGesetzVomInternetBW: quellen.bw,
 }));
 
 // Nur für den eigenen describe-Block unten ("Sperre gegen doppelte
@@ -65,14 +73,18 @@ vi.mock('@/lib/import/intern/bw/bw.index', () => ({
 const versucheGesetzSperreZuErhalten = vi.fn<(gesetz: Gesetzesreferenz) => Promise<boolean>>();
 const gibGesetzSperreFrei = vi.fn<(gesetz: Gesetzesreferenz) => Promise<void>>();
 vi.mock('@/lib/import/gesetzesimport/importvorgang/importvorgang.index', () => ({
-  mitManuellemImportVorgang: (arbeit: () => Promise<unknown>) => arbeit(),
+  mitManuellerAktualisierung: async (arbeit: () => Promise<unknown>) => ({
+    gestartet: true,
+    ergebnis: await arbeit(),
+  }),
   mitAutomatischemImportVorgang: async (arbeit: () => Promise<unknown>) => ({
     gestartet: true,
     ergebnis: await arbeit(),
   }),
-  versucheGesetzSperreZuErhalten: (...args: [Gesetzesreferenz]) =>
-    versucheGesetzSperreZuErhalten(...args),
-  gibGesetzSperreFrei: (...args: [Gesetzesreferenz]) => gibGesetzSperreFrei(...args),
+}));
+vi.mock('@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index', () => ({
+  versucheGesetzSperreZuErhalten: async (referenz: Gesetzesreferenz) =>
+    (await versucheGesetzSperreZuErhalten(referenz)) ? () => gibGesetzSperreFrei(referenz) : null,
 }));
 
 import { aktualisiereGesetz, aktualisiereGesetze } from './gesetzAktualisierung';
@@ -102,6 +114,7 @@ function baueGesetz(overrides: Partial<GesetzDarstellung> = {}): GesetzDarstellu
 beforeEach(() => {
   aktualisierungVomInternetMock.mockReset();
   aktualisierungGesetzVomInternetBWMock.mockReset();
+  pruefeGesetzExistenz.mockReset().mockResolvedValue('vorhanden');
   versucheGesetzSperreZuErhalten.mockReset().mockResolvedValue(true);
   gibGesetzSperreFrei.mockReset().mockResolvedValue(undefined);
 });
@@ -164,7 +177,8 @@ describe('aktualisiereGesetz – Quellenauswahl nach Normgeber', () => {
     expect(aktualisierungGesetzVomInternetBWMock).toHaveBeenCalledWith(
       gesetz,
       undefined,
-      expect.objectContaining({ referenzenFuer: expect.any(Function) }),
+      expect.objectContaining({ gesetzesbezeichnungenFuer: expect.any(Function) }),
+      expect.any(Function),
       undefined,
     );
     expect(aktualisierungVomInternetMock).not.toHaveBeenCalled();
@@ -187,7 +201,8 @@ describe('aktualisiereGesetz – Quellenauswahl nach Normgeber', () => {
       expect(aktualisierungVomInternetMock).toHaveBeenCalledWith(
         gesetz,
         undefined,
-        expect.objectContaining({ referenzenFuer: expect.any(Function) }),
+        expect.objectContaining({ gesetzesbezeichnungenFuer: expect.any(Function) }),
+        expect.any(Function),
         undefined,
       );
       expect(aktualisierungGesetzVomInternetBWMock).not.toHaveBeenCalled();
@@ -207,7 +222,7 @@ describe('aktualisiereGesetz – Sperre gegen doppelte gleichzeitige Aktualisier
       art: 'fehler',
       fehler: {
         grund: 'beschaeftigt',
-        meldung: 'BGB wird bereits an anderer Stelle aktualisiert.',
+        meldung: 'Gesetz wird bereits bearbeitet.',
       },
     });
     expect(aktualisierungVomInternetMock).not.toHaveBeenCalled();
@@ -216,7 +231,7 @@ describe('aktualisiereGesetz – Sperre gegen doppelte gleichzeitige Aktualisier
     expect(gibGesetzSperreFrei).not.toHaveBeenCalled();
   });
 
-  it('fragt die Sperre für gesetz.kurztitel an und gibt sie nach Erfolg wieder frei', async () => {
+  it('fragt die Sperre für die vollständige Gesetzesreferenz an und gibt sie nach Erfolg wieder frei', async () => {
     const gesetz = baueGesetz(gesetzesreferenz({ kurztitel: 'ZPO' }));
     aktualisierungVomInternetMock.mockResolvedValue({
       art: 'erfolg',
@@ -246,7 +261,7 @@ describe('aktualisiereGesetz – Sperre gegen doppelte gleichzeitige Aktualisier
 describe('aktualisiereGesetze – Aggregation (jeweils EIN Kandidat pro Aufruf, siehe Kopfkommentar)', () => {
   it('liefert leere Arrays und nachricht=null bei leerer Kandidatenliste', async () => {
     const result = await aktualisiereGesetze([]);
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       aktualisierteReferenzen: [],
       unveraenderteGesetze: [],
       fehlgeschlagene: [],
@@ -313,10 +328,12 @@ describe('aktualisiereGesetze – Aggregation (jeweils EIN Kandidat pro Aufruf, 
 
     const result = await aktualisiereGesetze([g]);
 
-    expect(result).toEqual({
+    expect(result).toMatchObject({
       aktualisierteReferenzen: [],
       unveraenderteGesetze: [],
-      fehlgeschlagene: [{ gesetz: g, fehler: { grund: 'download', meldung: 'Netzwerkfehler' } }],
+      fehlgeschlagene: [
+        { gesetz: referenzVon(g), fehler: { grund: 'download', meldung: 'Netzwerkfehler' } },
+      ],
       nachricht: null,
     });
   });
@@ -419,10 +436,23 @@ describe('Sammelaktualisierung mit vollständiger Ausgangsreferenz', () => {
       const ergebnis = await lauf;
       expect(fortschritt).toHaveBeenCalledWith(bund, 'ok', { kategorie: 'unveraendert' });
       expect(fortschritt).toHaveBeenCalledWith(bw, 'fehler', fehler);
-      expect(ergebnis.fehlgeschlagene).toEqual([{ gesetz: bw, fehler }]);
+      expect(ergebnis.fehlgeschlagene).toEqual([{ gesetz: referenzVon(bw), fehler }]);
       expect(ergebnis.unveraenderteGesetze).toEqual([erfolg.gesetz]);
     },
   );
+
+  it('überspringt den unter Sperre als gelöscht erkannten Kandidaten ohne Prüfversuch', async () => {
+    const gesetz = baueGesetz();
+    pruefeGesetzExistenz.mockResolvedValueOnce('fehlt');
+    const fortschritt = vi.fn();
+    const ergebnis = await aktualisiereGesetze([gesetz], fortschritt);
+    expect(ergebnis.fehlgeschlagene).toEqual([]);
+    expect(ergebnis.aktualisierteReferenzen).toEqual([]);
+    expect(fortschritt.mock.calls).toEqual([
+      [gesetz, 'laden'],
+      [gesetz, 'uebersprungen'],
+    ]);
+  });
 
   it('ordnet auch unerwartete Fehler der Ausgangsreferenz zu', async () => {
     const gesetz = baueGesetz();
@@ -430,7 +460,7 @@ describe('Sammelaktualisierung mit vollständiger Ausgangsreferenz', () => {
     const fortschritt = vi.fn();
     const ergebnis = await aktualisiereGesetze([gesetz], fortschritt);
     expect(ergebnis.fehlgeschlagene).toEqual([
-      { gesetz, fehler: { grund: 'sonstiger', meldung: 'Sperrfehler' } },
+      { gesetz: referenzVon(gesetz), fehler: { grund: 'sonstiger', meldung: 'Sperrfehler' } },
     ]);
     expect(fortschritt).toHaveBeenLastCalledWith(
       gesetz,
@@ -458,7 +488,13 @@ it.each(['EUR-Lex', 'EU-Recht', undefined])(
     expect(await aktualisiereGesetz(gesetz)).toMatchObject({
       kategorie: 'aktualisiert',
     });
-    expect(eu).toHaveBeenCalledWith(gesetz, undefined, expect.any(Object), undefined);
+    expect(eu).toHaveBeenCalledWith(
+      gesetz,
+      undefined,
+      expect.any(Object),
+      expect.any(Function),
+      undefined,
+    );
     expect(aktualisierungVomInternetMock).not.toHaveBeenCalled();
     expect(versucheGesetzSperreZuErhalten).toHaveBeenCalledWith(gesetz);
     expect(gibGesetzSperreFrei).toHaveBeenCalledWith(gesetz);
@@ -572,4 +608,39 @@ describe('aktualisiereGesetzeAutomatisch – Erreichbarkeitsvorabprüfung', () =
       ergebnis: { aktualisierteReferenzen: [referenzVon(eu)] },
     });
   });
+});
+
+it('überspringt bei einem vorab abgebrochenen Auftrag alle Kandidaten', async () => {
+  const gesetz = baueGesetz();
+  const controller = new AbortController();
+  controller.abort();
+  const fortschritt = vi.fn();
+  expect(await aktualisiereGesetz(gesetz, fortschritt, undefined, controller.signal)).toEqual({
+    art: 'abgebrochen',
+  });
+  expect(
+    await aktualisiereGesetze([gesetz], fortschritt, undefined, controller.signal),
+  ).toMatchObject({
+    art: 'abgebrochen',
+    gepruefteReferenzen: [],
+    abgebrocheneReferenzen: [],
+    nichtBegonneneReferenzen: [referenzVon(gesetz)],
+  });
+  expect(fortschritt).not.toHaveBeenCalled();
+  expect(versucheGesetzSperreZuErhalten).not.toHaveBeenCalled();
+});
+
+it('wertet eine bereits belegte Gesetzesreferenz als übersprungenen Kandidaten', async () => {
+  const gesetz = baueGesetz();
+  versucheGesetzSperreZuErhalten.mockResolvedValueOnce(false);
+  const meldungen = vi.fn();
+  expect(await aktualisiereGesetze([gesetz], undefined, meldungen)).toMatchObject({
+    art: 'abgeschlossen',
+    uebersprungeneReferenzen: [referenzVon(gesetz)],
+    gepruefteReferenzen: [],
+    fehlgeschlagene: [],
+  });
+  expect(meldungen).toHaveBeenCalledWith(expect.objectContaining({ grund: 'beschaeftigt' }));
+  expect(aktualisierungVomInternetMock).not.toHaveBeenCalled();
+  expect(gibGesetzSperreFrei).not.toHaveBeenCalled();
 });

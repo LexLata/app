@@ -33,11 +33,20 @@
  * Ausgabetyp err-long aus. */
 /* Module außerhalb von <fachbereich>/intern/, mit ihren besonderen Optionen. */
 const EXTERNE_MODULE = [
-  { pfad: 'src/components/hauptfenster/oeffnen-overlay' },
-  { pfad: 'src/components/hauptfenster/volltextsuche' },
-  { pfad: 'src/components/hauptfenster/dateiaustausch-bedienung' },
-  { pfad: 'src/components/hauptfenster/meldungsanzeige' },
+  { pfad: 'src/hooks/oeffnungssteuerung' },
+  { pfad: 'src/hooks/oeffnen-treffer' },
+  { pfad: 'src/hooks/volltextsuch-steuerung' },
+  { pfad: 'src/hooks/aktualisierung' },
+  { pfad: 'src/hooks/verlauf' },
+  { pfad: 'src/hooks/markierungen/aktionskern' },
+  { pfad: 'src/desktop/components/hauptfenster/oeffnen-overlay' },
+  { pfad: 'src/desktop/components/hauptfenster/volltextsuche' },
+  { pfad: 'src/components/volltextsuch-bausteine' },
+  { pfad: 'src/components/dateiaustausch-bedienung' },
+  { pfad: 'src/components/banner-bausteine' },
+  { pfad: 'src/desktop/components/hauptfenster/meldungsanzeige' },
   { pfad: 'src/components/oeffnen-bausteine' },
+  { pfad: 'src/components/gesetzesuebersicht-bausteine' },
   { pfad: 'src/components/suchanzeige' },
   { pfad: 'src/lib/domain/aktives-element' },
   { pfad: 'src/lib/gesetz-laden' },
@@ -45,16 +54,19 @@ const EXTERNE_MODULE = [
   { pfad: 'src/lib/einstellungen' },
   { pfad: 'src/lib/banner' },
   { pfad: 'src/lib/domain/app/oeffnen' },
-  { pfad: 'src/lib/domain/app/tab-bereithaltung' },
-  { pfad: 'src/components/ziehvorschau' },
+  { pfad: 'src/desktop/lib/domain/app/tab-bereithaltung' },
+  { pfad: 'src/desktop/components/ziehvorschau' },
   { pfad: 'src/lib/plattform/tauri-befehle' },
+  { pfad: 'src/lib/plattform/gesetz-vorgangssperre' },
   { pfad: 'src/lib/plattform/tastenkuerzel' },
   { pfad: 'src/components/textanzeige' },
   { pfad: 'src/lib/plattform/fensterkommunikation' },
-  { pfad: 'src/components/hilfsfenster' },
-  { pfad: 'src/components/hilfsfenster/einstellungsfenster' },
+  { pfad: 'src/desktop/components/hilfsfenster' },
+  { pfad: 'src/components/markierungskonfliktansicht' },
+  { pfad: 'src/components/markierungsformulare' },
+  { pfad: 'src/desktop/components/hilfsfenster/einstellungsfenster' },
   {
-    pfad: 'src/lib/plattform/menu',
+    pfad: 'src/desktop/lib/plattform/menu',
   },
   {
     pfad: 'src/lib/import-export',
@@ -78,7 +90,7 @@ const EXTERNE_MODULE = [
   { pfad: 'src/lib/persistenz/gesetz/nichtamtliche-titel' },
   { pfad: 'src/lib/persistenz/gesetz/suchverzeichnis' },
   {
-    pfad: 'src/lib/persistenz/fenster',
+    pfad: 'src/desktop/lib/persistenz/fenster',
   },
   {
     pfad: 'src/lib/import/gesetzesimport',
@@ -89,6 +101,8 @@ const EXTERNE_MODULE = [
     pfad: 'src/lib/import/importindex',
   },
   { pfad: 'src/lib/zitatformatierung' },
+  { pfad: 'src/hooks/markierungen/schliessschutz/schliessentscheidung' },
+  { pfad: 'src/hooks/markierungen/bearbeitungsanfrage' },
   { pfad: 'src/lib/markierungen/dateiaustausch' },
   {
     pfad: 'src/lib/markierungen/markierungskonflikte',
@@ -100,6 +114,7 @@ const EXTERNE_MODULE = [
     pfad: 'src/lib/markierungen/hilfsfenster-aktionen',
   },
   { pfad: 'src/lib/domain/einfuehrung' },
+  { pfad: 'src/lib/domain/verweiserkennung' },
   {
     pfad: 'src/lib/domain/norm',
   },
@@ -110,7 +125,7 @@ const EXTERNE_MODULE = [
     pfad: 'src/components/gesetzestextansicht/auswahl',
   },
   {
-    pfad: 'src/components/seitenleisten',
+    pfad: 'src/desktop/components/seitenleisten',
   },
   {
     pfad: 'src/components/gesetzestextansicht/ansichtssteuerung',
@@ -131,7 +146,7 @@ const EXTERNE_MODULE = [
     pfad: 'src/components/gesetzestextansicht/baum',
   },
   {
-    pfad: 'src/components/hauptfenster/overlay-rahmen',
+    pfad: 'src/components/overlay-rahmen',
   },
   {
     pfad: 'src/components/bedienbausteine/checkbox',
@@ -139,13 +154,18 @@ const EXTERNE_MODULE = [
   {
     pfad: 'src/components/bedienbausteine/scrollbereich',
   },
-  { pfad: 'src/components/hauptfenster/gesetze/gesetzesuebersicht' },
-  { pfad: 'src/components/hauptfenster/gesetze/gesetzesinformation' },
-  { pfad: 'src/components/hauptfenster/gesetze/aktualisieren' },
-  { pfad: 'src/components/hauptfenster/importindex-overlay' },
-  { pfad: 'src/components/hauptfenster/verlauf' },
-  { pfad: 'src/components/hauptfenster/fensterstart' },
-  { pfad: 'src/components/seitenleisten/favoriten' },
+  { pfad: 'src/components/bedienbausteine/bedienknopf' },
+  { pfad: 'src/components/bedienbausteine/einstellungsbausteine' },
+  { pfad: 'src/components/bedienbausteine/listenzeile' },
+  { pfad: 'src/components/bedienbausteine/suchfeld' },
+  { pfad: 'src/components/einstellungsinhalte' },
+  { pfad: 'src/desktop/components/hauptfenster/gesetze/gesetzesuebersicht' },
+  { pfad: 'src/components/gesetze/gesetzesinformation' },
+  { pfad: 'src/components/gesetze/aktualisieren' },
+  { pfad: 'src/desktop/components/hauptfenster/importindex-overlay' },
+  { pfad: 'src/desktop/components/hauptfenster/verlauf-overlay' },
+  { pfad: 'src/desktop/components/hauptfenster/fensterstart' },
+  { pfad: 'src/desktop/components/seitenleisten/favoriten' },
   { pfad: 'src/components/hilfe' },
   {
     pfad: 'src/components/gesetzestextansicht',
@@ -229,18 +249,6 @@ const DIREKTIMPORTE = [
       'Die Gesamtabnahme prüft die Doku-Testdaten zu Markierungskonflikten durch Import, Prüfung und sichtbare Zeilentexte.',
   },
   {
-    von: 'scripts/pruefungen/fachlogik/markierungskonflikte-beispiele.test.ts',
-    nach: 'src/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers.ts',
-    grund:
-      'Die Gesamtabnahme prüft die Doku-Testdaten zu Markierungskonflikten durch Import, Prüfung und sichtbare Zeilentexte.',
-  },
-  {
-    von: 'scripts/pruefungen/fachlogik/markierungskonflikte-beispiele.test.ts',
-    nach: 'src/components/hilfsfenster/markierungskonflikte/konfliktTexte.ts',
-    grund:
-      'Die Gesamtabnahme prüft die Doku-Testdaten zu Markierungskonflikten durch Import, Prüfung und sichtbare Zeilentexte.',
-  },
-  {
     von: 'scripts/werkzeuge/ressourcen/praefixdiagnoseAuswertung.ts',
     nach: 'src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts',
     grund: 'Das Diagnosewerkzeug liest PräfixstrukturXML; ein eigenes Modul dafür ist Nicht-Ziel.',
@@ -286,6 +294,12 @@ const DIREKTIMPORTE = [
     nach: 'src/lib/import/intern/importindexbestand/europaKuratiert.ts',
     grund:
       'Der Grundbestand wird vor dem Entwicklerlauf mit dem Leser der App gegen die kuratierte EU-Liste geprüft.',
+  },
+  {
+    von: 'scripts/werkzeuge/ressourcen/verweisdiagnoseAblauf.ts',
+    nach: 'src/lib/import/entwicklerlauf/entwicklerlaufReferenzen.ts',
+    grund:
+      'Vom Nutzer genehmigt: Die Offline-Diagnose prüft mit derselben Referenzlogik wie der Entwicklerlauf; ein öffentlicher Zugang nur für das Werkzeug ist Nicht-Ziel.',
   },
 ];
 
@@ -621,9 +635,9 @@ function typzugangRegeln(fachbereiche) {
 }
 
 // Tatsächlich reine Bibliotheksbereiche; nur bestehende Typverträge sind offen.
-const REINE_BEREICHE = '^src/lib/(domain|darstellung|utils)/';
+const REINE_BEREICHE = '^src/(desktop/)?lib/(domain|darstellung|utils)/';
 const ABLAUFBEREICHE =
-  '^src/lib/(import(?:-export)?|markierungen|banner|einstellungen|plattform|persistenz|gesetz-laden)/';
+  '^src/(desktop/)?lib/(import(?:-export)?|markierungen|banner|einstellungen|plattform|persistenz|gesetz-laden)/';
 // Nur direkte Zugriffe verbieten: Quellen- und Abschlussfassaden dürfen ihre
 // bestehenden internen App-Speicherabhängigkeiten behalten.
 const ENTWICKLERLAUF_REGELN = [
@@ -670,7 +684,18 @@ const ENTWICKLERLAUF_REGELN = [
     },
   },
 ];
+// Benannte Testausnahmen der Importrichtung gemeinsam → App: Quelle (Testdatei im
+// gemeinsamen Bereich) und einziges erlaubtes Ziel. Genutzt von dependency-cruiser.cjs
+// (gewöhnliche Importe) und modulgrenzen-attrappen.mjs (Attrappenziele, Testhelfer).
+const APP_TESTAUSNAHMEN = {
+  // Weitergabetest der Gesetzestextansicht mit der mobilen Gesetzesansicht.
+  MOBILE_TESTQUELLE:
+    '^src/components/gesetzestextansicht/ansichtssteuerung/scrollen/Gesetzestextansicht\\.weitergabe\\.test\\.tsx$',
+  MOBILE_TESTZIEL: '^src/mobile/screens/GesetzTextScreen\\.tsx$',
+};
+
 module.exports = {
+  APP_TESTAUSNAHMEN,
   EXTERNE_MODULE,
   INTERNE_MODULOPTIONEN,
   DIREKTIMPORTE,

@@ -20,6 +20,7 @@ export type {
 export type { DateiImportZustand } from '@/lib/import-export/datei-import/dateiImportVorgang';
 export {
   starteDateiImport,
+  waehleUndStarteMobilenDateiImport,
   abonniereDateiImportZustand,
   verwerfeDateiImportErgebnis,
   leseDateiImportZustand,

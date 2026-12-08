@@ -32,8 +32,13 @@ export { Gesetzestextansicht } from '@/components/gesetzestextansicht/Gesetzeste
  *  für den Vorher/Nachher-Vergleich im Verlauf. Explizite Textwerte oder
  *  zentrale Defaults und eigene Messung gelten lokal; keine Ansichtssteuerung
  *  erforderlich. Aufrufer:
- *  hauptfenster/verlauf/VerlaufOverlay.tsx. */
+ *  hauptfenster/verlauf-overlay/VerlaufOverlay.tsx. */
 export { AbsatzListe } from '@/components/gesetzestextansicht/baum/baum.index';
+/** Rendert eine einzelne Norm mit dem tatsächlichen Normrenderer und der
+ *  Textspaltengeometrie der Ansicht (Ränder, Zeilenlängendeckel), ohne
+ *  Ansichtssteuerung, Markierungen oder fachlichen Aktivzustand; der
+ *  Aktivzeiger ist rein visuell. Aufrufer: einstellungsinhalte/GesetzestextVorschau.tsx. */
+export { NormVorschau } from '@/components/gesetzestextansicht/baum/baum.index';
 export type {
   GesetzestextansichtProps,
   AbsatzListeProps,

@@ -3,6 +3,7 @@ import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW, NORMGEBER_EU } from '@/lib/domain/g
 import {
   beiImportindexGeschrieben,
   importindexAbsender,
+  istImportquelleVerfuegbar,
   leseImportindexEintraegeMitDiagnosen,
   leseReferenzVerzeichnis,
   type ImportindexKategorie,
@@ -148,7 +149,11 @@ function starteLaden(): Ladevorgang {
 async function ladeKandidaten(): Promise<{ kandidaten: Kandidaten; vollstaendig: boolean }> {
   const quellen = await Promise.allSettled([
     leseImportindexEintraegeMitDiagnosen(NORMGEBER_DE_BUND),
-    leseImportindexEintraegeMitDiagnosen(NORMGEBER_DE_BW),
+    istImportquelleVerfuegbar(NORMGEBER_DE_BW).then((verfuegbar) =>
+      verfuegbar
+        ? leseImportindexEintraegeMitDiagnosen(NORMGEBER_DE_BW)
+        : { eintraege: [], fehler: [] },
+    ),
     leseImportindexEintraegeMitDiagnosen(NORMGEBER_EU),
     leseReferenzVerzeichnis(NORMGEBER_EU),
   ]);

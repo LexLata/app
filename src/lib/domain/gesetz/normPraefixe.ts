@@ -2,7 +2,7 @@
 // Erkennungsumfang; zusätzliche Canon-Schreibweisen ändern keine §-/Art.-Grammatik.
 export type NormPraefixFamilie = 'paragraph' | 'artikel' | 'canon';
 
-type Verbraucher = 'aufloesung' | 'abstand' | 'tagger' | 'zitat';
+type Verbraucher = 'aufloesung' | 'abstand' | 'zitat';
 interface Schreibweise {
   text: string;
   familie: NormPraefixFamilie;
@@ -10,10 +10,10 @@ interface Schreibweise {
   verbraucher: readonly Verbraucher[];
 }
 
-const alle: readonly Verbraucher[] = ['aufloesung', 'abstand', 'tagger', 'zitat'];
+const alle: readonly Verbraucher[] = ['aufloesung', 'abstand', 'zitat'];
 const tabelle: readonly Schreibweise[] = [
   { text: '§', familie: 'paragraph', plural: false, verbraucher: alle },
-  { text: '§§', familie: 'paragraph', plural: true, verbraucher: ['abstand', 'tagger', 'zitat'] },
+  { text: '§§', familie: 'paragraph', plural: true, verbraucher: ['abstand', 'zitat'] },
   {
     text: 'Art.',
     familie: 'artikel',
@@ -28,8 +28,8 @@ const tabelle: readonly Schreibweise[] = [
   },
   { text: 'Artikel', familie: 'artikel', plural: false, verbraucher: alle },
   { text: 'Artt', familie: 'artikel', plural: true, verbraucher: ['zitat'] },
-  { text: 'Artikels', familie: 'artikel', plural: false, verbraucher: ['tagger'] },
-  { text: 'Artikeln', familie: 'artikel', plural: true, verbraucher: ['tagger'] },
+  { text: 'Artikels', familie: 'artikel', plural: false, verbraucher: ['zitat'] },
+  { text: 'Artikeln', familie: 'artikel', plural: true, verbraucher: ['zitat'] },
   ...['can.', 'canon', 'c.', 'Kan.', 'Kanon'].map((text): Schreibweise => ({
     text,
     familie: 'canon',
@@ -55,7 +55,7 @@ export function kanonischesPraefix(familie: NormPraefixFamilie): string {
 
 /** Regex-Quelle ohne Flags/Anker; längere Aliase zuerst, ohne Capture-Gruppen.
  * c./cc. benötigen am Einsatzort eine folgende Normzahl. Canon-Grammatik
- * aktivieren Tagger/Zitatparser erst anhand ihres jeweiligen Gesetzesprofils. */
+ * aktiviert die Verweiserkennung anhand des betreffenden Gesetzesprofils. */
 export function normPraefixQuelle(
   verbraucher: Verbraucher,
   familie?: NormPraefixFamilie,

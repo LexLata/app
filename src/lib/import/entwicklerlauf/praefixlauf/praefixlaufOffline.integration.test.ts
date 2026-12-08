@@ -1,15 +1,15 @@
 // praefixlaufOffline.integration.test.ts
 // Echter Offline-Start bis Fehlerbericht und Exit; nur native Dateizugriffe sind ersetzt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { beforeEach, expect, it, vi } from 'vitest';
 const nativ = vi.hoisted(() => ({ invoke: vi.fn(), lesen: vi.fn() }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: nativ.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(nativ.invoke) }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readTextFile: nativ.lesen }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
-import { fuehreEntwicklerlaufAuftragAus } from '@/lib/import/entwicklerlauf/entwicklerlaufStart';
+import { starteEntwicklerlauf } from '@/lib/import/entwicklerlauf/entwicklerlauf.index';
 
 beforeEach(() => {
   nativ.invoke.mockReset();
@@ -31,7 +31,7 @@ it.each(['lesen', 'schreiben'] as const)(
       if (befehl === 'entwicklerlauf_datei_schreiben') throw new Error('Schreibfehler');
       if (befehl === 'app_daten_basis_pfad') return '/daten';
     });
-    await fuehreEntwicklerlaufAuftragAus({ modus: 'auswerten', normgeber: 'de-bund' });
+    await starteEntwicklerlauf({ modus: 'auswerten', normgeber: 'de-bund' });
     const bericht = nativ.invoke.mock.calls.find(([b]) => b === 'entwicklerlauf_bericht_schreiben');
     expect(bericht?.[1].inhalt).toContain(fehlerart === 'lesen' ? 'Lesefehler' : 'Schreibfehler');
     expect(bericht?.[1].inhalt).toContain('Erfolgreich gespeichert: 0');

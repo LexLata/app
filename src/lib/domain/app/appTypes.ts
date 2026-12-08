@@ -90,6 +90,8 @@ export type OeffnenModus =
 export interface Navigationsziel {
   /** Installierter Treffer: fehlende Dateien lösen keinen Import aus. */
   nurInstalliert?: true;
+  /** Die Öffnung setzt eine vorhandene Norm voraus und lässt bei fehlendem Ziel die Ansicht stehen. */
+  exaktesNormziel?: true;
   /** Die Einführung beginnt an einer für Favoriten geeigneten Norm. */
   favoritfaehigeStartnorm?: true;
   /** Öffentlicher Link: fehlende Ziele erhalten den öffentlichen Formathinweis. */
@@ -114,7 +116,7 @@ export interface ElementOeffnenParams {
   gesetz: GesetzDarstellung;
   /** Bezeichnung-String zur Norm (z.B. „433" oder „229 3") – wird intern zu xmlId aufgelöst. */
   bezeichnung?: string;
-  /** xmlId direkt (z.B. aus Volltextsuche, wo sie bereits bekannt ist). */
+  /** Bereits bekannte XML-ID des Darstellungselements. */
   xmlId?: string;
   /** Tab-Modus. Default: 'bevorzugt-vorhanden'. */
   modus?: OeffnenModus;
@@ -135,7 +137,7 @@ export interface VerlaufEintrag {
 
 /** Verlauf eines einzelnen Tabs: Liste zuletzt besuchter Elemente (Index 0 =
  *  neueste, höchstens 100) plus Zeiger, aktives Element und Rückkehrmarke.
- *  Besitzer: useVerlaufSteuerung.ts; fensterlokal im Arbeitsspeicher. Nur Liste
+ *  Besitzermodul: src/hooks/verlauf; im Arbeitsspeicher. Nur Liste
  *  und Zeiger werden mit geschlossenen Tabs gespeichert oder übertragen. */
 export interface TabVerlauf {
   aktivesElement?: VerlaufEintrag;

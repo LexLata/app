@@ -3,7 +3,7 @@
    in main.tsx global), damit Desktop-Styles unangetastet bleiben.
    Safe-Area-Insets (Notch/Dynamic Island, Home-Indicator) werden pro
    Screen-Komponente inline via env(safe-area-inset-*) berücksichtigt (siehe
-   OeffnenScreen.tsx, GesetzTextScreen.tsx, MobileSeitenleiste.tsx) –
+   OeffnenScreen.tsx und .mobiler-gesetzestext) –
    hier nur die App-weiten Grundeinstellungen. */
 
 html,
@@ -18,9 +18,9 @@ body {
   touch-action: manipulation;
 }
 
-/* Custom-Tastatur (CustomTastatur.tsx): kein natives Auswahl-Callout/
+/* LexLata-Tastatur (LexLataTastatur.tsx): kein natives Auswahl-Callout/
    Textmarkieren beim Long-Press auf einer Taste. */
-.custom-tastatur-taste {
+.lexlata-tastatur-taste {
   -webkit-touch-callout: none;
   -webkit-user-select: none;
   user-select: none;
@@ -37,5 +37,276 @@ body {
 @keyframes custom-cursor-blink {
   50% {
     opacity: 0;
+  }
+}
+
+/* Ein- und Ausblenden der Overlay-Ebenen (overlay/OverlayRahmen.tsx): Vollbild
+   horizontal, Teiloverlay vertikal; reduzierte Bewegung ohne Animation. */
+.mobile-overlay-vollbild {
+  animation: mobile-overlay-von-rechts 200ms ease-out;
+}
+
+.mobile-overlay-teil {
+  animation: mobile-overlay-von-unten 200ms ease-out;
+}
+
+.mobile-overlay-hintergrund {
+  animation: mobile-overlay-einblenden 200ms ease-out;
+}
+
+@keyframes mobile-overlay-von-rechts {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes mobile-overlay-von-unten {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes mobile-overlay-einblenden {
+  from {
+    background-color: transparent;
+  }
+}
+
+/* Ausblenden (Ebene mit data-overlay-schliessend, Dauer AUSBLEND_MS in
+   overlay/useOverlaySteuerung.ts). */
+[data-overlay-schliessend] .mobile-overlay-vollbild {
+  animation: mobile-overlay-nach-rechts 200ms ease-in forwards;
+}
+
+[data-overlay-schliessend] .mobile-overlay-teil {
+  animation: mobile-overlay-nach-unten 200ms ease-in forwards;
+}
+
+[data-overlay-schliessend] .mobile-overlay-hintergrund {
+  animation: mobile-overlay-ausblenden 200ms ease-in forwards;
+}
+
+@keyframes mobile-overlay-nach-rechts {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes mobile-overlay-nach-unten {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes mobile-overlay-ausblenden {
+  to {
+    background-color: transparent;
+  }
+}
+
+/* Schließgesten (overlay/useSchliessgeste.ts): während des Ziehens folgt die
+   Fläche unmittelbar, beim Rückfedern animiert (FEDER_MS). */
+[data-schliessgeste='federnd'] {
+  transition: transform 200ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-schliessgeste='federnd'] {
+    transition: none;
+  }
+
+  .mobile-overlay-vollbild,
+  .mobile-overlay-teil,
+  .mobile-overlay-hintergrund,
+  [data-overlay-schliessend] .mobile-overlay-vollbild,
+  [data-overlay-schliessend] .mobile-overlay-teil,
+  [data-overlay-schliessend] .mobile-overlay-hintergrund {
+    animation: none;
+  }
+}
+
+/* Sammlungszeilen (sammlungen/Sammlungszeile.tsx): Zurückfedern und Freilegen
+   animiert, während des Ziehens unmittelbar; reduzierte Bewegung ohne
+   Animation. */
+.mobile-sammlungszeile {
+  transition: transform 200ms ease-out;
+}
+
+.mobile-sammlungszeile[data-ziehend] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-sammlungszeile {
+    transition: none;
+  }
+}
+
+.mobiler-gesetzestext {
+  display: flex;
+  height: 100%;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: var(--bg-haupt);
+}
+
+.mobiler-gesetzestext[data-seitenleiste-links='true'] {
+  flex-direction: row-reverse;
+}
+
+.mobile-seitenleiste-scroll {
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mobile-seitenleiste-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.mobile-seitenleiste-scroll button:focus-visible {
+  outline-offset: -2px;
+}
+
+.mobile-menue,
+.mobile-bannerstapel {
+  width: 100%;
+  max-width: 640px;
+  margin-inline: auto;
+}
+
+.mobile-menue {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  box-sizing: border-box;
+}
+
+.mobile-menue [role='group'] + [role='group'] {
+  border-top: 1px solid var(--rahmen);
+}
+
+.mobile-menue [role='button']:focus-visible {
+  outline: 2px solid var(--akzent);
+  outline-offset: -2px;
+}
+
+.mobile-menue [aria-disabled='true'] {
+  opacity: 0.6;
+}
+
+.mobile-menue-icon {
+  color: var(--text-sekundaer);
+  flex-shrink: 0;
+}
+
+.mobile-informationsinhalt {
+  overflow-wrap: anywhere;
+}
+
+.mobile-suchtreffer {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+
+.mobile-suchtreffer-scroll {
+  height: 100%;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+
+.mobile-suchtreffer [role='button']:focus-visible {
+  outline: 2px solid var(--akzent);
+  outline-offset: -2px;
+}
+
+/* Der Host misst die zulässige Höhe. Nur Karten und Sammelkopf sind Trefferflächen. */
+.mobile-bannerhost {
+  position: fixed;
+  pointer-events: none;
+}
+
+.mobile-bannerstapel {
+  display: flex;
+  flex-direction: column;
+  max-height: 100%;
+}
+
+.mobile-banner-sammelkopf {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-shrink: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--rahmen);
+  pointer-events: auto;
+}
+
+.mobile-banner-scrollrahmen {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  min-height: 0;
+}
+
+.mobile-banner-scrollbereich {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.mobile-bannerliste {
+  display: flex;
+  flex-direction: column;
+}
+
+.mobile-banner {
+  display: flex;
+  align-items: flex-start;
+  background: var(--bg-panel);
+  border: 1px solid var(--rahmen);
+  border-left-width: 3px;
+  pointer-events: auto;
+  transition: transform 200ms ease-out;
+}
+
+.mobile-banner-konflikthinweis {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.mobile-banner-konflikthinweis > :first-child {
+  flex: 1 1 min-content;
+  min-width: 0;
+}
+
+.mobile-banner-konflikthinweis > button {
+  flex-shrink: 0;
+}
+
+.mobile-banner[data-ziehend] {
+  transition: none;
+}
+
+.mobile-banner-einblenden {
+  animation: mobile-banner-von-oben 200ms ease-out;
+}
+
+@keyframes mobile-banner-von-oben {
+  from {
+    transform: translateY(-100%);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-banner-einblenden {
+    animation: none;
+  }
+
+  .mobile-banner {
+    transition: none;
   }
 }

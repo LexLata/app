@@ -1,22 +1,22 @@
-import { useTabGesetzBestand } from '@/hooks/tabs/useTabGesetzBestand';
+import { useTabGesetzBestand } from '@/desktop/hooks/tabs/useTabGesetzBestand';
 // @vitest-environment jsdom
 // Echte Menü- und Dropverdrahtung über den Overlay-Host bis zum XML-/ZIP-Import,
 // Einstellungenbestand, sichtbaren Bericht und Abschluss im Hintergrund.
 import { richteNativeEreignisgrenzeEin } from '@/test/start/nativeEreignisgrenze';
 import { einstellungenImportNativ } from '@/test/einstellungen/einstellungenImportNativeAttrappe';
 import { act, useRef } from 'react';
-import { useAktivesOverlay } from '@/hooks/fenster/useAktivesOverlay';
+import { useAktivesOverlay } from '@/desktop/hooks/fenster/useAktivesOverlay';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
 import type { EventCallback } from '@tauri-apps/api/event';
 import { PhysicalPosition } from '@tauri-apps/api/dpi';
 import type { DragDropEvent } from '@tauri-apps/api/webview';
-import { useMenueEvents } from '@/hooks/eingabe/useMenueEvents';
+import { useMenueEvents } from '@/desktop/hooks/eingabe/useMenueEvents';
 import { initialisiereFensterFarbschema } from '@/hooks/einstellungen/farbschemaAnwendung';
-import { useDateiImportAktionen } from '@/components/hauptfenster/dateiaustausch-bedienung/dateiaustausch-bedienung.index';
-import { useGesetzVerwaltung } from '@/hooks/tabs/useGesetzVerwaltung';
-import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
+import { useDateiImportAktionen } from '@/components/dateiaustausch-bedienung/dateiaustausch-bedienung.index';
+import { useGesetzVerwaltung } from '@/desktop/hooks/tabs/useGesetzVerwaltung';
+import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import type { AktivesOverlay, Tab } from '@/lib/domain/app/appTypes';
 import {
@@ -62,10 +62,15 @@ function Anwendung() {
   const aktionen = useDateiImportAktionen(leseAktivesOverlay, setAktivesOverlay);
   useMenueEvents({
     handleDateiImportAnfrage: aktionen.handleDateiImportAnfrage,
+    geoeffnetesGesetzAktualisieren: noop,
+    gesetzesschriftVergroessern: noop,
+    gesetzesschriftVerkleinern: noop,
+    gesetzesschriftZuruecksetzen: noop,
     handleExportOeffnen: noop,
     tabOderFensterSchliessen: noop,
     fensterSchliessen: noop,
     setAktivesOverlay,
+    sucheAufrufen: noop,
     setOeffnenOverlayInitial: noop,
     handleFavoritSpeichern: noop,
     handleLesezeichenSpeichern: noop,
@@ -109,7 +114,11 @@ beforeEach(async () => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   localStorage.clear();
   einstellungenImportNativ.invoke.mockImplementation(
-    async (name: string, args: { relativerPfad: string; inhalt: string }) => {
+    async (
+      name: string,
+      args: { relativerPfad: string; inhalt: string; vorgangskennung?: string },
+    ) => {
+      if (name === 'import_aktualisierung_starten') return args?.vorgangskennung;
       if (name === 'datei_sperre_erwerben') return 'token';
       if (name === 'atomar_datei_schreiben')
         einstellungenImportNativ.dateien.set(args.relativerPfad, args.inhalt);
@@ -122,6 +131,7 @@ beforeEach(async () => {
   document.body.append(container);
   root = createRoot(container);
   await act(async () => root.render(<Anwendung />));
+  await act(async () => vi.dynamicImportSettled());
 });
 afterEach(async () => {
   farbschemaAbmelden?.();
@@ -136,7 +146,7 @@ afterEach(async () => {
 });
 function vorbereiten(format: string, problem: string) {
   const xml =
-    '<einstellungen version="1"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><farbschema>hell</farbschema><schriftgroesse>18</schriftgroesse></einstellungen>';
+    '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><farbschema>hell</farbschema><schriftgroesse>18</schriftgroesse></einstellungen>';
   einstellungenImportNativ.dateien.set('/import/Einstellungen.xml', xml);
   einstellungenImportNativ.archive.set(
     '/import/Sicherung.zip',
@@ -445,6 +455,7 @@ it('P3-A4: Ablegen öffnet sofort das Overlay mit Fortschritt; erneutes Ablegen 
 
   await act(async () => schliessenKreuz().click());
   await act(async () => steuerung.overlay('uebersicht'));
+  await act(async () => vi.dynamicImportSettled());
   await act(async () => abgelegt(['/import/Zweite.xml']));
   expect(container.textContent).not.toContain('Gesetze verwalten');
   expect(container.textContent).toContain('Datei 1 von 1 wird importiert: Einstellungen.xml');

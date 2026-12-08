@@ -27,7 +27,7 @@ import { normtextPfad, bereichPfad } from '@/test/gesetz/textpfadFabrik';
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
 import { verweisziel } from '@/test/markierungen/verweiszielFabrik';
 import type { mitDateiSperre } from '@/lib/persistenz/kern/kern.index';
-import { dateiBasis, merkePruefpflichtigeAenderungVor } from '@/lib/persistenz/kern/kern.index';
+import { dateiBasis, nutzerdatenSchreiben } from '@/lib/persistenz/kern/kern.index';
 import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
@@ -58,9 +58,9 @@ vi.mock('@/lib/persistenz/kern/kern.index', async (importOriginal) => ({
   appDatenLesen: async (pfad: string) => appDatenSpeicher.get(pfad) ?? null,
   sichereBeiUngueltigemInhalt: async (_pfad: string, inhalt: string | null) =>
     inhalt === null ? { status: 'fehlt' } : { status: 'gueltig', inhalt },
-  nutzerdatenSchreiben: async (pfad: string, inhalt: string) => {
+  nutzerdatenSchreiben: vi.fn(async (pfad: string, inhalt: string) => {
     appDatenSpeicher.set(pfad, inhalt);
-  },
+  }),
 }));
 
 const appDatenSpeicher = new Map<string, string>();
@@ -85,10 +85,14 @@ vi.mock(
       `markierungen/${dateiBasis(gesetz)}-markierungen.xml`,
   }),
 );
-vi.mock('@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.lesen', () => ({
-  ladeEintraegeUnterSperre: (gesetz: Gesetzesreferenz, token?: string) =>
-    ladeEintraege(gesetz, token),
-}));
+vi.mock(
+  '@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.lesen',
+  async (importOriginal) => ({
+    ...(await importOriginal<typeof import('./markierungSpeicher.lesen')>()),
+    ladeEintraegeUnterSperre: (gesetz: Gesetzesreferenz, token?: string) =>
+      ladeEintraege(gesetz, token),
+  }),
+);
 vi.mock(
   '@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.aendern',
   async (importOriginal) => ({
@@ -105,8 +109,10 @@ vi.mock('@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.aktion
     entferneMarkierung(...args),
 }));
 
+const meldeMarkierungenBulkGeaendert = vi.fn<(...args: unknown[]) => void>();
 const meldeMarkierungGeaendert = vi.fn<(...args: unknown[]) => void>();
 vi.mock('@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.ereignisse', () => ({
+  meldeMarkierungenBulkGeaendert: (...args: unknown[]) => meldeMarkierungenBulkGeaendert(...args),
   meldeMarkierungGeaendert: (...args: unknown[]) => meldeMarkierungGeaendert(...args),
 }));
 
@@ -178,58 +184,6 @@ describe('fuehreRueckgaengigAus', () => {
       undefined,
     );
     expect(ergebnis).toBe(true);
-  });
-
-  it("art 'ersetzen' MIT neu: entfernt neu + jedes rest-Stück, stellt jeden entfernt-Eintrag wieder her", async () => {
-    const neu = eintrag({ ausgangsstelle: normAusgangsstelle('§ neu') });
-    const restA = eintrag({ ausgangsstelle: normAusgangsstelle('§ restA') });
-    const restB = eintrag({ ausgangsstelle: normAusgangsstelle('§ restB') });
-    const altA = eintrag({ ausgangsstelle: normAusgangsstelle('§ altA') });
-    const altB = eintrag({ ausgangsstelle: normAusgangsstelle('§ altB') });
-    const aktion: MarkierungErsetzenAktion = {
-      art: 'ersetzen',
-      gesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
-      neu,
-      rest: [restA, restB],
-      entfernt: [altA, altB],
-    };
-    const ergebnis = await fuehreRueckgaengigAus(aktion);
-    expect(entferneMarkierung).toHaveBeenCalledWith(gesetzesreferenz({ kurztitel: 'BGB' }), neu);
-    expect(entferneMarkierung).toHaveBeenCalledWith(gesetzesreferenz({ kurztitel: 'BGB' }), restA);
-    expect(entferneMarkierung).toHaveBeenCalledWith(gesetzesreferenz({ kurztitel: 'BGB' }), restB);
-    expect(entferneMarkierung).toHaveBeenCalledTimes(3);
-    // Wiederherstellung = ladeEintraege+schreibeEintraege je Alt-Eintrag.
-    expect(schreibeEintraege).toHaveBeenCalledTimes(2);
-    expect(ergebnis).toBe(true);
-  });
-
-  it("art 'ersetzen' OHNE neu (reiner Toggle-Aus): kein entferneMarkierung(neu)-Aufruf, rest/entfernt trotzdem verarbeitet", async () => {
-    const restA = eintrag({ ausgangsstelle: normAusgangsstelle('§ restA') });
-    const altA = eintrag({ ausgangsstelle: normAusgangsstelle('§ altA') });
-    const aktion: MarkierungErsetzenAktion = {
-      art: 'ersetzen',
-      gesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
-      rest: [restA],
-      entfernt: [altA],
-    };
-    await fuehreRueckgaengigAus(aktion);
-    expect(entferneMarkierung).toHaveBeenCalledTimes(1);
-    expect(entferneMarkierung).toHaveBeenCalledWith(gesetzesreferenz({ kurztitel: 'BGB' }), restA);
-    expect(schreibeEintraege).toHaveBeenCalledTimes(1);
-  });
-
-  it("art 'ersetzen': ok wird false, wenn IRGENDEIN Teilschritt scheitert, auch wenn spätere Schritte wieder true liefern (kein Verlorengehen des Fehlerzustands)", async () => {
-    entferneMarkierung.mockResolvedValueOnce(false); // neu
-    entferneMarkierung.mockResolvedValueOnce(true); // rest[0]
-    const aktion: MarkierungErsetzenAktion = {
-      art: 'ersetzen',
-      gesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
-      neu: eintrag({ ausgangsstelle: normAusgangsstelle('§ neu') }),
-      rest: [eintrag({ ausgangsstelle: normAusgangsstelle('§ rest') })],
-      entfernt: [],
-    };
-    const ergebnis = await fuehreRueckgaengigAus(aktion);
-    expect(ergebnis).toBe(false);
   });
 
   it('stellt beim Kommentar den vorherigen Inhalt ohne neue Zeitstempel wieder her', async () => {
@@ -363,50 +317,6 @@ describe('fuehreWiederholenAus', () => {
     expect(schreibeEintraege).not.toHaveBeenCalled();
   });
 
-  it("art 'ersetzen' MIT neu: entfernt jeden entfernt-Eintrag, stellt jedes rest-Stück UND neu wieder her (spiegelverkehrte Reihenfolge zu fuehreRueckgaengigAus)", async () => {
-    const neu = eintrag({ ausgangsstelle: normAusgangsstelle('§ neu') });
-    const restA = eintrag({ ausgangsstelle: normAusgangsstelle('§ restA') });
-    const altA = eintrag({ ausgangsstelle: normAusgangsstelle('§ altA') });
-    const aktion: MarkierungErsetzenAktion = {
-      art: 'ersetzen',
-      gesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
-      neu,
-      rest: [restA],
-      entfernt: [altA],
-    };
-    const ergebnis = await fuehreWiederholenAus(aktion);
-    expect(entferneMarkierung).toHaveBeenCalledWith(gesetzesreferenz({ kurztitel: 'BGB' }), altA);
-    expect(entferneMarkierung).toHaveBeenCalledTimes(1);
-    // Wiederherstellung: rest (1x) + neu (1x) = 2 schreibeEintraege-Aufrufe.
-    expect(schreibeEintraege).toHaveBeenCalledTimes(2);
-    expect(ergebnis).toBe(true);
-  });
-
-  it("art 'ersetzen' OHNE neu: kein zusätzlicher wiederherstellenEintrag-Aufruf für neu", async () => {
-    const aktion: MarkierungErsetzenAktion = {
-      art: 'ersetzen',
-      gesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
-      rest: [eintrag({ ausgangsstelle: normAusgangsstelle('§ restA') })],
-      entfernt: [],
-    };
-    await fuehreWiederholenAus(aktion);
-    expect(schreibeEintraege).toHaveBeenCalledTimes(1);
-    expect(entferneMarkierung).not.toHaveBeenCalled();
-  });
-
-  it("art 'ersetzen': ok wird false, wenn IRGENDEIN Teilschritt scheitert, auch wenn der neu-Schritt danach wieder true liefert", async () => {
-    entferneMarkierung.mockResolvedValueOnce(false); // entfernt[0]
-    const aktion: MarkierungErsetzenAktion = {
-      art: 'ersetzen',
-      gesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
-      neu: eintrag({ ausgangsstelle: normAusgangsstelle('§ neu') }),
-      rest: [],
-      entfernt: [eintrag({ ausgangsstelle: normAusgangsstelle('§ alt') })],
-    };
-    const ergebnis = await fuehreWiederholenAus(aktion);
-    expect(ergebnis).toBe(false);
-  });
-
   it('stellt beim Wiederholen den nachherigen Kommentarstand wieder her', async () => {
     const aktion: MarkierungKommentarBearbeitenAktion = {
       art: 'kommentarBearbeiten',
@@ -505,83 +415,6 @@ describe('fuehreWiederholenAus', () => {
       ],
       'test-token',
     );
-  });
-});
-
-describe('Mehrteilige Historienaktionen nach Teilfehler', () => {
-  it.each(
-    (['rueckgaengig', 'wiederholen'] as const).flatMap((richtung) =>
-      [1, 2, 3, 4, 5].map((fehlschritt) => ({ richtung, fehlschritt })),
-    ),
-  )(
-    '$richtung setzt nach wiederholtem Fristfehler in Schritt $fehlschritt nur offene Schritte fort',
-    async ({ richtung, fehlschritt }) => {
-      const neu = eintrag({ ausgangsstelle: normAusgangsstelle('§ neu') });
-      const rest = [
-        eintrag({ ausgangsstelle: normAusgangsstelle('§ restA') }),
-        eintrag({ ausgangsstelle: normAusgangsstelle('§ restB') }),
-      ];
-      const entfernt = [
-        eintrag({ ausgangsstelle: normAusgangsstelle('§ altA') }),
-        eintrag({ ausgangsstelle: normAusgangsstelle('§ altB') }),
-      ];
-      const fremd = eintrag({ ausgangsstelle: normAusgangsstelle('anderes § Fenster') });
-      const aktion: MarkierungErsetzenAktion = {
-        art: 'ersetzen',
-        gesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
-        neu,
-        rest,
-        entfernt,
-      };
-      let bestand = richtung === 'rueckgaengig' ? [neu, ...rest] : [...entfernt];
-      ladeEintraege.mockImplementation(async () => bestand);
-      schreibeEintraege.mockImplementation(async (_gesetz, eintraege) => {
-        bestand = eintraege;
-      });
-      entferneMarkierung.mockImplementation(async (_gesetz, ziel) =>
-        sperre('markierungen/BGB_de-bund-markierungen.xml', async () => {
-          const vorhanden = bestand.includes(ziel);
-          bestand = bestand.filter((e) => e !== ziel);
-          return vorhanden;
-        }),
-      );
-      let erwerbungen = 0;
-      erwerben.mockImplementation(async () => {
-        erwerbungen += 1;
-        if (erwerbungen === fehlschritt || erwerbungen === fehlschritt + 1) throw 'wartefrist';
-        return 'test-token';
-      });
-      const ausfuehren = richtung === 'rueckgaengig' ? fuehreRueckgaengigAus : fuehreWiederholenAus;
-      await expect(ausfuehren(aktion)).rejects.toBe('wartefrist');
-      bestand.push(fremd);
-      await expect(ausfuehren(aktion)).rejects.toBe('wartefrist');
-      await expect(ausfuehren(aktion)).resolves.toBe(true);
-      const erwartet = richtung === 'rueckgaengig' ? entfernt : [...rest, neu];
-      expect(bestand).toHaveLength(erwartet.length + 1);
-      expect(bestand).toEqual(expect.arrayContaining([...erwartet, fremd]));
-      expect(erwerbungen).toBe(7); // fünf Einzelschritte und zwei abgewiesene Erwerbungen
-      const gegenrichtung =
-        richtung === 'rueckgaengig' ? fuehreWiederholenAus : fuehreRueckgaengigAus;
-      await expect(gegenrichtung(aktion)).resolves.toBe(true);
-      await expect(ausfuehren(aktion)).resolves.toBe(true);
-      expect(bestand).toHaveLength(erwartet.length + 1);
-      expect(bestand).toEqual(expect.arrayContaining([...erwartet, fremd]));
-    },
-  );
-
-  it('behält einen nicht gefundenen Eintrag auch über einen späteren Fristfehler als Misserfolg', async () => {
-    const aktion: MarkierungErsetzenAktion = {
-      art: 'ersetzen',
-      gesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
-      neu: eintrag(),
-      rest: [],
-      entfernt: [eintrag({ ausgangsstelle: normAusgangsstelle('§ alt') })],
-    };
-    entferneMarkierung.mockResolvedValueOnce(false).mockResolvedValue(true);
-    erwerben.mockRejectedValueOnce('wartefrist');
-    await expect(fuehreRueckgaengigAus(aktion)).rejects.toBe('wartefrist');
-    await expect(fuehreRueckgaengigAus(aktion)).resolves.toBe(false);
-    expect(entferneMarkierung).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -711,31 +544,135 @@ vi.mock('@/lib/persistenz/kern/dateizugriff/dateizugriff.index', async (importOr
   appDatenExistiert: async (pfad: string) => appDatenSpeicher.has(pfad),
 }));
 
-it.each(['rueckgaengig', 'wiederholen'] as const)(
-  '%s merkt einen nach Vorabfehler fortgesetzten Wiederherstellungsschritt erneut vor',
-  async (richtung) => {
+describe('Ersetzen in der Markierungsdatei', () => {
+  const gesetz = gesetzesreferenz({ kurztitel: 'BGB' });
+  const pfad = 'markierungen/BGB_de-bund-markierungen.xml';
+  const vorher = {
+    ...eintrag({ typ: 'hervorhebung' }),
+    erstellt: '2025-01-02T03:04:05Z',
+  };
+  const nachher: MarkierungsEintrag = {
+    ...vorher,
+    erstellt: '2025-02-02T03:04:05Z',
+    bezug: {
+      typ: 'bezugstext',
+      textstelle: {
+        pfad: normtextPfad({ absatz: '(1)' }),
+        zeichenbereichStart: 0,
+        zeichenbereichEnde: 10,
+      },
+      bezugstext: 'Textlänge',
+    },
+  };
+  const rest = eintrag({ ausgangsstelle: normAusgangsstelle('§ 2') });
+  const unbeteiligt: MarkierungsEintrag = {
+    typ: 'kommentar',
+    ausgangsstelle: normAusgangsstelle('§ 3'),
+    bezug: markierungsBezug({ elementstand: testElementstand() }),
+    kommentarText: 'Unabhängiger Kommentar',
+    geaendert: '2025-04-02T03:04:05Z',
+    erstellt: '2025-03-02T03:04:05Z',
+  };
+
+  async function bereiteDateiVor(bestand: MarkierungsEintrag[]) {
+    const lesen = await vi.importActual<typeof import('./markierungSpeicher.lesen')>(
+      './markierungSpeicher.lesen',
+    );
+    const schreiben = await vi.importActual<typeof import('./markierungSpeicher.aendern')>(
+      './markierungSpeicher.aendern',
+    );
+    await schreiben.schreibeEintraege(gesetz, bestand);
+    vi.mocked(nutzerdatenSchreiben).mockClear();
+    ladeEintraege.mockImplementation(lesen.ladeEintraegeUnterSperre);
+    schreibeEintraege.mockImplementation(schreiben.schreibeEintraege);
+    return () => lesen.ladeEintraege(gesetz);
+  }
+
+  it.each([
+    { richtung: 'Rückgängig', ausfuehren: fuehreRueckgaengigAus, neu: nachher, rueckgaengig: true },
+    {
+      richtung: 'Wiederholen',
+      ausfuehren: fuehreWiederholenAus,
+      neu: nachher,
+      rueckgaengig: false,
+    },
+    {
+      richtung: 'Toggle rückgängig',
+      ausfuehren: fuehreRueckgaengigAus,
+      neu: undefined,
+      rueckgaengig: true,
+    },
+    {
+      richtung: 'Toggle wiederholen',
+      ausfuehren: fuehreWiederholenAus,
+      neu: undefined,
+      rueckgaengig: false,
+    },
+  ])(
+    '$richtung schreibt genau einmal, und bei einem Schreibfehler bleibt die XML unverändert',
+    async ({ ausfuehren, neu, rueckgaengig }) => {
+      const spaeter = neu ? [neu, rest] : [rest];
+      const bestand = rueckgaengig ? spaeter : [vorher];
+      const erwartet = rueckgaengig ? [vorher] : spaeter;
+      const ladeDatei = await bereiteDateiVor([...bestand, unbeteiligt]);
+      const bisherigeXml = appDatenSpeicher.get(pfad);
+      expect(bisherigeXml).toBeDefined();
+      const aktion: MarkierungErsetzenAktion = {
+        art: 'ersetzen',
+        gesetz,
+        neu,
+        rest: [rest],
+        entfernt: [vorher],
+      };
+
+      const fehler = new Error('Zieldatei konnte nicht geschrieben werden');
+      vi.mocked(nutzerdatenSchreiben).mockRejectedValueOnce(fehler);
+      await expect(ausfuehren(aktion)).rejects.toBe(fehler);
+      expect(appDatenSpeicher.get(pfad)).toBe(bisherigeXml);
+      expect(erwerben).toHaveBeenCalledOnce();
+      expect(nutzerdatenSchreiben).toHaveBeenCalledOnce();
+      expect(meldeMarkierungenBulkGeaendert).not.toHaveBeenCalled();
+
+      vi.mocked(nutzerdatenSchreiben).mockClear();
+      erwerben.mockClear();
+      await expect(ausfuehren(aktion)).resolves.toBe(true);
+      expect(erwerben).toHaveBeenCalledOnce();
+      expect(nutzerdatenSchreiben).toHaveBeenCalledOnce();
+      expect(meldeMarkierungenBulkGeaendert).toHaveBeenCalledOnce();
+      expect(await ladeDatei()).toMatchObject([...erwartet, unbeteiligt]);
+    },
+  );
+
+  it('verwirft den ganzen Austausch, wenn eines der erwarteten Reststücke fehlt', async () => {
+    await bereiteDateiVor([nachher, unbeteiligt]);
     const aktion: MarkierungErsetzenAktion = {
       art: 'ersetzen',
-      gesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
-      neu: eintrag({ ausgangsstelle: normAusgangsstelle('§ neu') }),
-      rest: [],
-      entfernt: [eintrag({ ausgangsstelle: normAusgangsstelle('§ alt') })],
+      gesetz,
+      neu: nachher,
+      rest: [rest],
+      entfernt: [vorher],
     };
-    const ausfuehren = richtung === 'rueckgaengig' ? fuehreRueckgaengigAus : fuehreWiederholenAus;
-    const fehler = new Error('Vormerken fehlgeschlagen');
-    vi.mocked(merkePruefpflichtigeAenderungVor).mockRejectedValueOnce(fehler);
-    await expect(ausfuehren(aktion)).rejects.toBe(fehler);
-    expect(aktion.fortschritt).toMatchObject({ naechsterSchritt: 1, erfolgreich: true });
-    expect(erwerben).not.toHaveBeenCalled();
-    expect(ladeEintraege).not.toHaveBeenCalled();
-    expect(schreibeEintraege).not.toHaveBeenCalled();
-    await expect(ausfuehren(aktion)).resolves.toBe(true);
-    expect(merkePruefpflichtigeAenderungVor).toHaveBeenCalledTimes(2);
-    expect(entferneMarkierung).toHaveBeenCalledTimes(1);
-    expect(schreibeEintraege).toHaveBeenCalledTimes(1);
-    expect(aktion.fortschritt).toBeUndefined();
-  },
-);
+    await expect(fuehreRueckgaengigAus(aktion)).resolves.toBe(false);
+    expect(nutzerdatenSchreiben).not.toHaveBeenCalled();
+    expect(meldeMarkierungenBulkGeaendert).not.toHaveBeenCalled();
+  });
+
+  it('lässt eine beschädigte Datei beim Ersetzen unverändert', async () => {
+    const xml = '<markierungen><unvollstaendig';
+    appDatenSpeicher.set(pfad, xml);
+    const aktion: MarkierungErsetzenAktion = {
+      art: 'ersetzen',
+      gesetz,
+      neu: nachher,
+      rest: [],
+      entfernt: [vorher],
+    };
+    await expect(fuehreRueckgaengigAus(aktion)).rejects.toThrow('konnte nicht geprüft werden');
+    expect(appDatenSpeicher.get(pfad)).toBe(xml);
+    expect(nutzerdatenSchreiben).not.toHaveBeenCalled();
+    expect(meldeMarkierungenBulkGeaendert).not.toHaveBeenCalled();
+  });
+});
 
 describe('Überschriften bearbeiten, rückgängig machen, wiederholen und neu laden', () => {
   it.each(

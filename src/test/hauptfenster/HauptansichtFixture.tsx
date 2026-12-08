@@ -1,8 +1,8 @@
 // Gemeinsame passive Anschlüsse für Integrationstests mit echter Hauptansicht.
 import type { ComponentProps } from 'react';
-import { useSeitenleistenStatus } from '@/hooks/useSeitenleistenStatus';
-import { Hauptansicht } from '@/components/hauptfenster/Hauptansicht';
-import type { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
+import { useSeitenleistenStatus } from '@/desktop/hooks/useSeitenleistenStatus';
+import { Hauptansicht } from '@/desktop/components/hauptfenster/Hauptansicht';
+import type { useLesezeichenUndFavoriten } from '@/desktop/hooks/useLesezeichenUndFavoriten';
 const nichts = async () => {};
 type Anschluesse = Pick<
   ComponentProps<typeof Hauptansicht>,

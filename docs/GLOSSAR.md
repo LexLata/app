@@ -7,6 +7,7 @@ Weitere Begriffe nach Thema in `docs/glossar/`; bei Arbeit im Thema zusätzlich 
 - `navigation.md`: Verlauf (Sprung, Schritt, Nachtragen), Normzeile, Klappen
 - `laden-und-tabs.md`: Laden bei Bedarf, Suchverzeichnisabgleich, App-Start, Fensterstart, Tabs
 - `veroeffentlichung.md`: Codesignierung, Notarisierung und Updatesignatur
+- `mobile.md`: Plattformart, Teiloverlay, ausgewählte Gesetze
 - siehe [mod](/.agents/skills/mod/SKILL.md) zu Architektur- und Modulbegriffen
 
 ## Rechtstext und Struktur
@@ -23,6 +24,8 @@ Weitere Begriffe nach Thema in `docs/glossar/`; bei Arbeit im Thema zusätzlich 
 - Normtext = Text einer Norm (Absätze, Sätze) ohne Normbezeichnung und Titel
 - Präfixstruktur = ob das Gesetz überwiegend §§, Artikel oder Artikel mit untergeordneten §§ verwendet
 - Gliederungsartikel = Norm mit gliederungskennzahl; hat sie §§ unter sich, wird sie wie eine Überschrift angezeigt (überschriftartig)
+- Verweiserkennung = Erkennung und Interpretation von Gesetzes- und Normangaben; gemeinsame Grundlage für Verweismarkierungen und getaggte Verweise.
+- Verweisalias = zusätzlich hinterlegte Gesetzesbezeichnung, die nur bei der Verweiserkennung berücksichtigt wird
 - (getaggter) Verweis = im GesetzesXML getaggter Verweis, der Bestandteil des Rechtstextes ist
 - Verweisziel = konkrete Norm oder ganzes Gesetz, auf das ein getaggter Verweis oder eine Verweismarkierung verweist
 - weggefallene Norm = im GesetzesXML mit status="weggefallen" gekennzeichnete Norm
@@ -87,5 +90,5 @@ Weitere Begriffe nach Thema in `docs/glossar/`; bei Arbeit im Thema zusätzlich 
 - Gesetzesübersicht = Overlay zur Verwaltung der Gesetze (Öffnen, Löschen, Exportieren, Gesetzeskurzbefehle)
 - Gesetzeskurzbefehl = benutzerdefinierte Tastenkombination zum Öffnen eines bestimmten Gesetzes; in der Gesetzesübersicht kurz „Kurzbefehl"
 - Banner = vorübergehende Benachrichtigung innerhalb eines Hauptfensters
-- Verlauf = je Tab geführte Liste der zuletzt besuchten Elemente
+- Verlauf = Liste der zuletzt besuchten Elemente; auf dem Desktop je Tab geführt, auf Mobile für die Hauptansicht
 - Sitzungswiederherstellung = Fenster, Position, Größe und Tabs der letzten Sitzung beim App-Start wiederherstellen. Abgrenzung: Backup-Wiederherstellung (nach Datenverlust); Wiederöffnen eines geschlossenen Tabs (⇧⌘T)

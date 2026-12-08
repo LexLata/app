@@ -1,7 +1,10 @@
 // Gemeinsame Stil-Hooks für Tests der Konfliktliste ohne Einstellungs-Speicher.
 import { vi } from 'vitest';
 
-vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({ useUiSkalierungsFaktor: () => 1 }));
+vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({
+  useUiSkalierungsFaktor: () => 1,
+  useStilPlattformart: () => 'desktop',
+}));
 vi.mock('@/hooks/stil/useTextRollen', () => ({
   useTextRollen: () => ({ standardtext: {}, standardtextBetont: {}, fehlertext: {} }),
 }));

@@ -1,5 +1,6 @@
 <!doctype html>
-<html lang="de">
+<!-- data-farbbereich: <html> ist der äußere Farbbereich der Design-Tokens (siehe design-tokens.css). -->
+<html lang="de" data-farbbereich>
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/src/assets/lexlata-logo.svg" />
@@ -15,7 +16,7 @@
          data-farbschema wird dadurch IMMER gesetzt, auch wenn localStorage
          nicht verfügbar ist (matchMedia hängt anders als localStorage nicht
          von Storage-Berechtigungen ab und kann in dem Sinne nicht
-         "fehlschlagen") – ein separater Media-Query-Fallback in index.css
+         "fehlschlagen") – ein separater Media-Query-Fallback in design-tokens.css
          (für den Fall, dass das Attribut mal fehlt) ist deshalb bewusst NICHT
          mehr vorhanden, siehe dortiger Kommentar. Ein "kein JS"-Fall ist für
          diese rein React-gerenderte Tauri-App ohnehin irrelevant – ohne JS
@@ -39,7 +40,7 @@
     <!-- Hintergrundfarbe inline statt erst über index.css: das greift sofort
          beim HTML-Parsen, bevor das CSS-Bundle geladen ist, und verhindert so
          das kurze weiße Aufblitzen beim Fenster-Start. Werte müssen mit
-         --bg-haupt in index.css übereinstimmen. Das Script oben setzt
+         --bg-haupt in design-tokens.css übereinstimmen. Das Script oben setzt
          data-farbschema synchron und IMMER (s.o.) – eine zusätzliche
          Media-Query als Fallback ist daher nicht nötig. -->
     <style>
@@ -55,7 +56,13 @@
   </head>
 
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div id="mobiler-fruehstart" class="mobiler-startbildschirm" hidden>
+        <div class="lexlata-logo" aria-hidden="true"></div>
+        <div class="mobiler-startbildschirm-name">LexLata</div>
+        <div class="mobiler-startbildschirm-status" role="status">Lädt …</div>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

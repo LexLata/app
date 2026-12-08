@@ -58,6 +58,26 @@ export async function ermittleAktualisierbareGesetze(
   return { art: 'ermittelt', kandidaten, nichtImImportindex };
 }
 
+/** Filtert Kandidaten in ihrer vorhandenen Reihenfolge und beschriftet die Sammelaktion. */
+export function filtereAktualisierungskandidaten(
+  kandidaten: readonly LesbarerSuchverzeichniseintrag[],
+  suchtext: string,
+) {
+  const suchform = kurztitelVergleichsform(suchtext);
+  const treffer = kandidaten.filter(
+    (gesetz) =>
+      kurztitelVergleichsform(gesetz.kurztitel).includes(suchform) ||
+      kurztitelVergleichsform(gesetz.langtitel ?? '').includes(suchform),
+  );
+  const beschriftung =
+    suchform === ''
+      ? 'Alle aktualisieren'
+      : treffer.length === 1
+        ? '1 Gesetz aktualisieren'
+        : `${treffer.length} Gesetze aktualisieren`;
+  return { treffer, beschriftung };
+}
+
 export function ermittleFruehesteVerarbeitungszeit(
   kandidaten: { verarbeitungszeit?: Date }[],
 ): Date | null {

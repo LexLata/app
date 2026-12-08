@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
 import { leseMenuQuellen, sammleRustMenuIds } from '@/../scripts/gemeinsam/menuQuellenLesen';
-import { HAMBURGER_MENU_STRUKTUR, type MenuKnoten } from '@/lib/plattform/menu/menu.index';
+import { HAMBURGER_MENU_STRUKTUR, type MenuKnoten } from '@/desktop/lib/plattform/menu/menu.index';
 import {
   parseTastenkuerzel,
   reservierteTastenkuerzel,
@@ -49,16 +49,29 @@ it('enthält eindeutige IDs, parsebare Formate und keine Doppelbelegung im selbe
   ).toHaveLength(2);
 });
 
+const NATIV_PER_APPKIT_SCHRIFTKUERZEL = new Set([
+  'gesetzesschrift-vergroessern',
+  'gesetzesschrift-verkleinern',
+  'gesetzesschrift-zuruecksetzen',
+]);
+
 it('verknüpft alle nativen Menü-Kürzel mit dem Katalog ohne Accelerator-Literale', () => {
   const rust = leseMenuQuellen();
   expect(rust).not.toMatch(/Some\("CmdOrCtrl\+/);
+  const menuRs = readFileSync('src-tauri/src/menu.rs', 'utf8');
+  expect(menuRs).toContain('schriftkuerzel_key_equivalent');
   const menueEintraege = [
     ...rust.matchAll(/with_id\(\s*handle,\s*(?:\/\/[^\n]*\n\s*)*"([a-z0-9-]+)"([\s\S]*?)\)\?;/g),
   ];
   for (const eintrag of tastenkuerzelKatalog.filter((e) => e.menue)) {
     const menueEintrag = menueEintraege.find((treffer) => treffer[1] === eintrag.id);
     expect(menueEintrag, eintrag.id).toBeDefined();
-    expect(menueEintrag![2], eintrag.id).toContain(`accelerator("${eintrag.id}")`);
+    if (NATIV_PER_APPKIT_SCHRIFTKUERZEL.has(eintrag.id)) {
+      expect(menueEintrag![2], eintrag.id).toContain('None::<&str>');
+      expect(menuRs, eintrag.id).toContain(`"${eintrag.id}"`);
+    } else {
+      expect(menueEintrag![2], eintrag.id).toContain(`accelerator("${eintrag.id}")`);
+    }
   }
 });
 
@@ -75,7 +88,7 @@ it('findet auch native Menü-IDs ohne Tastenkürzel vollständig im Dropdown-Men
 });
 
 it('bezieht jedes Windows/Linux-Menü-Kürzel ohne Literale aus dem Katalog', () => {
-  const quelle = readFileSync('src/lib/plattform/menu/menuStruktur.ts', 'utf8');
+  const quelle = readFileSync('src/desktop/lib/plattform/menu/menuStruktur.ts', 'utf8');
   expect(quelle).not.toMatch(/accelerator:\s*['"]/);
   function pruefe(knoten: MenuKnoten[]) {
     for (const eintrag of knoten) {
@@ -107,7 +120,7 @@ it('belegt bekannte Systemtasten ausschließlich im Systembereich', () => {
 });
 
 it('ordnet jedem J-Eintrag genau eine Aktion und jeder Aktion einen J-Eintrag zu', () => {
-  const handler = readFileSync('src/hooks/eingabe/useTastenkuerzel.ts', 'utf8');
+  const handler = readFileSync('src/desktop/hooks/eingabe/useTastenkuerzel.ts', 'utf8');
   const zuordnung = handler.match(
     /const tastenkuerzelAktionen[\s\S]*?= \{([\s\S]*?)\n {4}\};/,
   )![1]!;
@@ -125,7 +138,7 @@ it('ordnet jedem J-Eintrag genau eine Aktion und jeder Aktion einen J-Eintrag zu
 });
 
 it('bestimmt die Einführungs-Erlaubnis über Katalog-IDs', () => {
-  const helper = readFileSync('src/hooks/eingabe/useTastenkuerzel.helpers.ts', 'utf8');
+  const helper = readFileSync('src/desktop/hooks/eingabe/useTastenkuerzel.helpers.ts', 'utf8');
   const erlaubnis = helper.slice(
     helper.indexOf('export function istTastenkuerzelWaehrendEinfuehrungErlaubt'),
     helper.indexOf('// Speziellere Tastenkürzel'),
@@ -195,12 +208,15 @@ it('zeigt jedes native Katalog-Menükürzel auch im Windows/Linux-Menü', () => 
   }
   const menue = sammle(HAMBURGER_MENU_STRUKTUR);
   for (const eintrag of tastenkuerzelKatalog.filter((e) => e.menue)) {
-    expect(
-      menue.find((e) => e.id === eintrag.id),
-      eintrag.id,
-    ).toMatchObject({
-      accelerator: eintrag.accelerator,
-    });
+    const knoten = menue.find((e) => e.id === eintrag.id);
+    if (eintrag.id === 'gesetzesschrift-vergroessern') {
+      expect(knoten, eintrag.id).toBeDefined();
+      expect(knoten).not.toHaveProperty('accelerator');
+    } else {
+      expect(knoten, eintrag.id).toMatchObject({
+        accelerator: eintrag.accelerator,
+      });
+    }
   }
 });
 

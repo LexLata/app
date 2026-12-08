@@ -1,5 +1,16 @@
-// Bindet unter Windows/MSVC das Manifest auch in Rust-Testprogramme ein.
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("ios") {
+        let quelle = "gen/apple/Sources/gesetze/Dateiaustausch.mm";
+        println!("cargo:rerun-if-changed={quelle}");
+        // Cargo linkt die Rust-Bibliothek bereits vor der iOS-App in Xcode.
+        cc::Build::new()
+            .cpp(true)
+            .flag("-fobjc-arc")
+            .file(quelle)
+            .compile("lexlata_dateiaustausch");
+        println!("cargo:rustc-link-lib=framework=UniformTypeIdentifiers");
+    }
+
     let attributes = tauri_build::Attributes::new();
     let attributes = if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
         && std::env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc")

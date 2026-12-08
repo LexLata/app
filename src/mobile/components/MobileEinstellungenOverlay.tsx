@@ -1,205 +1,102 @@
 // MobileEinstellungenOverlay.tsx
-// Vollbild-Sheet für die mobilen Anzeige-Einstellungen (Schriftgröße Text,
-// Schriftgröße Seitenleiste, Rand neben dem Text, Seitenleistengröße).
-// State kommt komplett von außen (useMobileEinstellungen in MobileApp.tsx) –
-// gleiches Prinzip wie Einstellungen.tsx am Desktop.
+// Vollbildoverlay (gemeinsamer MobileOverlayRahmen) für die mobilen Einstellungen:
+// fester Kopf „Einstellungen“, darunter ein Scrollbereich mit den gemeinsamen
+// Kategorien (einstellungsinhalte) in mobiler Ausprägung: ohne App-Update-Suche,
+// mit Gesetzestext-Vorschau, mobiler Seitenleiste und Tastatur.
+// Das Zurücksetzen wird nach nativer Bestätigung nur vorgemerkt: Standards sind
+// sofort im Overlay sichtbar, ausgeführt wird es beim freigegebenen Schließen.
+// Solange es dabei asynchron läuft, ist der Inhalt nicht bedienbar; Schließen
+// und Zurück sperrt der laufende Schließvorgang selbst.
+// Alle Controls bearbeiten den gemeinsamen Bearbeitungszustand mit Übernahme beim
+// Schließen (useEinstellungsbearbeitung);
+// UI-Größe, Farbschema und Farbwahlen wirken sofort nur innerhalb des Overlays
+// einschließlich Kopf (LokaleUiGroesse, LokalerFarbbereich). Erst der
+// freigegebene Schließvorgang übernimmt die Änderungen gebündelt für die übrige App.
+// Stil aus den gemeinsamen Rollen und Einstellungsbausteinen; Gesetzestext-
+// Schriftgröße und -ränder bleiben unabhängig von der UI-Größe.
 
-import { Checkbox } from '@/components/bedienbausteine/checkbox/checkbox.index';
-import { TextAnzeige, TextAttributElement } from '@/components/textanzeige/textanzeige.index';
+import { LokaleUiGroesse } from '@/hooks/einstellungen/UiGroesseProvider';
+import { LokalerFarbbereich } from '@/mobile/components/LokalerFarbbereich';
+import type { MobileGeraeteklasse } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
+import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
+import { MobileOverlayRahmen } from '@/mobile/overlay/MobileOverlayRahmen';
+import { Einstellungskategorien } from '@/components/einstellungsinhalte/einstellungsinhalte.index';
+import { useStilPlattformart, useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
+import { useTextRollen } from '@/hooks/stil/useTextRollen';
+import { overlayAussenPadding } from '@/lib/stil/paddingRollen';
+import { tastaturModusWahl, wirksamerTastaturModus } from '@/mobile/mobileTastaturModus';
 import {
-  RAND_MAX,
-  RAND_MIN,
-  SCHRIFT_MAX,
-  SCHRIFT_MIN,
-  SEITENLEISTEN_GROESSE_MAX,
-  SEITENLEISTEN_GROESSE_MIN,
-} from '@/mobile/useMobileEinstellungen';
+  useEinstellungsbearbeitung,
+  type Einstellungsbearbeitung,
+} from '@/hooks/einstellungen/useEinstellungsbearbeitung';
 
 interface MobileEinstellungenOverlayProps {
-  schriftgroesse: number;
-  onSchriftgroesseAendern: (wert: number) => void;
-  randInline: number;
-  onRandInlineAendern: (wert: number) => void;
-  seitenleistenGroesse: number;
-  onSeitenleistenGroesseAendern: (wert: number) => void;
-  customTastaturAktiv: boolean;
-  onCustomTastaturAktivAendern: (wert: boolean) => void;
-  onSchliessen: () => void;
+  /** Für den wirksamen Tastaturmodus ohne ausdrückliche Wahl. */
+  geraeteklasse: MobileGeraeteklasse | null;
 }
 
-function SliderZeile({
-  label,
-  wert,
-  einheit,
-  min,
-  max,
-  onChange,
-}: {
-  label: string;
-  wert: number;
-  einheit: string;
-  min: number;
-  max: number;
-  onChange: (wert: number) => void;
-}) {
+export function MobileEinstellungenOverlay({ geraeteklasse }: MobileEinstellungenOverlayProps) {
+  const bearbeitung = useEinstellungsbearbeitung('beimSchliessen');
+  const { werte } = bearbeitung;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
-        <TextAnzeige
-          style={{ fontSize: 14, fontWeight: 500, color: 'var(--text-primaer)' }}
-          text={label}
-        />
-        <TextAnzeige
-          style={{ fontSize: 13, color: 'var(--text-sekundaer)' }}
-          text={`${wert}${einheit}`}
-        />
-      </div>
-      <input
-        type="range"
-        min={min}
-        max={max}
-        step={1}
-        value={wert}
-        onChange={(e) => onChange(Number(e.target.value))}
-        style={{ width: '100%', height: 32 }}
-      />
-    </div>
+    <LokalerFarbbereich
+      farbschema={werte.farbschema}
+      appAkzentfarbe={werte.appAkzentfarbe}
+      gesetzestextAkzentfarbe={werte.gesetzestextAkzentfarbe}
+      markierungsfarbe={werte.markierungsfarbe}
+    >
+      <LokaleUiGroesse uiGroesse={werte.uiGroesse}>
+        <Einstellungsinhalt bearbeitung={bearbeitung} geraeteklasse={geraeteklasse} />
+      </LokaleUiGroesse>
+    </LokalerFarbbereich>
   );
 }
 
-export function MobileEinstellungenOverlay({
-  schriftgroesse,
-  onSchriftgroesseAendern,
-  randInline,
-  onRandInlineAendern,
-  seitenleistenGroesse,
-  onSeitenleistenGroesseAendern,
-  customTastaturAktiv,
-  onCustomTastaturAktivAendern,
-  onSchliessen,
-}: MobileEinstellungenOverlayProps) {
+// Innerhalb der lokalen UI-Größe, damit Rollen, Rahmen und Kopf sie verwenden.
+function Einstellungsinhalt({
+  bearbeitung,
+  geraeteklasse,
+}: MobileEinstellungenOverlayProps & {
+  bearbeitung: Einstellungsbearbeitung;
+}) {
+  const { werte, aendere } = bearbeitung;
+  const uiFaktor = useUiSkalierungsFaktor();
+  const plattformart = useStilPlattformart();
+  const textRollen = useTextRollen();
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 1000,
-        background: 'var(--bg-haupt)',
-        display: 'flex',
-        flexDirection: 'column',
-        paddingTop: 'env(safe-area-inset-top, 0px)',
-      }}
+    <MobileOverlayRahmen
+      titel="Einstellungen"
+      abschliessen={bearbeitung.abschliessen}
+      gesperrt={bearbeitung.rueckfrageOffen}
     >
       <div
+        // Während das Zurücksetzen beim Schließen läuft, keine Eingaben, die es verwerfen würde.
+        inert={bearbeitung.zuruecksetzenLaeuft}
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          padding: '14px 16px',
-          borderBottom: '1px solid var(--rahmen)',
-          flexShrink: 0,
-        }}
-      >
-        <TextAnzeige
-          text="Einstellungen"
-          style={{
-            fontSize: 11,
-            fontWeight: 600,
-            letterSpacing: '0.08em',
-            textTransform: 'uppercase',
-            color: 'var(--text-sekundaer)',
-          }}
-        />
-        <TextAttributElement
-          element="button"
-          onClick={onSchliessen}
-          aria-label="Schließen"
-          style={{
-            width: 44,
-            height: 44,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'none',
-            border: 'none',
-            color: 'var(--text-primaer)',
-            fontSize: 20,
-          }}
-        >
-          <TextAnzeige text="✕" />
-        </TextAttributElement>
-      </div>
-
-      <div
-        style={{
-          padding: '20px 16px 24px',
+          padding: overlayAussenPadding(uiFaktor, plattformart),
           display: 'flex',
           flexDirection: 'column',
-          gap: 24,
-          overflowY: 'auto',
         }}
       >
-        <SliderZeile
-          label="Schriftgröße"
-          wert={schriftgroesse}
-          einheit=" pt"
-          min={SCHRIFT_MIN}
-          max={SCHRIFT_MAX}
-          onChange={onSchriftgroesseAendern}
-        />
-        <TextAnzeige
-          element="div"
-          modus="zitat"
-          text="§ 1 Beispieltext zur Vorschau der gewählten Schriftgröße."
-          className="gesetz-text"
-          style={{
-            padding: '12px 14px',
-            background: 'var(--bg-eingabe)',
-            border: '1px solid var(--rahmen)',
-            borderRadius: 8,
-            fontSize: schriftgroesse,
-            lineHeight: 1.6,
-            color: 'var(--text-primaer)',
+        {bearbeitung.fehler ? (
+          <TextAnzeige
+            element="div"
+            role="alert"
+            style={textRollen.fehlertext}
+            text={bearbeitung.fehler}
+          />
+        ) : null}
+        <Einstellungskategorien
+          bearbeitung={bearbeitung}
+          idPraefix="mobile-einstellungen-"
+          plattform={{
+            art: 'mobile',
+            tastaturModus: wirksamerTastaturModus(werte.tastaturModus, geraeteklasse),
+            onTastaturModusAendern: (wert) =>
+              aendere('tastaturModus', tastaturModusWahl(wert, geraeteklasse)),
           }}
-        />
-
-        <SliderZeile
-          label="Rand neben dem Text"
-          wert={randInline}
-          einheit=" px"
-          min={RAND_MIN}
-          max={RAND_MAX}
-          onChange={onRandInlineAendern}
-        />
-
-        <SliderZeile
-          label="Seitenleistengröße"
-          wert={seitenleistenGroesse}
-          einheit=" px"
-          min={SEITENLEISTEN_GROESSE_MIN}
-          max={SEITENLEISTEN_GROESSE_MAX}
-          onChange={onSeitenleistenGroesseAendern}
-        />
-
-        <label
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            fontSize: 14,
-            color: 'var(--text-primaer)',
-            cursor: 'pointer',
-          }}
-        >
-          <Checkbox checked={customTastaturAktiv} onChange={onCustomTastaturAktivAendern} />
-          <TextAnzeige text="Eigene Tastatur zum Öffnen von Gesetzen und Normen" />
-        </label>
-        <TextAnzeige
-          element="div"
-          style={{ fontSize: 12, color: 'var(--text-sekundaer)', marginTop: -18 }}
-          text="Zeigt eine an die deutsche Tastatur angelehnte Tastatur mit §-Sonderzeichen statt der System-Tastatur."
         />
       </div>
-    </div>
+    </MobileOverlayRahmen>
   );
 }

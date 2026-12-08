@@ -6,8 +6,7 @@
 #[cfg(desktop)]
 pub(crate) mod app_update;
 pub(crate) mod datei_io;
-// Datenordner im Dateimanager öffnen: nur am Desktop.
-#[cfg(desktop)]
+// Datenordnerpfad (alle Plattformen); Öffnen im Dateimanager nur am Desktop.
 pub(crate) mod datenordner;
 pub(crate) mod fensteranfragen;
 pub(crate) mod import;
@@ -17,7 +16,7 @@ pub use fensteranfragen::effektiv_keine_fenster_offen;
 pub use fensteranfragen::{
     KommentarKontexte, LetzterTabAnfrage, TabUebertragungen, VerweismarkierungKontexte,
 };
-pub use import::{GesetzImportSperre, ImportAktualisierungVorgaenge};
+pub use import::{GesetzVorgangsSperre, ImportAktualisierungVorgaenge};
 
 pub(crate) mod datei_sperre;
 pub use datei_sperre::DateiSperren;
@@ -27,3 +26,4 @@ pub use datei_sperre::DateiSperren;
 pub(crate) mod entwicklerlauf;
 
 pub(crate) mod startaufgaben;
+pub(crate) mod ueber;

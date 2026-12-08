@@ -1,13 +1,5 @@
-// fenster/menu_sync.rs
-//
-// Synchronisation des nativen macOS-Menüzustands (Ein-/Ausgrauen inkl.
-// Icon-Wechsel, Theme-Wechsel, Menüleiste komplett sperren) mit dem
-// TS-seitigen App-Zustand. Ausgelagert aus fenster.rs (siehe dort für
-// Fenster-Erstellung/-Lebenszyklus allgemein) – dieses Modul ist bewusst
-// auf "native Menü-Items verwalten" beschränkt, unabhängig davon, WIE ein
-// Fenster entsteht. Enthält auch das Öffnen des Markierungskonflikte-
-// Fensters, näher an dieser Gruppe als an den generischen Hilfsfenstern
-// in fenster/hilfsfenster.rs.
+// Gleicht das native macOS-Menü mit dem zuständigen Fenster ab.
+// Verwaltet Aktivität, Normtexte, Icons und die Einführungssperre.
 
 use super::menu_normstatus::{maskiere_menue_text, norm_menu_text, MenueNormstatus};
 use tauri::Manager;
@@ -36,13 +28,36 @@ pub fn markierungskonflikte_fenster_oeffnen(app: tauri::AppHandle) {
     );
 }
 
-/// Hält alle Top-Level-Menüs (siehe menu.rs::einrichten), damit
-/// menueleiste_aktivieren sie gesammelt aus-/eingrauen kann. Wird NUR auf
-/// macOS gemanaged (siehe dortiger Kopfkommentar: einrichten() läuft nur
-/// dort) – auf Windows/Linux liefert app.try_state() unten None, der
-/// Command tut dann bewusst nichts (dort existiert ohnehin keine native
-/// Menüleiste).
-pub struct MenueLeisteSubmenus(pub Vec<tauri::menu::Submenu<tauri::Wry>>);
+/// Fachliche Kategorie eines nativen Submenüs, unabhängig von seiner Position.
+// Die Menüleiste wird nur unter macOS gebaut, die Regeln laufen auch in anderen Plattformtests.
+#[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
+#[derive(Clone, Copy)]
+pub enum MenueKategorie {
+    LexLata,
+    Ablage,
+    Bearbeiten,
+    Gesetze,
+    Navigation,
+    Suche,
+    Markierungen,
+    Fenster,
+    Hilfe,
+}
+
+/// Hält die Handles der nativen Menüleiste für den Aktivitätsabgleich.
+pub struct MenueLeisteSubmenus(pub Vec<(MenueKategorie, tauri::menu::Submenu<tauri::Wry>)>);
+
+fn submenu_status_anwenden(app: &tauri::AppHandle, hauptfenster: bool, leiste_aktiv: bool) {
+    if let Some(state) = app.try_state::<MenueLeisteSubmenus>() {
+        for (kategorie, submenu) in &state.0 {
+            let _ = submenu.set_enabled(submenu_ist_erreichbar(
+                *kategorie,
+                hauptfenster,
+                leiste_aktiv,
+            ));
+        }
+    }
+}
 
 /// Graut die komplette native Menüleiste (alle Top-Level-Menüs) ein oder
 /// aus – für die Dauer der Einführung (siehe useEinfuehrung.ts), damit der
@@ -58,33 +73,15 @@ pub fn menueleiste_aktivieren(app: tauri::AppHandle, window: tauri::WebviewWindo
     if !sender_zustaendig(window.label(), menue_hauptfenster(&app).as_deref()) {
         return;
     }
-    if let Some(state) = app.try_state::<MenueLeisteSubmenus>() {
-        for submenu in &state.0 {
-            let _ = submenu.set_enabled(aktiv);
-        }
-    }
+    submenu_status_anwenden(&app, true, aktiv);
 }
 
-/// Generischer Mechanismus für alle Einzel-Menüpunkte, die je nach
-/// TS-seitigem Zustand aus-/eingegraut werden (siehe menu.rs::einrichten,
-/// dort per app.manage() befüllt und registriert unter der jeweiligen
-/// Menü-Item-ID). EIN generischer Mechanismus statt ein eigener
-/// Struct+Command pro Menüpunkt – bei mittlerweile vielen Einzelfällen
-/// (Zuletzt geschlossenen Tab öffnen, Gesetze aktualisieren, Alle
-/// Lesezeichen entfernen, Schließen/Fenster schließen, ...) wäre eine Kopie
-/// desselben Musters pro Punkt reine Duplication gewesen.
-/// Wird NUR auf macOS gemanaged (siehe menu.rs-Kopfkommentar) – auf
-/// anderen Plattformen liefert app.try_state() unten None, der Command
-/// tut dann bewusst nichts.
+/// Hält die nativen Einzelaktionen nach Menü-ID für Aktivitäts- und Icon-Änderungen.
 pub struct MenuItemRegistry(
     pub std::collections::HashMap<&'static str, tauri::menu::IconMenuItem<tauri::Wry>>,
 );
 
-/// Hält das aktuell bekannte Erscheinungsbild (Hell/Dunkel) als App-weiten
-/// Zustand vor, damit Code, der ein Icon setzt (siehe setze_menu_item_status
-/// unten), nicht jedes Mal ein Fenster abfragen muss, um zu wissen, welche
-/// der beiden Icon-Farbvarianten gerade richtig ist. Wird über
-/// system_theme_melden (unten) von der JS-Seite aktualisiert.
+/// Echtes System-Erscheinungsbild für die nativen Menü-Icons.
 #[derive(Default)]
 pub struct AktuellesTheme(pub std::sync::atomic::AtomicBool);
 
@@ -169,6 +166,11 @@ impl FensterMenueZustaende {
     fn normstatus_fuer_ziel(&self, ziel: Option<&str>) -> MenueNormstatus {
         ziel.and_then(|label| crate::sperren::sperren(&self.normen).get(label).cloned())
             .unwrap_or_default()
+    }
+
+    fn leiste_fuer_ziel(&self, ziel: Option<&str>) -> bool {
+        ziel.and_then(|label| crate::sperren::sperren(&self.leiste).get(label).copied())
+            .unwrap_or(true)
     }
 
     fn bereinige(&self, vorhanden: impl Fn(&str) -> bool) {
@@ -339,6 +341,7 @@ pub fn menu_item_aktivieren(
 
 const HAUPTFENSTER_ABHAENGIGE_IDS: &[&str] = &[
     "gesetzesuebersicht",
+    "gesetzesschrift-zuruecksetzen",
     "dateien-importieren",
     "gesetzesindizes-aktualisieren",
     "export",
@@ -347,22 +350,19 @@ const HAUPTFENSTER_ABHAENGIGE_IDS: &[&str] = &[
     "datenschutz",
     "ueber",
     "nach-updates-suchen",
-    // Diese beiden haben KEIN eigenes TS-seitiges Signal (anders als
-    // z. B. "volltext-suche"/"verlauf-anzeigen", siehe
-    // menueZustandSync.ts::GESETZ_ABHAENGIGE_IDS) und hingen bisher
-    // rein am Submenu-Graying weiter unten (Navigation/Markierungen)
-    // – das dimmt zwar den Text, aber NICHT das Icon (siehe
-    // setze_menu_item_status-Kommentar), da es item.set_enabled nie
-    // einzeln aufruft. Ergänzt, damit auch ihr Icon bei "kein
-    // Fenster offen" korrekt umspringt.
+    // Der Einzelstatus hält auch die Icons im selben Zustand wie ihre Menüpunkte.
+    // Volltextsuche ohne geöffnetes Gesetz durchsucht den gesamten Bestand.
     "oeffnen",
     "volltext-alle",
+    "volltext-suche",
 ];
 
 const FENSTERLOKALE_IDS: &[&str] = &[
+    "geoeffnetes-gesetz-aktualisieren",
     "gesetze-aktualisieren",
+    "gesetzesschrift-vergroessern",
+    "gesetzesschrift-verkleinern",
     "gesetz-info",
-    "volltext-suche",
     "verlauf-anzeigen",
     "favorit-speichern",
     "favoriten-hinzufuegen",
@@ -394,11 +394,23 @@ fn menu_item_ist_aktiv(
     }
 }
 
-fn submenu_ist_erreichbar(index: usize, hauptfenster: bool, leiste_aktiv: bool) -> bool {
+fn submenu_ist_erreichbar(
+    kategorie: MenueKategorie,
+    hauptfenster: bool,
+    leiste_aktiv: bool,
+) -> bool {
+    // „Markierungen“ enthält den globalen Öffnungsweg für Konflikte.
     leiste_aktiv
-        && match index {
-            3 => hauptfenster,
-            _ => true,
+        && match kategorie {
+            MenueKategorie::Gesetze | MenueKategorie::Navigation | MenueKategorie::Suche => {
+                hauptfenster
+            }
+            MenueKategorie::LexLata
+            | MenueKategorie::Ablage
+            | MenueKategorie::Bearbeiten
+            | MenueKategorie::Markierungen
+            | MenueKategorie::Fenster
+            | MenueKategorie::Hilfe => true,
         }
 }
 
@@ -463,22 +475,9 @@ pub fn fenster_abhaengige_menu_items_synchronisieren(app: &tauri::AppHandle) {
     // Die Einführungssperre bleibt auch bei externer App an das Menüziel gebunden.
     let leiste_aktiv = app
         .try_state::<FensterMenueZustaende>()
-        .map(|bedingungen| {
-            let leiste = crate::sperren::sperren(&bedingungen.leiste);
-            fokus
-                .as_ref()
-                .and_then(|label| leiste.get(label))
-                .copied()
-                .unwrap_or(true)
-        })
+        .map(|bedingungen| bedingungen.leiste_fuer_ziel(fokus.as_deref()))
         .unwrap_or(true);
-    if let Some(state) = app.try_state::<MenueLeisteSubmenus>() {
-        for (index, submenu) in state.0.iter().enumerate() {
-            // Markierungen enthält den globalen Öffnungsweg für Konflikte.
-            // Dessen Erreichbarkeit bleibt auch ohne Fenster erhalten.
-            let _ = submenu.set_enabled(submenu_ist_erreichbar(index, aktiv, leiste_aktiv));
-        }
-    }
+    submenu_status_anwenden(app, aktiv, leiste_aktiv);
 }
 
 /// Von useFensterRestore.ts NACH getCurrentWindow().show() aufgerufen.
@@ -569,15 +568,101 @@ mod tests {
     }
 
     #[test]
-    fn markierungen_ohne_fenster_und_bei_hilfsfenster_erreichbar_navigation_nur_im_hauptfenster() {
-        for hauptfenster in [false, true] {
-            assert!(submenu_ist_erreichbar(4, hauptfenster, true));
-            assert_eq!(submenu_ist_erreichbar(3, hauptfenster, true), hauptfenster);
-            for index in 0..7 {
-                assert!(!submenu_ist_erreichbar(index, hauptfenster, false));
-            }
+    fn submenu_kategorien_folgen_hauptfenster_und_einfuehrung() {
+        use MenueKategorie::*;
+        for (kategorie, ohne_hauptfenster) in [
+            (LexLata, true),
+            (Ablage, true),
+            (Bearbeiten, true),
+            (Gesetze, false),
+            (Navigation, false),
+            (Suche, false),
+            (Markierungen, true),
+            (Fenster, true),
+            (Hilfe, true),
+        ] {
+            assert!(submenu_ist_erreichbar(kategorie, true, true));
+            assert_eq!(
+                submenu_ist_erreichbar(kategorie, false, true),
+                ohne_hauptfenster
+            );
+            assert!(!submenu_ist_erreichbar(kategorie, true, false));
+            assert!(!submenu_ist_erreichbar(kategorie, false, false));
         }
     }
+    #[test]
+    fn fokuswechsel_wenden_gesetzesstatus_und_einfuehrung_des_menueziels_an() {
+        let zustand = FensterMenueZustaende::default();
+        for (label, gesetz_offen) in [("main", true), ("fenster-2", false)] {
+            crate::sperren::sperren(&zustand.fenster).insert(
+                label.into(),
+                [
+                    ("gesetz-info".into(), gesetz_offen),
+                    ("geoeffnetes-gesetz-aktualisieren".into(), !gesetz_offen),
+                    ("gesetzesschrift-vergroessern".into(), !gesetz_offen),
+                    ("gesetzesschrift-verkleinern".into(), gesetz_offen),
+                ]
+                .into_iter()
+                .collect(),
+            );
+        }
+        crate::sperren::sperren(&zustand.leiste).insert("main".into(), false);
+
+        let pruefe = |fokus: &str, gesetz_info: bool, einfuehrung: bool| {
+            let fenster =
+                ["main", "fenster-2", "einstellungen"].map(|label| (label, label == fokus, true));
+            let schliessziel = menue_fenster_label(fenster, None);
+            let menueziel = menue_hauptfenster_label(fenster, None);
+            let hauptfenster = menueziel.is_some();
+            let snapshots = crate::sperren::sperren(&zustand.fenster);
+            let snapshot = menueziel.as_ref().and_then(|label| snapshots.get(label));
+            let leiste_aktiv = zustand.leiste_fuer_ziel(menueziel.as_deref());
+
+            assert_eq!(leiste_aktiv, !einfuehrung, "{fokus}");
+            assert_eq!(
+                menu_item_ist_aktiv(
+                    "gesetz-info",
+                    hauptfenster,
+                    schliessziel.is_some(),
+                    snapshot
+                ),
+                gesetz_info,
+                "{fokus}"
+            );
+            for (id, aktiv) in [
+                (
+                    "geoeffnetes-gesetz-aktualisieren",
+                    hauptfenster && !gesetz_info,
+                ),
+                ("gesetzesschrift-vergroessern", hauptfenster && !gesetz_info),
+                ("gesetzesschrift-verkleinern", hauptfenster && gesetz_info),
+                ("gesetzesschrift-zuruecksetzen", hauptfenster),
+            ] {
+                assert_eq!(
+                    menu_item_ist_aktiv(id, hauptfenster, schliessziel.is_some(), snapshot),
+                    aktiv,
+                    "{fokus}: {id}"
+                );
+            }
+            assert_eq!(
+                submenu_ist_erreichbar(MenueKategorie::Gesetze, hauptfenster, leiste_aktiv),
+                hauptfenster && !einfuehrung,
+                "{fokus}"
+            );
+            assert_eq!(
+                submenu_ist_erreichbar(MenueKategorie::Markierungen, hauptfenster, leiste_aktiv),
+                !einfuehrung,
+                "{fokus}"
+            );
+        };
+        pruefe("main", true, true);
+        pruefe("fenster-2", false, false);
+        pruefe("einstellungen", false, false);
+        pruefe("main", true, true);
+        crate::sperren::sperren(&zustand.leiste).insert("main".into(), true);
+        pruefe("main", true, false);
+    }
+
     #[test]
     fn markierungskonflikte_bleiben_in_allen_fensterlagen_aktiv() {
         for (hauptfenster, schliessziel) in [(false, false), (false, true), (true, true)] {
@@ -619,9 +704,11 @@ mod tests {
     #[test]
     fn regelmatrix_fuer_hauptfenster_schliessen_und_fensterlokale_werte() {
         let lokale_ids = [
+            "geoeffnetes-gesetz-aktualisieren",
             "gesetze-aktualisieren",
+            "gesetzesschrift-vergroessern",
+            "gesetzesschrift-verkleinern",
             "gesetz-info",
-            "volltext-suche",
             "verlauf-anzeigen",
             "favorit-speichern",
             "favoriten-hinzufuegen",
@@ -636,6 +723,7 @@ mod tests {
         ];
         let hauptfenster_ids = [
             "gesetzesuebersicht",
+            "gesetzesschrift-zuruecksetzen",
             "dateien-importieren",
             "gesetzesindizes-aktualisieren",
             "export",
@@ -646,6 +734,7 @@ mod tests {
             "nach-updates-suchen",
             "oeffnen",
             "volltext-alle",
+            "volltext-suche",
         ];
         assert_eq!(HAUPTFENSTER_ABHAENGIGE_IDS, hauptfenster_ids);
         assert_eq!(FENSTERLOKALE_IDS, lokale_ids);
@@ -898,6 +987,7 @@ mod tests {
         for id in [
             "gesetz-info",
             "markierung-rueckgaengig",
+            "geoeffnetes-gesetz-aktualisieren",
             "gesetze-aktualisieren",
             "alle-lesezeichen-entfernen",
         ] {

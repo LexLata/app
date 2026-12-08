@@ -1,7 +1,7 @@
 {
   "name": "lexlata",
   "private": true,
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Desktop-Anwendung zum Lesen, Durchsuchen und Annotieren von Rechtstexten",
   "license": "AGPL-3.0-or-later",
   "author": "LexLata <lexlata@mailbox.org>",
@@ -27,7 +27,7 @@
     "pruefen": "node scripts/pruefungen/ablauf/pruefen.mjs",
     "vollpruefen": "node scripts/pruefungen/ablauf/pruefen.mjs --voll",
     "pruefen:format": "node scripts/pruefungen/codequalitaet/formatieren.mjs",
-    "pruefen:lint-voll": "eslint . --max-warnings 0",
+    "pruefen:lint-voll": "node --max-old-space-size=4096 ./node_modules/eslint/bin/eslint.js . --max-warnings 0",
     "pruefen:typen": "tsc --noEmit",
     "pruefen:tests": "node scripts/pruefungen/ablauf/wegwerf-heimat.mjs vitest run",
     "pruefen:rust": "cd src-tauri && node ../scripts/pruefungen/ablauf/wegwerf-heimat.mjs cargo test",
@@ -42,6 +42,8 @@
     "pruefen:modulzyklen": "node scripts/pruefungen/architektur/module/modulzyklen-pruefen.mjs",
     "pruefen:skriptstruktur": "node scripts/pruefungen/architektur/skriptstruktur-pruefen.mjs",
     "pruefen:lockfile": "lockfile-lint --path package-lock.json --type npm --validate-https --allowed-hosts npm --validate-integrity",
+    "pruefen:lockfile-website": "lockfile-lint --path website/package-lock.json --type npm --validate-https --allowed-hosts npm --validate-integrity",
+    "pruefen:website-grenzen": "npm --prefix website run pruefen:grenzen",
     "pruefen:pfade": "node scripts/pruefungen/codequalitaet/dateistruktur/pfad-kleinschreibung.mjs",
     "pruefen:ressourcen-schemaversion": "node scripts/pruefungen/fachlogik/schema/ressourcen-schemaversion-pruefen.mjs",
     "pruefen:kopfkommentare": "node scripts/pruefungen/codequalitaet/dateistruktur/kopfkommentare.mjs",
@@ -66,6 +68,7 @@
     "praefixstrukturen": "node scripts/werkzeuge/ressourcen/entwicklerlauf.mjs",
     "titelvergleich": "node scripts/werkzeuge/ressourcen/titelvergleich.mjs",
     "drittlizenzen": "node scripts/werkzeuge/veroeffentlichung/drittlizenzen.mjs",
+    "verweisdiagnose": "node scripts/werkzeuge/ressourcen/verweisdiagnose.mjs",
     "praefixdiagnose": "node scripts/werkzeuge/ressourcen/praefixdiagnose.mjs",
     "modulauswertung": "node scripts/werkzeuge/architektur/modulauswertung.mjs",
     "pruefen:typzusagen": "node scripts/pruefungen/codequalitaet/typzusagen-pruefen.mjs",
@@ -74,6 +77,7 @@
     "pruefen:modulgrenzen-attrappen": "node scripts/pruefungen/architektur/module/modulgrenzen-attrappen.mjs",
     "pruefen:weiterreichen": "node scripts/pruefungen/architektur/interfaces/weiterreichen-eindeutig.mjs",
     "pruefen:exportnamen": "node scripts/pruefungen/architektur/interfaces/exportnamen-eindeutig.mjs",
+    "pruefen:ios-kompatibilitaet": "node scripts/pruefungen/plattform/ios-kompatibilitaet.mjs",
     "pruefen:rust-appdata": "node scripts/pruefungen/plattform/rust-appdata-guard.mjs"
   },
   "dependencies": {
@@ -81,9 +85,9 @@
     "@tanstack/react-virtual": "^3.13.26",
     "@tauri-apps/api": "~2.12.5",
     "@tauri-apps/plugin-deep-link": "^2",
-    "@tauri-apps/plugin-dialog": "^2.7.1",
-    "@tauri-apps/plugin-fs": "^2.5.1",
-    "@tauri-apps/plugin-http": "^2.5.9",
+    "@tauri-apps/plugin-dialog": "2.8.4",
+    "@tauri-apps/plugin-fs": "2.7.1",
+    "@tauri-apps/plugin-http": "2.9.0",
     "@tauri-apps/plugin-os": "^2.3.2",
     "fflate": "^0.8.3",
     "react": "^19.2.0",
@@ -92,6 +96,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@mdn/browser-compat-data": "^8.1.11",
     "@stryker-mutator/core": "^10.0.0",
     "@stryker-mutator/vitest-runner": "^10.0.0",
     "@tauri-apps/cli": "~2.12.6",
@@ -119,6 +124,7 @@
     "lint-staged": "^17.3.0",
     "lockfile-lint": "^5.0.1",
     "madge": "^8.0.0",
+    "postcss": "^8.5.34",
     "prettier": "^3.9.6",
     "tsx": "^4.23.12",
     "typescript": "~5.9.3",
@@ -153,10 +159,8 @@
   },
   "knip": {
     "entry": [
-      "src/main.tsx",
       "scripts/werkzeuge/*/*.ts",
-      "scripts/gemeinsam/drittlizenzenAblauf.ts",
-      "src/components/ziehvorschau/ziehvorschau.start.ts"
+      "scripts/gemeinsam/drittlizenzenAblauf.ts"
     ],
     "project": [
       "src/**/*.{ts,tsx}",
@@ -166,7 +170,8 @@
       "madge"
     ],
     "ignoreBinaries": [
-      "rustfmt"
+      "rustfmt",
+      "wrangler"
     ],
     "stryker": {
       "config": [

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Hilfsfenster greifen über den echten Bestand gezielt auf die benötigten Quellen zu.
+import { bereiteGesetzesbezeichnungenVor } from '@/lib/domain/verweiserkennung/verweiserkennung.index';
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { beforeEach, expect, it } from 'vitest';
 import { ladeGesetzeskandidaten } from '@/lib/import/gesetzesimport/gesetzesimport.index';
@@ -7,7 +8,7 @@ import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { istMarkierungsAusgangsstelleZuordenbar } from '@/lib/markierungen/eintrag/eintrag.index';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
-import { analysiereZitatZiele } from '@/lib/markierungen/intern/zitat/zitat.index';
+import { analysiereVerweistextZielgesetze } from '@/lib/domain/verweiserkennung/verweiserkennung.index';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 const xml =
   '<gesetz><infos><normgeber>de-bund</normgeber><kurztitel>BGB</kurztitel><langtitel>BGB</langtitel></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><titel>Titel</titel><absatz>Text</absatz></norm></inhalt></gesetz>';
@@ -20,7 +21,7 @@ beforeEach(() => {
     return undefined;
   };
 });
-it('ermittelt Zitatkurztitel aus dem Verzeichnis ohne GesetzesXML zu lesen', async () => {
+it('ermittelt Kurztitel des Verweistexts aus dem Verzeichnis ohne GesetzesXML zu lesen', async () => {
   const gesetz = parseGesetzesXML(xml);
   expect(gesetz).not.toBeNull();
   setzeSuchverzeichnisTestdaten(
@@ -33,14 +34,16 @@ it('ermittelt Zitatkurztitel aus dem Verzeichnis ohne GesetzesXML zu lesen', asy
   const kandidaten = await ladeGesetzeskandidaten();
   expect(kandidaten).toEqual(
     expect.arrayContaining([
-      { kurztitel: 'BGB', normgeber: 'de-bund' },
-      { kurztitel: 'BGB', normgeber: 'de-sn' },
-      { kurztitel: 'BGB', normgeber: 'unbekannt' },
+      { kurztitel: 'BGB', normgeber: 'de-bund', langtitel: 'BGB' },
+      { kurztitel: 'BGB', normgeber: 'de-sn', langtitel: 'BGB' },
+      { kurztitel: 'BGB', normgeber: 'unbekannt', langtitel: 'BGB' },
     ]),
   );
-  expect(analysiereZitatZiele('§ 1 BGB', kandidaten).map((zitat) => zitat.gesetzRoh)).toEqual([
-    'BGB',
-  ]);
+  expect(
+    analysiereVerweistextZielgesetze('§ 1 BGB', bereiteGesetzesbezeichnungenVor(kandidaten)).map(
+      (abschnitt) => abschnitt.gesetzRoh,
+    ),
+  ).toEqual(['BGB']);
   expect(gelesen.filter((pfad) => pfad.includes('/gesetze/'))).toHaveLength(0);
 });
 it('prüft eine ungeladene Ausgangsstelle mit Haltegrenze null ohne fremde Gesetze', async () => {

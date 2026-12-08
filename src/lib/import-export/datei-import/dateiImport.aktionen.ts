@@ -12,13 +12,22 @@
 // Meldungsfehler warnen nach erfolgreicher Speicherung. meldeAenderung
 // übernimmt hier die nichtamtlichen Titel.
 
+import { holePlattform, plattformFallsBekannt } from '@/lib/plattform/tauriHelpers';
+import { aktuellePlattformart } from '@/lib/plattform/plattformart';
+import { plattformFuerAustauschbestand } from '@/lib/import-export/austauschbestand';
+import { uebernehmeAusgewaehlteGesetzeImport } from '@/lib/persistenz/nutzerdaten/ausgewaehlteGesetzeSpeicher';
 import { ImportAbschlussFehler } from './dateiImport.types';
 import {
   ergaenzeFolgefehler,
   type AktionsMeldung,
   type AktionsMeldungEmpfaenger,
 } from '@/lib/domain/app/aktionsMeldung';
-import { speichereGesetz, GesetzSpeicherFolgefehler } from '@/lib/persistenz/gesetz/gesetz.index';
+import { versucheGesetzSperreZuErhalten } from '@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index';
+import {
+  pruefeGesetzExistenz,
+  speichereGesetz,
+  GesetzSpeicherFolgefehler,
+} from '@/lib/persistenz/gesetz/gesetz.index';
 import {
   zusammenfuehrenFavoriten,
   pruefeFavoritenImport,
@@ -53,10 +62,13 @@ import type {
 /** Liefert ohne Nebenwirkungen Ersetzen für alle Konfliktarten und zusätzlich
  * Zusammenführen für Favoriten, Lesezeichen, Gesetzeskurzbefehle und Markierungen. */
 export function ermittleImportAktionen(konflikt: ImportKonflikt): readonly ImportAktion[] {
+  const plattform = plattformFuerAustauschbestand(konflikt.art);
+  if (plattform && plattform !== aktuellePlattformart()) return [];
   switch (konflikt.art) {
     case 'favoriten':
     case 'lesezeichen':
     case 'gesetzeskurzbefehle':
+    case 'ausgewaehlteGesetze':
     case 'markierung':
       return ['ersetzen', 'zusammenfuehren'];
     case 'einstellungen':
@@ -64,6 +76,13 @@ export function ermittleImportAktionen(konflikt: ImportKonflikt): readonly Impor
     case 'nichtamtlicheTitel':
       return ['ersetzen'];
   }
+}
+
+function erzeugeAbschlussFuerKonflikt(konflikt: ImportKonflikt, meldungen: AktionsMeldung[]) {
+  if (konflikt.art === 'gesetz' || konflikt.art === 'nichtamtlicheTitel') {
+    return erzeugeImportAbschluss(meldungen);
+  }
+  return undefined;
 }
 
 /** Validiert die Aktion vor jeder Änderung und löst den Konflikt einschließlich
@@ -81,6 +100,9 @@ export async function loeseImportKonflikt(
   aktion: ImportAktion,
   behalteBestehendeBeiKonflikt = true,
 ): Promise<BerichtEintrag> {
+  if (plattformFuerAustauschbestand(konflikt.art) && !plattformFallsBekannt()) {
+    await holePlattform();
+  }
   if (!ermittleImportAktionen(konflikt).includes(aktion)) {
     throw new Error(
       `Die Aktion „${aktion === 'zusammenfuehren' ? 'Zusammenführen' : aktion}“ ist für diesen Importkonflikt nicht zulässig.`,
@@ -90,10 +112,7 @@ export async function loeseImportKonflikt(
   if (konflikt.art === 'markierung')
     return loeseMarkierungsDateiKonflikt(konflikt, aktion, behalteBestehendeBeiKonflikt);
   const meldungen: AktionsMeldung[] = [...(konflikt.meldungen ?? [])];
-  const abschluss =
-    konflikt.art === 'gesetz' || konflikt.art === 'nichtamtlicheTitel'
-      ? erzeugeImportAbschluss(meldungen)
-      : undefined;
+  const abschluss = erzeugeAbschlussFuerKonflikt(konflikt, meldungen);
   const empfangen: AktionsMeldungEmpfaenger =
     abschluss?.meldungEmpfangen ??
     ((meldung) => {
@@ -184,6 +203,30 @@ async function behandleKonfliktSpeicherfehler(
   throw ergaenzeImportFehler(fehler, meldungen, bericht);
 }
 
+async function ersetzeGesetzBeiImportkonflikt(
+  konflikt: Extract<ImportKonflikt, { art: 'gesetz' }>,
+  empfangen: AktionsMeldungEmpfaenger,
+  zielGeschrieben: () => void,
+): Promise<void> {
+  const gesetz = konflikt.neuesGesetz;
+  const freigeben = await versucheGesetzSperreZuErhalten(gesetz);
+  if (!freigeben) throw new Error('Dieses Gesetz wird gerade an anderer Stelle bearbeitet.');
+  try {
+    const existenz = await pruefeGesetzExistenz(gesetz);
+    if (existenz === 'unbekannt')
+      throw new Error('Der Gesetzesbestand konnte nicht geprüft werden.');
+    if (existenz === 'fehlt')
+      throw new Error('Das zu ersetzende Gesetz ist nicht mehr installiert.');
+    await speichereGesetz(gesetz, konflikt.neuesXML, {
+      inhaltGeaendert: true,
+      meldungEmpfangen: empfangen,
+      zielGeschrieben,
+    });
+  } finally {
+    await freigeben();
+  }
+}
+
 /** Bestehende Speicherwege einschließlich ihrer Änderungsbenachrichtigungen. */
 async function speichereImportKonflikt(
   konflikt: ImportKonflikt,
@@ -194,11 +237,7 @@ async function speichereImportKonflikt(
 ): Promise<boolean> {
   switch (konflikt.art) {
     case 'gesetz':
-      await speichereGesetz(konflikt.neuesGesetz, konflikt.neuesXML, {
-        inhaltGeaendert: true,
-        meldungEmpfangen: empfangen,
-        zielGeschrieben,
-      });
+      await ersetzeGesetzBeiImportkonflikt(konflikt, empfangen, zielGeschrieben);
       break;
     case 'favoriten':
       if (aktion === 'ersetzen') {
@@ -228,6 +267,8 @@ async function speichereImportKonflikt(
         );
       }
       break;
+    case 'ausgewaehlteGesetze':
+      return uebernehmeAusgewaehlteGesetzeImport(konflikt.importInhalt, aktion, empfangen);
     case 'markierung':
       throw new Error('Markierungen verwenden ihren diagnostizierten Importweg.');
     case 'nichtamtlicheTitel':
@@ -258,6 +299,7 @@ async function pruefeKonfliktEingang(
       return pruefeLesezeichenImport(konflikt.importInhalt, empfangen);
     case 'gesetzeskurzbefehle':
       return pruefeGesetzeskurzbefehleImport(konflikt.importInhalt, empfangen);
+    case 'ausgewaehlteGesetze':
     case 'einstellungen':
     case 'gesetz':
     case 'markierung':
@@ -275,14 +317,12 @@ function erfolgsAktion(aktion: ImportAktion, geaendert = true) {
 /** Eine vollständig gescheiterte Übernahme bleibt entscheidbar; Teilübernahme
  * wird mit ihrem tatsächlichen Stand und eigenem Backupabschluss berichtet. */
 async function loeseEinstellungenKonflikt(konflikt: DateiKonflikt): Promise<BerichtEintrag> {
-  const bericht = {
-    ...(await importiereEinstellungen(konflikt.importInhalt, 'ersetzt')),
-    quelle: konflikt.quelle,
-  };
-  if (bericht.aktion === 'nichtUebernommen')
+  const { bericht, abgelehnt } = await importiereEinstellungen(konflikt.importInhalt, 'ersetzt');
+  const eintrag = { ...bericht, quelle: konflikt.quelle };
+  if (eintrag.aktion === 'nichtUebernommen' && !abgelehnt)
     throw new ImportAbschlussFehler(
       new Error('Die Einstellungen wurden nicht übernommen.'),
-      bericht,
+      eintrag,
     );
-  return bericht;
+  return eintrag;
 }

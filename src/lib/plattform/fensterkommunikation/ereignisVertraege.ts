@@ -23,6 +23,7 @@ export interface GlobaleEreignisse {
   'gesetzeskurzbefehle-geaendert': void;
   'markierung-wegen-ueberlappung-abgelehnt': void;
   'lesezeichen-geaendert': void;
+  'ausgewaehlte-gesetze-geaendert': void;
   'favoriten-geaendert': void;
   'markierungen-geaendert': { gesetz: Gesetzesreferenz };
 }
@@ -32,6 +33,7 @@ export interface FensterEreignisse<Aktion = unknown> {
   'gesetzesuebersicht-oeffnen': void;
   'einstellungen-oeffnen': void;
   'dateien-importieren-anfrage': void;
+  'geoeffnetes-gesetz-aktualisieren-anfrage': void;
   'gesetze-aktualisieren-oeffnen': void;
   'gesetz-info-oeffnen': void;
   'export-oeffnen': void;
@@ -54,6 +56,9 @@ export interface FensterEreignisse<Aktion = unknown> {
   'markierung-rueckgaengig-anfrage': void;
   'markierung-wiederholen-anfrage': void;
   'gesetzesindizes-oeffnen': void;
+  'gesetzesschrift-vergroessern-anfrage': void;
+  'gesetzesschrift-verkleinern-anfrage': void;
+  'gesetzesschrift-zuruecksetzen-anfrage': void;
   'oeffnen-overlay-oeffnen': void;
   'volltext-suche-oeffnen': void;
   'volltext-alle-oeffnen': void;
@@ -74,6 +79,7 @@ export type MenueEreignis =
   | 'gesetzesuebersicht-oeffnen'
   | 'einstellungen-oeffnen'
   | 'dateien-importieren-anfrage'
+  | 'geoeffnetes-gesetz-aktualisieren-anfrage'
   | 'gesetze-aktualisieren-oeffnen'
   | 'gesetz-info-oeffnen'
   | 'export-oeffnen'
@@ -93,6 +99,9 @@ export type MenueEreignis =
   | 'markierung-rueckgaengig-anfrage'
   | 'markierung-wiederholen-anfrage'
   | 'gesetzesindizes-oeffnen'
+  | 'gesetzesschrift-vergroessern-anfrage'
+  | 'gesetzesschrift-verkleinern-anfrage'
+  | 'gesetzesschrift-zuruecksetzen-anfrage'
   | 'oeffnen-overlay-oeffnen'
   | 'volltext-suche-oeffnen'
   | 'volltext-alle-oeffnen'

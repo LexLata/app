@@ -1,6 +1,7 @@
 // Klassifiziert Nutzerdaten samt nichtamtlichen Titeln und Einstellungen.
 // Speicherwege bestätigen die Speicherung; meldeAenderung meldet nichtamtliche Titel.
 
+import { importiereAusgewaehlteGesetze } from '@/lib/persistenz/nutzerdaten/ausgewaehlteGesetzeSpeicher';
 import {
   erzeugeImportAbschluss,
   beschreibeImportFehler,
@@ -62,6 +63,7 @@ export type EinfacheKategorie =
   | 'favoriten'
   | 'lesezeichen'
   | 'gesetzeskurzbefehle'
+  | 'ausgewaehlteGesetze'
   | 'markierung'
   | 'nichtamtlicheTitel'
   | 'einstellungen';
@@ -281,12 +283,22 @@ const EINFACHE_FORMAT_KONFIGURATION: Record<
   },
 };
 
+async function klassifiziereAusgewaehlteGesetze(inhalt: string) {
+  const meldungen: AktionsMeldung[] = [];
+  const art = await importiereAusgewaehlteGesetze(inhalt, (meldung) => meldungen.push(meldung));
+  const name = 'Ausgewählte Gesetze';
+  return art === 'konflikt'
+    ? { art: 'ausgewaehlteGesetze' as const, anzeigename: name, importInhalt: inhalt }
+    : { art, kategorie: 'ausgewaehlteGesetze' as const, name, meldungen };
+}
+
 /** Bestandsvergleich; Einstellungen verwenden den aktuellen localStorage. */
 export async function verarbeiteEinfacheDatei(
   format:
     | 'favoriten-xml'
     | 'lesezeichen-xml'
     | 'gesetzeskurzbefehle-xml'
+    | 'ausgewaehlteGesetze-xml'
     | 'markierung-xml'
     | 'nichtamtlicheTitel-xml'
     | 'einstellungen-xml',
@@ -322,36 +334,39 @@ export async function verarbeiteEinfacheDatei(
   }
   if (format === 'einstellungen-xml') {
     const vergleich = vergleicheEinstellungsbestand(inhalt);
-    if (vergleich === 'leer') {
-      const { aktion, ...bericht } = await importiereEinstellungen(inhalt, 'neu');
-      return { art: aktion, ...bericht, kategorie: 'einstellungen' };
+    if (vergleich === 'leer' || vergleich === 'nicht-uebertragbar') {
+      const { bericht } = await importiereEinstellungen(inhalt, 'neu');
+      const { aktion, ...befunde } = bericht;
+      return { art: aktion, ...befunde, kategorie: 'einstellungen' };
     }
     if (vergleich === 'gleich') {
       return { art: 'unveraendert', kategorie: 'einstellungen', name: 'Einstellungen' };
     }
     return { art: 'einstellungen', anzeigename: 'Einstellungen', importInhalt: inhalt };
   }
+  if (format === 'ausgewaehlteGesetze-xml') return klassifiziereAusgewaehlteGesetze(inhalt);
   return klassifiziereEinfacheDatei(inhalt, EINFACHE_FORMAT_KONFIGURATION[format]);
 }
 
 /** Übernahme und Backup gehören demselben Bericht; ihr Ergebnis bleibt getrennt. */
-export async function importiereEinstellungen(
-  inhalt: string,
-  aktion: 'neu' | 'ersetzt',
-): Promise<BerichtEintrag> {
+export async function importiereEinstellungen(inhalt: string, aktion: 'neu' | 'ersetzt') {
   const meldungen: AktionsMeldung[] = [];
   const abschluss = erzeugeImportAbschluss(
     meldungen,
     'Bitte die Einstellungen erneut ändern, um das Backup neu anzustoßen.',
   );
-  const ergebnis = wendeEinstellungenXMLAn(inhalt, abschluss.meldungEmpfangen);
+  const ergebnis = await wendeEinstellungenXMLAn(inhalt, abschluss.meldungEmpfangen);
   await abschluss.warte();
-  return {
+  const bericht: BerichtEintrag = {
     kategorie: 'einstellungen',
     name: 'Einstellungen',
     aktion: ergebnis.aenderungsstand === 'keine' ? 'nichtUebernommen' : aktion,
     eingangUnvollstaendig: ergebnis.fehler.length > 0,
     meldungen,
     abschluss,
+  };
+  return {
+    bericht,
+    abgelehnt: ergebnis.abgelehnt === true,
   };
 }

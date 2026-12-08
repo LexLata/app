@@ -1,0 +1,31 @@
+/* Horizontale Suchmodusleiste mit neutraler Auswahl und Hover. */
+.suchmodus-leiste::-webkit-scrollbar {
+  display: none;
+}
+
+.suchmodus-knopf {
+  background: transparent;
+  color: var(--text-primaer);
+}
+
+.suchmodus-knopf[aria-pressed='false'] {
+  color: var(--text-sekundaer);
+}
+
+.suchmodus-knopf[aria-pressed='true'] {
+  background: var(--hover);
+}
+
+.suchmodus-knopf:focus-visible {
+  outline-color: var(--text-sekundaer);
+}
+
+@media (hover: hover) {
+  .suchmodus-knopf:not(:disabled):hover {
+    background: var(--hover);
+  }
+
+  .suchmodus-knopf[aria-pressed='true']:not(:disabled):hover {
+    background: var(--rahmen);
+  }
+}

@@ -1,7 +1,10 @@
 // markierungsFensterNativeAttrappe.ts
 // Gemeinsame native Grenzen für echte Kommentar- und Verweisformularintegration.
+// Ohne Desktop-Bezug; Desktop-Hilfsfenster ergänzen desktopHilfsfensterAttrappen.ts.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { richteNativeEreignisgrenzeEin } from '@/test/start/nativeEreignisgrenze';
 import { emitTo } from '@tauri-apps/api/event';
+import { emrkFixture } from '@/test/import/europaImportFixtures';
 import { expect, vi } from 'vitest';
 import { act } from 'react';
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
@@ -35,14 +38,14 @@ const native = vi.hoisted(() => {
 });
 // Die native Fensterübergabe liefert den Kontext als JSON; die echte Eingangskontrolle prüft ihn.
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: (befehl: string, args?: unknown) =>
+  invoke: mitDatenordner((befehl: string, args?: unknown) =>
     befehl === 'kommentar_kontext_abholen' || befehl === 'verweismarkierung_kontext_abholen'
       ? Promise.resolve(native.kontext === null ? null : JSON.stringify(native.kontext))
       : native.invoke(befehl, args),
+  ),
   isTauri: () => native.schliessschutz,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
@@ -106,17 +109,7 @@ vi.mock('@/lib/banner/banner.index', async (original) => {
   native.echterBanner.mockImplementation(echt.zeigeBanner);
   return { ...echt, zeigeBanner: native.banner };
 });
-vi.mock('@/components/hauptfenster/meldungsanzeige/meldungsanzeige.index', () => ({
-  BannerHost: () => {
-    native.bannerHost();
-    return null;
-  },
-}));
-vi.mock('@/hooks/fenster/useFensterSichtbarMachen', () => ({ useFensterSichtbarMachen: vi.fn() }));
 vi.mock('@/hooks/einstellungen/useAppAkzentfarbe', () => ({ useAppAkzentfarbe: vi.fn() }));
-vi.mock('@/hooks/fenster/useSchliessenAnfrageSchliesstFenster', () => ({
-  useSchliessenAnfrageSchliesstFenster: vi.fn(),
-}));
 const kanal = { vormerken: native.vormerken, abschliessen: native.abschliessen };
 
 export function markierungsFensterNativeAttrappe<Kontext>() {
@@ -214,6 +207,7 @@ export function bereiteMarkierungsFensterDateienVor() {
     native.label,
   );
   native.dateien.set('resources/europa/europaKuratiert.json', '[]');
+  native.dateien.set('resources/europa/EMRK_europarat.xml', emrkFixture);
   native.dateien.set(
     'gesetze/BGB_de-bund.xml',
     '<gesetz><infos><normgeber>de-bund</normgeber><kurztitel>BGB</kurztitel><langtitel>BGB</langtitel></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text><absatz>Text</absatz></text></norm></inhalt></gesetz>',

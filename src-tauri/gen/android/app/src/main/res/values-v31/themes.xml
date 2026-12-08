@@ -1,0 +1,7 @@
+<resources>
+    <style name="Theme.gesetze" parent="Theme.gesetze.Basis">
+        <item name="android:windowBackground">@color/starthintergrund</item>
+        <item name="android:windowSplashScreenBackground">@color/starthintergrund</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/startlogo_system</item>
+    </style>
+</resources>

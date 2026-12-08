@@ -56,12 +56,6 @@ STAGED_TEXTANZEIGE=$(git diff --cached --name-only --diff-filter=ACMRD -- 'eslin
 # Das Glob wertet ESLint selbst aus (plattformneutral, unabhängig von der Shell).
 STAGED_WEITERREICHEN=$(git diff --cached --name-only --diff-filter=ACMRD -- 'eslint-rules/interface-weiterreichen.cjs')
 
-npx lint-staged || {
-  echo ""
-  echo "❌ Commit abgebrochen: lint-staged"
-  exit 1
-}
-
 # Garantiert letzte Zeile bei jedem Abbruch, egal welcher Check ihn auslöst –
 # wer nur ans Ende des Outputs scrollt, sieht sonst nur die Rohausgabe des
 # gescheiterten Tools (z.B. eine knip-Fundzeile), ohne dass klar wird, aus
@@ -87,6 +81,23 @@ pruefe_still() {
   fi
 }
 
+# Website (eigene Werkzeuge in website/node_modules): Formatierung, Lint, CSS und betroffene
+# Tests der vorgemerkten Dateien über website/.lintstagedrc.mjs (lint-staged nutzt je Datei die
+# nächstgelegene Konfiguration), Typen, Builds und Artefakte weiter unten; die Importgrenzen
+# laufen bei jedem Commit. Auch gelöschte oder umbenannte Dateien zählen, weil sie Importe und
+# Typen brechen können.
+STAGED_WEBSITE=$(git diff --cached --name-only --diff-filter=ACMRD -- 'website/*')
+if [ -n "$STAGED_WEBSITE" ] && [ ! -d website/node_modules ]; then
+  echo "Website-Dateien vorgemerkt, aber website/node_modules fehlt: zuerst \"npm ci\" in website/ ausführen."
+  stoppe_mit_marker "website-abhaengigkeiten"
+fi
+
+npx lint-staged || {
+  echo ""
+  echo "❌ Commit abgebrochen: lint-staged"
+  exit 1
+}
+
 pruefe_still "pfad-kleinschreibung" node scripts/pruefungen/codequalitaet/dateistruktur/pfad-kleinschreibung.mjs --staged
 pruefe_still "kopfkommentare" node scripts/pruefungen/codequalitaet/dateistruktur/kopfkommentare.mjs --staged
 pruefe_still "doppelte-dateinamen" node scripts/pruefungen/codequalitaet/dateistruktur/doppelte-dateinamen.mjs --staged
@@ -96,6 +107,22 @@ pruefe_still "doku" node scripts/pruefungen/codequalitaet/doku-pruefen.mjs
 pruefe_still "version" node scripts/pruefungen/veroeffentlichung/versionsabgleich.mjs
 pruefe_still "drittlizenzen" node scripts/pruefungen/veroeffentlichung/drittlizenzen-aktuell.mjs
 pruefe_still "ressourcen-schemaversion" node scripts/pruefungen/fachlogik/schema/ressourcen-schemaversion-pruefen.mjs
+# Importgrenzen zwischen App und Website (etwa 0,2 s, ohne website/node_modules lauffähig):
+# auch bei App-Commits, weil App-Quellen nichts aus website/ importieren dürfen.
+# Im öffentlichen Arbeitsbaum fehlt website/; dort gibt es nichts zu prüfen.
+if [ -f website/package.json ]; then
+  pruefe_still "website-grenzen" npm --prefix website run pruefen:grenzen
+fi
+
+if [ -n "$STAGED_WEBSITE" ]; then
+  pruefe_still "website-typen" npm --prefix website run pruefen:typen
+  # Reihenfolge wie in website/scripts/website-pruefen.mjs: zuletzt bleibt der nicht
+  # indexierbare Vorschau-Build in website/dist/.
+  pruefe_still "website-build-produktion" npm --prefix website run build:produktion
+  pruefe_still "website-artefakt-produktion" npm --prefix website run pruefen:artefakt:produktion
+  pruefe_still "website-build" npm --prefix website run build
+  pruefe_still "website-artefakt" npm --prefix website run pruefen:artefakt
+fi
 
 if [ -n "$STAGED_ZEILENLIMIT" ]; then
   # --staged: nur Dateien im Index; unfertige ungetrackte Dateien blockieren nicht.
@@ -110,6 +137,13 @@ if [ -n "$STAGED_LOCKFILE" ]; then
   echo "→ lockfile-lint (package.json/package-lock.json geändert)…"
   npx lockfile-lint --path package-lock.json --type npm --validate-https --allowed-hosts npm --validate-integrity ||
     stoppe_mit_marker "lockfile-lint"
+fi
+
+STAGED_LOCKFILE_WEBSITE=$(git diff --cached --name-only --diff-filter=ACMR -- 'website/package-lock.json' 'website/package.json')
+if [ -n "$STAGED_LOCKFILE_WEBSITE" ]; then
+  echo "→ lockfile-lint (website/package.json/package-lock.json geändert)…"
+  npx lockfile-lint --path website/package-lock.json --type npm --validate-https --allowed-hosts npm --validate-integrity ||
+    stoppe_mit_marker "lockfile-lint-website"
 fi
 
 # Regeländerungen müssen auch ohne geänderten Anwendungscode wirksam geprüft

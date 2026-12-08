@@ -13,6 +13,7 @@ import {
   sucheImImportindex,
   type ImportindexSucheEintrag,
 } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
+import { pruefeAktualisierungsabbruch } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 import { ladeUndEntpackeVonGesetzeImInternet } from './gesetzDownloadBund';
 import {
   pruefeDateibestandVorErstimport,
@@ -62,6 +63,7 @@ function verarbeiteUndSpeichere(
   zielpruefung?: GesetzImportZielpruefung,
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<AktualisierungsErgebnis>;
 async function verarbeiteUndSpeichere(
   eintrag: ImportindexSucheEintrag,
@@ -71,14 +73,17 @@ async function verarbeiteUndSpeichere(
   zielpruefung?: GesetzImportZielpruefung,
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<ImportEinzelErgebnis | AktualisierungsErgebnis> {
   const download = await ladeUndEntpackeVonGesetzeImInternet(
     eintrag.abrufkennung,
     `Gesetz „${eintrag.kurztitel}" konnte nicht von gesetze-im-internet.de heruntergeladen werden.`,
     fortschritt,
+    signal,
   );
   if (download.fehler)
     return { art: 'fehler', fehler: { grund: download.fehlerGrund, meldung: download.fehler } };
+  pruefeAktualisierungsabbruch(signal);
   fortschritt?.({ phase: 'parsen', meldung: 'XML wird importiert …' });
   const ergebnis = importiereBundXML(download.xmlString!, 'Gesetze im Internet', kurztitelOverride);
 
@@ -96,6 +101,7 @@ async function verarbeiteUndSpeichere(
       zielpruefung,
       kontext,
       meldungEmpfangen,
+      signal,
     );
   }
   return taggeUndSpeichereGesetzesXML(
@@ -167,6 +173,7 @@ export async function aktualisierungVomInternet(
   fortschritt?: (f: ImportFortschritt) => void,
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<AktualisierungsErgebnis> {
   fortschritt?.({ phase: 'download', meldung: `Suche „${gesetz.kurztitel}" im Importindex …` });
   const suche = await sucheBundeseintrag(gesetz.kurztitel);
@@ -190,5 +197,6 @@ export async function aktualisierungVomInternet(
     undefined,
     kontext,
     meldungEmpfangen,
+    signal,
   );
 }

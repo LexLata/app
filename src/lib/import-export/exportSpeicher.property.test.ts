@@ -25,6 +25,7 @@ const GRUPPEN_ANZEIGE_ERWARTET: Record<ExportGruppe['schluessel'], string> = {
   nichtamtlicheTitel: 'Nichtamtliche Titel',
   lesezeichen: 'Lesezeichen',
   gesetzeskurzbefehle: 'Gesetzeskurzbefehle',
+  ausgewaehlteGesetze: 'Ausgewählte Gesetze',
   importindizes: 'Importindizes',
   einstellungen: 'Einstellungen',
 };

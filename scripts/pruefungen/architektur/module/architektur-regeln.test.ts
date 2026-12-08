@@ -56,9 +56,23 @@ describe('Ordnergrenzen', () => {
       'src/hooks/normal.ts': exportWert,
       'src/components/Normal.ts': exportWert,
       'src/mobile/Normal.ts': exportWert,
+      'src/desktop/Normal.ts': exportWert,
+      'src/desktop/components/Anzeige.ts': exportWert,
+      'src/desktop/App.tsx': exportWert,
       'src/App.ts': exportWert,
       'src/test/hilfe.ts': exportWert,
       'src/lib/gegenrichtung.ts': importText('../hooks/normal'),
+      'src/lib/desktop.ts': importText('../desktop/Normal'),
+      'src/hooks/desktop.ts': importText('../desktop/Normal'),
+      'src/components/desktop.ts': importText('../desktop/Normal'),
+      'src/components/desktop.test.ts': importText('../desktop/Normal'),
+      'src/desktop/mobil.ts': importText('../mobile/Normal'),
+      'src/mobile/desktop.ts': importText('../desktop/Normal'),
+      'src/desktop/hooks/komponente.ts': importText('../components/Anzeige'),
+      'src/desktop/hooks/einstieg.ts': importText('../App'),
+      'src/desktop/hooks/gemeinsameKomponente.ts': importText('../../components/Normal'),
+      'src/desktop/lib/hook.ts': importText('../../hooks/normal'),
+      'src/desktop/lib/hook.test.ts': importText('../../hooks/normal'),
       'src/lib/gegenrichtung.test.ts': importText('../hooks/normal'),
       'src/hooks/komponente.ts': importText('../components/Normal'),
       'src/hooks/einstieg.ts': importText('../App'),
@@ -75,6 +89,17 @@ describe('Ordnergrenzen', () => {
         'src/hooks/mobil.ts',
         'src/components/mobil.ts',
         'src/lib/testimport.ts',
+        'src/lib/desktop.ts',
+        'src/hooks/desktop.ts',
+        'src/components/desktop.ts',
+        'src/components/desktop.test.ts',
+        'src/desktop/mobil.ts',
+        'src/mobile/desktop.ts',
+        'src/desktop/hooks/komponente.ts',
+        'src/desktop/hooks/einstieg.ts',
+        'src/desktop/hooks/gemeinsameKomponente.ts',
+        'src/desktop/lib/hook.ts',
+        'src/desktop/lib/hook.test.ts',
       ]),
     );
   });
@@ -87,6 +112,11 @@ describe('Ordnergrenzen', () => {
         'src/components/Normal.ts': "export { wert } from '../hooks/normal';",
         'src/mobile/Normal.ts': "export { wert } from '../components/Normal';",
         'src/App.ts': "export { wert } from './mobile/Normal';",
+        'src/desktop/lib/normal.ts': "export { wert } from '../../lib/normal';",
+        'src/desktop/hooks/normal.ts': "export { wert } from '../lib/normal';",
+        'src/desktop/components/Normal.ts': "export { wert } from '../hooks/normal';",
+        'src/desktop/components/Gemeinsam.ts': "export { wert } from '../../components/Normal';",
+        'src/desktop/App.tsx': "export { wert } from './components/Normal';",
         'src/test/hilfe.ts': exportWert,
         'src/lib/normal.test.ts': "export { wert } from '../test/hilfe';",
         'src/lib/andere.test.ts': "export { wert } from './normal.test';",
@@ -108,22 +138,51 @@ describe('Ordnergrenzen', () => {
     });
     expect(
       fehler
-        .filter((v) => v.rule.name.includes('mobile'))
+        .filter(
+          (v) => v.rule.name.includes('mobile') || v.rule.name === 'gemeinsam-importiert-keine-app',
+        )
         .map((v) => v.from)
         .sort(),
     ).toEqual([quelle, 'src/components/andere.test.tsx'].sort());
   });
 
-  it('begrenzt den vorhandenen Verweis-Integrationstest auf seinen Navigationshook', async () => {
+  it('begrenzt den mobilen Weitergabetest auch gegenüber desktop/', async () => {
     const quelle =
-      'src/lib/markierungen/intern/eintragsbearbeitung/verweismarkierungAktionen.zitatAufloesung.test.ts';
+      'src/components/gesetzestextansicht/ansichtssteuerung/scrollen/Gesetzestextansicht.weitergabe.test.tsx';
     const fehler = await pruefeDateien({
-      'src/hooks/tabs/useGesetzOeffnen.ts': exportWert,
-      'src/hooks/tabs/andererHook.ts': exportWert,
-      [quelle]:
-        "export { wert } from '../../../../hooks/tabs/useGesetzOeffnen'; export { Wert } from '../../../../hooks/tabs/andererHook';",
+      'src/desktop/Normal.ts': exportWert,
+      [quelle]: "export { wert } from '../../../../desktop/Normal';",
     });
-    expect(fehler.map((v) => v.rule.name)).toEqual(['verweis-integrationstest-nur-benannter-hook']);
+    expect(fehler.map((v) => v.rule.name)).toEqual(['mobile-weitergabetest-nur-benanntes-ziel']);
+  });
+
+  it('verbietet gemeinsamen Tests ohne benannte Ausnahme desktop/ und mobile/', async () => {
+    const quelle = 'src/components/markierungsformulare/FensterEingabeFeld.test.tsx';
+    const fehler = await pruefeDateien({
+      'src/desktop/Normal.ts': exportWert,
+      'src/mobile/Normal.ts': exportWert,
+      [quelle]:
+        "export { wert } from '../../desktop/Normal'; export { Wert } from '../../mobile/Normal';",
+    });
+    expect(fehler.map((v) => `${v.from} ${v.to} ${v.rule.name}`).sort()).toEqual(
+      [
+        `${quelle} src/desktop/Normal.ts gemeinsam-importiert-keine-app`,
+        `${quelle} src/mobile/Normal.ts gemeinsam-importiert-keine-app`,
+      ].sort(),
+    );
+  });
+
+  it('verbietet auch dem früheren Verweis-Integrationstest den Desktop-Navigationshook', async () => {
+    const quelle =
+      'src/lib/markierungen/intern/eintragsbearbeitung/verweismarkierungAktionen.zielaufloesung.test.ts';
+    const fehler = await pruefeDateien({
+      'src/desktop/hooks/tabs/useGesetzOeffnen.ts': exportWert,
+      [quelle]: "export { wert } from '../../../../desktop/hooks/tabs/useGesetzOeffnen';",
+    });
+    expect(fehler.map((v) => v.rule.name).sort()).toEqual([
+      'gemeinsam-importiert-keine-app',
+      'lib-tests-importieren-nur-lib-oder-tests',
+    ]);
   });
 });
 
@@ -232,8 +291,10 @@ describe('Domain-Grenzen zu Darstellung und Persistenz', () => {
     'verbietet Persistenz-Laufzeitimporte einschließlich gemischter Importe',
     async (importText) => {
       const fehler = await pruefeDateien({
-        'src/lib/persistenz/fenster/fenster.index.ts': exportWert,
-        'src/lib/domain/app/entscheidung.ts': importText('../../persistenz/fenster/fenster.index'),
+        'src/desktop/lib/persistenz/fenster/fenster.index.ts': exportWert,
+        'src/desktop/lib/domain/app/entscheidung.ts': importText(
+          '../../persistenz/fenster/fenster.index',
+        ),
       });
       expect(fehler.map((v) => v.rule.name)).toEqual([
         'domain-importiert-persistenz-nur-als-typen',
@@ -399,9 +460,15 @@ describe('lib ohne React', () => {
         'src/lib/zustand/hook.ts': importText('react'),
         'src/lib/zustand/wurzel.ts': importText('react-dom/client'),
         'src/lib/zustand/dom.ts': importText('react-dom'),
+        'src/desktop/lib/zustand/hook.ts': importText('react'),
       });
       expect(new Set(verstoesse)).toEqual(
-        new Set(['src/lib/zustand/hook.ts', 'src/lib/zustand/wurzel.ts', 'src/lib/zustand/dom.ts']),
+        new Set([
+          'src/lib/zustand/hook.ts',
+          'src/lib/zustand/wurzel.ts',
+          'src/lib/zustand/dom.ts',
+          'src/desktop/lib/zustand/hook.ts',
+        ]),
       );
     },
   );
@@ -514,7 +581,7 @@ describe('Reguläre Textanzeigekonfiguration', () => {
     allowInlineConfig: false,
   });
   it.each([
-    'src/App.tsx',
+    'src/desktop/App.tsx',
     'src/mobile/Anzeige.tsx',
     'src/components/Anzeige.tsx',
     'src/lib/domain/ausgabe.ts',
@@ -570,7 +637,7 @@ describe('Reguläre Textanzeigekonfiguration', () => {
   });
   it('aktiviert die Regel in der Standardkonfiguration', async () => {
     const standard = new ESLint();
-    const config = await standard.calculateConfigForFile('src/App.tsx');
+    const config = await standard.calculateConfigForFile('src/desktop/App.tsx');
     expect(config.rules['lexlata/textanzeige-verbindlich'][0]).toBe(2);
   });
 });

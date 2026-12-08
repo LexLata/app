@@ -1,0 +1,12 @@
+# Von tauri-plugin beim Build kopierte Tauri-API (iOS: .tauri/, Android: android/.tauri/)
+.tauri/
+# Swift Package Manager
+ios/.build/
+ios/Package.resolved
+# Vom Build erzeugte, hier leere Berechtigungsdateien
+permissions/
+# Gradle/Android Studio
+android/build/
+android/.gradle/
+android/local.properties
+*.iml

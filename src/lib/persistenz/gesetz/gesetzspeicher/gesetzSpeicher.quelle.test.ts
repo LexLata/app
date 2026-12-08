@@ -1,3 +1,4 @@
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 // Gesetzquellen: echter Vorabkanal und echte Dateisperren mit ersetzter nativer I/O.
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
@@ -24,10 +25,11 @@ const { dateien, invoke, zeigeBanner, emitTo } = vi.hoisted(() => ({
   emitTo: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: (befehl: string, ...argumente: unknown[]) =>
+  invoke: mitDatenordner((befehl: string, ...argumente: unknown[]) =>
     befehl === 'gesetz_dateistempel_lesen'
       ? Promise.resolve(gesetzDateistempelAttrappe(dateien))
       : invoke(befehl, ...argumente),
+  ),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
@@ -36,7 +38,6 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
 }));
 vi.mock('@tauri-apps/api/path', () => ({
   resolveResource: async (pfad: string) => pfad,
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
@@ -50,6 +51,8 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   remove: vi.fn(),
   readDir: vi.fn(async (ordner: string) => {
     const relativ = ordner.replace('/daten/LexLata/', '');
+    // Wie auf Android: Gebündelte Ressourcen (APK-Assets) sind nicht auflistbar.
+    if (relativ.startsWith('resources/')) throw new Error(`forbidden path: ${ordner}`);
     return [...dateien.keys()]
       .filter((pfad) => pfad.startsWith(`${relativ}/`))
       .map((pfad) => ({ name: pfad.slice(relativ.length + 1), isDirectory: false }));
@@ -73,7 +76,9 @@ beforeEach(() => {
       else if (befehl === 'archiviere_beschaedigte_datei') {
         dateien.delete(argumente.relativerPfad);
         return { status: 'archiviert', sicherungspfad: 'sicherung.xml' };
-      } else if (befehl === 'datei_sperre_erwerben') return 'markierungstoken';
+      } else if (befehl === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
+      else if (befehl === 'datei_sperre_erwerben') return 'markierungstoken';
+      else if (befehl === 'gesetz_vorgangs_sperre_freigeben') return;
       else if (befehl === 'datei_sperre_freigeben') return;
       else throw new Error(`Unerwarteter nativer Aufruf: ${befehl}`);
     },
@@ -94,8 +99,8 @@ beforeEach(() => {
 it('merkt vor Sperren vor und meldet erfolgreiche Speicherung mit Auftrag nach Freigabe', async () => {
   const ereignis = vi.fn();
   abmelden = beiSpeicherBatchAbgeschlossen(ereignis);
-  const ressourcenOrdner = 'resources/nichtamtliche-titel/de-bund';
-  dateien.set(`${ressourcenOrdner}/BGB.xml`, '<nichtamtlicheTitel/>');
+  const titelressource = 'resources/nichtamtliche-titel/de-bund/BGB.xml';
+  dateien.set(titelressource, '<nichtamtlicheTitel/>');
   await speichereGesetz(gesetzesreferenz({ kurztitel: 'BGB' }), '<gesetz/>');
   expect(dateien.get('nichtamtliche-titel/BGB_de-bund-nichtamtliche-titel.xml')).toBe(
     '<nichtamtlicheTitel/>',
@@ -113,11 +118,11 @@ it('merkt vor Sperren vor und meldet erfolgreiche Speicherung mit Auftrag nach F
     abschliessen.mock.invocationCallOrder[0]!,
   );
   const titelzugriff = vi
-    .mocked(readDir)
-    .mock.calls.findIndex(([pfad]) => pfad === ressourcenOrdner);
+    .mocked(readTextFile)
+    .mock.calls.findIndex(([pfad]) => pfad === titelressource);
   expect(titelzugriff).toBeGreaterThanOrEqual(0);
   expect(abschliessen.mock.invocationCallOrder[0]).toBeLessThan(
-    vi.mocked(readDir).mock.invocationCallOrder[titelzugriff]!,
+    vi.mocked(readTextFile).mock.invocationCallOrder[titelzugriff]!,
   );
   await vi.runAllTimersAsync();
   expect(ereignis).toHaveBeenCalledWith(
@@ -155,7 +160,11 @@ it('Löschen führt Auftrag und Token mit und schließt nach Freigabe ab', async
     'app_daten_loeschen',
     expect.objectContaining({ token: 'markierungstoken', vorgang: 'markierungs-vorgang' }),
   );
-  expect(abschliessen).toHaveBeenCalledWith('markierungs-vorgang', 'geaendert');
+  expect(abschliessen).toHaveBeenCalledWith(
+    'markierungs-vorgang',
+    'geaendert',
+    expect.any(Function),
+  );
   expect(emitTo).toHaveBeenCalledWith({ kind: 'Any' }, 'gesetze-geloescht', [
     gesetzesreferenz({ kurztitel: 'BGB' }),
   ]);
@@ -166,6 +175,7 @@ it('Löschen führt Auftrag und Token mit und schließt nach Freigabe ab', async
   expect(ereignis).toHaveBeenCalledWith(
     [gesetzesreferenz({ kurztitel: 'BGB' })],
     ['markierungs-vorgang'],
+    expect.any(Array),
   );
   expect(emitTo).toHaveBeenCalledWith({ kind: 'Any' }, 'gesetze-geaendert', [
     gesetzesreferenz({ kurztitel: 'BGB' }),

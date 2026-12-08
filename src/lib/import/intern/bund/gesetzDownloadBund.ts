@@ -6,6 +6,8 @@ import {
   istVerbindungsFehler,
   istBerechtigungsFehler,
   timeoutSignal,
+  pruefeAktualisierungsabbruch,
+  pruefeHttpAbbruch,
   formuliereVerbindungsFehler,
 } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 // Download-URL. Früher gab es hier zusätzlich einen EG-Präfix-/Suffix-
@@ -49,6 +51,7 @@ export async function ladeUndEntpackeVonGesetzeImInternet(
   kuerzel: string,
   downloadFehlerText: string,
   fortschritt?: (f: ImportFortschritt) => void,
+  benutzersignal?: AbortSignal,
 ): Promise<
   | { xmlString: string; fehler?: never; fehlerGrund?: never }
   | {
@@ -60,7 +63,7 @@ export async function ladeUndEntpackeVonGesetzeImInternet(
   const url = downloadUrl(kuerzel);
   fortschritt?.({ phase: 'download', meldung: `Lade ${url} …` });
 
-  const signal = timeoutSignal();
+  const signal = timeoutSignal(undefined, benutzersignal);
   const istTimeout = (fehler: unknown) =>
     (fehler instanceof Error || fehler instanceof DOMException) && fehler.name === 'TimeoutError';
   const downloadFehler = (
@@ -96,6 +99,7 @@ export async function ladeUndEntpackeVonGesetzeImInternet(
   try {
     response = await fetch(url, { signal });
   } catch (e) {
+    pruefeHttpAbbruch(signal, e);
     return downloadFehler(e);
   }
 
@@ -106,9 +110,11 @@ export async function ladeUndEntpackeVonGesetzeImInternet(
   try {
     zipDaten = await response.arrayBuffer();
   } catch (e) {
+    pruefeHttpAbbruch(signal, e);
     return downloadFehler(e, true);
   }
 
+  pruefeAktualisierungsabbruch(benutzersignal);
   fortschritt?.({ phase: 'entpacken', meldung: 'ZIP wird entpackt …' });
   try {
     return { xmlString: await extrahiereXMLAusZip(zipDaten) };

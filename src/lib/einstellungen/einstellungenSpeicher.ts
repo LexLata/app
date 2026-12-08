@@ -5,20 +5,55 @@
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import { LETZTER_EXPORT_ORDNER_KEY } from './speicherschluessel';
 import {
-  EXPORTIERBARE_SCHLUESSEL,
+  keineEinstellungExplizitGesetzt,
+  projiziereEinstellungenXML,
+  sendeStorageEvents,
   uebernehmeEinstellungenXML,
-  sendeStorageEvent,
 } from './einstellungenXML';
+import { aktuellePlattformart } from '@/lib/plattform/plattformart';
+import { einstellungenImUmfang } from './einstellungenZuordnung';
 import { loescheEinstellungenBackup, meldeEinstellungenGeaendert } from './einstellungenBackup';
+import {
+  speichereEinstellungenOhneMeldung,
+  type Einstellungsuebernahme,
+  type Einstellungswerte,
+} from './einstellungszugriffe';
 
-// Zurücksetzen umfasst zusätzlich den nicht exportierbaren letzten Exportordner.
-const ALLE_SCHLUESSEL = [...EXPORTIERBARE_SCHLUESSEL, LETZTER_EXPORT_ORDNER_KEY];
+export async function wendeEinstellungenXMLAn(
+  xml: string,
+  empfangen?: AktionsMeldungEmpfaenger,
+): Promise<ReturnType<typeof uebernehmeEinstellungenXML> & { abgelehnt?: true }> {
+  const { fremdePlattform, werte } = projiziereEinstellungenXML(xml);
+  const eingangLeer = werte.every(({ wert }) => wert === null);
+  function abgelehnt(anlass: 'import' | 'sicherung', text: string) {
+    empfangen?.({ typ: 'fehler', art: 'fehler', anlass, aenderungsstand: 'keine', text });
+    return { aenderungsstand: 'keine' as const, fehler: [], abgelehnt: true as const };
+  }
+  if (fremdePlattform && eingangLeer)
+    return abgelehnt(
+      'import',
+      'Die Datei enthält keine Einstellungen, die auf diesem Gerät übernommen werden können.',
+    );
 
-/** Liefert den tatsächlichen Übernahmestand und meldet Einzelprobleme an den
- * Importbesitzer. Sein verzögertes Backup ist vor Rückgabe als Folgelauf erfasst.
- * Wiederherstellung nutzt die interne Übernahme ohne erneute Backup-Schreibung. */
-export function wendeEinstellungenXMLAn(xml: string, empfangen?: AktionsMeldungEmpfaenger) {
-  const ergebnis = uebernehmeEinstellungenXML(xml);
+  let ergebnis: ReturnType<typeof uebernehmeEinstellungenXML>;
+  if (eingangLeer) {
+    try {
+      ergebnis = keineEinstellungExplizitGesetzt()
+        ? uebernehmeEinstellungenXML(werte)
+        : await loescheEinstellungenBackup(
+            () => uebernehmeEinstellungenXML(werte),
+            () => !keineEinstellungExplizitGesetzt(),
+          );
+    } catch {
+      return abgelehnt(
+        'sicherung',
+        'Das Einstellungen-Backup konnte nicht gelöscht werden. Die Einstellungen wurden nicht übernommen.',
+      );
+    }
+  } else {
+    ergebnis = uebernehmeEinstellungenXML(werte);
+  }
+  if (!eingangLeer || ergebnis.fehler.length > 0) meldeEinstellungenGeaendert(undefined, empfangen);
   for (const text of ergebnis.fehler)
     empfangen?.({
       typ: 'fehler',
@@ -27,28 +62,50 @@ export function wendeEinstellungenXMLAn(xml: string, empfangen?: AktionsMeldungE
       aenderungsstand: ergebnis.aenderungsstand,
       text,
     });
-  meldeEinstellungenGeaendert(undefined, empfangen);
   return ergebnis;
 }
 
-/** Reset-Button (EinstellungenFenster.tsx): setzt ALLE Einstellungen
- *  zurück, inklusive letztem Exportordner (siehe ALLE_SCHLUESSEL-Kommentar
- *  oben) – anders als wendeEinstellungenXMLAn gibt es hier nichts zu
- *  übernehmen, nur zu entfernen. */
-export async function setzeEinstellungenZurueck(): Promise<{ erfolgreich: boolean }> {
+/** Löscht das Backup und die eigenen Einstellungen unter derselben Dateisperre.
+ *  `folgeaenderungen` werden direkt danach unter derselben Sperre gespeichert;
+ *  Beobachter erfahren nur den Endstand aus Zurücksetzen und Folgeänderungen. */
+export async function setzeEinstellungenZurueck(
+  folgeaenderungen: Partial<Einstellungswerte> = {},
+): Promise<
+  | { erfolgreich: true; folge: Einstellungsuebernahme }
+  | { erfolgreich: false; grund: 'backup' | 'speicher' }
+> {
+  const plattform = aktuellePlattformart();
+  const schluesselZumLoeschen = [
+    ...einstellungenImUmfang(plattform, plattform).map(([, [schluessel]]) => schluessel),
+    LETZTER_EXPORT_ORDNER_KEY,
+  ];
+  let speicherfehler = false;
+  let folge: Einstellungsuebernahme = { uebernommen: [], fehlgeschlagen: [] };
+  let folgeGespeichert: { schluessel: string; roh: string }[] = [];
   try {
     await loescheEinstellungenBackup(() => {
-      for (const schluessel of ALLE_SCHLUESSEL) {
+      const endstand = new Map<string, string | null>();
+      for (const schluessel of schluesselZumLoeschen) {
         try {
           localStorage.removeItem(schluessel);
         } catch {
-          /* localStorage nicht verfügbar */
+          speicherfehler = true;
+          continue;
         }
-        sendeStorageEvent(schluessel, null);
+        endstand.set(schluessel, null);
       }
+      // Ohne vollständiges Zurücksetzen keine Folgeänderungen auf unklarer Grundlage.
+      if (!speicherfehler) {
+        ({ ergebnis: folge, gespeichert: folgeGespeichert } =
+          speichereEinstellungenOhneMeldung(folgeaenderungen));
+        for (const { schluessel, roh } of folgeGespeichert) endstand.set(schluessel, roh);
+      }
+      sendeStorageEvents(endstand);
     });
-    return { erfolgreich: true };
   } catch {
-    return { erfolgreich: false };
+    return { erfolgreich: false, grund: 'backup' };
   }
+  if (speicherfehler) return { erfolgreich: false, grund: 'speicher' };
+  for (const { schluessel } of folgeGespeichert) meldeEinstellungenGeaendert(schluessel);
+  return { erfolgreich: true, folge };
 }

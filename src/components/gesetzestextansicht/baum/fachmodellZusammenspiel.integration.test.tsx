@@ -276,7 +276,7 @@ it('erhält alle vier Typen über Speichern, Neuladen, Anzeige, Titelkonflikt un
     'zielnorm',
     'ganzesGesetz',
   ]);
-  const symbol = [...anzeige.host.querySelectorAll<HTMLElement>('[data-zitatanhang]')].find(
+  const symbol = [...anzeige.host.querySelectorAll<HTMLElement>('[data-anzeigeanhang]')].find(
     (el) => el.textContent === 'ⓘ',
   );
   expect(symbol).toBeDefined();

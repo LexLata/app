@@ -5,6 +5,7 @@ import { erzeugeSperreAttrappe } from '@/test/plattform/dateiSperreAttrappe';
 import { umschaltenFavorit } from '@/lib/persistenz/nutzerdaten/favoritenSpeicher';
 import { umschaltenLesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import { speichereGesetzeskurzbefehl } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
+import { hinzufuegenAusgewaehltesGesetz } from '@/lib/persistenz/nutzerdaten/ausgewaehlteGesetzeSpeicher';
 import { pruefeSchema } from './schema-hilfe';
 
 const dateien = new Map<string, string>();
@@ -142,3 +143,44 @@ for (const format of ['favoriten', 'lesezeichen', 'gesetzeskurzbefehle']) {
     });
   });
 }
+
+describe('ausgewaehlte-gesetze: RelaxNG', { timeout: 30_000 }, () => {
+  async function ausgabe() {
+    await hinzufuegenAusgewaehltesGesetz({ kurztitel: 'BGB & <Sonder>', normgeber: 'de-bund' });
+    await hinzufuegenAusgewaehltesGesetz({ kurztitel: 'AEUV', normgeber: 'eu' });
+    expect(dateien.size).toBe(1);
+    return [...dateien.values()][0] ?? '';
+  }
+  it('validiert die Ausgabe des öffentlichen Speichervorgangs und den leeren Bestand', async () => {
+    const xml = await ausgabe();
+    expect((await pruefeSchema('ausgewaehlte-gesetze', xml)).valid).toBe(true);
+    const leer = xml.replace(/<inhalt>[\s\S]*<\/inhalt>/, '<inhalt/>');
+    expect((await pruefeSchema('ausgewaehlte-gesetze', leer)).valid).toBe(true);
+  });
+  it('erlaubt unbekannte Metadaten und Attribute', async () => {
+    const xml = (await ausgabe())
+      .replace('version="1"', 'version="1" neu="ja"')
+      .replace('<infos>', '<infos><neu/>')
+      .replace('<inhalt>', '<inhalt neu="ja"><neu><eintrag/></neu>')
+      .replace('normgeber="eu"', 'normgeber="eu" neu="ja"');
+    expect((await pruefeSchema('ausgewaehlte-gesetze', xml)).valid).toBe(true);
+  });
+  it('weist fehlende Pflichtangaben, ungültige Werte und fremde Strukturen zurück', async () => {
+    const xml = await ausgabe();
+    const gesetz = '<gesetz normgeber="eu">AEUV</gesetz>';
+    const fehler = [
+      xml.replace(' version="1"', ''),
+      xml.replace('version="1"', 'version="2"'),
+      xml.replace(gesetz, '<gesetz>AEUV</gesetz>'),
+      xml.replace(gesetz, '<gesetz normgeber="eu"> </gesetz>'),
+      xml.replace(gesetz, '<gesetz normgeber="A_B">AEUV</gesetz>'),
+      xml.replace(gesetz, '<gesetz normgeber="Bund">AEUV</gesetz>'), // normgeber-negativ: Konkreter alter Wert zur Ablehnungsprüfung.
+      xml.replace(gesetz, '<gesetz normgeber="eu"><neu/>AEUV</gesetz>'),
+      xml.replace(/<infos>[\s\S]*?<\/infos>/, ''),
+      xml.replace(/<inhalt>[\s\S]*?<\/inhalt>/, ''),
+      xml.replace('<verarbeitungszeit>', '<verarbeitungszeit>ungültig'),
+    ];
+    for (const dokument of fehler)
+      expect((await pruefeSchema('ausgewaehlte-gesetze', dokument)).valid, dokument).toBe(false);
+  });
+});

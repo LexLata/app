@@ -10,12 +10,13 @@ export async function parallelMitLimit<T>(
   items: T[],
   limit: number,
   fn: (item: T) => Promise<void>,
+  signal?: AbortSignal,
 ): Promise<void> {
   let naechsterIndex = 0;
   let ersterFehler: unknown;
 
   async function worker(): Promise<void> {
-    while (naechsterIndex < items.length) {
+    while (!signal?.aborted && naechsterIndex < items.length) {
       const index = naechsterIndex++;
       // items[index] beweisbar sicher: index wurde gerade gegen items.length
       // geprüft, JS ist zwischen den synchronen Schritten hier nicht

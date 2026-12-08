@@ -30,7 +30,7 @@ const KNIP = fileURLToPath(new URL('../../../../node_modules/knip/bin/knip.js', 
 
 // Das `!` markiert Produktionsdateien; Tests und src/test/ gehören nicht dazu.
 const KNIP_KONFIGURATION = {
-  entry: ['src/main.tsx!', 'src/components/ziehvorschau/ziehvorschau.start.ts!'],
+  entry: ['src/main.tsx!', 'src/desktop/components/ziehvorschau/ziehvorschau.start.ts!'],
   project: ['src/**/*.{ts,tsx}!', '!src/test/**!'],
   ignoreExportsUsedInFile: true,
 };

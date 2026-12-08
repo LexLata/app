@@ -1,4 +1,5 @@
 // Echter Importabschluss mit Gesetz-/Titelpersistenz; nur native I/O und Prüfkoordinator ersetzt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { readFileSync } from 'node:fs';
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -17,14 +18,13 @@ const io = vi.hoisted(() => ({
   vormerken: vi.fn(),
   abschliessen: vi.fn(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: io.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(io.invoke) }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn() }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   zeigeBanner: io.banner,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
@@ -41,7 +41,7 @@ const kontext: ReferenzKontext = {
   mitMeldungsempfaenger: async () => {
     throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
   },
-  referenzenFuer: async () => [],
+  gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
   meldeEinschraenkung: () => {},
 };
 const pruefempfaenger = { vormerken: io.vormerken, abschliessen: io.abschliessen };

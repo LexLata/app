@@ -1,4 +1,5 @@
 // Integriert die Befundbereinigung mit Inhaltsvergleich, echter Sicherungsschleife und FIFO-Sperren.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
@@ -30,13 +31,15 @@ const io = vi.hoisted(() => ({
 }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn(async () => {}) }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: (
-    befehl: string,
-    args: { relativerPfad: string; inhalt: string; token?: string; vorgang?: string },
-  ) =>
-    befehl === 'atomar_datei_schreiben'
-      ? io.schreiben(args.relativerPfad, args.inhalt, args.token, args.vorgang)
-      : io.archiv(befehl, args),
+  invoke: mitDatenordner(
+    (
+      befehl: string,
+      args: { relativerPfad: string; inhalt: string; token?: string; vorgang?: string },
+    ) =>
+      befehl === 'atomar_datei_schreiben'
+        ? io.schreiben(args.relativerPfad, args.inhalt, args.token, args.vorgang)
+        : io.archiv(befehl, args),
+  ),
 }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -48,7 +51,6 @@ vi.mock('@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.ereign
   meldeMarkierungGeaendert: vi.fn(async () => []),
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({

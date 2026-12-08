@@ -6,7 +6,7 @@
 import { suchverzeichnisNativ } from '@/test/suchverzeichnis/suchverzeichnisNativeAttrappe';
 import { zipSync, strToU8 } from 'fflate';
 import { beforeEach, expect, it, vi } from 'vitest';
-import { importiereGesetze } from './quellenimport';
+import { importiereGesetze } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 
 const netz = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: netz.fetch }));
@@ -31,10 +31,14 @@ beforeEach(() => {
   const original = suchverzeichnisNativ.invoke.getMockImplementation();
   if (!original) throw new Error('Native Attrappe ohne invoke-Implementierung');
   suchverzeichnisNativ.invoke.mockImplementation(
-    async (name: string, args: { kurztitel?: string }) => {
-      if (name === 'gesetz_import_sperre_versuchen_zu_erhalten') return true;
-      if (name === 'gesetz_import_sperre_freigeben') freigaben.push(String(args.kurztitel));
-      if (name === 'import_aktualisierung_starten') return 'vorgang';
+    async (
+      name: string,
+      args: { gesetzesreferenzSchluessel?: string; vorgangskennung?: string },
+    ) => {
+      if (name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
+      if (name === 'gesetz_vorgangs_sperre_freigeben')
+        freigaben.push(String(args.gesetzesreferenzSchluessel));
+      if (name === 'import_aktualisierung_starten') return args?.vorgangskennung;
       return original(name, args);
     },
   );

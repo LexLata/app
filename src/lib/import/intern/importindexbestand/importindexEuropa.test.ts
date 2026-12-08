@@ -118,28 +118,29 @@ it('weist den ausgelieferten Quellen über den bestehenden Referenzleser Normgeb
     await import('@/lib/import/intern/importabschluss/importabschluss.index');
   const melden = vi.fn();
   await mitReferenzKontext(async (kontext) => {
-    const eu = await kontext.referenzenFuer('eu');
-    const bund = await kontext.referenzenFuer('de-bund');
-    const bw = await kontext.referenzenFuer('de-bw');
-    for (const referenzen of [eu, bund, bw]) {
-      expect(referenzen.length).toBeGreaterThan(0);
-      expect(referenzen.every((r) => Boolean(r.normgeber))).toBe(true);
+    const eu = await kontext.gesetzesbezeichnungenFuer('eu');
+    const bund = await kontext.gesetzesbezeichnungenFuer('de-bund');
+    const bw = await kontext.gesetzesbezeichnungenFuer('de-bw');
+    const ziel = (bezeichnungen: typeof eu, kurztitel: string, normgeber: string) =>
+      bezeichnungen.finde(kurztitel, 0, normgeber)?.auswahl?.referenz;
+    for (const { kurztitel } of kuratierteEuropaFixture) {
+      expect(ziel(eu, kurztitel, 'eu')).toEqual({ kurztitel, normgeber: 'eu' });
     }
-    expect(eu.filter((r) => r.normgeber === 'eu')).toHaveLength(kuratierteEuropaFixture.length);
-    expect(eu.find((r) => r.kurztitel === 'EMRK')?.normgeber).toBe('europarat');
-    expect(bund.find((r) => r.kurztitel === 'BGB')?.normgeber).toBe('de-bund');
-    expect(bw.find((r) => r.kurztitel === 'PolG')?.normgeber).toBe('de-bw');
+    expect(ziel(eu, 'EMRK', 'eu')).toEqual({ kurztitel: 'EMRK', normgeber: 'europarat' });
+    expect(ziel(bund, 'BGB', 'de-bund')).toEqual({ kurztitel: 'BGB', normgeber: 'de-bund' });
+    expect(ziel(bw, 'PolG', 'de-bw')).toEqual({ kurztitel: 'PolG', normgeber: 'de-bw' });
   }, melden);
   expect(melden).not.toHaveBeenCalled();
 });
 
-it('liefert im Referenzimport genau die Kurztitel und keine Alternativen als Kandidaten', async () => {
+it('liefert im Referenzimport Kurz- und Langtitel ohne Alternativen als Kandidaten', async () => {
   const { ladeGesetzeskandidaten } =
     await import('@/lib/import/gesetzesimport/gesetzesimport.index');
   const kandidaten = await ladeGesetzeskandidaten();
   expect(kandidaten.filter((e) => e.normgeber === 'eu')).toEqual(
-    kuratierteEuropaFixture.map(({ celex, kurztitel }) => ({
+    kuratierteEuropaFixture.map(({ celex, kurztitel, langtitel }) => ({
       kurztitel,
+      langtitel,
       normgeber: 'eu',
       abrufkennung: celex,
     })),

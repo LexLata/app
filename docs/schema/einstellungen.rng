@@ -8,6 +8,7 @@
             <anyName>
               <except>
                 <name>version</name>
+                <name>plattform</name>
               </except>
             </anyName>
             <text/>
@@ -16,6 +17,22 @@
         <attribute name="version">
           <value>1</value>
         </attribute>
+        <choice>
+          <group>
+            <attribute name="plattform"><value type="string">desktop</value></attribute>
+            <optional><element name="schriftgroesse"><interleave>
+              <ref name="beliebigeAttribute"/>
+              <data type="integer"><param name="minInclusive">11</param><param name="maxInclusive">24</param></data>
+            </interleave></element></optional>
+          </group>
+          <group>
+            <attribute name="plattform"><value type="string">mobile</value></attribute>
+            <optional><element name="schriftgroesse"><interleave>
+              <ref name="beliebigeAttribute"/>
+              <data type="integer"><param name="minInclusive">10</param><param name="maxInclusive">24</param></data>
+            </interleave></element></optional>
+          </group>
+        </choice>
         <element name="verarbeitungszeit">
           <interleave>
             <zeroOrMore>
@@ -67,20 +84,7 @@
           </element>
         </optional>
         <optional>
-          <element name="hervorhebungsfarbe">
-            <interleave>
-              <zeroOrMore>
-                <attribute>
-                  <anyName/>
-                  <text/>
-                </attribute>
-              </zeroOrMore>
-              <text/>
-            </interleave>
-          </element>
-        </optional>
-        <optional>
-          <element name="schriftgroesse">
+          <element name="markierungsfarbe">
             <interleave>
               <zeroOrMore>
                 <attribute>
@@ -179,7 +183,11 @@
                   <text/>
                 </attribute>
               </zeroOrMore>
-              <text/>
+              <choice>
+                <value type="string">schmal</value>
+                <value type="string">normal</value>
+                <value type="string">breit</value>
+              </choice>
             </interleave>
           </element>
         </optional>
@@ -383,6 +391,32 @@
         <optional>
           <element name="appUpdatesAutomatischSuchen"><choice><value>true</value><value>false</value></choice></element>
         </optional>
+        <optional>
+          <element name="seitenleistenGroesse">
+            <choice>
+              <value type="string">36</value>
+              <value type="string">44</value>
+              <value type="string">56</value>
+            </choice>
+          </element>
+        </optional>
+        <optional>
+          <element name="seitenleisteLinks">
+            <choice>
+              <value type="string">true</value>
+              <value type="string">false</value>
+            </choice>
+          </element>
+        </optional>
+        <optional>
+          <element name="tastaturModus">
+            <choice>
+              <value type="string">system</value>
+              <value type="string">normeingaben</value>
+              <value type="string">lexlata</value>
+            </choice>
+          </element>
+        </optional>
         <zeroOrMore>
           <element>
             <anyName>
@@ -391,7 +425,7 @@
                 <name>farbschema</name>
                 <name>appAkzentfarbe</name>
                 <name>gesetzestextAkzentfarbe</name>
-                <name>hervorhebungsfarbe</name>
+                <name>markierungsfarbe</name>
                 <name>schriftgroesse</name>
                 <name>leistenSchriftgroesse</name>
                 <name>schriftart</name>
@@ -417,6 +451,9 @@
                 <name>zitatOhnePunkt</name>
                 <name>zitatRoemischeAbsaetze</name>
                 <name>leistenTauschen</name>
+                <name>tastaturModus</name>
+                <name>seitenleisteLinks</name>
+                <name>seitenleistenGroesse</name>
                 <name>appUpdatesAutomatischSuchen</name>
               </except>
             </anyName>
@@ -426,6 +463,14 @@
       </interleave>
     </element>
   </start>
+  <define name="beliebigeAttribute">
+    <zeroOrMore>
+      <attribute>
+        <anyName/>
+        <text/>
+      </attribute>
+    </zeroOrMore>
+  </define>
   <define name="extensionContent">
     <zeroOrMore>
       <attribute>

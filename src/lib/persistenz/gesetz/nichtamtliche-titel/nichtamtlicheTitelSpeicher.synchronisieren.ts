@@ -11,7 +11,7 @@ import {
   sicherstelleOrdner,
 } from '@/lib/persistenz/kern/kern.index';
 import { ressourcenPfad as resolveResource } from '@/lib/plattform/dateipfade';
-import { readDir, readTextFile } from '@tauri-apps/plugin-fs';
+import { readTextFile } from '@tauri-apps/plugin-fs';
 
 import { NICHTAMTLICHE_TITEL_ORDNER, mitTitelQuelle } from './nichtamtlicheTitelSpeicher';
 import {
@@ -107,16 +107,14 @@ export async function synchronisiereEinNichtamtlicheTitel(
   if (ressourcenPfad === null) return false;
   let inhalt: string;
   try {
-    const trenner = ressourcenPfad.lastIndexOf('/');
-    const ordner = await resolveResource(ressourcenPfad.slice(0, trenner));
-    const name = ressourcenPfad.slice(trenner + 1).toLowerCase();
-    const treffer = (await readDir(ordner)).filter(
-      (eintrag) => !eintrag.isDirectory && eintrag.name.toLowerCase() === name,
-    );
-    if (treffer.length !== 1) return false;
-    inhalt = await readTextFile(`${ordner}/${treffer[0]!.name}`);
+    // Nur die Einzeldatei lesen: Gebündelte Ressourcen sind auf Android
+    // APK-Assets und lassen sich nicht als Ordner auflisten.
+    inhalt = await readTextFile(await resolveResource(ressourcenPfad));
   } catch {
-    return false; // keine mitgelieferte Datei für dieses Gesetz (Normalfall)
+    // Keine mitgelieferte Datei für dieses Gesetz (Normalfall). Eine fehlende
+    // und eine unlesbare Ressource sind plattformübergreifend nicht sicher zu
+    // unterscheiden (Android meldet bei fehlenden Assets nur den Pfad).
+    return false;
   }
 
   return mitTitelQuelle(

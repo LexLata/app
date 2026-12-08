@@ -19,7 +19,7 @@ import {
   type LaufBericht,
 } from './laufBericht';
 import type { LaufMeldung } from './laufMeldung';
-import { mitReferenzKontext } from '@/lib/import/intern/importabschluss/importabschluss.index';
+import { mitEntwicklerlaufReferenzen } from './entwicklerlaufReferenzen';
 import {
   erzeugeTauriPraefixAuswertungUmgebung,
   fuehrePraefixAuswertungAus,
@@ -55,7 +55,7 @@ export async function fuehreEntwicklerlaufAuftragAus(
     )
       throw new Error('EU wird in diesem Entwicklerlauf noch nicht unterstützt.');
     const normgeber = auftrag.normgeber;
-    await mitReferenzKontext(
+    await mitEntwicklerlaufReferenzen(
       async (kontext) => {
         if (auftrag.modus === 'auswerten') {
           const umgebung = await erzeugeTauriPraefixAuswertungUmgebung();
@@ -100,7 +100,6 @@ export async function fuehreEntwicklerlaufAuftragAus(
       (meldung) => {
         void ausgabe(meldung.text, 'ergebnis');
       },
-      'importindizes',
     );
   } catch (fehler) {
     code = 1;

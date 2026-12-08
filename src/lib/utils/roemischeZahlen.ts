@@ -1,7 +1,7 @@
 // roemischeZahlen.ts
 //
 // Reine Umwandlung Zahl ↔ römische Zahl, OHNE jede fachliche Kenntnis von
-// Absätzen/Zitaten – genutzt von zitatParser.tokenizer.ts (Parsen: "III" →
+// Absätzen/Zitaten – genutzt von normgrammatik.tokenizer.ts (Parsen: "III" →
 // 3, für Existenzprüfung/Normauflösung) UND zitatFormatierung.ts (Formatieren:
 // 1 → "I", für die Zitat-Anzeige bei aktivierter Option "Absätze als römische
 // Zahlen"). War vorher an beiden Stellen wortgleich dupliziert.

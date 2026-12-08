@@ -13,32 +13,47 @@ ist der Schutz bestmöglich; der letzte Speichervorgang ist nicht garantiert.
 
 Der localStorage bleibt die Laufzeitquelle der Einstellungen und liegt außerhalb
 des Datenordners. Nach Änderungen exportierbarer Einstellungen (auch beim Import)
-schreibt die App nach einer Sekunde ohne weitere Änderung eine atomare Kopie nach
-`einstellungen/einstellungen-backup.xml`. Das bestehende Einstellungs-XML bleibt unverändert.
+plant die App mit einer Sekunde Verzögerung eine atomare Kopie nach
+`einstellungen/einstellungen-backup.xml`. Das XML enthält die Plattformart
+`desktop` oder `mobile` als Pflichtattribut `plattform`.
 Die Kopie wird bei Sicherungen und Umzügen des Datenordners mitgenommen.
 
-Nur beim Start des Desktop-Hauptfensters mit Label `main` und vollständig leerem
-exportierbarem Einstellungsbestand übernimmt die App ein gültiges Backup
-automatisch vor Farbschema-Anwendung und erstem Render. Danach erscheint einmal
-„Einstellungen aus der Sicherung wiederhergestellt.“. Bereits vorhandene
-Einstellungen werden nicht ergänzt oder überschrieben; Hilfsfenster und Mobile
-stellen nicht wieder her. Sitzungsdaten (Fenster, geschlossene Tabs, Aktivierung),
-Mobile-Schlüssel und der letzte Exportordner gehören nicht zum Backup.
+Desktop und Mobile übernehmen ein gültiges Backup beim nativen App-Start mit
+Label `main`, sobald Plattform und Datenordner feststehen. Die Wiederherstellung
+läuft vor der Farbschema-Anwendung und der ersten App-Ansicht und setzt einen
+leeren aktuellen Einstellungsbestand voraus. Jeder ausdrücklich gespeicherte
+eigene Wert zählt, auch wenn ihn die Laufzeitauswertung verwirft. Frühere mobile
+Schlüssel, Sitzungsdaten und der letzte Exportordner zählen dabei nicht.
+Die Wiederherstellung meldet einen erfolgreichen Abschluss mit „Einstellungen aus
+der Sicherung wiederhergestellt.“. Bei einem Lade- oder Speicherfehler erscheint eine Fehlermeldung
+im vorhandenen Banner. Hilfsfenster und mobile Overlays lösen keine Wiederherstellung aus.
 
-Vor der Übernahme wird der gesamte Inhalt anhand der Anforderungen des bestehenden
-Schemas geprüft. Zusätzlich gilt für Backups: XML ohne DTD; jede DOCTYPE-Deklaration
-wird abgelehnt, auch ohne eigene Entities. Vordefinierte und numerische XML-Escapes
-bleiben erlaubt. Diese Einschränkung ist bewusst enger als das RelaxNG-Schema;
-der Einstellungsimport bleibt unverändert. Beschädigte oder unzulässige Backups, einschließlich leerer
-Dateien, werden archiviert und ignoriert; der Start läuft weiter. Bei Änderungen
-zwischen Lesen und Archivierung gilt dieselbe vollständige Prüfung erneut.
+Datei-Import und Wiederherstellung prüfen vor der Übernahme das vollständige
+Einstellungen-XML einschließlich seiner Plattformart. Jede DOCTYPE-Deklaration
+wird abgelehnt. Vordefinierte und numerische XML-Escapes bleiben erlaubt.
+Beschädigte, leere oder unzulässige Backups werden archiviert und ignoriert.
+Dazu zählen Backups mit fehlender, leerer oder ungültiger Plattformangabe.
+Bei Änderungen zwischen Lesen und Archivierung gilt dieselbe Prüfung erneut.
+Bei fremder Plattformart übernimmt die Wiederherstellung die
+plattformübergreifenden Einstellungen wie beim Datei-Import.
 
-„Einstellungen zurücksetzen“ löscht zuerst das Backup und leert danach den
-localStorage unter derselben appweiten Dateisperre. Bei einem Lösch- oder
-Sperrfehler bleiben die Einstellungen erhalten und der Vorgang meldet den Fehler.
-Wartende Schreibvorgänge lesen den Bestand erst unter der Sperre und können nach
-dem Zurücksetzen keine alten Werte zurückschreiben. Erst eine neue Änderung
-erzeugt wieder ein Backup. Ein leerer Bestand allein überschreibt das Backup nie.
+„Einstellungen zurücksetzen“ löscht das Backup und entfernt danach die eigenen
+exportierbaren Schlüssel und den letzten Exportordner. Die App hält für beide
+Schritte dieselbe Dateisperre. Scheitert die Sperre oder das Löschen des Backups,
+bleiben die Einstellungen erhalten. Scheitert das Entfernen einzelner Schlüssel,
+meldet die App den Speicherfehler und aktualisiert die Anzeige für erfolgreich
+entfernte Werte auf die jeweiligen Plattform- oder Gerätedefaults. Gesetzes-
+und Markierungsdaten sind vom Zurücksetzen ausgenommen. Am Desktop wirkt der Reset
+sofort, währenddessen ist der Inhalt des Einstellungsfensters nicht bedienbar; Mobile führt ihn nach der Rückfrage erst beim Schließen der
+Einstellungen aus, zusammen mit danach vorgenommenen Änderungen unter derselben
+Sperre.
+
+Wartende Schreibvorgänge lesen den aktuellen Bestand erst unter der Sperre.
+Beim Löschen des Backups hebt die App außerdem anstehende Timeraufträge desselben
+Fensters auf und meldet das zugehörigen Dateiimporten. Nur ein Bestand mit
+mindestens einem gültigen exportierbaren Wert kann ein Backup schreiben.
+Entfernt ein Einstellungen-Import alle expliziten Werte, bleibt daher ein
+vorhandenes Backup erhalten und kann beim nächsten Start wiederhergestellt werden.
 Schreibfehler verwerfen keine Einstellungen. Beim Dateiimport erscheinen
 Backupfehler im zugehörigen Importbericht; außerhalb des Dateiimports werden sie
 höchstens einmal bis zum nächsten erfolgreichen Schreiben gemeldet. Beim Beenden
@@ -156,8 +171,7 @@ angestoßene Aktionen haben keine garantierte Aufrufreihenfolge. Die Dateisperre
 verhindert keine fachlichen Konflikte zwischen mehreren Bearbeitungsfenstern;
 bewusstes Ersetzen und Löschen dürfen frühere Änderungen entfernen.
 
-Für Gesetzesdateien und nichtamtliche Titel gelten eigene Speicher- und
-Importsperren; die Konfliktdatei hat ihren eigenen gesperrten Prüfweg.
+Für Gesetzesdateien und nichtamtliche Titel gelten eigene Dateisperren. Gesetzesvorgänge teilen sich zusätzlich die appweite Gesetzesvorgangssperre. Die Konfliktdatei hat ihren eigenen gesperrten Prüfweg.
 Fenstergeometrie, Suchindex und Aktivierung im Browserspeicher fallen nicht
 unter den genannten Schutz für Nutzerdaten-Dateien.
 
@@ -213,6 +227,21 @@ Bereits gespeicherte Inhalte und ihre bestätigte Übernahme für Rückgängig s
 getrennte Abschlüsse. Bei offener Übernahme wird nur diese erneut versucht;
 der Inhalt wird nicht nochmals gespeichert. Bewusstes „Trotzdem schließen“
 bleibt möglich.
+
+Kommentar und Verweis verwenden dieselbe Anfragevorbereitung und Speicherung
+für beide Plattformen. Eine pauschale Neuanlage setzt einen ausdrücklichen
+Aufruf ohne Auswahl voraus. Der mobile Speicherweg übernimmt bestätigte
+Markierungsaktionen direkt in die Historie des Hauptfensters und löst die
+gemeinsame Aktualisierung der Markierungsanzeige aus. Der Desktop-Speicherweg
+nutzt die bestätigte Übertragung zwischen Fenstern.
+
+Rückgängig und Wiederholen laufen je Historie höchstens einmal zugleich;
+weitere Auslösungen währenddessen bleiben wirkungslos. Eine währenddessen
+bestätigte neue Aktion verwirft den Redo-Zweig endgültig: Ein verspätet
+abgeschlossenes Rückgängig legt dann keinen Redo-Eintrag mehr an, ein
+fehlgeschlagenes Wiederholen stellt ihn nicht wieder her. Ein verspätet
+erfolgreiches Wiederholen liegt in Abschlussreihenfolge oben; ein
+fehlgeschlagenes Rückgängig bleibt unter neueren Aktionen.
 
 Das Schließen wartet auf laufende Gesetz-Speichervorgänge und deren
 Benachrichtigungen, nicht auf laufende Downloads. Ein abgeschlossener Versand
@@ -325,12 +354,23 @@ nicht abgedeckt.
 | Dateisperren und Fensterlebensdauer                           | [dateiSperre.ts](../../src/lib/persistenz/kern/dateizugriff/dateiSperre.ts), [commands/datei_sperre.rs](../../src-tauri/src/commands/datei_sperre.rs)                                                                                                                                                                                                                                                               |
 | Gesetzes- und Titeldateien                                    | [gesetzSpeicher.ts](../../src/lib/persistenz/gesetz/gesetzspeicher/gesetzSpeicher.ts), [nichtamtlicheTitelSpeicher.ts](../../src/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher.ts)                                                                                                                                                                                                           |
 | Reparatur und Ladebefunde                                     | [gesetzReparatur.ts](../../src/lib/import/gesetzesimport/reparatur/gesetzReparatur.ts), [gesetzLadeMeldungen.ts](../../src/lib/gesetz-laden/gesetzLadeMeldungen.ts)                                                                                                                                                                                                                                                 |
-| Markierungsaktionen und Undo/Redo                             | [useMarkierungen.ts](../../src/hooks/markierungen/useMarkierungen.ts), [markierungSpeicher.ts](../../src/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.ts)                                                                                                                                                                                                                                         |
+| Markierungsaktionen und Undo/Redo                             | [useMarkierungsaktionen.ts](../../src/hooks/markierungen/aktionskern/useMarkierungsaktionen.ts), [useMarkierungshistorie.ts](../../src/hooks/markierungen/useMarkierungshistorie.ts), [useMarkierungen.ts](../../src/desktop/hooks/markierungen/useMarkierungen.ts), [markierungSpeicher.ts](../../src/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.ts)                                           |
 | Konfliktaktionen und Prüfpersistenz                           | [konfliktaktionen.ts](../../src/lib/markierungen/markierungskonflikte/konfliktaktionen/konfliktaktionen.ts), Dateizugriff, Sperre und Meldung: [markierungskonflikteSpeicher.dateiZugriff.ts](../../src/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.dateiZugriff.ts), Format: [markierungs-xml](../../src/lib/markierungen/intern/markierungs-xml/markierungs-xml.index.ts) |
-| Schließschutz und Abschluss gespeicherter Hilfsfensterinhalte | [useFensterSchliessenAbsichern.ts](../../src/hooks/fenster/useFensterSchliessenAbsichern.ts)                                                                                                                                                                                                                                                                                                                        |
-| Beenden-Anfrage                                               | [fenster/beenden_anfrage.rs](../../src-tauri/src/fenster/beenden_anfrage.rs), [useBeendenAnfrage.ts](../../src/hooks/fenster/useBeendenAnfrage.ts)                                                                                                                                                                                                                                                                  |
-| Fensterabgleich und Tabzustand                                | [useGesetzVerwaltung.ts](../../src/hooks/tabs/useGesetzVerwaltung.ts), [useAppTabs.ts](../../src/hooks/tabs/useAppTabs.ts)                                                                                                                                                                                                                                                                                          |
-| Start und Hilfsfensterladen                                   | [useFensterstartInitialisierung.ts](../../src/hooks/useFensterstartInitialisierung.ts), [main.tsx](../../src/main.tsx)                                                                                                                                                                                                                                                                                              |
+| Schließschutz und Abschluss gespeicherter Hilfsfensterinhalte | [useFensterSchliessenAbsichern.ts](../../src/desktop/hooks/markierungen/schliessschutz/useFensterSchliessenAbsichern.ts) (Desktop-Fensteranbindung), [useGespeichertenFensterAbschluss.ts](../../src/hooks/markierungen/schliessschutz/useGespeichertenFensterAbschluss.ts) (gemeinsamer Abschluss)                                                                                                                 |
+| Beenden-Anfrage                                               | [fenster/beenden_anfrage.rs](../../src-tauri/src/fenster/beenden_anfrage.rs), [useBeendenAnfrage.ts](../../src/desktop/hooks/beenden-anfrage/useBeendenAnfrage.ts)                                                                                                                                                                                                                                                  |
+| Fensterabgleich und Tabzustand                                | [useGesetzVerwaltung.ts](../../src/desktop/hooks/tabs/useGesetzVerwaltung.ts), [useAppTabs.ts](../../src/desktop/hooks/tabs/useAppTabs.ts)                                                                                                                                                                                                                                                                          |
+| Start und Hilfsfensterladen                                   | [useFensterstartInitialisierung.ts](../../src/desktop/hooks/useFensterstartInitialisierung.ts), [main.tsx](../../src/main.tsx)                                                                                                                                                                                                                                                                                      |
 
-Datenschutz und Grenzen der BW-Abruffenster:
+Datenschutz und Grenzen des BW-Abrufs in unsichtbarer Browseransicht:
 [eingebettete Textquelle](../../DATENSCHUTZ.md).
+
+## Gesetzesvorgangssperre und Gesetzeslöschung
+
+Quellen- und Dateiimporte, Aktualisierung, Reparatur und Gesetzeslöschung verwenden eine gemeinsame native Sperre je kanonischer Gesetzesreferenz aus Normgeber und normalisiertem Kurztitel. Die Sperre gilt über alle Fenster, unabhängig von Dateisperren. Nur der Besitznachweis dieses Erwerbs erlaubt die Freigabe. Die Sperre hat keine Zeitfrist. Geht der Webview-Kontext ohne bestätigten Vorgangsabschluss verloren, kann sie bis zum App-Neustart bestehen bleiben. Andere Referenzen bleiben bedienbar. Ein Fehler im nativen Aufruf erlaubt keinen ungesperrten Zugriff.
+
+Die [native Vorgangsregistrierung](../../src-tauri/src/commands/import.rs)
+entscheidet zusätzlich appweit über den Start einer Aktualisierung. Eine
+verwaiste Registrierung eines Sammel- oder Automatiklaufs kann deshalb weitere
+Aktualisierungen bis zum App-Neustart sperren.
+
+Aktualisierung und verzögertes Ersetzen bei Dateiimport prüfen unter der Sperre, ob das Gesetz noch installiert ist. Ein ausdrücklich neuer Import bleibt möglich. Bei Löschung bleibt die Sperre während der Nachbereinigung gehalten. Fehler dabei ändern die bestätigte Dateilöschung nicht. Favoriten, Lesezeichen und Markierungsdateien bleiben erhalten. Die Konfliktprüfung berücksichtigt die fehlende Gesetzesdatei und betroffene Verweisziele. Die gespeicherte Aktivierung, die Zuweisung eines Gesetzeskurzbefehls und ein Eintrag in den Ausgewählten Gesetzen werden für die gelöschte Referenz entfernt.

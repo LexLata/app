@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Wird von der Tauri-CLI beim iOS-Build in gen/apple/lexlata_iOS/Info.plist
+     zusammengeführt. Macht Documents, den App-Datenordner unter iOS,
+     in „Dateien" unter dem App-Namen LexLata sichtbar und direkt bearbeitbar. -->
+<plist version="1.0">
+<dict>
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
+</dict>
+</plist>

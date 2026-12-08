@@ -6,7 +6,7 @@ import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import {
   Schnellaktionen,
   FavoritSchnellaktion,
-} from '@/components/seitenleisten/seitenleisten.index';
+} from '@/desktop/components/seitenleisten/seitenleisten.index';
 const dom = domTestWurzel();
 const nichts = () => {};
 export function pruefeSchnellaktionenTooltips(istMac: boolean) {

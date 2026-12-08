@@ -178,11 +178,22 @@ it('lädt das einzelne Gesetz mit dem registrierten BW-Command und meldet Gesetz
   });
 });
 
-it('registriert den Einzelgesetz-Command für Desktop im nativen Landesrecht-Modul', () => {
+it('registriert den Einzelgesetz-Befehl überall, Übersichts- und Dokumentseite nur auf Desktop', () => {
   const registrierung = readFileSync('src-tauri/src/lib.rs', 'utf8');
-  expect(registrierung).toContain('landesrecht_import::lade_gesetz_html_bw,');
-  const modul = readFileSync('src-tauri/src/landesrecht_import.rs', 'utf8');
-  expect(modul).toMatch(/#\[tauri::command\]\s+pub async fn lade_gesetz_html_bw\(/);
+  const handler = [
+    ...registrierung.matchAll(
+      /#\[cfg\((desktop|not\(desktop\))\)\]\s*\{\s*builder = builder\.invoke_handler\(tauri::generate_handler!\[([\s\S]*?)\]\)/g,
+    ),
+  ].map(([, plattform, befehle]) => [plattform, befehle ?? ''] as const);
+  expect(handler.map(([plattform]) => plattform)).toEqual(['desktop', 'not(desktop)']);
+  const desktop = handler[0]?.[1] ?? '';
+  const mobil = handler[1]?.[1] ?? '';
+  for (const befehle of [desktop, mobil])
+    expect(befehle).toContain('landesrecht_import::lade_gesetz_html_bw,');
+  for (const befehl of ['lade_landesrecht_uebersichtsseite', 'lade_landesrecht_dokumentseite']) {
+    expect(desktop).toContain(`landesrecht_import::${befehl},`);
+    expect(mobil).not.toContain(befehl);
+  }
 });
 
 // Charakterisierung vor der Quellenextraktion: Aktualisierung verwendet die

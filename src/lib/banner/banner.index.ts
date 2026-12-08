@@ -18,6 +18,9 @@ export {
   abonniereBannerStand,
   zeigeBanner,
 } from './bannerStore';
+/** Startet oder pausiert die Anzeigefrist und liefert die verbleibenden Millisekunden.
+ * Die Zeit folgt derselben Anzeige auch bei Inhalts- oder Hostwechsel. */
+export { stelleBannerZeitEin } from './bannerStore';
 /** Sich erweiternde Banner (Dateibefunde, nicht geladene Gesetze): einmal je
  *  Art anlegen; die gelieferte Funktion erweitert das offene Banner der Art
  *  oder beginnt ein neues. Ihr Rückruf erhält den Inhalt des offenen Banners

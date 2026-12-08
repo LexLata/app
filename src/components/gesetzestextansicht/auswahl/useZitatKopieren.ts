@@ -12,7 +12,7 @@
 // Zwischenablage. Löst KEIN Fensterschließen/Sync-Event aus (anders als
 // Markieren) – reiner Lese-/Zwischenablage-Vorgang ohne Persistenz.
 
-import { useZitatAbkuerzungen } from '@/hooks/einstellungen/useZitatAbkuerzungen';
+import { einstellungen as gespeicherteEinstellungen } from '@/lib/einstellungen/einstellungen.index';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { mitArtikelPraefix } from '@/lib/domain/norm/norm.index';
 import type { Textpfad } from '@/lib/domain/textpfad/textpfad.index';
@@ -35,8 +35,6 @@ function normBezeichnungFuerZitat(gesetz: GesetzDarstellung, xmlId: string): str
 }
 
 export function useZitatKopieren(gesetz: GesetzDarstellung) {
-  const { abkuerzungenAktiv, ohnePunkt, roemischeAbsaetze } = useZitatAbkuerzungen();
-
   /** Gibt true bei Erfolg zurück (Zitat wurde in die Zwischenablage
    *  geschrieben) – der Aufrufer (Auswahlleiste.tsx) zeigt dann
    *  kurz "Zitat kopiert" an. `kopierZiel: null` (mehrere Normen betroffen,
@@ -56,10 +54,12 @@ export function useZitatKopieren(gesetz: GesetzDarstellung) {
     const normBezeichnung = normBezeichnungFuerZitat(gesetz, kopierZiel.xmlId);
     if (!normBezeichnung) return false;
 
+    // Beim Kopieren gelesen: Änderungen im selben Fenster (mobiles
+    // Einstellungsoverlay) lösen kein storage-Ereignis aus.
     const einstellungen: ZitatEinstellungenWerte = {
-      abkuerzungenAktiv,
-      ohnePunkt,
-      roemischeAbsaetze,
+      abkuerzungenAktiv: gespeicherteEinstellungen.abkuerzungenAktiv.lese(),
+      ohnePunkt: gespeicherteEinstellungen.ohnePunkt.lese(),
+      roemischeAbsaetze: gespeicherteEinstellungen.roemischeAbsaetze.lese(),
     };
     const zitat = formatiereZitat(
       normBezeichnung,

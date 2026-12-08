@@ -1,0 +1,45 @@
+/* CSS-Maske für beide Startdarstellungen und die Desktop-Willkommensansicht. */
+.lexlata-logo {
+  opacity: 0.3;
+  background-color: currentColor;
+  -webkit-mask: url('./lexlata-logo.svg') center / contain no-repeat;
+  mask: url('./lexlata-logo.svg') center / contain no-repeat;
+}
+
+/* Bei der HTML-Frühdarstellung gelten die Rohwerte der mobilen Stilrollen.
+   React verwendet dieselben Rollen mit dem eingestellten UI-Faktor. */
+.mobiler-startbildschirm:not([hidden]) {
+  display: flex;
+  height: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  background: var(--bg-haupt);
+  color: var(--text-sekundaer);
+  text-align: center;
+}
+
+.mobiler-startbildschirm .lexlata-logo {
+  flex: 0 1 150px;
+  width: 150px;
+  max-width: 100%;
+  min-height: 0;
+  margin-bottom: 12px;
+}
+
+.mobiler-startbildschirm-name {
+  color: var(--text-primaer);
+  font-size: 22px;
+  font-weight: 500;
+  line-height: 1.2;
+  margin-bottom: 4px;
+}
+
+.mobiler-startbildschirm-status {
+  color: var(--text-sekundaer);
+  font-size: 13px;
+  line-height: 1.4;
+}

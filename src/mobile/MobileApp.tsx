@@ -1,233 +1,435 @@
-// MobileApp.tsx
-//
-// Root-Komponente für iOS/Android, analog zu App.tsx am Desktop, aber ohne
-// Tab-/Fenster-Konzept: einfache Screen-State-Machine mit zwei Screens
-// (Suche, Textansicht), siehe Mobile-Plan Abschnitt 3b. Eine Navigations-
-// bibliothek wäre bei nur zwei Screens Overkill (siehe Plan, Alternativen).
-//
-// Gemeinsamer Einzelzugriff und Suchverzeichnis wie im Desktop.
-
-import { useGeladeneGesetze } from '@/hooks/tabs/useGeladeneGesetze';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
-import { zeigeBanner } from '@/lib/banner/banner.index';
-import { verweisZuXmlId } from '@/lib/domain/norm/norm.index';
-import { TIEFENLINK_ZIEL_HINWEIS } from '@/lib/domain/app/tiefenLink';
-import { startelementFuerGesetz } from '@/hooks/tabs/startelementFuerGesetz';
-import { useSuchverzeichnisAbgleich } from '@/hooks/useSuchverzeichnis';
-import { BannerHost } from '@/components/hauptfenster/meldungsanzeige/meldungsanzeige.index';
-import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
-import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
-import type { ElementOeffnenParams } from '@/lib/domain/app/appTypes';
-import { synchronisiereStartupImportindizes } from '@/lib/import/importindex/importindex.index';
-import { bereiteSuchverzeichnisVor } from '@/lib/gesetz-laden/gesetz-laden.index';
+// Mobile App-Wurzel für Gesetzestext, Öffnen und den Overlay-Stapel.
+import { verwendetLexLataTastatur } from './mobileTastaturModus';
+import { useGeladeneGesetze } from '@/hooks/gesetz-laden/useGeladeneGesetze';
+import { useMobileAktualisierung } from '@/mobile/overlay/useMobileAktualisierung';
+import { useMobileMarkierungskonflikte } from '@/mobile/overlay/useMobileMarkierungskonflikte';
+import { useMobileGesetzesuebersicht } from '@/mobile/overlay/useMobileGesetzesuebersicht';
+import { useSuchverzeichnis, useSuchverzeichnisAbgleich } from '@/hooks/useSuchverzeichnis';
+import { useState, type ReactElement } from 'react';
+import { useHauptansichtVerlauf } from '@/mobile/useHauptansichtVerlauf';
 import { useZuletztAngezeigt } from '@/hooks/useZuletztAngezeigt';
-import { useTiefenLinks } from '@/hooks/useTiefenLinks';
 import { useMobileEinstellungen } from '@/mobile/useMobileEinstellungen';
+import { useTextDarstellung } from '@/hooks/einstellungen/useTextDarstellung';
+import { useAppAkzentfarbe } from '@/hooks/einstellungen/useAppAkzentfarbe';
+import { useGesetzestextAkzentfarbe } from '@/hooks/einstellungen/useGesetzestextAkzentfarbe';
+import { MobileGesetzesinformation } from '@/mobile/components/MobileGesetzesinformation';
+import { MobileHilfeOverlay } from '@/mobile/components/MobileInformationsoverlay';
+import { MobileMenueOverlay } from '@/mobile/components/MobileMenueOverlay';
 import { MobileEinstellungenOverlay } from '@/mobile/components/MobileEinstellungenOverlay';
-import { OeffnenScreen } from '@/mobile/screens/OeffnenScreen';
+import { MobilerStartbildschirm } from '@/mobile/screens/MobilerStartbildschirm';
+import { useMobileVolltextsuche } from '@/mobile/overlay/useMobileVolltextsuche';
+import { MobileOeffnenAnsicht } from '@/mobile/overlay/MobileOeffnenAnsicht';
+import { flushSync } from 'react-dom';
+import { useMobileSammlungen } from '@/mobile/overlay/useMobileSammlungen';
+import { useMobileOeffnenLinks } from '@/mobile/useMobileOeffnenLinks';
 import { GesetzTextScreen } from '@/mobile/screens/GesetzTextScreen';
+import { useMobileMarkierungsanfrage } from '@/mobile/useMobileMarkierungsanfrage';
+import { MobileMarkierungsOverlay } from '@/mobile/components/MobileMarkierungsOverlay';
+import { useMarkierungshistorie } from '@/hooks/markierungen/useMarkierungshistorie';
+import type { Markierungsverfuegbarkeit } from '@/hooks/markierungen/aktionskern/aktionskern.index';
+import { UiGroesseProvider } from '@/hooks/einstellungen/UiGroesseProvider';
+import { MobileBannerHost } from '@/mobile/banner/MobileBannerHost';
+import { MobilerDateiImport } from '@/mobile/overlay/MobilerDateiImport';
+import {
+  dateiImportPerTasteVerfuegbar,
+  useMobilerDateiImport,
+} from '@/mobile/overlay/useMobilerDateiImport';
+import { MobilerDateiaustausch } from '@/mobile/overlay/MobilerDateiaustausch';
+import { OVERLAY_DARSTELLUNG } from '@/mobile/overlay/mobileOverlayArten';
+import { MobileOverlayHost } from '@/mobile/overlay/MobileOverlayHost';
+import { EbenenKontext } from '@/mobile/overlay/stapel/overlayEbene';
+import {
+  useOverlaySteuerung,
+  type OverlayEbene,
+} from '@/mobile/overlay/stapel/useOverlaySteuerung';
+import { useZielnavigation } from '@/mobile/zielnavigation/useZielnavigation';
+import {
+  einstellungenPerTasteVerfuegbar,
+  useMobileTastenkuerzel,
+} from '@/mobile/tastenkuerzel/useMobileTastenkuerzel';
+import { useVerlaufSteuerung } from '@/hooks/verlauf/verlauf.index';
+import { useMobilerAppStart } from '@/mobile/useMobilerAppStart';
+import {
+  TastaturZurueckKontext,
+  useAuswahlAbbruchFuerZurueck,
+  useMobilerOverlayRueckweg,
+} from '@/mobile/useSystemZurueck';
 import '@/mobile/mobile.css';
-
-type MobileTextansicht = { art: 'textansicht'; gesetz: GesetzDarstellung; initialNorm?: string };
-type MobileScreen =
-  | { art: 'oeffnen' }
-  | { art: 'ladend'; referenz: Gesetzesreferenz; ausgang?: MobileTextansicht }
-  | MobileTextansicht;
-
-function mobilesNormziel(gesetz: GesetzDarstellung, xmlId?: string, bezeichnung?: string) {
-  if (xmlId !== undefined)
-    return gesetz.elemente.some((element) => element.data.xmlId === xmlId) ? xmlId : null;
-  return bezeichnung ? verweisZuXmlId(gesetz, bezeichnung) : undefined;
-}
+/** Seitliche Safe Areas (Querformat) einmal je Ebene: Hauptansicht hier,
+ *  Overlays im gemeinsamen Rahmen; obere/untere in den jeweiligen Flächen. */
+const SEITLICHE_SAFE_AREA = {
+  paddingLeft: 'env(safe-area-inset-left, 0px)',
+  paddingRight: 'env(safe-area-inset-right, 0px)',
+} as const;
+const VERLAUFSBESITZER = 'mobile-hauptansicht';
+type MobileOverlayArt = keyof typeof OVERLAY_DARSTELLUNG;
 
 export default function MobileApp() {
-  const bestand = useGeladeneGesetze();
-  const oeffnungsauftrag = useRef({ kennung: 0 });
-  const [bereit, setBereit] = useState(false);
-  useSuchverzeichnisAbgleich(bereit);
-  const [screen, setScreen] = useState<MobileScreen>({ art: 'oeffnen' });
-  const [einstellungenOffen, setEinstellungenOffen] = useState(false);
-  const einstellungen = useMobileEinstellungen();
-  async function referenzOeffnen(
-    referenz: Gesetzesreferenz,
-    xmlId?: string,
-    bezeichnung?: string,
-    tiefenlink = false,
-    ausgang?: MobileTextansicht,
+  return (
+    <UiGroesseProvider plattformart="mobile">
+      <MobileAppInhalt />
+    </UiGroesseProvider>
+  );
+}
+
+function useSuchtextDerOeffnenHauptansicht(istOeffnenHauptansicht: boolean) {
+  const [suchtext, setSuchtext] = useState('');
+  if (!istOeffnenHauptansicht && suchtext !== '') setSuchtext('');
+  return { suchtext, setSuchtext };
+}
+
+function MobileAppInhalt() {
+  const bestand = useGeladeneGesetze({ dateibefundeAuchBeiEmpfaengerMelden: true });
+  const overlays = useOverlaySteuerung(OVERLAY_DARSTELLUNG);
+  const frageDateiImportAn = useMobilerDateiImport(overlays);
+  const verlauf = useVerlaufSteuerung((kennung) => kennung === VERLAUFSBESITZER);
+  const ziele = useZielnavigation(
+    bestand?.ladeGesetz,
+    overlays.alleSchliessen,
+    {
+      liesAktivesElement: () => verlauf.verlaufLesen(VERLAUFSBESITZER)?.aktivesElement,
+      sprung: (eintrag, verlasseneStelle) =>
+        verlauf.sprung(
+          VERLAUFSBESITZER,
+          eintrag,
+          verlasseneStelle ? { verlasseneStelle } : undefined,
+        ),
+      entferneGesetze: verlauf.verlaufGesetzeEntfernen,
+      meldeFallback: (eintrag) =>
+        verlauf.verlaufAktivierung(VERLAUFSBESITZER, eintrag, 'vorgegeben'),
+    },
+    bestand,
+  );
+  const [markierungsverfuegbarkeit, setMarkierungsverfuegbarkeit] =
+    useState<Markierungsverfuegbarkeit>({ kannRueckgaengig: false, kannWiederholen: false });
+  const markierungshistorie = useMarkierungshistorie({
+    onVerfuegbarkeitAendern: setMarkierungsverfuegbarkeit,
+    liesAktivesGesetz: ziele.liesAktivesGesetz,
+  });
+  const markierungsaktionen = markierungshistorie.aktionen;
+  /** Aus dem Menü: erst das Menü schließen, dann die Rückmeldung zeigen. */
+  async function fuehreMarkierungshistorieAus(
+    richtung: 'rueckgaengig' | 'wiederholen',
+    menueId?: number,
   ) {
-    if (!bestand) return;
-    const auftrag = ++oeffnungsauftrag.current.kennung;
-    setScreen({ art: 'ladend', referenz, ausgang });
-    const ergebnis = await bestand.ladeGesetz(referenz);
-    if (auftrag !== oeffnungsauftrag.current.kennung) return;
-    if (ergebnis.status !== 'geladen') {
-      zeigeBanner({
-        art: 'bedienhinweis',
-        text:
-          ergebnis.status === 'fehlt'
-            ? tiefenlink
-              ? TIEFENLINK_ZIEL_HINWEIS
-              : ausgang
-                ? `${referenz.kurztitel} ist noch nicht importiert. Bitte über „Gesetz oder Norm öffnen“ importieren.`
-                : 'Gesetz nicht mehr vorhanden.'
-            : 'Das Gesetz konnte nicht verlässlich geladen werden.',
-        typ: 'warnung',
-      });
-      setScreen(ausgang ?? { art: 'oeffnen' });
-      return;
+    await markierungshistorie.fuehreAus(
+      richtung,
+      menueId === undefined ? undefined : () => overlays.schliesseOberste(menueId),
+    );
+  }
+  const fuehreOeffnenLinkAus = useMobileOeffnenLinks(ziele, overlays);
+  const { bereit, geraeteklasse } = useMobilerAppStart(
+    bestand !== null,
+    ziele,
+    fuehreOeffnenLinkAus,
+  );
+  useSuchverzeichnisAbgleich(bereit);
+  const { hauptansicht } = ziele;
+  const { gesetz: aktivesGesetz, zielKennung } =
+    hauptansicht.art === 'textansicht' ? hauptansicht : {};
+  const suchverzeichnis = useSuchverzeichnis(bereit);
+  const gesetzesuebersicht = useMobileGesetzesuebersicht(overlays, suchverzeichnis, ziele);
+  const aktualisierung = useMobileAktualisierung(
+    overlays,
+    bereit,
+    suchverzeichnis,
+    ziele.aktualisierePruefzeitpunkt,
+  );
+  const obersteArt = overlays.stapel.at(-1)?.art;
+  // Gemeinsamer Aufruf für Menüeintrag und Cmd/Strg+,.
+  const oeffneEinstellungen = () => void overlays.oeffne('einstellungen');
+  const einstellungen = useMobileEinstellungen(geraeteklasse);
+  // Bestätigte Werte; die Bearbeitung im Einstellungsoverlay wirkt erst nach dem Abschluss.
+  const textDarstellung = useTextDarstellung();
+  // Einzige globale Farbwirkung dieser Wurzel (Datenattribute auf <html>); die
+  // Markierungsfarbe setzt useMobileEinstellungen, das Farbschema main.tsx.
+  useAppAkzentfarbe();
+  useGesetzestextAkzentfarbe();
+  const sammlungen = useMobileSammlungen(overlays, ziele, bestand?.ladeGesetz);
+  const volltextsuche = useMobileVolltextsuche({
+    overlays,
+    ziele,
+    suchverzeichnis,
+    ladeGesetz: bestand?.ladeGesetz,
+    aktivesGesetz,
+    lexLataTastatur: verwendetLexLataTastatur(einstellungen.tastaturModus, 'volltextsuche'),
+  });
+
+  useZuletztAngezeigt(hauptansicht.art === 'textansicht' ? hauptansicht.gesetz : null);
+  const [exportFokussieren, setExportFokussieren] = useState(false);
+  const oeffneDateiaustausch = (fokussiereExport: boolean) => {
+    setExportFokussieren(fokussiereExport);
+    overlays.oeffne('dateiaustausch');
+  };
+
+  const oeffneMenue = () => overlays.oeffne('menue');
+  const sucheingabeHauptansicht = useSuchtextDerOeffnenHauptansicht(hauptansicht.art === 'oeffnen');
+  const entwerteSuchebene = (id: number) => ziele.entwerte((besitzer) => besitzer === id);
+
+  function wechsleZurVolltextsuche(alle = false) {
+    const oben = overlays.liesStapel().at(-1);
+    if (oben?.art === 'oeffnen') {
+      if (overlays.istGesperrt(oben.id)) return;
+      const suchtext = overlays.liesOberflaeche(oben.id)?.suchtext ?? '';
+      void volltextsuche.ersetzeOeffnen(oben.id, alle, suchtext);
+    } else if (!oben && hauptansicht.art === 'oeffnen') {
+      if (volltextsuche.oeffne(alle, sucheingabeHauptansicht.suchtext))
+        ziele.entwerte((besitzer) => besitzer === undefined);
+    } else if (!oben || oben.art === 'menue') {
+      volltextsuche.oeffne(alle);
     }
-    const ziel = mobilesNormziel(ergebnis.gesetz, xmlId, bezeichnung);
-    if (ziel === null)
-      zeigeBanner({
-        art: 'bedienhinweis',
-        text: tiefenlink ? TIEFENLINK_ZIEL_HINWEIS : 'Norm nicht gefunden.',
-        typ: 'warnung',
-      });
-    setScreen({
-      art: 'textansicht',
-      gesetz: ergebnis.gesetz,
-      initialNorm: startelementFuerGesetz(ergebnis.gesetz, ziel ?? undefined),
+  }
+
+  function wechsleZumOeffnen() {
+    const oben = overlays.liesStapel().at(-1);
+    if (oben?.art !== 'volltextsuche' || overlays.istGesperrt(oben.id)) return;
+    const suchtext = overlays.liesOberflaeche(oben.id)?.suchtext ?? '';
+    flushSync(() => {
+      if (hauptansicht.art === 'oeffnen') {
+        void overlays.schliesseOberste(oben.id, () =>
+          sucheingabeHauptansicht.setSuchtext(suchtext),
+        );
+      } else {
+        void overlays.ersetzeOberste(oben.id, 'oeffnen', entwerteSuchebene, { suchtext });
+      }
     });
   }
 
-  // elementOeffnen-kompatible Brücke für useTiefenLinks: oeffneTiefenLinkZiel
-  // befüllt ausschließlich gesetz/xmlId (siehe useTiefenLinks.ts) – modus/
-  // ohneVerlauf sind reine Desktop-Tab-/Verlauf-Konzepte, die es auf
-  // Mobile nicht gibt und die hier bewusst ignoriert werden.
-  const tiefenlinkElementOeffnen = useCallback(({ gesetz, xmlId }: ElementOeffnenParams) => {
-    if (!gesetz) return;
-    setScreen({ art: 'textansicht', gesetz, initialNorm: xmlId });
-  }, []);
-
-  const { leseAppStartZiel, oeffneTiefenLinkZiel } = useTiefenLinks({
-    gesetzesreferenzOeffnen: (ziel) => {
-      void referenzOeffnen(ziel.gesetzesreferenz, ziel.xmlId, ziel.bezeichnung, ziel.tiefenlink);
-    },
-    elementOeffnen: tiefenlinkElementOeffnen,
+  const oeffneOeffnen = (suchtext: string) =>
+    flushSync(() =>
+      overlays.oeffne('oeffnen', entwerteSuchebene, {
+        suchtext,
+      }),
+    );
+  const oeffnenInhalt = (ebene?: Pick<OverlayEbene<MobileOverlayArt>, 'id' | 'oberflaeche'>) => (
+    <MobileOeffnenAnsicht
+      ebene={ebene}
+      sucheingabeHauptansicht={sucheingabeHauptansicht}
+      ziele={ziele}
+      suchverzeichnis={suchverzeichnis}
+      liesAktivesElement={() => verlauf.verlaufLesen(VERLAUFSBESITZER)?.aktivesElement}
+      lexlataTastaturAktiv={verwendetLexLataTastatur(einstellungen.tastaturModus, 'oeffnen')}
+      oeffneMenue={oeffneMenue}
+      onVolltextWechseln={() => wechsleZurVolltextsuche()}
+    />
+  );
+  const markierungsanfrage = useMobileMarkierungsanfrage({
+    aktivesGesetz,
+    zielKennung,
+    ladeGesetz: bestand?.ladeGesetz,
+    overlays,
+    bedienbar: bereit && !obersteArt && !einstellungen.markierungenDeaktiviert,
   });
-
-  const initialisiere = useEffectEvent(async (istAktuell: () => boolean) => {
-    try {
-      await synchronisiereStartupImportindizes();
-      if (!istAktuell()) return;
-      // Das Linkziel wird über denselben Einzelzugriff wie die Suche geöffnet.
-      const appStartZiel = await leseAppStartZiel();
-      if (!istAktuell()) return;
-      if (appStartZiel) {
-        oeffneTiefenLinkZiel(appStartZiel, []);
-      }
-    } catch (fehler) {
-      console.error('App-Start-Initialisierung (Mobile) fehlgeschlagen:', fehler);
-    } finally {
-      if (istAktuell()) setBereit(true);
+  const markierungskonflikte = useMobileMarkierungskonflikte(
+    overlays,
+    bestand?.ladeGesetz,
+    markierungsanfrage.oeffneKonfliktverweis,
+    ziele,
+  );
+  function overlayInhalt(ebene: OverlayEbene<MobileOverlayArt>): ReactElement {
+    switch (ebene.art) {
+      case 'verweis':
+      case 'kommentar':
+        return (
+          <MobileMarkierungsOverlay
+            art={ebene.art}
+            lexLataTastatur={verwendetLexLataTastatur(einstellungen.tastaturModus, ebene.art)}
+            formular={markierungsanfrage.formularFuer(ebene.id)}
+            ladeGesetz={bestand?.ladeGesetz}
+            uebernimmBestaetigteAktion={markierungsaktionen.uebernimmBestaetigteAktion}
+            onKonfliktNachfehler={markierungskonflikte.onAktionsNachfehler}
+          />
+        );
+      case 'oeffnen':
+        return oeffnenInhalt(ebene);
+      case 'menue':
+        return (
+          <MobileMenueOverlay
+            markierungsverfuegbarkeit={markierungsverfuegbarkeit}
+            onMarkierungshistorie={(richtung) =>
+              void fuehreMarkierungshistorieAus(richtung, ebene.id)
+            }
+            markierungskonflikte={markierungskonflikte}
+            onAktualisierenOeffnen={aktualisierung.oeffne}
+            onGesetzesuebersichtOeffnen={gesetzesuebersicht.oeffne}
+            onVolltextsucheOeffnen={() => volltextsuche.oeffne(false)}
+            onDateiaustauschOeffnen={() => oeffneDateiaustausch(false)}
+            onEinstellungenOeffnen={oeffneEinstellungen}
+            onTastenkuerzelOeffnen={() => overlays.oeffne('tastenkuerzel')}
+            onDatenschutzOeffnen={() => overlays.oeffne('datenschutz')}
+            onUeberOeffnen={() => overlays.oeffne('ueber')}
+          />
+        );
+      case 'markierungskonflikte':
+      case 'konfliktaktionen':
+      case 'konfliktdetail':
+        return markierungskonflikte.rendere(ebene.id, ebene.art);
+      case 'aktualisieren':
+      case 'aktualisierungsinfos':
+        return aktualisierung.rendere(ebene.id, ebene.art);
+      case 'dateiaustausch':
+        return (
+          <MobilerDateiaustausch
+            aktuellesGesetz={aktivesGesetz}
+            exportFokussieren={exportFokussieren}
+            onImportAnfragen={frageDateiImportAn}
+          />
+        );
+      case 'dateiImport':
+        return <MobilerDateiImport />;
+      case 'volltextsuche':
+        return volltextsuche.rendere(ebene, wechsleZumOeffnen);
+      case 'einstellungen':
+        return <MobileEinstellungenOverlay geraeteklasse={geraeteklasse} />;
+      case 'datenschutz':
+      case 'tastenkuerzel':
+      case 'ueber':
+        return <MobileHilfeOverlay art={ebene.art} />;
+      case 'gesetzesuebersicht':
+      case 'gesetzesuebersichtsaktionen':
+        return gesetzesuebersicht.rendere(ebene.id, ebene.art);
+      case 'gesetzesinformation':
+        return hauptansicht.art === 'textansicht' ? (
+          <MobileGesetzesinformation gesetz={hauptansicht.gesetz} />
+        ) : (
+          <></>
+        );
+      case 'favoriten':
+      case 'lesezeichen':
+      case 'ausgewaehlteGesetze':
+        return sammlungen.rendere(ebene.id, ebene.art);
     }
+  }
+
+  const ueberdeckt = !bereit || overlays.stapel.length > 0;
+  const [textspalte, setTextspalte] = useState<HTMLDivElement | null>(null);
+  const vollbildOffen = overlays.stapel.some((ebene) => ebene.darstellung === 'vollbild');
+  const bedienbar = bereit;
+  const textansichtAktiv = !ueberdeckt && hauptansicht.art === 'textansicht';
+  const navigiereImVerlauf = useHauptansichtVerlauf(
+    verlauf,
+    ziele.oeffne,
+    VERLAUFSBESITZER,
+    textansichtAktiv,
+  );
+
+  const oeffneGesetzesinformation = () => overlays.oeffne('gesetzesinformation');
+  const [auswahlAbbrechen, meldeAuswahlAbbruch] = useAuswahlAbbruchFuerZurueck();
+  const haupt: ReactElement = !bereit ? (
+    <MobilerStartbildschirm />
+  ) : hauptansicht.art === 'textansicht' ? (
+    <GesetzTextScreen
+      gesetz={hauptansicht.gesetz}
+      textspalteRef={setTextspalte}
+      bedienbar={textansichtAktiv}
+      initialNorm={hauptansicht.initialNorm}
+      zielKennung={hauptansicht.zielKennung}
+      reloadVersion={hauptansicht.reloadVersion}
+      onOeffnenAnzeigen={() => oeffneOeffnen('')}
+      onMenueOeffnen={oeffneMenue}
+      onGesetzesinformationOeffnen={oeffneGesetzesinformation}
+      onFavoritenOeffnen={() => sammlungen.oeffne('favoriten')}
+      favoritenVersion={sammlungen.favoritenVersion}
+      onLesezeichenOeffnen={() => sammlungen.oeffne('lesezeichen')}
+      lesezeichen={sammlungen.lesezeichen}
+      onAusgewaehlteGesetzeOeffnen={() => sammlungen.oeffne('ausgewaehlteGesetze')}
+      istAusgewaehltesGesetz={sammlungen.istAusgewaehltesGesetz(hauptansicht.gesetz)}
+      textDarstellung={textDarstellung}
+      seitenleistenGroesse={einstellungen.seitenleistenGroesse}
+      seitenleisteLinks={einstellungen.seitenleisteLinks}
+      markierungenDeaktiviert={einstellungen.markierungenDeaktiviert}
+      onVerweisZiel={(ziel) => void ziele.oeffne(ziel)}
+      onBedienung={() => verlauf.verlaufBedienung(VERLAUFSBESITZER)}
+      onAktivierung={({ xmlId, art }) => {
+        if (ziele.liesAktivesGesetz() === hauptansicht.gesetz)
+          verlauf.verlaufAktivierung(
+            VERLAUFSBESITZER,
+            { gesetzesreferenz: hauptansicht.gesetz, xmlId },
+            art,
+          );
+      }}
+      verlaufPfeile={verlauf.verlaufPfeile(VERLAUFSBESITZER)}
+      navigiereImVerlauf={navigiereImVerlauf}
+      onAuswahlAbbruchAendern={meldeAuswahlAbbruch}
+      markierungsaktionen={markierungsaktionen}
+      onMobilerVerweisAnfrage={markierungsanfrage.verweisAnlegen}
+      onVerweisBearbeiten={markierungsanfrage.verweisBearbeiten}
+      onMobilerKommentarAnfrage={markierungsanfrage.kommentarAnlegen}
+      onKommentarKlick={markierungsanfrage.kommentarBearbeiten}
+    />
+  ) : (
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        paddingTop: 'env(safe-area-inset-top, 0px)',
+        boxSizing: 'border-box',
+      }}
+    >
+      {oeffnenInhalt()}
+    </div>
+  );
+
+  const listenoverlayVerfuegbar =
+    bedienbar && (!obersteArt || obersteArt === 'oeffnen' || obersteArt === 'menue');
+  useMobileTastenkuerzel({
+    kontext: {
+      overlayAktiv: bedienbar && obersteArt !== undefined,
+      textansichtAktiv,
+      volltextsucheVerfuegbar: listenoverlayVerfuegbar,
+      volltextsucheOben: obersteArt === 'volltextsuche',
+      gesetzesuebersichtVerfuegbar: listenoverlayVerfuegbar,
+      aktualisierungVerfuegbar: aktualisierung.perTasteVerfuegbar(bedienbar),
+      exportbereichVerfuegbar: listenoverlayVerfuegbar,
+      einstellungenVerfuegbar: einstellungenPerTasteVerfuegbar(listenoverlayVerfuegbar, overlays),
+      dateiImportVerfuegbar: dateiImportPerTasteVerfuegbar(bedienbar, obersteArt),
+      favoritenGesetz:
+        hauptansicht.art === 'textansicht' &&
+        bedienbar &&
+        (textansichtAktiv || obersteArt === 'favoriten')
+          ? hauptansicht.gesetz
+          : null,
+      lesezeichenGesetz:
+        hauptansicht.art === 'textansicht' &&
+        bedienbar &&
+        (textansichtAktiv || obersteArt === 'lesezeichen')
+          ? hauptansicht.gesetz
+          : null,
+      lesezeichen: sammlungen.lesezeichen,
+    },
+    schliesseOberste: overlays.schliesseOberste,
+    oeffneOeffnen,
+    oeffneGesetzesuebersicht: gesetzesuebersicht.oeffne,
+    oeffneAktualisieren: aktualisierung.oeffne,
+    oeffneExportbereich: () => oeffneDateiaustausch(true),
+    oeffneEinstellungen,
+    frageDateiImportAn,
+    oeffneVolltextsuche: wechsleZurVolltextsuche,
+    wechsleZumOeffnen,
+    oeffneGesetzesinformation,
+    navigiereImVerlauf,
+    fuehreMarkierungshistorieAus,
   });
-
-  useEffect(() => {
-    if (!bestand) return;
-    const laufzeit = oeffnungsauftrag.current;
-    let aktuell = true;
-    void initialisiere(() => aktuell);
-    return () => {
-      aktuell = false;
-      laufzeit.kennung++;
-    };
-  }, [bestand]);
-
-  useZuletztAngezeigt(screen.art === 'textansicht' ? screen.gesetz : null);
-
-  if (!bereit || (screen.art === 'ladend' && !screen.ausgang)) {
-    return (
+  const meldeTastatur = useMobilerOverlayRueckweg(overlays, bedienbar, auswahlAbbrechen);
+  return (
+    <TastaturZurueckKontext.Provider value={meldeTastatur}>
       <div
+        data-mobile-hauptansicht="true"
+        inert={bereit && ueberdeckt}
         style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          height: '100vh',
-          color: 'var(--text-sekundaer)',
-          fontFamily: 'var(--schrift)',
+          height: '100%',
+          boxSizing: 'border-box',
+          ...(bereit && SEITLICHE_SAFE_AREA),
         }}
       >
-        <TextAnzeige
-          text={screen.art === 'ladend' ? `${screen.referenz.kurztitel} wird geladen …` : 'Lädt …'}
-        />
-        <BannerHost />
+        <EbenenKontext.Provider value={{ aktiv: !ueberdeckt }}>{haupt}</EbenenKontext.Provider>
       </div>
-    );
-  }
-
-  const einstellungenOverlay = einstellungenOffen ? (
-    <MobileEinstellungenOverlay
-      schriftgroesse={einstellungen.schriftgroesse}
-      onSchriftgroesseAendern={einstellungen.setSchriftgroesse}
-      randInline={einstellungen.randInline}
-      onRandInlineAendern={einstellungen.setRandInline}
-      seitenleistenGroesse={einstellungen.seitenleistenGroesse}
-      onSeitenleistenGroesseAendern={einstellungen.setSeitenleistenGroesse}
-      customTastaturAktiv={einstellungen.customTastaturAktiv}
-      onCustomTastaturAktivAendern={einstellungen.setCustomTastaturAktiv}
-      onSchliessen={() => setEinstellungenOffen(false)}
-    />
-  ) : null;
-
-  const textansicht =
-    screen.art === 'textansicht' ? screen : screen.art === 'ladend' ? screen.ausgang : undefined;
-  if (textansicht) {
-    return (
-      <>
-        <div
-          inert={screen.art === 'ladend'}
-          style={{ height: '100%', visibility: screen.art === 'ladend' ? 'hidden' : undefined }}
-        >
-          <GesetzTextScreen
-            key={gesetzesreferenzSchluessel(textansicht.gesetz)}
-            gesetz={textansicht.gesetz}
-            initialNorm={textansicht.initialNorm}
-            onZurueckZuOeffnen={() => setScreen({ art: 'oeffnen' })}
-            onEinstellungenOeffnen={() => setEinstellungenOffen(true)}
-            schriftgroesse={einstellungen.schriftgroesse}
-            randInline={einstellungen.randInline}
-            seitenleistenGroesse={einstellungen.seitenleistenGroesse}
-            onAnderesGesetzOeffnen={(referenz, bezeichnung) =>
-              void referenzOeffnen(referenz, undefined, bezeichnung, false, textansicht)
-            }
-          />
-        </div>
-        {screen.art === 'ladend' && (
-          <div
-            style={{
-              position: 'fixed',
-              inset: 0,
-              display: 'grid',
-              placeItems: 'center',
-              background: 'var(--bg-haupt)',
-            }}
-          >
-            <TextAnzeige text={`${screen.referenz.kurztitel} wird geladen …`} />
-          </div>
-        )}
-        {einstellungenOverlay}
-        <BannerHost />
-      </>
-    );
-  }
-
-  return (
-    <>
-      <OeffnenScreen
-        zuletztGezeigtesGesetz={null}
-        onReferenzGewaehlt={(referenz, xmlId) => {
-          void referenzOeffnen(referenz, xmlId);
-        }}
-        onGesetzGewaehlt={(gesetz, xmlId) => void referenzOeffnen(gesetz, xmlId)}
-        onGesetzImportiert={async () => {
-          await bereiteSuchverzeichnisVor([], { erneut: true });
-        }}
-        customTastaturAktiv={einstellungen.customTastaturAktiv}
+      <MobileOverlayHost steuerung={overlays} rendereInhalt={overlayInhalt} />
+      <MobileBannerHost
+        textspalte={vollbildOffen ? null : textspalte}
+        seitenleisteLinks={einstellungen.seitenleisteLinks}
       />
-      {einstellungenOverlay}
-      <BannerHost />
-    </>
+    </TastaturZurueckKontext.Provider>
   );
 }

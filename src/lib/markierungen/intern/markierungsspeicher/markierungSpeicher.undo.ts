@@ -26,7 +26,10 @@ import type {
   VerweisInhalt,
 } from '@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher';
 import { mitMarkierungsQuelle } from '@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher';
-import { ladeEintraegeUnterSperre } from '@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.lesen';
+import {
+  ladeEintraegeFuerPruefung,
+  ladeEintraegeUnterSperre,
+} from '@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.lesen';
 import { schreibeEintraege } from '@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.aendern';
 import { entferneMarkierung } from '@/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.aktionen';
 import { identitaetsSchluessel } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
@@ -82,17 +85,8 @@ export interface MarkierungEntfernenAktion {
   eintrag: MarkierungsEintrag;
 }
 
-/** Rückgängig: entferneMarkierung(neu, falls vorhanden) + entferneMarkierung
- *  für jedes rest-Stück, dann roheWiederherstellung(entfernt) für jeden
- *  ORIGINAL-Alt-Eintrag. Wiederholen: roheWiederherstellung wieder entfernen,
- *  rest + neu (falls vorhanden) erneut schreiben – siehe
- *  fuehreRueckgaengigAus/fuehreWiederholenAus unten. Entsteht, wenn
- *  hinzufuegenMarkierung dabei bestehende 'unterstreichung'/'hervorhebung'-Einträge
- *  (teilweise) entfernt, mit dem neuen Eintrag zu EINEM größeren Eintrag
- *  zusammengeführt, ODER (Toggle-Aus) ganz ohne neuen Eintrag nur entfernt
- *  hat (siehe Konkurrenz-Regeln in markierungSpeicher.ts) – in allen Fällen
- *  reicht das simple MarkierungHinzufuegenAktion nicht, da mehr als nur ein
- *  Eintrag selbst auf der Platte verändert wurde. */
+/** Tauscht beim Rückgängigmachen den neuen Eintrag und die Reststücke
+ *  gegen den ursprünglichen Bestand. Wiederholen kehrt den Austausch um. */
 export interface MarkierungErsetzenAktion {
   art: 'ersetzen';
   gesetz: Gesetzesreferenz;
@@ -107,13 +101,6 @@ export interface MarkierungErsetzenAktion {
   /** Alt-Einträge, die dabei entfernt wurden – deren VOLLSTÄNDIGER,
    *  UNVERÄNDERTER Vorher-Zustand (nicht nur der entfernte Teil). */
   entfernt: MarkierungsEintrag[];
-  /** Nur in der Fenster-Historie: nach einem Fehler offene Einzelschritte
-   *  fortsetzen. Wird bei Abschluss entfernt und nicht auf Platte gespeichert. */
-  fortschritt?: {
-    richtung: 'rueckgaengig' | 'wiederholen';
-    naechsterSchritt: number;
-    erfolgreich: boolean;
-  };
 }
 
 export type MarkierungsAktion =
@@ -149,34 +136,32 @@ async function wiederherstellenEintrag(
   });
 }
 
-/** Führt Ersetzen in der jeweiligen Richtung aus. Jeder Einzelschritt
- *  bleibt separat gesperrt. Bei einem geworfenen Fehler bleiben Fortschritt
- *  und bisheriges Gesamtergebnis an der Historienaktion erhalten; ein erneuter
- *  Versuch wiederholt nur die offenen Schritte. Nicht gefundene Einträge
- *  zählen weiterhin als Misserfolg, ohne die übrigen Schritte abzubrechen. */
+/** Tauscht alle betroffenen Markierungen in einem einzigen Schreibvorgang aus.
+ * Fehlt eine erwartete Markierung, bleibt der Bestand unverändert. */
 async function fuehreErsetzenAus(
   aktion: MarkierungErsetzenAktion,
   richtung: 'rueckgaengig' | 'wiederholen',
 ): Promise<boolean> {
   const { gesetz, neu, rest, entfernt } = aktion;
-  const neueEintraege = neu ? [...rest, neu] : rest;
-  // Rückgängig entfernt zuerst neu, dann die Rest-Stücke wie bisher.
-  const zuEntfernen = richtung === 'rueckgaengig' ? [...(neu ? [neu] : []), ...rest] : entfernt;
-  const zuWiederherstellen = richtung === 'rueckgaengig' ? entfernt : neueEintraege;
-  const schritte = [
-    ...zuEntfernen.map((eintrag) => () => entferneMarkierung(gesetz, eintrag)),
-    ...zuWiederherstellen.map((eintrag) => () => wiederherstellenEintrag(gesetz, eintrag)),
-  ];
-  if (aktion.fortschritt?.richtung !== richtung) {
-    aktion.fortschritt = { richtung, naechsterSchritt: 0, erfolgreich: true };
-  }
-  const fortschritt = aktion.fortschritt;
-  for (const schritt of schritte.slice(fortschritt.naechsterSchritt)) {
-    if (!(await schritt())) fortschritt.erfolgreich = false;
-    fortschritt.naechsterSchritt += 1;
-  }
-  delete aktion.fortschritt;
-  return fortschritt.erfolgreich;
+  const nachher = neu ? [...rest, neu] : rest;
+  const zuEntfernen = richtung === 'rueckgaengig' ? nachher : entfernt;
+  const zuWiederherstellen = richtung === 'rueckgaengig' ? entfernt : nachher;
+  return mitMarkierungsQuelle(gesetz, async (token, vorgang, geaendert) => {
+    // Der strikte Lader lässt eine beschädigte Datei unberührt.
+    const bisherige = await ladeEintraegeFuerPruefung(gesetz);
+    const verbleibende = [...bisherige];
+    for (const ziel of zuEntfernen) {
+      const schluessel = identitaetsSchluessel(ziel);
+      const index = verbleibende.findIndex(
+        (eintrag) => identitaetsSchluessel(eintrag) === schluessel,
+      );
+      if (index < 0) return false;
+      verbleibende.splice(index, 1);
+    }
+    await schreibeEintraege(gesetz, [...verbleibende, ...zuWiederherstellen], token, vorgang);
+    geaendert();
+    return true;
+  });
 }
 
 /** Macht `aktion` rückgängig. `false` = Stelle nicht mehr auffindbar (z.B.

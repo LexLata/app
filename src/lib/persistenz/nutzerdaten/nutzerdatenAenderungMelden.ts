@@ -4,7 +4,11 @@ import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import { meldePersistenzBefund } from '@/lib/persistenz/kern/kern.index';
 
 export async function nutzerdatenAenderungMelden(
-  ereignis: 'favoriten-geaendert' | 'lesezeichen-geaendert' | 'gesetzeskurzbefehle-geaendert',
+  ereignis:
+    | 'favoriten-geaendert'
+    | 'lesezeichen-geaendert'
+    | 'ausgewaehlte-gesetze-geaendert'
+    | 'gesetzeskurzbefehle-geaendert',
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<void> {
   try {

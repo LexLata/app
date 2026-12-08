@@ -16,6 +16,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { kurzpruefungPlanen } from './kurzpruefung.mjs';
+import { websiteZustand } from './pruefen.mjs';
 
 let ordner: string;
 function git(...args: string[]) {
@@ -122,9 +123,82 @@ it('lässt nur bei bekannter reiner Dokumentation Tests und Rust bewusst aus', (
   schreiben('docs/hinweis.md');
   expect(kurzpruefungPlanen(ordner)).toMatchObject({ tests: 'keine', lint: [], rust: false });
 });
+it('behandelt Baselines stets vollständig laufender Prüfungen nicht als unbekannte Betroffenheit', () => {
+  schreiben('scripts/pruefungen/codequalitaet/typzusagen-baseline.json', '{}\n');
+  schreiben('scripts/pruefungen/codequalitaet/dateistruktur/jscpd-baseline.json', '{}\n');
+  expect(kurzpruefungPlanen(ordner)).toMatchObject({ tests: 'keine', lint: [], rust: false });
+  schreiben('src/beispiel.ts', 'export const zahl = 2;\n');
+  expect(kurzpruefungPlanen(ordner)).toMatchObject({ tests: 'betroffen', rust: false });
+});
+it('erweitert bei von Tests gelesenen Ausnahmelisten weiterhin auf alle Prüfklassen', () => {
+  schreiben('scripts/pruefungen/codequalitaet/dateistruktur/zeilenlimit-ausnahmen.json', '{}\n');
+  expect(kurzpruefungPlanen(ordner)).toMatchObject({ tests: 'alle', lint: 'alle', rust: true });
+});
 it('erweitert ohne lesbaren Git-Vergleich auf vollständige Prüfklassen', () => {
   rmSync(join(ordner, '.git'), { recursive: true, force: true });
-  expect(kurzpruefungPlanen(ordner)).toMatchObject({ tests: 'alle', lint: 'alle', rust: true });
+  expect(kurzpruefungPlanen(ordner)).toMatchObject({
+    tests: 'alle',
+    lint: 'alle',
+    rust: true,
+    app: true,
+    website: true,
+  });
+});
+it('prüft bei reiner website/-Änderung nur die Website', () => {
+  schreiben('website/src/pages/index.astro', '<p>neu</p>\n');
+  schreiben('website/package.json', '{}\n');
+  expect(kurzpruefungPlanen(ordner)).toMatchObject({
+    tests: 'keine',
+    lint: [],
+    rust: false,
+    app: false,
+    website: true,
+  });
+});
+it('prüft bei website/-Änderung mit begleitender Dokumentation nur die Website', () => {
+  schreiben('website/src/pages/index.astro', '<p>neu</p>\n');
+  schreiben('docs/plaene/plan-umsetzung.md', '# Stand\n');
+  expect(kurzpruefungPlanen(ordner)).toMatchObject({ app: false, website: true });
+});
+it('prüft bei gemeinsamen Gestaltungsdateien App vollständig und Website', () => {
+  for (const pfad of ['src/design-tokens.css', 'src/assets/lexlata-logo.svg']) {
+    git('stash', '-u', '-q');
+    schreiben(pfad, '/* geändert */\n');
+    expect(kurzpruefungPlanen(ordner)).toMatchObject({
+      tests: 'alle',
+      lint: 'alle',
+      rust: true,
+      app: true,
+      website: true,
+    });
+  }
+});
+it('prüft bei App-Änderungen die App wie bisher und die Website nicht', () => {
+  schreiben('src/beispiel.ts', 'export const zahl = 2;\n');
+  expect(kurzpruefungPlanen(ordner)).toMatchObject({
+    tests: 'betroffen',
+    app: true,
+    website: false,
+  });
+  schreiben('src/daten.json', '{}\n');
+  expect(kurzpruefungPlanen(ordner)).toMatchObject({ tests: 'alle', app: true, website: false });
+});
+it('prüft bei App- und website/-Änderung beides', () => {
+  schreiben('src/beispiel.ts', 'export const zahl = 2;\n');
+  schreiben('website/src/x.ts', 'export {};\n');
+  expect(kurzpruefungPlanen(ordner)).toMatchObject({
+    tests: 'betroffen',
+    lint: ['src/beispiel.ts'],
+    app: true,
+    website: true,
+  });
+});
+it('erkennt fehlende, unvorbereitete und bereite Website', () => {
+  expect(websiteZustand(ordner)).toBe('fehlt');
+  schreiben('website/package.json', '{}\n');
+  expect(websiteZustand(ordner)).toBe('unvorbereitet');
+  mkdirSync(join(ordner, 'website', 'node_modules'));
+  expect(websiteZustand(ordner)).toBe('bereit');
 });
 it('lässt bei reinem Rust alle Vitest-Tests und Rustprüfungen laufen', () => {
   schreiben('src-tauri/src/lib.rs');

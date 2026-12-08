@@ -470,13 +470,13 @@ describe('Verbindliche Textanzeige: technische native Herkunft (0c.3a)', () => {
     expect((await fehler(code)).length).toBeGreaterThan(0);
   });
   it.each([
-    'src/components/tableiste/hamburgerMenu.ts',
+    'src/desktop/components/tableiste/hamburgerMenu.ts',
     'src/components/gesetzestextansicht/markierung/kontextMenu.tsx',
-    'src/hooks/markierungen/useVerweismarkierungUndKommentarHilfsfenster.ts',
+    'src/desktop/hooks/markierungen/useVerweismarkierungUndKommentarHilfsfenster.ts',
     'src/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.dateiZugriff.ts',
     'src/lib/import/importindex/importindexErstellungBW.ts',
-    'src/hooks/useTiefenLinks.ts',
-    'src/components/hauptfenster/oeffnen-overlay/OeffnenOverlay.tsx',
+    'src/desktop/hooks/useTiefenLinks.ts',
+    'src/desktop/components/hauptfenster/oeffnen-overlay/OeffnenOverlay.tsx',
   ])('bereinigt die nachgewiesenen nativen Bestandsfunde: %s', async (datei) => {
     const code = await readFile(join(wurzel, datei), 'utf8');
     expect((await fehler(code, datei)).filter((m) => m.messageId === 'nativ')).toEqual([]);
@@ -531,7 +531,7 @@ describe('Layout: lokale Rückgaben und echte React-Provider', () => {
     'function Layout({absatz}: {absatz: {bezeichnung?: string}}) {return <div>{absatz.bezeichnung && <Icon/>}</div>}',
     'import type { AbsatzDarstellung } from "@/lib/domain/gesetz/gesetzTypes"; function Layout({absatz}: {absatz: AbsatzDarstellung}) {return <div>{absatz.bezeichnung && <Icon/>}</div>}',
     'function Layout({reihen}: {reihen: string[][]}) {return <div>{reihen.map(reihe => <div>{reihe.map(z => <Icon/>)}</div>)}</div>}',
-    'import { SONDERZEICHEN_REIHEN as reihen } from "@/mobile/components/CustomTastatur.layout"; <div>{reihen.map(reihe => <div>{reihe.map(z => <Icon/>)}</div>)}</div>',
+    'import { SONDERZEICHEN_REIHEN as reihen } from "@/mobile/components/tastatur/LexLataTastatur.layout"; <div>{reihen.map(reihe => <div>{reihe.map(z => <Icon/>)}</div>)}</div>',
     'import { createContext as context, type ReactElement } from "react"; const C = context(null); function Layout({children}: {children: ReactElement}) {return <C.Provider value={null}>{children}</C.Provider>}',
     'import React, {type ReactElement} from "react"; const C = React.createContext(null); const Alias = C; function Layout({children}: {children: ReactElement}) {return <Alias.Provider value={null} children={children}/>}',
     'import { createContext, createElement, type ReactElement } from "react"; const C = createContext(null); function Layout({children}: {children: ReactElement | ReactElement[]}) {return createElement(C.Provider, {value: null}, children)}',
@@ -575,7 +575,7 @@ describe('Layout: konkrete Bestandsverträge', () => {
   it.each(['EinstellungenZeile', 'EinstellungenKategorieAbschnitt', 'EinstellungenSelect'])(
     'belegt die eingeengten Einstellungsslots und beanstandet erneut offene Textkinder in %s',
     async (name) => {
-      const datei = `src/components/hilfsfenster/einstellungsfenster/${name}.tsx`;
+      const datei = `src/components/bedienbausteine/einstellungsbausteine/${name}.tsx`;
       const code = await readFile(join(wurzel, datei), 'utf8');
       expect(await fehler(code, datei)).toEqual([]);
       const offen = code
@@ -586,10 +586,10 @@ describe('Layout: konkrete Bestandsverträge', () => {
   );
 
   it.each([
-    ['src/components/seitenleisten/Seitenleiste.tsx', [79, 118, 132, 138]],
+    ['src/desktop/components/seitenleisten/Seitenleiste.tsx', [79, 118, 132, 138]],
     ['src/components/gesetzestextansicht/baum/absatzBausteine.tsx', [106, 123, 199]],
     ['src/hooks/einstellungen/useUiGroesse.tsx', [90]],
-    ['src/mobile/components/CustomTastatur.tsx', [218, 220, 235, 245, 246, 258]],
+    ['src/mobile/components/tastatur/LexLataTastatur.tsx', [218, 220, 235, 245, 246, 258]],
   ] as const)('belegt den lokalen Layoutpfad in %s', async (datei, zeilen) => {
     const code = await readFile(join(wurzel, datei), 'utf8');
     const meldungen = await fehler(code, datei);
@@ -626,17 +626,17 @@ describe('Layout: konkrete Bestandsverträge', () => {
 
 describe('App-/Overlayrahmen: verbindliche Anzeigegrenzen', () => {
   it.each([
-    'src/App.tsx',
+    'src/desktop/App.tsx',
     'src/main.tsx',
-    'src/components/hauptfenster/OverlayHost.tsx',
-    'src/components/hauptfenster/Willkommensansicht.tsx',
-    'src/components/hauptfenster/overlay-rahmen/OverlayRahmen.tsx',
-    'src/components/hauptfenster/overlay-rahmen/OverlayTrennlinie.tsx',
-    'src/components/hauptfenster/overlay-rahmen/OverlayKopfzeile.tsx',
-    'src/components/hauptfenster/overlay-rahmen/OverlaySchliessenButton.tsx',
-    'src/components/hauptfenster/fensterstart/LinuxTitelleistenAbfrage.tsx',
+    'src/desktop/components/hauptfenster/OverlayHost.tsx',
+    'src/desktop/components/hauptfenster/Willkommensansicht.tsx',
+    'src/components/overlay-rahmen/OverlayRahmen.tsx',
+    'src/components/overlay-rahmen/OverlayTrennlinie.tsx',
+    'src/components/overlay-rahmen/OverlayKopfzeile.tsx',
+    'src/components/overlay-rahmen/OverlaySchliessenButton.tsx',
+    'src/desktop/components/hauptfenster/fensterstart/LinuxTitelleistenAbfrage.tsx',
     'src/hooks/einstellungen/useUiGroesse.tsx',
-    'src/hooks/useTiefenLinks.ts',
+    'src/desktop/hooks/useTiefenLinks.ts',
   ])('hat keinen offenen Anzeigepfad in %s', async (datei) => {
     expect(
       (await fehler(await readFile(join(wurzel, datei), 'utf8'), datei)).filter(
@@ -645,7 +645,7 @@ describe('App-/Overlayrahmen: verbindliche Anzeigegrenzen', () => {
     ).toEqual([]);
   });
   it('beanstandet einen erneut geöffneten Textslot im OverlayRahmen', async () => {
-    const datei = 'src/components/hauptfenster/overlay-rahmen/OverlayRahmen.tsx';
+    const datei = 'src/components/overlay-rahmen/OverlayRahmen.tsx';
     const code = await readFile(join(wurzel, datei), 'utf8');
     const offen = code.replace(
       'children: React.ReactElement | React.ReactElement[]',
@@ -741,8 +741,8 @@ describe('DOM-Daten: enge Herkunftsbeweise', () => {
 
 describe('Reine Ereignisprops aus belegten exportierten Factories', () => {
   const pointerImport =
-    "import {baueTastenPointerHandler as bauen} from '@/mobile/components/CustomTastatur.pointer';";
-  const inputImport = "import {useCustomTastatur as bauen} from '@/mobile/useCustomTastatur';";
+    "import {baueTastenPointerHandler as bauen} from '@/mobile/components/tastatur/LexLataTastatur.pointer';";
+  const inputImport = "import {useLexLataTastatur as bauen} from '@/mobile/useLexLataTastatur';";
   it.each([
     `${pointerImport} const props = bauen(ref, handler); <button {...props}/>;`,
     `${pointerImport} <button {...bauen(ref, handler)}/>;`,
@@ -771,13 +771,14 @@ describe('Reine Ereignisprops aus belegten exportierten Factories', () => {
 
 describe('Mobile Messkopie an der Ausgabegrenze', () => {
   it('verlangt eine konkrete lokale Ausnahme und prüft benachbarten Rohtext', async () => {
-    const pfad = 'src/mobile/screens/OeffnenScreen.tsx';
+    const pfad = 'src/mobile/screens/MobilerSuchcursor.tsx';
     const code = await readFile(join(wurzel, pfad), 'utf8');
     const zeile = code.split('\n').findIndex((l) => l.includes('{suchtext.slice')) + 1;
+    expect(zeile).toBeGreaterThan(0);
     expect((await fehler(code, pfad)).some((m) => m.line === zeile)).toBe(false);
     const offen = code.replace(
-      '{suchtext.slice(0, tastatur.cursorPosition)}',
-      '{suchtext.slice(0, tastatur.cursorPosition)}\n{neuerRohtext}',
+      '{suchtext.slice(0, cursorPosition)}',
+      '{suchtext.slice(0, cursorPosition)}\n{neuerRohtext}',
     );
     expect(
       (await fehler(offen, pfad)).some((m) => m.line === zeile + 1 && m.messageId === 'text'),
@@ -828,14 +829,14 @@ it.each([
   'import {SaxesParser} from "saxes"; const parser = new SaxesParser(); parser.write(text);',
   "import {Menu} from '@tauri-apps/api/menu'; import {nativeMenuEintrag} from '@/lib/plattform/tauriHelpers'; const items = [await nativeMenuEintrag({text})]; Menu.new({items});",
   "import {invoke} from '@tauri-apps/api/core'; function kontext(cmd: string) {invoke(cmd, {label, payload});} kontext('kommentar_kontext_ablegen');",
-  "import {baueTastenPointerHandler} from '@/mobile/components/CustomTastatur.pointer'; <button {...baueTastenPointerHandler(ref, handler)}/>;",
-  "import {useCustomTastatur} from '@/mobile/useCustomTastatur'; const tastatur = useCustomTastatur(optionen); <input {...tastatur.inputProps}/>;",
+  "import {baueTastenPointerHandler} from '@/mobile/components/tastatur/LexLataTastatur.pointer'; <button {...baueTastenPointerHandler(ref, handler)}/>;",
+  "import {useLexLataTastatur} from '@/mobile/useLexLataTastatur'; const tastatur = useLexLataTastatur(optionen); <input {...tastatur.inputProps}/>;",
 ])('verlangt lokale Ausnahmen statt technischer Herkunftsbeweise: %s', async (code) => {
   expect((await fehler(code)).length).toBeGreaterThan(0);
 });
 
 it('prüft die ursprüngliche Messkopie ohne automatische Implementierungsfreigabe', async () => {
-  const datei = 'src/mobile/screens/OeffnenScreen.tsx';
+  const datei = 'src/mobile/screens/MobilerSuchcursor.tsx';
   const code = await readFile(join(wurzel, datei), 'utf8');
   const zeile = code.split('\n').findIndex((l) => l.includes('{suchtext.slice')) + 1;
   const [ergebnis] = await lintInstanz(wurzel, false).lintText(code, {

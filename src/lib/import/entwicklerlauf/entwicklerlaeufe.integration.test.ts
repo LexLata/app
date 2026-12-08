@@ -1,15 +1,15 @@
 // @vitest-environment jsdom
 // entwicklerlaeufe.integration.test.ts
 // Zusammenspiel der vier Entwicklerbefehle mit echtem Code und externem Speicher-/Netzfake.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
 import { importindexFixture } from '@/test/import/europaImportFixtures';
 import type { EntwicklerlaufAuftrag } from '@/lib/plattform/entwicklerlaufAuftrag';
 const extern = vi.hoisted(() => ({ invoke: vi.fn(), fetch: vi.fn() }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: extern.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(extern.invoke) }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: extern.fetch }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
@@ -31,7 +31,9 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
     );
   },
 }));
-import { fuehreEntwicklerlaufAuftragAus } from './entwicklerlaufStart';
+import { starteEntwicklerlauf } from './entwicklerlauf.index';
+// Warte die Modulinitialisierung vor den zeitgesteuerten Laufprüfungen ab.
+import './entwicklerlaufStart';
 const dateien = new Map<string, string>();
 const listen = new Map<string, string>();
 let normgeber: 'de-bund' | 'de-bw' = 'de-bund';
@@ -45,7 +47,7 @@ const bwQuelle =
 async function lauf(auftrag: EntwicklerlaufAuftrag) {
   if (auftrag.normgeber === 'eu') throw new Error('Bund/BW-Fake');
   normgeber = auftrag.normgeber;
-  const arbeit = fuehreEntwicklerlaufAuftragAus(auftrag);
+  const arbeit = starteEntwicklerlauf(auftrag);
   await vi.runAllTimersAsync();
   await arbeit;
 }

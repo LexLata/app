@@ -88,7 +88,10 @@ async function zeichne(schriftgroesse: number, satzNeuZeile: boolean) {
   const zeige = (groesse: number, neuZeile: boolean) =>
     act(async () =>
       root.render(
-        <Gesetzestextansicht gesetz={gesetz} schriftgroesse={groesse} satzNeuZeile={neuZeile} />,
+        <Gesetzestextansicht
+          gesetz={gesetz}
+          darstellung={{ schriftgroesse: groesse, satzNeuZeile: neuZeile }}
+        />,
       ),
     );
   await zeige(schriftgroesse, satzNeuZeile);

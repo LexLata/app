@@ -184,6 +184,28 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 describe('tatsächlicher Speicherabschluss', () => {
+  it('bestätigt den Desktop-Konfliktverweis mit Anzeigeänderung und ohne Historienauftrag', async () => {
+    const ergebnis = speichereVerweismarkierung(
+      { ...kontext, openerLabel: 'markierungskonflikte', ausKonfliktfenster: true },
+      markierungsEinzelzugriffFuerTest,
+      '§ 1 BGB',
+      false,
+      true,
+      new Map(),
+    );
+    await vi.dynamicImportSettled();
+    await tick();
+    expect(await ergebnis).toEqual({ art: 'erfolg' });
+    expect(ipc.schreiben).toHaveBeenCalledOnce();
+    expect(ipc.emitTo).toHaveBeenCalledWith({ kind: 'Any' }, 'markierungen-geaendert', {
+      gesetz: kontext.gesetz,
+    });
+    expect(
+      ipc.emitTo.mock.calls.some(([, event]) => event === 'markierung-historie-uebertragen'),
+    ).toBe(false);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
   it('erreicht zwei unterschiedlich benannte Hauptfenster mit dem Anzeige-Broadcast', async () => {
     const { listen } = await import('@tauri-apps/api/event');
     const gesetzA = vi.fn();

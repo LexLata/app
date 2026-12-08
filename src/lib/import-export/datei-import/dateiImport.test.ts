@@ -119,7 +119,7 @@ beforeEach(() => {
   speichereGesetz.mockResolvedValue(undefined);
 });
 
-it('prüft die Schemaversion jeder übergebenen Datei vor der Formaterkennung', async () => {
+it('prüft die Schemaversion nach der Plattformeinordnung jeder Datei', async () => {
   erkenneDateiFormat.mockReturnValue('unbekannt');
   await verarbeiteDateien([
     { name: 'a.xml', inhalt: '<gesetz version="2"/>' },
@@ -136,8 +136,8 @@ it('prüft die Schemaversion jeder übergebenen Datei vor der Formaterkennung', 
     '<importindex version="1"/>',
     expect.any(Function),
   );
-  expect(pruefeSchemaversion.mock.invocationCallOrder[0]!).toBeLessThan(
-    erkenneDateiFormat.mock.invocationCallOrder[0]!,
+  expect(erkenneDateiFormat.mock.invocationCallOrder[0]!).toBeLessThan(
+    pruefeSchemaversion.mock.invocationCallOrder[0]!,
   );
 });
 

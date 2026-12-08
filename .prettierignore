@@ -2,3 +2,5 @@ dist
 src-tauri/target
 src-tauri/gen
 node_modules
+# Produktwebsite: eigene Prüfungen (npm --prefix website run pruefen)
+website

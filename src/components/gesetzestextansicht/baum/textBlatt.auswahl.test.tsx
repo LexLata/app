@@ -68,7 +68,7 @@ function textGrenze(blatt: Element, position: number, ende = false): [Text, numb
   let versatz = 0;
   let knoten: Node | null;
   while ((knoten = walker.nextNode())) {
-    if (knoten.parentElement?.closest('[data-zitatanhang]')) continue;
+    if (knoten.parentElement?.closest('[data-anzeigeanhang]')) continue;
     const text = knoten as Text;
     const bis = versatz + text.length;
     if (position < bis || (ende && position === bis)) return [text, position - versatz];
@@ -217,7 +217,7 @@ it.each(['verweismarkierung', 'kommentar'] as const)(
       ),
     );
     const blatt = dom.host.querySelector('[data-leaf]')!;
-    const anhang = blatt.querySelector('[data-zitatanhang]')!;
+    const anhang = blatt.querySelector('[data-anzeigeanhang]')!;
     expect(anhang).not.toBeNull();
     const selection = waehle(blatt, 5, 16);
     expect(ermittleAuswahl(selection)).toEqual({
@@ -228,14 +228,27 @@ it.each(['verweismarkierung', 'kommentar'] as const)(
     expect(
       textAnTextpfad(norm, { pfad: pfad, zeichenbereichStart: 5, zeichenbereichEnde: 16 }),
     ).toBe(selection.toString());
-    // Auch eine Range, die den sichtbaren Anhang einschließt, zählt nur
-    // Gesetzestextzeichen. Ihr Bezugstext bleibt der originale Selection-Text.
     const mitAnhang = waehle(blatt, 3, 16);
     expect(mitAnhang.toString()).toContain(anhang.textContent);
-    expect(ermittleAuswahl(mitAnhang)).toEqual({
-      textstelle: { pfad, zeichenbereichStart: 3, zeichenbereichEnde: 16 },
+    expect(ermittleAuswahl(mitAnhang)).toEqual({ fehler: 'markierungsanhang' });
+    expect(ermittleMehrfachAuswahl(mitAnhang)).toEqual({ xmlId: 'n1', pfad });
+
+    const range = document.createRange();
+    range.selectNodeContents(anhang);
+    selection.removeAllRanges();
+    selection.addRange(range);
+    expect(selection.toString()).toBe(anhang.textContent);
+    expect(ermittleAuswahl(selection)).toEqual({ fehler: 'markierungsanhang' });
+
+    const grenze = document.createRange();
+    grenze.setStart(anhang, anhang.childNodes.length);
+    grenze.setEnd(...textGrenze(blatt, 16, true));
+    selection.removeAllRanges();
+    selection.addRange(grenze);
+    expect(ermittleAuswahl(selection)).toEqual({
       xmlId: 'n1',
-      bezugstext: mitAnhang.toString(),
+      textstelle: { pfad, zeichenbereichStart: 4, zeichenbereichEnde: 16 },
+      bezugstext: '\u00a09999 Abs.\u00a01',
     });
     expect(markierung).toEqual(original);
   },
@@ -466,7 +479,7 @@ it.each([
             onNormKlick: klappen,
             onNormTextKlick: vi.fn(),
             onUeberschriftKlick: klappen,
-            minimalistischerModus: false,
+            klappChevronsSichtbar: true,
           }}
         >
           <MarkierungAnzeige.MarkierungCtx.Provider
@@ -488,7 +501,7 @@ it.each([
   );
   const blatt = dom.host.querySelector(`[data-bereich="${bereich}"]`)!;
   expect(eingang.mock.calls.map(([{ text }]) => text)).toContain(norm.titel);
-  expect(blatt.querySelectorAll('[data-zitatanhang]')).toHaveLength(1);
+  expect(blatt.querySelectorAll('[data-anzeigeanhang]')).toHaveLength(1);
   expect(blatt.textContent).toBe('😀 §\u00a09999 Abs.\u00a01ⓘ I 2 danach');
   const gruppe = [...blatt.querySelectorAll<HTMLElement>('span')].find(
     (s) => s.style.whiteSpace === 'nowrap' && s.textContent === '§\u00a09999',
@@ -512,7 +525,7 @@ it.each([
       zeichenbereichEnde: 16,
     }),
   ).toBe('§ 9999 Abs. 1');
-  const symbol = blatt.querySelector<HTMLElement>('[data-zitatanhang]')!;
+  const symbol = blatt.querySelector<HTMLElement>('[data-anzeigeanhang]')!;
   await act(async () => symbol.click());
   expect(kommentar).not.toHaveBeenCalled();
   window.getSelection()!.removeAllRanges();
@@ -587,7 +600,7 @@ it.each(['unterstreichung', 'hervorhebung', 'verweismarkierung'] as const)(
       ),
     );
     const blatt = dom.host.querySelector('[data-bereich="amtlicherTitel"]')!;
-    const anhaenge = blatt.querySelectorAll<HTMLElement>('[data-zitatanhang]');
+    const anhaenge = blatt.querySelectorAll<HTMLElement>('[data-anzeigeanhang]');
     expect(anhaenge).toHaveLength(typ === 'verweismarkierung' ? 1 : 0);
     const gruppe = [...blatt.querySelectorAll<HTMLElement>('span')].find(
       (s) => s.style.whiteSpace === 'nowrap' && s.textContent === '§\u00a09999',

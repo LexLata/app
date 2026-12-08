@@ -3,16 +3,19 @@ Diese Datei ist die einzige Textquelle für Hilfe → Über LexLata.
 Erlaubte Syntax: Überschriften, Absätze, einfache Listen mit Fortsetzungszeilen,
 Tabellen, **fett**, *kursiv*, _kursiv_ und `code`; keine Links, Bilder, Zitate,
 nummerierten oder verschachtelten Listen und kein rohes HTML.
-Die Version wird zur Laufzeit ergänzt und hier nicht eingetragen.
+Die drei bekannten Adressen in Code-Markern werden im Über-Dialog als Links
+dargestellt. Die Version wird zur Laufzeit ergänzt und hier nicht eingetragen.
 -->
 
 # Über LexLata
+
+`lexlata.org`
 
 Copyright (C) 2026 LexLata (`lexlata@mailbox.org`)
 
 ## Lizenz
 
-Der Quelltext steht unter der GNU Affero General Public License v3.0 oder später (`AGPL-3.0-or-later`). Er ist abrufbar unter `github.com/LexLata/app`.
+Der Quelltext steht unter der GNU Affero General Public License v3.0 oder später (AGPL-3.0-or-later). Er ist abrufbar unter `github.com/LexLata/app`.
 
 Ausgenommen sind Name und Logo sowie die nichtamtlichen Titel; hierfür werden keine Nutzungsrechte eingeräumt.
 

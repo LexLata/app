@@ -4,16 +4,16 @@ import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungN
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { OeffnenOverlay } from '@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
-import { useImportindizesBereithalten } from '@/hooks/useImportindizesBereithalten';
+import { useImportindizesBereithalten } from '@/desktop/hooks/useImportindizesBereithalten';
 import { suchverzeichnisTestdatei } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
-import { importindexFixture } from './europaImportFixtures';
+import { importindexFixture, emrkFixture } from './europaImportFixtures';
+import { OeffnenOverlayProbe } from '@/test/suchverzeichnis/OeffnenOverlayProbe';
 const vorbereitung = { current: Promise.resolve() };
 function Suche() {
   const bereit = useImportindizesBereithalten(true, vorbereitung);
   return (
     <div data-bereit={bereit}>
-      <OeffnenOverlay
+      <OeffnenOverlayProbe
         gesetze={[]}
         aktivesGesetz={null}
         initialInput="Mess"
@@ -58,6 +58,7 @@ it('zeigt installierte Gesetze sofort, ausstehende Importangebote ausdrücklich 
     );
   }
   io.dateien.set('resources/europa/europaKuratiert.json', '[]');
+  io.dateien.set('resources/europa/EMRK_europarat.xml', emrkFixture);
   let weiter = () => {};
   const warten = new Promise<void>((r) => {
     weiter = r;

@@ -1,5 +1,6 @@
 // verweismarkierungAktionen.import.test.ts
 // Verweismarkierungimport mit echter Referenzauflösung bis zum EU-Ressourcenlink.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { AktionsMeldung, AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
@@ -12,16 +13,16 @@ const mocks = vi.hoisted(() => ({
   bundle: vi.fn(),
   geschrieben: new Array<string>(),
 }));
-const BUNDLE_DATEI = 'DSGVO_vollstaendiger-Ressourcenlink.xml';
+const BUNDLE_DATEI = 'EMRK_europarat.xml';
 // Mitgeliefertes Europa-Bundle: ein Gesetz, keine kuratierte CELEX-Liste.
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
-  readDir: async (pfad: string) =>
-    pfad === 'resources/europa' ? [{ name: BUNDLE_DATEI, isFile: true }] : [],
+  readDir: async (pfad: string) => {
+    throw new Error(`forbidden path: ${pfad}`);
+  },
   readTextFile: async (pfad: string) => {
     if (pfad === `resources/europa/${BUNDLE_DATEI}`) return mocks.bundle(pfad);
     if (pfad === 'resources/europa/europaKuratiert.json') return '[]';
@@ -31,14 +32,14 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   mkdir: async () => {},
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: async (befehl: string) => {
-    if (befehl === 'gesetz_import_sperre_versuchen_zu_erhalten') return true;
-    if (befehl === 'import_aktualisierung_starten') return 'vorgang';
+  invoke: mitDatenordner(async (befehl: string, args?: { vorgangskennung: string }) => {
+    if (befehl === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
+    if (befehl === 'import_aktualisierung_starten') return args?.vorgangskennung;
     if (befehl === 'gesetz_dateistempel_lesen') return [];
     if (befehl.startsWith('pruefvorgang_'))
       return { offeneQuellen: 0, offenePruefungen: 0, vollbedarf: false };
     return undefined;
-  },
+  }),
   isTauri: () => false,
 }));
 vi.mock('@tauri-apps/api/event', () => ({

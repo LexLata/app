@@ -7,7 +7,7 @@ const kontext = {
   mitMeldungsempfaenger: async () => {
     throw Error('Kein Teilvorgang');
   },
-  referenzenFuer: async () => [],
+  gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
 };
 const xml = (angabe: string) =>
   `<gesetz><infos><kurztitel>BGB</kurztitel>${angabe}</infos><inhalt/></gesetz>`;

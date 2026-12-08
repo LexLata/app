@@ -6,9 +6,9 @@ import { assert, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { HauptansichtFixture } from './HauptansichtFixture';
 import { gesetzOeffnenFixture } from './gesetzOeffnenFixture';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
-import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
+import { useLesezeichenUndFavoriten } from '@/desktop/hooks/useLesezeichenUndFavoriten';
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
 const dom = domTestWurzel();
 const nichts = () => {};
@@ -54,7 +54,7 @@ it.each([false, true])(
   async (einfuehrungAktiv) => {
     await act(async () => dom.root.render(<Probe einfuehrungAktiv={einfuehrungAktiv} />));
     const link = Array.from(dom.host.querySelectorAll('button')).find(
-      (b) => b.textContent === 'Gesetz oder Norm öffnen',
+      (b) => b.textContent === '§Gesetz oder Norm öffnen',
     );
     if (einfuehrungAktiv) {
       expect(link).toBeUndefined();
@@ -64,7 +64,7 @@ it.each([false, true])(
     assert(link);
     expect(link.nextElementSibling?.tagName).toBe('KBD');
     expect(link.nextSibling).toBe(link.nextElementSibling);
-    expect(link?.querySelector('svg')).not.toBeNull();
+    expect(link.querySelector('[aria-hidden="true"]')?.textContent).toBe('§');
     expect(dom.host.textContent).not.toContain('Gesetze verwalten');
     expect(dom.host.querySelector('kbd')?.textContent?.replaceAll('\u202f', '')).toBe('⌘O');
     await act(async () => link.click());

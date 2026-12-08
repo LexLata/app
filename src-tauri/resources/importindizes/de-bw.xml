@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<importindex version="1"><infos><verarbeitungszeit herkunft="nutzer">2026-11-19T00:06:13Z</verarbeitungszeit><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/></infos>
+<importindex version="1"><infos><verarbeitungszeit herkunft="nutzer">2026-12-08T22:50:39Z</verarbeitungszeit><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/></infos>
 
 
     <inhalt>
@@ -7,6 +7,11 @@
             <langtitel>Verordnung des Sozialministeriums zu § 12 Absatz 3 der Pflegeberufe-Ausbildungsfinanzierungsverordnung</langtitel>
             <kurztitel>§12PflAFinV</kurztitel>
             <abrufkennung>§12PflAFinV</abrufkennung>
+        </gesetz>
+        <gesetz aktualisierung="neu">
+            <langtitel>Verordnung des Umweltministeriums über Zuständigkeiten für Rechtsvorschriften zum Ökodesign (Ökodesign-Zuständigkeitsverordnung - ÖkodesignZuVO)</langtitel>
+            <kurztitel>ÖkodesignZuVO</kurztitel>
+            <abrufkennung>%C3%96kodesignZustV</abrufkennung>
         </gesetz>
         <gesetz>
             <langtitel>Gesetz zu dem Staatsvertrag über die Einrichtung eines gemeinsamen Studienganges für den Amtsanwaltsdienst und die Errichtung eines gemeinsamen Prüfungsamtes für die Abnahme der Amtsanwaltsprüfung</langtitel>
@@ -968,6 +973,11 @@
             <kurztitel>BetFoG</kurztitel>
             <abrufkennung>BetFoG</abrufkennung>
         </gesetz>
+        <gesetz aktualisierung="neu">
+            <langtitel>Verordnung des Finanzministeriums und des Wirtschaftsministeriums zur Abwicklung und Auflösung des Beteiligungsfonds (Beteiligungsfondsabwicklungsverordnung - BetFoAbVO)</langtitel>
+            <kurztitel>BetFoAbVO</kurztitel>
+            <abrufkennung>BetFondsAuflV</abrufkennung>
+        </gesetz>
         <gesetz>
             <langtitel>Verordnung des Wirtschaftsministeriums und des Finanzministeriums zur Durchführung und Gewährung von Stabilisierungsmaßnahmen nach dem Beteiligungsfondsgesetz Baden-Württemberg (Beteiligungsfondsverordnung - BetFoVO)</langtitel>
             <kurztitel>BetFoVO</kurztitel>
@@ -1413,7 +1423,7 @@
             <kurztitel>BVAnpGBW 2009/2010</kurztitel>
             <abrufkennung>D_VersBezAnpG</abrufkennung>
         </gesetz>
-        <gesetz moeglicherweiseEntfernt="2026-11-18">
+        <gesetz>
             <langtitel>Verordnung des Kultusministeriums über das Deutsch-Französische Gymnasium Freiburg im Breisgau (DFGVO)</langtitel>
             <kurztitel>DFGVO</kurztitel>
             <abrufkennung>DFGFRV</abrufkennung>
@@ -1672,6 +1682,11 @@
             <langtitel>Gesetz zur Neubildung der Gemeinde Eigeltingen</langtitel>
             <kurztitel>EigelNeubG</kurztitel>
             <abrufkennung>EigelNeubG</abrufkennung>
+        </gesetz>
+        <gesetz aktualisierung="neu">
+            <langtitel>Verordnung des Justizministeriums über die Vergütung für richterliche und staatsanwaltschaftliche Eildienste (Eildienstevergütungsverordnung - EilVergVO)</langtitel>
+            <kurztitel>EilVergVO</kurztitel>
+            <abrufkennung>EilDVergV</abrufkennung>
         </gesetz>
         <gesetz>
             <langtitel>Verordnung des Ministeriums Ländlicher Raum und des Umweltministeriums über Grenzkontrollstellen nach der Einfuhruntersuchungsverordnung und der Binnenmarkt-Tierseuchenschutzverordnung</langtitel>
@@ -2158,7 +2173,7 @@
             <kurztitel bwZusatz="BW 1979">FinFHV</kurztitel>
             <abrufkennung>FinFHV</abrufkennung>
         </gesetz>
-        <gesetz moeglicherweiseEntfernt="2026-11-18">
+        <gesetz>
             <langtitel>Verordnung des Finanzministeriums über die Errichtung von Laufbahnen und weitere Laufbahnvorschriften für den Bereich der Finanzverwaltung (Finanzlaufbahnverordnung - FLVO)</langtitel>
             <kurztitel>FLVO</kurztitel>
             <abrufkennung>FinLbV</abrufkennung>
@@ -4983,6 +4998,11 @@
             <kurztitel bwZusatz="BW 2010">LwZustV</kurztitel>
             <abrufkennung>LwZustV</abrufkennung>
         </gesetz>
+        <gesetz aktualisierung="neu">
+            <langtitel>Bekanntmachung des Ministeriums des Inneren, für Digitalisierung und Europa über die Erklärung der Stadt Müllheim im Markgräflerland zur Großen Kreisstadt</langtitel>
+            <kurztitel>MüllhMarGrKrBek</kurztitel>
+            <abrufkennung>M%C3%BCllhMarGrKrBek</abrufkennung>
+        </gesetz>
         <gesetz>
             <langtitel>Verordnung des Ministeriums für Ernährung, Landwirtschaft und Forsten zur Bekämpfung der Maikäfer</langtitel>
             <kurztitel>MaiKäfBekV</kurztitel>
@@ -6373,7 +6393,7 @@
             <kurztitel>SFP-VO</kurztitel>
             <abrufkennung>SanFahrPlV</abrufkennung>
         </gesetz>
-        <gesetz>
+        <gesetz moeglicherweiseEntfernt="2026-12-08">
             <langtitel>Verordnung des Wirtschaftsministeriums über den Sanktionsausschuss an der Baden-Württembergischen Wertpapierbörse (Sanktionsausschussverordnung)</langtitel>
             <kurztitel bwZusatz="BW 2008">SanktAusschV</kurztitel>
             <abrufkennung>SanktAusschV</abrufkennung>
@@ -7183,6 +7203,11 @@
             <kurztitel bwZusatz="BW 2007" aktualisierung="beide">TierNebZuVO</kurztitel>
             <abrufkennung>TierNebProdV</abrufkennung>
         </gesetz>
+        <gesetz aktualisierung="neu">
+            <langtitel>Gesetz zu dem Staatsvertrag zwischen dem Land Baden-Württemberg, dem Freistaat Bayern, dem Land Rheinland-Pfalz und dem Saarland über die Zusammenarbeit im Bereich der Beseitigung tierischer Nebenprodukte</langtitel>
+            <kurztitel>TierNebStVtrG</kurztitel>
+            <abrufkennung>TierNebStVtrG</abrufkennung>
+        </gesetz>
         <gesetz>
             <langtitel>Gesetz über Mitwirkungsrechte und das Verbandsklagerecht für anerkannte Tierschutzorganisationen (TierSchMVG)</langtitel>
             <kurztitel>TierSchMVG</kurztitel>
@@ -7983,7 +8008,7 @@
             <kurztitel>ZwEWG</kurztitel>
             <abrufkennung>WoZwEntfrG</abrufkennung>
         </gesetz>
-        <gesetz>
+        <gesetz moeglicherweiseEntfernt="2026-12-08">
             <langtitel>Verordnung des Wirtschaftsministeriums über die Wahl des Börsenrats an der Baden-Württembergischen Wertpapierbörse</langtitel>
             <kurztitel bwZusatz="BW 2020">WPapBörsRatWV</kurztitel>
             <abrufkennung>WPapBörsRatWV</abrufkennung>

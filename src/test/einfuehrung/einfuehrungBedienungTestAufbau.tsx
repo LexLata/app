@@ -4,8 +4,8 @@ import { nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativ
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { act, createElement } from 'react';
 import { EinfuehrungBedienungProbe } from './EinfuehrungBedienungProbe';
-import type { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import type { useEinfuehrungsAblauf } from '@/hooks/einfuehrung/useEinfuehrungsAblauf';
+import type { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import type { useEinfuehrungsAblauf } from '@/desktop/hooks/einfuehrung/useEinfuehrungsAblauf';
 import { assert, beforeEach, afterEach, expect, vi } from 'vitest';
 import { umschaltenFavorit } from '@/lib/persistenz/nutzerdaten/favoritenSpeicher';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
@@ -133,11 +133,12 @@ async function bis(teilaktion: number) {
   if (teilaktion === 4) return;
   await act(async () => einfuehrung.lesezeichenSpeichernMitEinfuehrung());
   if (teilaktion === 5) return;
-  await act(async () => einfuehrung.meldeEinklappAenderung(1));
+  await einzelnKlappen();
+  await act(async () => einfuehrung.meldeEinklappAenderung(eingeklappt));
   if (teilaktion === 6) return;
-  await act(async () => einfuehrung.meldeEinklappAenderung(2));
+  await act(async () => button('zuklappen').click());
   if (teilaktion === 7) return;
-  await act(async () => einfuehrung.meldeEinklappAenderung(0));
+  await act(async () => button('aufklappen').click());
 }
 async function hauptansicht() {
   await suchen();

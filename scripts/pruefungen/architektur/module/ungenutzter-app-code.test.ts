@@ -28,7 +28,7 @@ import { appGenutzt, type AppTyp } from './lib/modul/modul.kern';
 const typprobe: AppTyp = { c: 1 };
 console.log(genutzt, inEigenerDatei(), testzugangWert, appGenutzt, typprobe);
 `,
-  'src/components/ziehvorschau/ziehvorschau.start.ts': `export {};\n`,
+  'src/desktop/components/ziehvorschau/ziehvorschau.start.ts': `export {};\n`,
   'src/lib/hilfe.ts': `
 export function intern() { return 1; }
 export function inEigenerDatei() { return intern(); }
@@ -149,7 +149,7 @@ describe('Prüfung auf ungenutzten App-Code', () => {
         'package.json': DATEIEN['package.json'],
         'tsconfig.json': DATEIEN['tsconfig.json'],
         'src/main.tsx': `import { a } from './lib/a';\nconsole.log(a);\n`,
-        'src/components/ziehvorschau/ziehvorschau.start.ts': `export {};\n`,
+        'src/desktop/components/ziehvorschau/ziehvorschau.start.ts': `export {};\n`,
         'src/lib/a.ts': `export const a = 1;\n`,
         'scripts/pruefungen/architektur/interfaces/interface-namen-testzugaenge.json':
           JSON.stringify({

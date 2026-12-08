@@ -22,11 +22,26 @@ async function fuehreHookAus(
   dateien: (string | { datei: string; status: string })[],
   fehler = '',
   benachrichtigungsfehler = false,
-  { persoenlich = true, gitleaks = true }: { persoenlich?: boolean; gitleaks?: boolean } = {},
+  {
+    persoenlich = true,
+    gitleaks = true,
+    websiteBereit = true,
+    websiteVorhanden = true,
+  }: {
+    persoenlich?: boolean;
+    gitleaks?: boolean;
+    websiteBereit?: boolean;
+    websiteVorhanden?: boolean;
+  } = {},
 ) {
   const ordner = await mkdtemp(join(tmpdir(), 'lexlata-pre-commit-'));
   try {
     await mkdir(join(ordner, 'src-tauri'));
+    if (websiteVorhanden) {
+      await mkdir(join(ordner, 'website'));
+      await writeFile(join(ordner, 'website', 'package.json'), '{}');
+    }
+    if (websiteBereit) await mkdir(join(ordner, 'website', 'node_modules'), { recursive: true });
     const protokoll = join(ordner, 'aufrufe');
     await writeFile(protokoll, '');
     const gitProtokoll = join(ordner, 'git-aufrufe');
@@ -56,7 +71,7 @@ for eintrag in $HOOK_DATEIEN; do
 done
 }
 `;
-    const werkzeuge = ['npx', 'node', 'bash', 'cargo', ...(gitleaks ? ['gitleaks'] : [])];
+    const werkzeuge = ['npx', 'npm', 'node', 'bash', 'cargo', ...(gitleaks ? ['gitleaks'] : [])];
     for (const werkzeug of werkzeuge) {
       attrappen += `${werkzeug}() {
 printf '%s\\n' "${werkzeug} $*" >> "$HOOK_AUFRUFE"
@@ -398,5 +413,101 @@ describe('Persönliche Hooks (lexlata.persoenlicheHooks)', () => {
   it('liest die Einstellung als Boolean aus der lokalen Git-Konfiguration', async () => {
     const ergebnis = await fuehreHookAus([]);
     expect(ergebnis.gitAufrufe).toContain('config --bool --get lexlata.persoenlicheHooks');
+  });
+});
+
+describe('Commit-Prüfung der Website', () => {
+  const typen = 'npm --prefix website run pruefen:typen';
+  const grenzen = 'npm --prefix website run pruefen:grenzen';
+  const folge = [
+    'npm --prefix website run build:produktion',
+    'npm --prefix website run pruefen:artefakt:produktion',
+    'npm --prefix website run build',
+    'npm --prefix website run pruefen:artefakt',
+  ];
+  it.each([
+    'website/src/pages/index.astro',
+    { datei: 'website/scripts/buildmodus.ts', status: 'D' },
+  ])(
+    'prüft bei vorgemerkter Website-Datei %o Typen, Grenzen, Builds und Artefakte',
+    async (datei) => {
+      const ergebnis = await fuehreHookAus([datei]);
+      expect(ergebnis.status).toBe(0);
+      expect(ergebnis.aufrufe).toContain('npx lint-staged');
+      const website = ergebnis.aufrufe.filter((aufruf) =>
+        aufruf.startsWith('npm --prefix website'),
+      );
+      expect(website).toEqual([grenzen, typen, ...folge]);
+    },
+  );
+  it.each(
+    folge.map((befehl, i) => [
+      befehl,
+      [
+        'website-build-produktion',
+        'website-artefakt-produktion',
+        'website-build',
+        'website-artefakt',
+      ][i],
+    ]),
+  )('bricht bei Fehler in %s mit Marker %s ab', async (befehl, marker) => {
+    const ergebnis = await fuehreHookAus(['website/src/pages/index.astro'], befehl);
+    expect(ergebnis.status).toBe(1);
+    expect(ergebnis.ausgabe).toContain(`❌ Commit abgebrochen: ${marker}`);
+  });
+  it('bricht bei fehlerhafter Website-Typprüfung mit Marker ab', async () => {
+    const ergebnis = await fuehreHookAus(['website/src/pages/index.astro'], typen);
+    expect(ergebnis.status).toBe(1);
+    expect(ergebnis.ausgabe).toContain('Gezielter Prüffehler');
+    expect(ergebnis.ausgabe.trim().split('\n').at(-1)).toBe('❌ Commit abgebrochen: website-typen');
+  });
+  it('bricht ohne website/node_modules vor allen Website-Prüfungen verständlich ab', async () => {
+    const ergebnis = await fuehreHookAus(['website/src/pages/index.astro'], '', false, {
+      websiteBereit: false,
+    });
+    expect(ergebnis.status).toBe(1);
+    expect(ergebnis.ausgabe).toContain('zuerst "npm ci" in website/ ausführen');
+    expect(ergebnis.ausgabe).toContain('❌ Commit abgebrochen: website-abhaengigkeiten');
+    expect(ergebnis.aufrufe).not.toContain('npx lint-staged');
+    expect(ergebnis.aufrufe).not.toContain(typen);
+  });
+  it('prüft bei reinen App-Änderungen ohne website/node_modules nur die Grenzen', async () => {
+    const ergebnis = await fuehreHookAus(['src/a.ts'], '', false, { websiteBereit: false });
+    expect(ergebnis.status).toBe(0);
+    expect(ergebnis.aufrufe.filter((aufruf) => aufruf.includes('website'))).toEqual([grenzen]);
+  });
+  it('prüft ohne website/ (öffentlicher Arbeitsbaum) bei App-Änderungen keine Website', async () => {
+    const ergebnis = await fuehreHookAus(['src/a.ts'], '', false, {
+      websiteBereit: false,
+      websiteVorhanden: false,
+    });
+    expect(ergebnis.status).toBe(0);
+    expect(ergebnis.aufrufe.filter((aufruf) => aufruf.includes('website'))).toEqual([]);
+  });
+  it('bricht bei einem App-Import aus website/ mit Marker ab', async () => {
+    const ergebnis = await fuehreHookAus(['src/a.ts'], grenzen, false, { websiteBereit: false });
+    expect(ergebnis.status).toBe(1);
+    expect(ergebnis.ausgabe.trim().split('\n').at(-1)).toBe(
+      '❌ Commit abgebrochen: website-grenzen',
+    );
+  });
+  const lockfileWebsite =
+    'npx lockfile-lint --path website/package-lock.json --type npm --validate-https --allowed-hosts npm --validate-integrity';
+  it.each(['website/package-lock.json', 'website/package.json'])(
+    'prüft bei geänderter %s das Website-Lockfile',
+    async (datei) => {
+      const ergebnis = await fuehreHookAus([datei]);
+      expect(ergebnis.status).toBe(0);
+      expect(ergebnis.aufrufe).toContain(lockfileWebsite);
+    },
+  );
+  it('prüft das Website-Lockfile nicht bei anderen Website-Dateien', async () => {
+    const ergebnis = await fuehreHookAus(['website/src/pages/index.astro']);
+    expect(ergebnis.aufrufe).not.toContain(lockfileWebsite);
+  });
+  it('bricht bei fehlerhaftem Website-Lockfile mit Marker ab', async () => {
+    const ergebnis = await fuehreHookAus(['website/package-lock.json'], lockfileWebsite);
+    expect(ergebnis.status).toBe(1);
+    expect(ergebnis.ausgabe).toContain('❌ Commit abgebrochen: lockfile-lint-website');
   });
 });

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <importindex version="1">
     <infos>
-        <verarbeitungszeit herkunft="nutzer">2026-10-20T23:43:04Z</verarbeitungszeit>
-        <normgeber>eu</normgeber><datenquelle name="EUR-Lex"/>
+        <verarbeitungszeit herkunft="nutzer">2026-12-08T22:50:30Z</verarbeitungszeit>
+        <normgeber>eu</normgeber>
+        <datenquelle name="EUR-Lex"/>
     </infos>
     <inhalt>
         <gesetz typ="delegierte-richtlinie">
@@ -619,6 +620,11 @@
             <langtitel>Delegierte Richtlinie (EU) 2025/811 der Kommission vom 19. Februar 2025 zur Änderung von Anhang I der Richtlinie 2002/59/EG des Europäischen Parlaments und des Rates hinsichtlich der an Schiffsmeldesysteme zu übermittelnden Informationen</langtitel>
             <kurztitel>DelRL 2025/811</kurztitel>
             <abrufkennung>32025L0811</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-richtlinie">
+            <langtitel>Delegierte Richtlinie (EU) 2026/2325 der Kommission vom 10. Juli 2026 zur Änderung der Richtlinie 2009/43/EG des Europäischen Parlaments und des Rates in Bezug auf die Aktualisierung der Liste der Verteidigungsgüter in Übereinstimmung mit der Gemeinsamen Militärgüterliste der Europäischen Union vom 23. Februar 2026</langtitel>
+            <kurztitel>DelRL 2026/2325</kurztitel>
+            <abrufkennung>32026L2325</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-richtlinie">
             <langtitel>Delegierte Richtlinie (EU) 2026/325 der Kommission vom 27. Oktober 2025 zur Änderung der Richtlinie 2009/43/EG des Europäischen Parlaments und des Rates in Bezug auf die Aktualisierung der Liste der Verteidigungsgüter in Übereinstimmung mit der Gemeinsamen Militärgüterliste der Europäischen Union vom 24. Februar 2025</langtitel>
@@ -3506,32 +3512,32 @@
             <abrufkennung>32020R0621</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
-            <langtitel>Delegierte Verordnung (EU) 2020/686 der Kommission vom 17. Dezember 2019 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates betreffend die Zulassung von Zuchtmaterialbetrieben sowie die Anforderungen an die Rückverfolgbarkeit und die Tiergesundheit in Bezug auf Verbringungen innerhalb der Union von Zuchtmaterial von bestimmten gehaltenen Landtieren (Text von Bedeutung für den EWR)</langtitel>
+            <langtitel>Delegierte Verordnung (EU) 2020/686 der Kommission vom 17. Dezember 2019 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates betreffend die Zulassung von Zuchtmaterialbetrieben sowie die Anforderungen an die Rückverfolgbarkeit und die Tiergesundheit in Bezug auf Verbringungen innerhalb der Union von Zuchtmaterial von bestimmten gehaltenen Landtieren</langtitel>
             <kurztitel>DelVO 2020/686</kurztitel>
             <abrufkennung>32020R0686</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
-            <langtitel>Delegierte Verordnung (EU) 2020/687 der Kommission vom 17. Dezember 2019 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich Vorschriften für die Prävention und Bekämpfung bestimmter gelisteter Seuchen (Text von Bedeutung für den EWR)</langtitel>
+            <langtitel>Delegierte Verordnung (EU) 2020/687 der Kommission vom 17. Dezember 2019 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich Vorschriften für die Prävention und Bekämpfung bestimmter gelisteter Seuchen</langtitel>
             <kurztitel>DelVO 2020/687</kurztitel>
             <abrufkennung>32020R0687</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
-            <langtitel>Delegierte Verordnung (EU) 2020/688 der Kommission vom 17. Dezember 2019 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich Tiergesundheitsanforderungen an Verbringungen von Landtieren und Bruteiern innerhalb der Union (Text von Bedeutung für den EWR)</langtitel>
+            <langtitel>Delegierte Verordnung (EU) 2020/688 der Kommission vom 17. Dezember 2019 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich Tiergesundheitsanforderungen an Verbringungen von Landtieren und Bruteiern innerhalb der Union</langtitel>
             <kurztitel>DelVO 2020/688</kurztitel>
             <abrufkennung>32020R0688</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
-            <langtitel>Delegierte Verordnung (EU) 2020/689 der Kommission vom 17. Dezember 2019 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich Vorschriften betreffend Überwachung, Tilgungsprogramme und den Status „seuchenfrei“ für bestimmte gelistete und neu auftretende Seuchen (Text von Bedeutung für den EWR)</langtitel>
+            <langtitel>Delegierte Verordnung (EU) 2020/689 der Kommission vom 17. Dezember 2019 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich Vorschriften betreffend Überwachung, Tilgungsprogramme und den Status „seuchenfrei“ für bestimmte gelistete und neu auftretende Seuchen</langtitel>
             <kurztitel>DelVO 2020/689</kurztitel>
             <abrufkennung>32020R0689</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
-            <langtitel>Delegierte Verordnung (EU) 2020/691 der Kommission vom 30. Januar 2020 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich Vorschriften für Aquakulturbetriebe und Transportunternehmer, die Wassertiere befördern (Text von Bedeutung für den EWR)</langtitel>
+            <langtitel>Delegierte Verordnung (EU) 2020/691 der Kommission vom 30. Januar 2020 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich Vorschriften für Aquakulturbetriebe und Transportunternehmer, die Wassertiere befördern</langtitel>
             <kurztitel>DelVO 2020/691</kurztitel>
             <abrufkennung>32020R0691</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
-            <langtitel>Delegierte Verordnung (EU) 2020/692 der Kommission vom 30. Januar 2020 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich Vorschriften für den Eingang von Sendungen von bestimmten Tieren, bestimmtem Zuchtmaterial und bestimmten Erzeugnissen tierischen Ursprungs in die Union und für deren anschließende Verbringung und Handhabung (Text von Bedeutung für den EWR)</langtitel>
+            <langtitel>Delegierte Verordnung (EU) 2020/692 der Kommission vom 30. Januar 2020 zur Ergänzung der Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich Vorschriften für den Eingang von Sendungen von bestimmten Tieren, bestimmtem Zuchtmaterial und bestimmten Erzeugnissen tierischen Ursprungs in die Union und für deren anschließende Verbringung und Handhabung</langtitel>
             <kurztitel>DelVO 2020/692</kurztitel>
             <abrufkennung>32020R0692</abrufkennung>
         </gesetz>
@@ -7896,11 +7902,6 @@
             <abrufkennung>32026R0136</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
-            <langtitel>Delegierte Verordnung (EU) 2026/137 der Kommission vom 15. Januar 2026 zur Ergänzung der Verordnung (EG) Nr. 6/2002 des Rates über das Unionsgeschmacksmuster durch Vorschriften zur Festlegung der Einzelheiten bestimmter Verfahren in Bezug auf eingetragene Geschmacksmuster und zur Aufhebung der Verordnung (EG) Nr. 2245/2002 der Kommission</langtitel>
-            <kurztitel>DelVO 2026/137</kurztitel>
-            <abrufkennung>32026R0137</abrufkennung>
-        </gesetz>
-        <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/1405 der Kommission vom 26. Juni 2026 zur Berichtigung bestimmter Sprachfassungen der Verordnung (EU) 2021/821 des Europäischen Parlaments und des Rates über eine Unionsregelung für die Kontrolle der Ausfuhr, der Vermittlung, der technischen Unterstützung der Durchfuhr und der Verbringung betreffend Güter mit doppeltem Verwendungszweck</langtitel>
             <kurztitel>DelVO 2026/1405</kurztitel>
             <abrufkennung>32026R1405</abrufkennung>
@@ -7909,6 +7910,11 @@
             <langtitel>Delegierte Verordnung (EU) 2026/1423 der Kommission vom 30. Juni 2026 zur Änderung der Verordnung (EU) 2019/1021 des Europäischen Parlaments und des Rates in Bezug auf Chlorpyrifos</langtitel>
             <kurztitel>DelVO 2026/1423</kurztitel>
             <abrufkennung>32026R1423</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1436 der Kommission vom 1. Juli 2026 zur Ergänzung der Richtlinie (EU) 2024/2841des Europäischen Parlaments und des Rates im Hinblick auf die Festlegung des QR-Codes für die physische Version des Europäischen Behindertenausweises sowie die Festlegung des QR-Codes und gemeinsamer technischer Spezifikationen, mit denen die Sicherheit der physischen Version des Europäischen Parkausweises für Menschen mit Behinderungen gewährleistet wird, und Interoperabilitätsfragen</langtitel>
+            <kurztitel>DelVO 2026/1436</kurztitel>
+            <abrufkennung>32026R1436</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/1451 der Kommission vom 20. März 2026 zur Änderung der Verordnung (EU) 2017/745 des Europäischen Parlaments und des Rates hinsichtlich der Aufzählung der implantierbaren Produkte und der Produkte der Klasse III, die von der verpflichtenden Durchführung klinischer Prüfungen ausgenommen sind</langtitel>
@@ -7931,14 +7937,34 @@
             <abrufkennung>32026R0149</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1519 der Kommission vom 6. Juli 2026 zur Änderung der in der Delegierten Verordnung (EU) 2017/392 der Kommission festgelegten technischen Regulierungsstandards in Bezug auf die Informationen, die ein Zentralverwahrer seiner zuständigen Behörde im Rahmen des Überprüfungs- und Bewertungsverfahrens nach Artikel 22 Absatz 1 der Verordnung (EU) Nr. 909/2014 des Europäischen Parlaments und des Rates vorzulegen hat</langtitel>
+            <kurztitel>DelVO 2026/1519</kurztitel>
+            <abrufkennung>32026R1519</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1536 der Kommission vom 6. Juli 2026 zur Änderung der in der Delegierten Verordnung (EU) 2018/1229 der Kommission zur Ergänzung der Verordnung (EU) Nr. 909/2014 des Europäischen Parlaments und des Rates durch technische Regulierungsstandards zur Abwicklungsdisziplin festgelegten technischen Regulierungsstandards</langtitel>
+            <kurztitel>DelVO 2026/1536</kurztitel>
+            <abrufkennung>32026R1536</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/1560 der Kommission vom 3. Juli 2026 zur Ergänzung der Richtlinie 2013/34/EU des Europäischen Parlaments und des Rates durch die Festlegung freiwillig anwendbarer Standards für die Nachhaltigkeitsberichterstattung von Unternehmen, die durch die Obergrenze für die Wertschöpfungskette geschützt sind</langtitel>
             <kurztitel>DelVO 2026/1560</kurztitel>
             <abrufkennung>32026R1560</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1563 der Kommission vom 3. Juli 2026 zur Änderung der Delegierten Verordnung (EU) 2023/2772 im Hinblick auf die Vereinfachung bestimmter Standards für die Nachhaltigkeitsberichterstattung</langtitel>
+            <kurztitel>DelVO 2026/1563</kurztitel>
+            <abrufkennung>32026R1563</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/174 der Kommission vom 21. Januar 2026 zur Ergänzung der Verordnung (EU) 2021/2115 des Europäischen Parlaments und des Rates bezüglich der Verfahren und Fristen für die Einreichung von Anträgen auf strategische Änderungen von GAP-Strategieplänen und die Mitteilung über andere Änderungen dieser Pläne durch die Mitgliedstaaten</langtitel>
             <kurztitel>DelVO 2026/174</kurztitel>
             <abrufkennung>32026R0174</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1741 der Kommission vom 15. Juli 2026 zur Änderung des Anhangs der Verordnung (EU) 2019/287 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DelVO 2026/1741</kurztitel>
+            <abrufkennung>32026R1741</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/1753 der Kommission vom 13. Juli 2026 zur Änderung der Verordnung (EU) 2018/858 des Europäischen Parlaments und des Rates hinsichtlich der Anforderungen an die Umweltverträglichkeit und der Emissionsanforderungen für die Dauerhaltbarkeit von bordeigenen Batterien, die Bremspartikelemissionen, die Leistung des Elektrofahrzeugsystems, die Reichweite von Elektrofahrzeugen bei niedrigen Temperaturen von in unbegrenzter Serie hergestellten Fahrzeugen und Fahrzeugen mit besonderer Zweckbestimmung und zur Aktualisierung der Liste der in Anhang II Teil II der Verordnung (EU) 2018/858 als Alternative anerkannten UN-Regelungen</langtitel>
@@ -7951,9 +7977,34 @@
             <abrufkennung>32026R1761</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1763 der Kommission vom 13. Juli 2026 zur Änderung der in den Delegierten Verordnungen (EU) 2017/583 zu Transparenzanforderungen für Handelsplätze und Wertpapierfirmen in Bezug auf Derivate, (EU) 2017/2194 im Hinblick auf Auftragspakete und (EU) 2025/1155 hinsichtlich der Input- und Outputdaten des konsolidierten Datentickers für OTC-Derivate festgelegten technischen Regulierungsstandards sowie zur Berichtigung der Delegierten Verordnung (EU) 2017/587</langtitel>
+            <kurztitel>DelVO 2026/1763</kurztitel>
+            <abrufkennung>32026R1763</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/177 der Kommission vom 21. Januar 2026 zur Änderung der Delegierten Verordnung (EU) 2022/126 zur Ergänzung der Verordnung (EU) 2021/2115 des Europäischen Parlaments und des Rates um zusätzliche Anforderungen für bestimmte, von den Mitgliedstaaten in ihren GAP-Strategieplänen für den Zeitraum 2023 bis 2027 gemäß der genannten Verordnung festgelegte Interventionskategorien sowie um Vorschriften über den Anteil für den Standard für den guten landwirtschaftlichen und ökologischen Zustand (GLÖZ-Standard) Nr. 1</langtitel>
             <kurztitel>DelVO 2026/177</kurztitel>
             <abrufkennung>32026R0177</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1770 der Kommission vom 14. Juli 2026 zur Ergänzung der Verordnung (EU) 2023/1542 des Europäischen Parlaments und des Rates hinsichtlich der Ausnahmen in Bezug auf die Entfernbarkeit und Austauschbarkeit von Gerätebatterien</langtitel>
+            <kurztitel>DelVO 2026/1770</kurztitel>
+            <abrufkennung>32026R1770</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1829 der Kommission vom 24. Juli 2026 zur Änderung der Anhänge II und III der Verordnung (EG) Nr. 853/2004 des Europäischen Parlaments und des Rates hinsichtlich spezifischer Hygienevorschriften für lebende Muscheln</langtitel>
+            <kurztitel>DelVO 2026/1829</kurztitel>
+            <abrufkennung>32026R1829</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1830 der Kommission vom 16. Juli 2026 zur Ergänzung der Verordnung (EU) 2016/2031 des Europäischen Parlaments und des Rates im Hinblick auf das Verfahren zur Gewährung befristeter Ausnahmen von dem Verbot gemäß Artikel 40 Absatz 1 und von den Anforderungen gemäß Artikel 41 Absatz 1 der genannten Verordnung</langtitel>
+            <kurztitel>DelVO 2026/1830</kurztitel>
+            <abrufkennung>32026R1830</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1841 der Kommission vom 28. Juli 2026 zur Ergänzung der Verordnung (EU) 2026/715 des Europäischen Parlaments und des Rates über das Unionsdesign durch Vorschriften zur Festlegung der Einzelheiten bestimmter Verfahren in Bezug auf eingetragene Unionsdesigns und zur Aufhebung der Delegierten Verordnung (EU) 2026/137 der Kommission</langtitel>
+            <kurztitel>DelVO 2026/1841</kurztitel>
+            <abrufkennung>32026R1841</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/1913 der Kommission vom 31. Juli 2026 über eine befristete außergewöhnliche Krisendestillationsmaßnahme zur Behebung der Marktstörungen im deutschen Weinsektor im Wirtschaftsjahr 2026/2027</langtitel>
@@ -7961,9 +8012,49 @@
             <abrufkennung>32026R1913</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1915 der Kommission vom 6. August 2026 zur Änderung der Verordnung (EU) 2019/1241 des Europäischen Parlaments und des Rates hinsichtlich spezifischer technischer Maßnahmen für Rote Fleckbrasse (Pagellus bogaraveo) in den ICES-Untergebieten 6 bis 8</langtitel>
+            <kurztitel>DelVO 2026/1915</kurztitel>
+            <abrufkennung>32026R1915</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/195 der Kommission vom 13. November 2025 zur Änderung der Verordnung (EG) Nr. 1059/2003 des Europäischen Parlaments und des Rates hinsichtlich der NUTS-Klassifikation und der Listen der bestehenden Verwaltungseinheiten und der lokalen Verwaltungseinheiten</langtitel>
             <kurztitel>DelVO 2026/195</kurztitel>
             <abrufkennung>32026R0195</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1969 der Kommission vom 7. September 2026 zur Änderung des Anhangs II der Verordnung (EU) Nr. 1233/2011 des Europäischen Parlaments und des Rates über die Anwendung bestimmter Leitlinien auf dem Gebiet der öffentlich unterstützten Exportkredite</langtitel>
+            <kurztitel>DelVO 2026/1969</kurztitel>
+            <abrufkennung>32026R1969</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1972 der Kommission vom 7. September 2026 zur Änderung der Verordnung (EU) 2019/1021 des Europäischen Parlaments und des Rates hinsichtlich langkettiger perfluorierter Carbonsäuren, ihrer Salze und verwandter Verbindungen</langtitel>
+            <kurztitel>DelVO 2026/1972</kurztitel>
+            <abrufkennung>32026R1972</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/1979 der Kommission vom 8. September 2026 zur Änderung der Verordnung (EU) Nr. 965/2012 hinsichtlich der Flug- und Dienstzeitbeschränkungen und Ruhevorschriften für Lufttaxis, medizinische Notfalleinsätze und den Betrieb mit nur einem Piloten</langtitel>
+            <kurztitel>DelVO 2026/1979</kurztitel>
+            <abrufkennung>32026R1979</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2018 der Kommission vom 10. September 2026 zur Festlegung der Regeln für das Verfahren zur Gewährung der Sonderregelung für nachhaltige Entwicklung und verantwortungsvolle Staatsführung (APS+) nach der Verordnung (EU) 2026/1395 des Europäischen Parlaments und des Rates über ein Schema allgemeiner Zollpräferenzen und zur Aufhebung der Verordnung (EU) Nr. 978/2012</langtitel>
+            <kurztitel>DelVO 2026/2018</kurztitel>
+            <abrufkennung>32026R2018</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2019 der Kommission vom 10. September 2026 zur Änderung der Verordnung (EU) 2023/2053 des Europäischen Parlaments und des Rates zur Festlegung eines mehrjährigen Bewirtschaftungsplans für Roten Thun im Ostatlantik und im Mittelmeer</langtitel>
+            <kurztitel>DelVO 2026/2019</kurztitel>
+            <abrufkennung>32026R2019</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2034 der Kommission vom 4. September 2026 zur Änderung der Verordnung (EU) 2019/1241 des Europäischen Parlaments und des Rates in Bezug auf die Maßnahmen zur Reduzierung unbeabsichtigter Fänge von Gemeinem Delfin (Delphinus delphis) und anderen kleinen Walen im Golf von Biskaya</langtitel>
+            <kurztitel>DelVO 2026/2034</kurztitel>
+            <abrufkennung>32026R2034</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2035 der Kommission vom 11. September 2026 zur Änderung der Verordnung (EU) 2019/1021 des Europäischen Parlaments und des Rates in Bezug auf mittelkettige Chlorparaffine</langtitel>
+            <kurztitel>DelVO 2026/2035</kurztitel>
+            <abrufkennung>32026R2035</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/2093 der Kommission vom 10. Juli 2026 zur Ergänzung der Verordnung (EU) Nr. 1308/2013 des Europäischen Parlaments und des Rates hinsichtlich nationaler Zahlungen für die Destillation von Wein, die grüne Weinlese und die Rodung produktiver Rebflächen in begründeten Krisenfällen</langtitel>
@@ -7971,9 +8062,54 @@
             <abrufkennung>32026R2093</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2095 der Kommission vom 17. September 2026 zur Änderung der Delegierten Verordnung (EU) 2022/126 zur Ergänzung der Verordnung (EU) 2021/2115 des Europäischen Parlaments und des Rates um zusätzliche Anforderungen für bestimmte, von den Mitgliedstaaten in ihren GAP-Strategieplänen für den Zeitraum 2023 bis 2027 gemäß der genannten Verordnung festgelegte Interventionskategorien sowie um Vorschriften über den Anteil für den Standard für den guten landwirtschaftlichen und ökologischen Zustand (GLÖZ-Standard) Nr. 1</langtitel>
+            <kurztitel>DelVO 2026/2095</kurztitel>
+            <abrufkennung>32026R2095</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/2102 der Kommission vom 13. Juli 2026 zur Änderung der Verordnung (EU) 2023/1115 des Europäischen Parlaments und des Rates hinsichtlich der Liste der relevanten Rohstoffe und relevanten Erzeugnisse</langtitel>
             <kurztitel>DelVO 2026/2102</kurztitel>
             <abrufkennung>32026R2102</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2152 der Kommission vom 21. September 2026 zur Ergänzung der Verordnung (EU) 2026/2108 des Europäischen Parlaments und des Rates durch Festlegung der Höhe der Bearbeitungsgebühr der Union</langtitel>
+            <kurztitel>DelVO 2026/2152</kurztitel>
+            <abrufkennung>32026R2152</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2288 der Kommission vom 14. September 2026 zur Änderung der Verordnung (EU) 2021/821 des Europäischen Parlaments und des Rates in Bezug auf die Liste der Güter mit doppeltem Verwendungszweck, die Ausfuhrkontrollen unterliegen</langtitel>
+            <kurztitel>DelVO 2026/2288</kurztitel>
+            <abrufkennung>32026R2288</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2343 der Kommission vom 14. Juli 2026 zur Änderung der in der Delegierten Verordnung (EU) Nr. 149/2013 festgelegten technischen Regulierungsstandards im Hinblick auf die Clearingschwellen und die Mechanismen, die ihre Überprüfung auslösen</langtitel>
+            <kurztitel>DelVO 2026/2343</kurztitel>
+            <abrufkennung>32026R2343</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2358 der Kommission vom 21. August 2026 zur Änderung der Delegierten Verordnung (EU) 2022/2104 zur Ergänzung der Verordnung (EU) Nr. 1308/2013 des Europäischen Parlaments und des Rates hinsichtlich der Vermarktungsnormen für Olivenöl</langtitel>
+            <kurztitel>DelVO 2026/2358</kurztitel>
+            <abrufkennung>32026R2358</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2398 der Kommission vom 23. Juli 2026 zur Ergänzung der Verordnung (EU) 2016/1139 des Europäischen Parlaments und des Rates hinsichtlich einer Ausnahme von der Anwendung der Anlandeverpflichtung in Bezug auf Lachs in der Ostsee für den Zeitraum 2027-2029</langtitel>
+            <kurztitel>DelVO 2026/2398</kurztitel>
+            <abrufkennung>32026R2398</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2399 der Kommission vom 20. Juli 2026 zur Änderung der Delegierten Verordnung (EU) 2017/117 hinsichtlich Bestandserhaltungsmaßnahmen in den Meeresschutzgebieten Finngrunden, Svenska Högarna, Norra Midsjöbanken und Ottenby rev in der Ostsee</langtitel>
+            <kurztitel>DelVO 2026/2399</kurztitel>
+            <abrufkennung>32026R2399</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2400 der Kommission vom 20. Juli 2026 zur Änderung der Verordnung (EU) 2019/1241 des Europäischen Parlaments und des Rates durch die Streichung der Maßnahmen für die Nördliche Midsjöbank</langtitel>
+            <kurztitel>DelVO 2026/2400</kurztitel>
+            <abrufkennung>32026R2400</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2408 der Kommission vom 20. Juli 2026 zur Änderung der Delegierten Verordnung (EU) 2019/2090 hinsichtlich der Durchsetzungsmaßnahmen im Falle von Verstößen bezüglich der Wartezeit, der Rückstandshöchstmengen oder der Höchstgehalte und im Falle einer vorschriftswidrigen Behandlung</langtitel>
+            <kurztitel>DelVO 2026/2408</kurztitel>
+            <abrufkennung>32026R2408</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/252 der Kommission vom 2. Februar 2026 zur Änderung des Anhangs III der Verordnung (EG) Nr. 853/2004 des Europäischen Parlaments und des Rates hinsichtlich Notschlachtungen von als Haustiere gehaltenen Huftieren außerhalb des Schlachthofs</langtitel>
@@ -7984,6 +8120,16 @@
             <langtitel>Delegierte Verordnung (EU) 2026/255 der Kommission vom 30. Januar 2026 zur Ergänzung der Verordnung (EU) Nr. 1227/2011 des Europäischen Parlaments und des Rates in Bezug auf die erforderlichen Einzelheiten für die Zulassung und Beaufsichtigung von Plattformen für Insider-Informationen sowie registrierten Meldemechanismen durch die Agentur der Europäischen Union für die Zusammenarbeit der Energieregulierungsbehörden</langtitel>
             <kurztitel>DelVO 2026/255</kurztitel>
             <abrufkennung>32026R0255</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2565 der Kommission vom 8. September 2026 zur Änderung des Anhangs der Verordnung (EU) 2019/452 des Europäischen Parlaments und des Rates zur Schaffung eines Rahmens für die Überprüfung ausländischer Direktinvestitionen in der Union</langtitel>
+            <kurztitel>DelVO 2026/2565</kurztitel>
+            <abrufkennung>32026R2565</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/2597 der Kommission vom 10. September 2026 zur Änderung der Richtlinie 2001/112/EG des Rates hinsichtlich Verarbeitungshilfsstoffen für die Hefegärung</langtitel>
+            <kurztitel>DelVO 2026/2597</kurztitel>
+            <abrufkennung>32026R2597</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/264 der Kommission vom 27. Oktober 2025 zur Änderung der technischen Regulierungsstandards der Delegierten Verordnung (EU) 2018/1645 im Hinblick auf Form und Inhalt eines Antrags auf Anerkennung bei der Europäischen Wertpapier- und Marktaufsichtsbehörde sowie der Delegierten Verordnung (EU) 2018/1646 im Hinblick auf die erforderlichen Angaben in einem Antrag auf Zulassung und Registrierung</langtitel>
@@ -8269,6 +8415,11 @@
             <langtitel>Delegierte Verordnung (EU) 2026/81 der Kommission vom 13. Januar 2026 zur Änderung der Delegierten Verordnung (EU) 2019/1122 im Hinblick auf die Funktionsweise des Unionsregisters gemäß der Verordnung (EU) 2018/841 des Europäischen Parlaments und des Rates</langtitel>
             <kurztitel>DelVO 2026/81</kurztitel>
             <abrufkennung>32026R0081</abrufkennung>
+        </gesetz>
+        <gesetz typ="delegierte-verordnung">
+            <langtitel>Delegierte Verordnung (EU) 2026/817 der Kommission vom 10. September 2026 zur Festlegung der Regeln für das Verfahren zur vorübergehenden Rücknahme von Präferenzregelungen und zur Ergreifung allgemeiner Schutzmaßnahmen nach der Verordnung (EU) 2026/1395 des Europäischen Parlaments und des Rates über ein Schema allgemeiner Zollpräferenzen und zur Aufhebung der Verordnung (EU) Nr. 978/2012</langtitel>
+            <kurztitel>DelVO 2026/817</kurztitel>
+            <abrufkennung>32026R0817</abrufkennung>
         </gesetz>
         <gesetz typ="delegierte-verordnung">
             <langtitel>Delegierte Verordnung (EU) 2026/825 der Kommission vom 14. April 2026 zur Ergänzung der Richtlinie 2014/65/EU des Europäischen Parlaments und des Rates durch technische Regulierungsstandards zur Festlegung der Kriterien, die bei der Festlegung und Bewertung der Wirksamkeit der Grundsätze der Auftragsausführung von Wertpapierfirmen zu berücksichtigen sind, und zur Aufhebung der Delegierten Verordnungen (EU) 2017/575 und (EU) 2017/576 der Kommission</langtitel>
@@ -9034,6 +9185,11 @@
             <langtitel>Durchführungsrichtlinie (EU) 2025/2449 der Kommission vom 4. Dezember 2025 zur Änderung der Richtlinien 2003/90/EG und 2003/91/EG hinsichtlich der Protokolle für die Sortenprüfung bei Kohlrüben, Futterkohl, Reis, der Grünkohl-Gruppe, der Palmkohl-Gruppe, der Tronchuda-Gruppe (portugiesischer Kohl), Chinakohl, Tomaten und Spinat</langtitel>
             <kurztitel>DurchfRL 2025/2449</kurztitel>
             <abrufkennung>32025L2449</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsrichtlinie">
+            <langtitel>Durchführungsrichtlinie (EU) 2026/2250 der Kommission vom 12. Oktober 2026 zur Änderung der Durchführungsrichtlinie 2014/21/EU hinsichtlich der Erzeugung von aus echtem Kartoffelsaatgut gezogenem Vorstufenpflanzgut durch Saatgut vermehrter Kartoffelsorten und des Anhangs III der Richtlinie 2002/56/EG des Rates hinsichtlich der Kennzeichnungsvorschriften für Pflanzkartoffeln</langtitel>
+            <kurztitel>DurchfRL 2026/2250</kurztitel>
+            <abrufkennung>32026L2250</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) Nr. 1000/2011 des Rates vom 10. Oktober 2011 zur Durchführung des Artikels 8a Absatz 1 der Verordnung (EG) Nr. 765/2006 über restriktive Maßnahmen gegen Belarus</langtitel>
@@ -22441,16 +22597,6 @@
             <abrufkennung>32020R1079</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2020/1080 der Kommission vom 22. Juli 2020 zur Einführung eines endgültigen Antidumpingzolls auf die Einfuhren von Solarglas mit Ursprung in der Volksrepublik China im Anschluss an eine Auslaufüberprüfung nach Artikel 11 Absatz 2 der Verordnung (EU) 2016/1036 des Europäischen Parlaments und des Rates</langtitel>
-            <kurztitel>DVO 2020/1080</kurztitel>
-            <abrufkennung>32020R1080</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2020/1081 der Kommission vom 22. Juli 2020 zur Einführung endgültiger Ausgleichszölle auf die Einfuhren von Solarglas mit Ursprung in der Volksrepublik China im Anschluss an eine Auslaufüberprüfung nach Artikel 18 der Verordnung (EU) 2016/1037 des Europäischen Parlaments und des Rates</langtitel>
-            <kurztitel>DVO 2020/1081</kurztitel>
-            <abrufkennung>32020R1081</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2020/1082 der Kommission vom 22. Juli 2020 zur 315. Änderung der Verordnung (EG) Nr. 881/2002 des Rates über die Anwendung bestimmter spezifischer restriktiver Maßnahmen gegen bestimmte Personen und Organisationen, die mit den ISIL (Da’esh)- und Al-Qaida-Organisationen in Verbindung stehen</langtitel>
             <kurztitel>DVO 2020/1082</kurztitel>
             <abrufkennung>32020R1082</abrufkennung>
@@ -23221,11 +23367,6 @@
             <abrufkennung>32020R1511</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2020/1524 der Kommission vom 19. Oktober 2020 zur Einführung eines endgültigen Antidumpingzolls und zur endgültigen Vereinnahmung des vorläufigen Zolls auf die Einfuhren von bestimmtem schwergewichtigen Thermopapier mit Ursprung in der Republik Korea</langtitel>
-            <kurztitel>DVO 2020/1524</kurztitel>
-            <abrufkennung>32020R1524</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2020/1527 der Kommission vom 21. Oktober 2020 zur Eintragung eines Namens in das Register der geschützten Ursprungsbezeichnungen und der geschützten geografischen Angaben („Aceite de Ibiza“/„Oli d’Eivissa“ (g. g. A.))</langtitel>
             <kurztitel>DVO 2020/1527</kurztitel>
             <abrufkennung>32020R1527</abrufkennung>
@@ -23244,11 +23385,6 @@
             <langtitel>Durchführungsverordnung (EU) 2020/1533 der Kommission vom 15. Oktober 2020 zur Eintragung eines Namens in das Register der geschützten Ursprungsbezeichnungen und der geschützten geografischen Angaben („Limone dell’Etna“ (g. g. A.))</langtitel>
             <kurztitel>DVO 2020/1533</kurztitel>
             <abrufkennung>32020R1533</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2020/1534 der Kommission vom 21. Oktober 2020 zur Einführung eines endgültigen Antidumpingzolls auf die Einfuhren bestimmter zubereiteter oder haltbar gemachter Zitrusfrüchte (Mandarinen usw.) mit Ursprung in der Volksrepublik China im Anschluss an eine Auslaufüberprüfung nach Artikel 11 Absatz 2 der Verordnung (EU) 2016/1036 des Europäischen Parlaments und des Rates</langtitel>
-            <kurztitel>DVO 2020/1534</kurztitel>
-            <abrufkennung>32020R1534</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2020/1536 des Rates vom 22. Oktober 2020 zur Durchführung der Verordnung (EU) 2019/796 über restriktive Maßnahmen gegen Cyberangriffe, die die Union oder ihre Mitgliedstaaten bedrohen</langtitel>
@@ -24666,7 +24802,7 @@
             <abrufkennung>32020R0684</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2020/690 der Kommission Vom 17. Dezember 2019 mit Durchführungsbestimmungen zur Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich der gelisteten Seuchen, die Überwachungsprogrammen in der Union unterliegen, des geografischen Geltungsbereichs solcher Programme und der gelisteten Seuchen, für die der Status „seuchenfrei“ von Kompartimenten festgelegt werden kann (Text von Bedeutung für den EWR)</langtitel>
+            <langtitel>Durchführungsverordnung (EU) 2020/690 der Kommission Vom 17. Dezember 2019 mit Durchführungsbestimmungen zur Verordnung (EU) 2016/429 des Europäischen Parlaments und des Rates hinsichtlich der gelisteten Seuchen, die Überwachungsprogrammen in der Union unterliegen, des geografischen Geltungsbereichs solcher Programme und der gelisteten Seuchen, für die der Status „seuchenfrei“ von Kompartimenten festgelegt werden kann</langtitel>
             <kurztitel>DVO 2020/690</kurztitel>
             <abrufkennung>32020R0690</abrufkennung>
         </gesetz>
@@ -25544,11 +25680,6 @@
             <langtitel>Durchführungsverordnung (EU) 2021/1446 der Kommission vom 3. September 2021 zur Berichtigung der Durchführungsverordnungen (EU) Nr. 540/2011 und (EU) Nr. 563/2014 hinsichtlich der CAS-Nummer des Grundstoffs Chitosanhydrochlorid</langtitel>
             <kurztitel>DVO 2021/1446</kurztitel>
             <abrufkennung>32021R1446</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2021/1447 der Kommission vom 3. September 2021 zur Änderung der Durchführungsverordnung (EU) 2020/1534 zur Einführung eines endgültigen Antidumpingzolls auf die Einfuhren bestimmter zubereiteter oder haltbar gemachter Zitrusfrüchte (Mandarinen usw.) mit Ursprung in der Volksrepublik China im Anschluss an eine Auslaufüberprüfung nach Artikel 11 Absatz 2 der Verordnung (EU) 2016/1036 des Europäischen Parlaments und des Rates</langtitel>
-            <kurztitel>DVO 2021/1447</kurztitel>
-            <abrufkennung>32021R1447</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2021/1448 der Kommission vom 3. September 2021 zur Erneuerung der Genehmigung des Wirkstoffs mit geringem Risiko Calciumcarbonat gemäß der Verordnung (EG) Nr. 1107/2009 des Europäischen Parlaments und des Rates über das Inverkehrbringen von Pflanzenschutzmitteln und zur Änderung des Anhangs der Durchführungsverordnung (EU) Nr. 540/2011 der Kommission</langtitel>
@@ -30756,11 +30887,6 @@
             <abrufkennung>32023R0103</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2023/1033 der Kommission vom 25. Mai 2023 zur Änderung der Durchführungsverordnung (EU) 2020/1080 zur Einführung eines endgültigen Antidumpingzolls auf die Einfuhren von Solarglas mit Ursprung in der Volksrepublik China und Durchführungsverordnung (EU) 2020/1081 zur Einführung endgültiger Ausgleichszölle auf die Einfuhren von Solarglas mit Ursprung in der Volksrepublik China</langtitel>
-            <kurztitel>DVO 2023/1033</kurztitel>
-            <abrufkennung>32023R1033</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2023/1041 der Kommission vom 24. Mai 2023 zur Erteilung einer Unionszulassung für das Biozidprodukt „TWP 094“ gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
             <kurztitel>DVO 2023/1041</kurztitel>
             <abrufkennung>32023R1041</abrufkennung>
@@ -30866,16 +30992,6 @@
             <abrufkennung>32023R1104</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2023/1105 der Kommission vom 6. Juni 2023 zur Erteilung einer Unionszulassung für das Biozidprodukt „Superficid express WIPES“ gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
-            <kurztitel>DVO 2023/1105</kurztitel>
-            <abrufkennung>32023R1105</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2023/1106 der Kommission vom 6. Juni 2023 zur Erteilung einer Unionszulassung für das Biozidprodukt „Manorapid express GEL“ gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
-            <kurztitel>DVO 2023/1106</kurztitel>
-            <abrufkennung>32023R1106</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2023/1107 der Kommission vom 6. Juni 2023 zur Erteilung einer Unionszulassung für das Biozidprodukt „Manorapid express“ gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
             <kurztitel>DVO 2023/1107</kurztitel>
             <abrufkennung>32023R1107</abrufkennung>
@@ -30959,11 +31075,6 @@
             <langtitel>Durchführungsverordnung (EU) 2023/1131 der Kommission vom 5. Juni 2023 zur Einreihung bestimmter Waren in die Kombinierte Nomenklatur</langtitel>
             <kurztitel>DVO 2023/1131</kurztitel>
             <abrufkennung>32023R1131</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2023/1133 der Kommission vom 8. Juni 2023 zur Erteilung einer Unionszulassung für das Biozidprodukt „Superficid express“ gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
-            <kurztitel>DVO 2023/1133</kurztitel>
-            <abrufkennung>32023R1133</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2023/1134 der Kommission vom 8. Juni 2023 über Maßnahmen zum Schutz der Union gegen die Einschleppung, Etablierung und Ausbreitung von Spodoptera frugiperda (Smith), zur Änderung der Durchführungsverordnung (EU) 2019/2072 und zur Aufhebung des Durchführungsbeschlusses (EU) 2018/638</langtitel>
@@ -34764,11 +34875,6 @@
             <langtitel>Durchführungsverordnung (EU) 2024/1475 der Kommission vom 30. Mai 2024 zur Einführung eines endgültigen Antidumpingzolls auf die Einfuhren bestimmter nahtloser Rohre aus rostfreiem Stahl mit Ursprung in der Volksrepublik China im Anschluss an eine Auslaufüberprüfung nach Artikel 11 Absatz 2 der Verordnung (EU) 2016/1036 des Europäischen Parlaments und des Rates</langtitel>
             <kurztitel>DVO 2024/1475</kurztitel>
             <abrufkennung>32024R1475</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2024/1481 der Kommission vom 29. Mai 2024 zur Erteilung einer Unionszulassung für das Biozidprodukt Nordkalk QL 0-2 gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
-            <kurztitel>DVO 2024/1481</kurztitel>
-            <abrufkennung>32024R1481</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2024/1486 der Kommission vom 29. Mai 2024 zur Erteilung einer Unionszulassung für das Biozidprodukt CaO PT02 gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
@@ -39191,11 +39297,6 @@
             <abrufkennung>32025R1866</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2025/1867 der Kommission vom 10. September 2025 zur Erteilung einer Unionszulassung für das Biozidprodukt Sterillium liquid gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
-            <kurztitel>DVO 2025/1867</kurztitel>
-            <abrufkennung>32025R1867</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2025/1868 der Kommission vom 12. September 2025 zur Berichtigung der Durchführungsverordnung (EU) 2025/835 zur Einführung eines endgültigen Ausgleichszolls auf die Einfuhren von Biodiesel mit Ursprung in Argentinien im Anschluss an eine Auslaufüberprüfung nach Artikel 18 der Verordnung (EU) 2016/1037 des Europäischen Parlaments und des Rates</langtitel>
             <kurztitel>DVO 2025/1868</kurztitel>
             <abrufkennung>32025R1868</abrufkennung>
@@ -42316,11 +42417,6 @@
             <abrufkennung>32026R1378</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
-            <langtitel>Durchführungsverordnung (EU) 2026/138 der Kommission vom 15. Januar 2026 mit Einzelheiten zur Umsetzung von Bestimmungen der Verordnung (EG) Nr. 6/2002 des Rates über das Unionsgeschmacksmuster</langtitel>
-            <kurztitel>DVO 2026/138</kurztitel>
-            <abrufkennung>32026R0138</abrufkennung>
-        </gesetz>
-        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/1391 der Kommission vom 16. Juni 2026 zur Genehmigung einer Änderung der Produktspezifikation der garantiert traditionellen Spezialität Moules de bouchot</langtitel>
             <kurztitel>DVO 2026/1391</kurztitel>
             <abrufkennung>32026R1391</abrufkennung>
@@ -42454,6 +42550,11 @@
             <langtitel>Durchführungsverordnung (EU) 2026/1508 der Kommission vom 2. Juli 2026 zur Berichtigung bestimmter Sprachfassungen der Verordnung (EU) 2015/340 zur Festlegung technischer Vorschriften und von Verwaltungsverfahren in Bezug auf Lizenzen und Bescheinigungen von Fluglotsen gemäß der Verordnung (EG) Nr. 216/2008 des Europäischen Parlaments und des Rates</langtitel>
             <kurztitel>DVO 2026/1508</kurztitel>
             <abrufkennung>32026R1508</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/1512 der Kommission vom 6. Juli 2026 zur Änderung der in der Durchführungsverordnung (EU) 2017/394 festgelegten technischen Durchführungsstandards für standardisierte Formulare, Muster und Verfahren für die Informationen, die von Zentralverwahrern für die Zwecke der Überprüfung und Bewertung der Zentralverwahrer bereitgestellt werden</langtitel>
+            <kurztitel>DVO 2026/1512</kurztitel>
+            <abrufkennung>32026R1512</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/152 der Kommission vom 22. Januar 2026 zur Änderung der Durchführungsverordnung (EU) 2018/2019 hinsichtlich bestimmter zum Anpflanzen bestimmter Pflanzen von Berberis thunbergii mit Ursprung im Vereinigten Königreich und zur Änderung der Durchführungsverordnung (EU) 2020/1213 hinsichtlich der Pflanzenschutzmaßnahmen für das Einführen dieser zum Anpflanzen bestimmten Pflanzen in die Union sowie zur Berichtigung der Durchführungsverordnung (EU) 2020/1213 hinsichtlich bestimmter zum Anpflanzen bestimmter Pflanzen von Alnus cordata, Alnus glutinosa und Alnus incana mit Ursprung im Vereinigten Königreich</langtitel>
@@ -42884,6 +42985,11 @@
             <langtitel>Durchführungsverordnung (EU) 2026/1840 der Kommission vom 23. Juli 2026 zur Einleitung einer Untersuchung betreffend die mutmaßliche Umgehung der mit der Durchführungsverordnung (EU) 2025/2333 eingeführten Antidumpingmaßnahmen gegenüber den Einfuhren von Hartholzsperrholz mit Ursprung in der Volksrepublik China durch Einfuhren von geringfügig verändertem Hartholzsperrholz aus der Volksrepublik China und zur zollamtlichen Erfassung dieser Einfuhren</langtitel>
             <kurztitel>DVO 2026/1840</kurztitel>
             <abrufkennung>32026R1840</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/1842 der Kommission vom 28. Juli 2026 mit Einzelheiten zur Anwendung der Verordnung (EU) 2026/715 des Europäischen Parlaments und des Rates im Hinblick auf Verfahren im Zusammenhang mit eingetragenen Unionsdesigns und zur Aufhebung der Durchführungsverordnung (EU) 2026/138 der Kommission</langtitel>
+            <kurztitel>DVO 2026/1842</kurztitel>
+            <abrufkennung>32026R1842</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/1843 des Rates vom 23. Juli 2026 zur Durchführung der Verordnung (EU) Nr. 269/2014 über restriktive Maßnahmen angesichts von Handlungen, die die territoriale Unversehrtheit, Souveränität und Unabhängigkeit der Ukraine untergraben oder bedrohen</langtitel>
@@ -43506,6 +43612,11 @@
             <abrufkennung>32026R2162</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2163 der Kommission vom 17. September 2026 zur Änderung des Anhangs I der Verordnung (EWG) Nr. 2658/87 des Rates über die zolltarifliche und statistische Nomenklatur sowie den Gemeinsamen Zolltarif</langtitel>
+            <kurztitel>DVO 2026/2163</kurztitel>
+            <abrufkennung>32026R2163</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2165 des Rates vom 24. September 2026 zur Durchführung der Verordnung (EU) 2024/2642 über restriktive Maßnahmen angesichts der destabilisierenden Aktivitäten Russlands</langtitel>
             <kurztitel>DVO 2026/2165</kurztitel>
             <abrufkennung>32026R2165</abrufkennung>
@@ -43516,9 +43627,19 @@
             <abrufkennung>32026R2167</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2168 der Kommission vom 22. September 2026 zur Eintragung der geografischen Angabe Vlaams roodbruin bier/Flanders Red Ale (g.g.A.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2168</kurztitel>
+            <abrufkennung>32026R2168</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2184 des Rates vom 28. September 2026 zur Durchführung der Verordnung (EU) Nr. 269/2014 über restriktive Maßnahmen angesichts von Handlungen, die die territoriale Unversehrtheit, Souveränität und Unabhängigkeit der Ukraine untergraben oder bedrohen</langtitel>
             <kurztitel>DVO 2026/2184</kurztitel>
             <abrufkennung>32026R2184</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2188 der Kommission vom 1. Oktober 2026 zur Änderung der Anhänge II und IV der Durchführungsverordnung (EU) 2021/404 hinsichtlich der Einträge für Ägypten, das Vereinigte Königreich und Uruguay in den Listen der Drittländer oder Gebiete oder Zonen derselben, aus denen der Eingang in die Union von Sendungen von bestimmten Huftieren und bestimmten Kategorien von Equiden zulässig ist</langtitel>
+            <kurztitel>DVO 2026/2188</kurztitel>
+            <abrufkennung>32026R2188</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2191 des Rates vom 28. September 2026 zur Durchführung der Verordnung (EG) Nr. 1183/2005 über restriktive Maßnahmen angesichts der Lage in der Demokratischen Republik Kongo</langtitel>
@@ -43531,9 +43652,24 @@
             <abrufkennung>32026R2193</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2199 der Kommission vom 2. Oktober 2026 zur Aufhebung der Unionszulassung für das Biozidprodukt Nordkalk QL 0-2 gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates und zur Aufhebung der Durchführungsverordnung (EU) 2024/1481</langtitel>
+            <kurztitel>DVO 2026/2199</kurztitel>
+            <abrufkennung>32026R2199</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/220 der Kommission vom 29. Januar 2026 zur Festlegung der für die einheitliche Durchführung des Informationsaustauschs, der Konsultation und der Koordinierung der Reaktion im Gesundheitssicherheitsausschuss erforderlichen Verfahren sowie zur Änderung des Durchführungsbeschlusses (EU) 2017/253</langtitel>
             <kurztitel>DVO 2026/220</kurztitel>
             <abrufkennung>32026R0220</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2201 der Kommission vom 2. Oktober 2026 zur Änderung der Durchführungsverordnung (EU) 2023/1763 hinsichtlich einer verwaltungstechnischen Änderung der Unionszulassung für die Biozidproduktfamilie Lactic acid Family — Quatchem</langtitel>
+            <kurztitel>DVO 2026/2201</kurztitel>
+            <abrufkennung>32026R2201</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2203 der Kommission vom 2. Oktober 2026 zur Änderung der Durchführungsverordnung (EU) 2024/2175 hinsichtlich geringfügiger Änderungen an der Unionszulassung für die Biozidproduktfamilie Contec Calcium Hypochlorite Product Family</langtitel>
+            <kurztitel>DVO 2026/2203</kurztitel>
+            <abrufkennung>32026R2203</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2205 der Kommission vom 5. Oktober 2026 mit außergewöhnlichen Marktstützungsmaßnahmen für den Eier- und Geflügelfleischsektor in Italien</langtitel>
@@ -43546,9 +43682,19 @@
             <abrufkennung>32026R2208</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2210 der Kommission vom 5. Oktober 2026 zur Änderung der Durchführungsverordnung (EU) Nr. 79/2012 in Bezug auf die statistischen Angaben, die die Mitgliedstaaten der Kommission übermitteln müssen</langtitel>
+            <kurztitel>DVO 2026/2210</kurztitel>
+            <abrufkennung>32026R2210</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2212 der Kommission vom 25. September 2026 zur Festsetzung der repräsentativen Preise, der Einfuhrzölle und der zusätzlichen Einfuhrzölle für Melasse im Zuckersektor ab dem 1. Oktober 2026</langtitel>
             <kurztitel>DVO 2026/2212</kurztitel>
             <abrufkennung>32026R2212</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2214 der Kommission vom 5. Oktober 2026 zur Berichtigung bestimmter Sprachfassungen der Durchführungsverordnung (EU) 2024/2215 zur Festlegung — gemäß der Verordnung (EU) 2024/573 des Europäischen Parlaments und des Rates — der Mindestanforderungen an die Ausstellung von Zertifikaten für natürliche und juristische Personen sowie der Bedingungen für die gegenseitige Anerkennung dieser Zertifikate in Bezug auf ortsfeste Kälteanlagen, Klimaanlagen und Wärmepumpen, Organic-Rankine-Kreisläufe sowie Kälteanlagen in Kühllastkraftfahrzeugen, Kühlanhängern, leichten Kühlfahrzeugen, intermodalen Containern und Eisenbahnwaggons, die fluorierte Treibhausgase oder Alternativen zu fluorierten Treibhausgasen enthalten</langtitel>
+            <kurztitel>DVO 2026/2214</kurztitel>
+            <abrufkennung>32026R2214</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2220 der Kommission vom 1. Oktober 2026 zur Änderung des Anhangs I der Durchführungsverordnung (EU) 2023/594 mit besonderen Seuchenbekämpfungsmaßnahmen in Bezug auf die Afrikanische Schweinepest</langtitel>
@@ -43556,9 +43702,24 @@
             <abrufkennung>32026R2220</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2224 der Kommission vom 29. September 2026 zur Genehmigung einer Unionsänderung der Produktspezifikation der geschützten geografischen Angabe Coteaux de l’Auxois gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2224</kurztitel>
+            <abrufkennung>32026R2224</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2226 der Kommission vom 29. September 2026 zur Genehmigung einer Unionsänderung der Produktspezifikation der geschützten geografischen Angabe Collines Rhodaniennes gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2226</kurztitel>
+            <abrufkennung>32026R2226</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2227 der Kommission vom 1. Oktober 2026 zur Änderung der Anhänge V und XIV der Durchführungsverordnung (EU) 2021/404 hinsichtlich der Einträge für Kanada und die Vereinigten Staaten in den Listen der Drittländer, Gebiete oder Zonen derselben, aus denen der Eingang von Sendungen von Geflügel und Zuchtmaterial von Geflügel sowie von frischem Fleisch von Geflügel und Wildgeflügel in die Union zulässig ist</langtitel>
             <kurztitel>DVO 2026/2227</kurztitel>
             <abrufkennung>32026R2227</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2228 der Kommission vom 14. Oktober 2026 zur Änderung der Durchführungsverordnung (EU) 2021/405 hinsichtlich der Listen der Drittländer oder Drittlandsgebiete, aus denen gemäß der Verordnung (EU) 2017/625 des Europäischen Parlaments und des Rates der Eingang von Sendungen bestimmter für den menschlichen Verzehr bestimmter Tiere und Waren in die Union zulässig ist</langtitel>
+            <kurztitel>DVO 2026/2228</kurztitel>
+            <abrufkennung>32026R2228</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2238 der Kommission vom 2. Oktober 2026 zur Änderung der Anhänge XIII und XV der Durchführungsverordnung (EU) 2021/404 hinsichtlich der Einträge für Namibia in den Listen der Drittländer, Gebiete oder Zonen derselben, aus denen der Eingang von Sendungen von frischem Fleisch und Fleischerzeugnissen bestimmter Huftiere in die Union zulässig ist</langtitel>
@@ -43566,9 +43727,24 @@
             <abrufkennung>32026R2238</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2241 der Kommission vom 8. Oktober 2026 zur Änderung der Durchführungsverordnung (EU) 2024/2746 mit Durchführungsbestimmungen zur Verordnung (EG) Nr. 1217/2009 des Rates zur Bildung eines Datennetzes für die Nachhaltigkeit landwirtschaftlicher Betriebe und zur Aufhebung der Durchführungsverordnung (EU) 2015/220 der Kommission</langtitel>
+            <kurztitel>DVO 2026/2241</kurztitel>
+            <abrufkennung>32026R2241</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2245 der Kommission vom 8. Oktober 2026 zur zollamtlichen Erfassung der Einfuhren bestimmter Polyvinylalkohole mit Ursprung in der Volksrepublik China, um die Erhebung von Antidumpingzöllen auf die zollamtlich erfassten Einfuhren zu ermöglichen</langtitel>
             <kurztitel>DVO 2026/2245</kurztitel>
             <abrufkennung>32026R2245</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2246 der Kommission vom 12. Oktober 2026 zur Verlängerung der Genehmigung für Salzsäure zur Verwendung in Biozidprodukten der Produktart 2 gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2246</kurztitel>
+            <abrufkennung>32026R2246</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2247 der Kommission vom 12. Oktober 2026 zur Verlängerung der Genehmigung für den Wirkstoff cis-Tricos-9-en zur Verwendung in Biozidprodukten der Produktart 19 gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2247</kurztitel>
+            <abrufkennung>32026R2247</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2248 der Kommission vom 12. Oktober 2026 über Kürzungen des Italien 2026 zur Verfügung stehenden Fischereiaufwands wegen Überfischung im vorangegangenen Jahr</langtitel>
@@ -43594,6 +43770,16 @@
             <langtitel>Durchführungsverordnung (EU) 2026/2263 des Rates vom 8. Oktober 2026 zur Durchführung der Verordnung (EU) Nr. 269/2014 über restriktive Maßnahmen angesichts von Handlungen, die die territoriale Unversehrtheit, Souveränität und Unabhängigkeit der Ukraine untergraben oder bedrohen</langtitel>
             <kurztitel>DVO 2026/2263</kurztitel>
             <abrufkennung>32026R2263</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2265 der Kommission vom 6. Oktober 2026 zur Einreihung bestimmter Waren in die Kombinierte Nomenklatur</langtitel>
+            <kurztitel>DVO 2026/2265</kurztitel>
+            <abrufkennung>32026R2265</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2266 der Kommission vom 13. Oktober 2026 zur Festlegung detaillierter Bestimmungen für die Anwendung der Richtlinie (EU) 2025/2205 des Europäischen Parlaments und des Rates in Bezug auf den digitalen Führerschein</langtitel>
+            <kurztitel>DVO 2026/2266</kurztitel>
+            <abrufkennung>32026R2266</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2268 der Kommission vom 7. Oktober 2026 zur Änderung der Anhänge V und XIV der Durchführungsverordnung (EU) 2021/404 hinsichtlich der Einträge für Kanada, das Vereinigte Königreich und die Vereinigten Staaten in den Listen der Drittländer, Gebiete und Zonen, aus denen der Eingang in die Union von Sendungen von Geflügel und Zuchtmaterial von Geflügel sowie von frischem Fleisch von Geflügel und Wildgeflügel zulässig ist</langtitel>
@@ -43636,9 +43822,49 @@
             <abrufkennung>32026R0229</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2290 der Kommission vom 8. Oktober 2026 zur Eintragung der geografischen Angabe Banski kestenov med (g.U.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2290</kurztitel>
+            <abrufkennung>32026R2290</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2292 des Rates vom 12. Oktober 2026 zur Durchführung der Verordnung (EU) Nr. 269/2014 über restriktive Maßnahmen angesichts von Handlungen, die die territoriale Unversehrtheit, Souveränität und Unabhängigkeit der Ukraine untergraben oder bedrohen</langtitel>
             <kurztitel>DVO 2026/2292</kurztitel>
             <abrufkennung>32026R2292</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2293 der Kommission vom 8. Oktober 2026 zur Eintragung der geografischen Angabe Capocollo di Martina Franca (g.g.A.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2293</kurztitel>
+            <abrufkennung>32026R2293</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2300 der Kommission vom 15. Oktober 2026 zur Erteilung einer Unionszulassung für die Biozidproduktfamilie Active chlorine based-products BPF — CID LINES NV gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2300</kurztitel>
+            <abrufkennung>32026R2300</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2301 der Kommission vom 8. Oktober 2026 zur Eintragung der geografischen Angabe Café Antigua (g.g.A.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2301</kurztitel>
+            <abrufkennung>32026R2301</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2302 der Kommission vom 8. Oktober 2026 zur Eintragung der geografischen Angabe Miel des Landes (g.g.A.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2302</kurztitel>
+            <abrufkennung>32026R2302</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2307 der Kommission vom 8. Oktober 2026 zur Eintragung der geografischen Angabe Čepinski kupus (g.U.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2307</kurztitel>
+            <abrufkennung>32026R2307</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2310 der Kommission vom 19. Oktober 2026 zur Aufhebung der endgültigen Ausgleichszölle auf die Einfuhren von Solarglas mit Ursprung in der Volksrepublik China im Anschluss an eine Auslaufüberprüfung nach Artikel 18 der Verordnung (EU) 2016/1037 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2310</kurztitel>
+            <abrufkennung>32026R2310</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2311 der Kommission vom 19. Oktober 2026 zur Einführung eines endgültigen Antidumpingzolls auf die Einfuhren von bestimmtem schwergewichtigen Thermopapier mit Ursprung in der Republik Korea infolge einer Auslaufüberprüfung gemäß Artikel 11 Absatz 2 der Verordnung (EU) 2016/1036 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2311</kurztitel>
+            <abrufkennung>32026R2311</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2313 des Rates vom 13. Oktober 2026 zur Durchführung der Verordnung (EG) Nr. 765/2006 über restriktive Maßnahmen angesichts der Lage in Belarus und der Beteiligung von Belarus an der Aggression Russlands gegen die Ukraine</langtitel>
@@ -43646,9 +43872,24 @@
             <abrufkennung>32026R2313</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2314 der Kommission vom 19. Oktober 2026 zur Aufhebung des endgültigen Antidumpingzolls auf die Einfuhren von Solarglas mit Ursprung in der Volksrepublik China im Anschluss an eine Auslaufüberprüfung nach Artikel 11 Absatz 2 der Verordnung (EU) 2016/1036 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2314</kurztitel>
+            <abrufkennung>32026R2314</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2318 des Rates vom 13. Oktober 2026 zur Durchführung der Verordnung (EU) Nr. 1284/2009 über restriktive Maßnahmen angesichts der Lage in Guinea</langtitel>
             <kurztitel>DVO 2026/2318</kurztitel>
             <abrufkennung>32026R2318</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2319 der Kommission vom 19. Oktober 2026 zur Änderung der Durchführungsverordnung (EU) 2023/265 zur Einführung eines endgültigen Antidumpingzolls auf die Einfuhren von Keramikfliesen mit Ursprung in Indien und der Türkei</langtitel>
+            <kurztitel>DVO 2026/2319</kurztitel>
+            <abrufkennung>32026R2319</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2327 der Kommission vom 21. Oktober 2026 zur Einführung eines endgültigen Antidumpingzolls auf die Einfuhren bestimmter zubereiteter oder haltbar gemachter Zitrusfrüchte (Mandarinen usw.) mit Ursprung in der Volksrepublik China im Anschluss an eine Auslaufüberprüfung nach Artikel 11 Absatz 2 der Verordnung (EU) 2016/1036 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2327</kurztitel>
+            <abrufkennung>32026R2327</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2328 der Kommission vom 14. Oktober 2026 zur Änderung der Anhänge V und XIV der Durchführungsverordnung (EU) 2021/404 hinsichtlich der Einträge für Kanada und die Vereinigten Staaten in den Listen der Drittländer, Gebiete oder Zonen derselben, aus denen der Eingang von Sendungen von Geflügel und Zuchtmaterial von Geflügel sowie von frischem Fleisch von Geflügel und Wildgeflügel in die Union zulässig ist</langtitel>
@@ -43661,9 +43902,139 @@
             <abrufkennung>32026R2333</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2336 der Kommission vom 14. Oktober 2026 zur Eintragung der geografischen Angabe Flores Bajawa (g.g.A.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2336</kurztitel>
+            <abrufkennung>32026R2336</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2337 der Kommission vom 14. Oktober 2026 zur Genehmigung einer Unionsänderung der Produktspezifikation der geschützten geografischen Angabe Coteaux des Baronnies gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2337</kurztitel>
+            <abrufkennung>32026R2337</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2338 der Kommission vom 22. Oktober 2026 zur Berichtigung der schwedischen Sprachfassung der Durchführungsverordnung (EU) 2015/1998 zur Festlegung detaillierter Maßnahmen für die Durchführung der gemeinsamen Grundstandards für die Luftsicherheit</langtitel>
+            <kurztitel>DVO 2026/2338</kurztitel>
+            <abrufkennung>32026R2338</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2339 der Kommission vom 14. Oktober 2026 zur Eintragung der geografischen Angabe Kopi Arabika Flores Manggarai (g.g.A.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2339</kurztitel>
+            <abrufkennung>32026R2339</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2340 der Kommission vom 22. Oktober 2026 zur Nichtgenehmigung der Erweiterung der Verwendung des Grundstoffs Urtica spp. gemäß der Verordnung (EG) Nr. 1107/2009 des Europäischen Parlaments und des Rates über das Inverkehrbringen von Pflanzenschutzmitteln</langtitel>
+            <kurztitel>DVO 2026/2340</kurztitel>
+            <abrufkennung>32026R2340</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2341 der Kommission vom 14. Oktober 2026 zur Eintragung der geografischen Angabe Oliva Alta Daunia (g.U.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2341</kurztitel>
+            <abrufkennung>32026R2341</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2342 der Kommission vom 22. Oktober 2026 zur Änderung der Durchführungsverordnung (EU) 2022/2105 hinsichtlich der Konformitätskontrollen bei bestimmten sortenreinen nativen Olivenölen extra</langtitel>
+            <kurztitel>DVO 2026/2342</kurztitel>
+            <abrufkennung>32026R2342</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2345 der Kommission vom 23. Oktober 2026 zur zollamtlichen Erfassung der Einfuhren von bestimmtem Polyvinylchlorid (PVC) mit Ursprung in der Volksrepublik China, der Republik Korea, Mexiko und Taiwan, um die Erhebung von Antidumpingzöllen auf die zollamtlich erfassten Einfuhren zu ermöglichen</langtitel>
+            <kurztitel>DVO 2026/2345</kurztitel>
+            <abrufkennung>32026R2345</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2346 der Kommission vom 23. Oktober 2026 zur zollamtlichen Erfassung der Einfuhren von Silicium mit Ursprung in der Volksrepublik China</langtitel>
+            <kurztitel>DVO 2026/2346</kurztitel>
+            <abrufkennung>32026R2346</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2348 der Kommission vom 23. Oktober 2026 zur Änderung der Durchführungsverordnung (EU) Nr. 540/2011 hinsichtlich der Verlängerung der Laufzeit der Genehmigung für die Wirkstoffe 2,5-Dichlorbenzoesäuremethylester, Acequinocyl, Essigsäure, Aluminiumphosphid, Amidosulfuron, Buprofezin, Calciumcarbid, Emamectin, Ethylen, Fettsäuren C7 bis C20, Fenoxaprop-P, Flonicamid (IKI-220), Halosulfuron-methyl, Eisensulfat, Magnesiumphosphid, Metamitron, Orangenöl, Quinmerac, Natriumsilberthiosulfat, Sulcotrion, Tembotrion, Trichoderma asperellum Stämme ICC012, T25 und TV1, Trichoderma atroviride Stamm T-11, Trichoderma gamsii Stamm ICC080, Trichoderma harzianum Stämme T-22 und ITEM 908 sowie Zinkphosphid</langtitel>
+            <kurztitel>DVO 2026/2348</kurztitel>
+            <abrufkennung>32026R2348</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2354 der Kommission vom 16. Oktober 2026 über die Formate für die Übermittlung der Angaben zum wirtschaftlichen Eigentümer</langtitel>
+            <kurztitel>DVO 2026/2354</kurztitel>
+            <abrufkennung>32026R2354</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2371 der Kommission vom 22. Oktober 2026 zur Änderung des Anhangs I der Durchführungsverordnung (EU) 2023/594 mit besonderen Seuchenbekämpfungsmaßnahmen in Bezug auf die Afrikanische Schweinepest</langtitel>
+            <kurztitel>DVO 2026/2371</kurztitel>
+            <abrufkennung>32026R2371</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2379 der Kommission vom 21. Oktober 2026 zur Eintragung der geografischen Angabe Sümeg / Sümegi (g.U.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2379</kurztitel>
+            <abrufkennung>32026R2379</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/238 des Rates vom 29. Januar 2026 zur Durchführung der Verordnung (EU) Nr. 101/2011 über restriktive Maßnahmen gegen bestimmte Personen, Organisationen und Einrichtungen angesichts der Lage in Tunesien</langtitel>
             <kurztitel>DVO 2026/238</kurztitel>
             <abrufkennung>32026R0238</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2380 der Kommission vom 21. Oktober 2026 zur Eintragung der geografischen Angabe Cigeľská prírodná minerálna voda/Minerálna voda Cigeľka/Cigeľka (g.U.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2380</kurztitel>
+            <abrufkennung>32026R2380</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2384 der Kommission vom 21. Oktober 2026 zur 363. Änderung der Verordnung (EG) Nr. 881/2002 des Rates über die Anwendung bestimmter spezifischer restriktiver Maßnahmen gegen bestimmte Personen und Organisationen, die mit den ISIL (Da’esh)- und Al-Qaida-Organisationen in Verbindung stehen</langtitel>
+            <kurztitel>DVO 2026/2384</kurztitel>
+            <abrufkennung>32026R2384</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2388 der Kommission vom 21. Oktober 2026 zur Änderung der Verordnung (EG) Nr. 1210/2003 des Rates über bestimmte spezifische Beschränkungen in den wirtschaftlichen und finanziellen Beziehungen zu Irak</langtitel>
+            <kurztitel>DVO 2026/2388</kurztitel>
+            <abrufkennung>32026R2388</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2389 der Kommission vom 28. Oktober 2026 zur Änderung der Durchführungsverordnungen (EU) 2016/1239, (EU) 2020/761, (EU) 2020/1988 und (EU) 2025/1272, um erteilenden Behörden von Drittländern die freiwillige Nutzung des ELAN während des Übergangszeitraums zu ermöglichen</langtitel>
+            <kurztitel>DVO 2026/2389</kurztitel>
+            <abrufkennung>32026R2389</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2390 der Kommission vom 28. Oktober 2026 zur zollamtlichen Erfassung der Einfuhren von Acetylsalicylsäure mit Ursprung in der Volksrepublik China, um die Erhebung von Antidumpingzöllen auf die zollamtlich erfassten Einfuhren zu ermöglichen</langtitel>
+            <kurztitel>DVO 2026/2390</kurztitel>
+            <abrufkennung>32026R2390</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2391 der Kommission vom 29. Oktober 2026 zur zollamtlichen Erfassung der Einfuhren bestimmter Celluloseether mit Ursprung in der Volksrepublik China und der Republik Korea, um die Erhebung von Antidumpingzöllen auf die zollamtlich erfassten Einfuhren zu ermöglichen</langtitel>
+            <kurztitel>DVO 2026/2391</kurztitel>
+            <abrufkennung>32026R2391</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2393 der Kommission vom 29. Oktober 2026 zur Einführung eines endgültigen Antidumpingzolls und zur endgültigen Vereinnahmung des vorläufigen Zolls auf die Einfuhren von PET-Spinnvliesstoff mit Ursprung in der Volksrepublik China</langtitel>
+            <kurztitel>DVO 2026/2393</kurztitel>
+            <abrufkennung>32026R2393</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2396 der Kommission vom 29. Oktober 2026 zur zollamtlichen Erfassung der Einfuhren bestimmter Kabel und Seile aus Stahldraht mit Ursprung in der Republik Indien, dem Königreich Thailand und der Republik Türkei, um die Erhebung von Antidumpingzöllen auf die zollamtlich erfassten Einfuhren zu ermöglichen</langtitel>
+            <kurztitel>DVO 2026/2396</kurztitel>
+            <abrufkennung>32026R2396</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2401 der Kommission vom 29. Oktober 2026 zur Festlegung der Liste und Beschreibung von Variablen und der entsprechenden technischen Spezifikationen, Untergliederungen, statistischen Klassifikationen und Präzisionsziele für das Thema Struktur der Arbeitskosten gemäß der Verordnung (EU) 2025/941 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2401</kurztitel>
+            <abrufkennung>32026R2401</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2403 der Kommission vom 28. Oktober 2026 zur Änderung der Durchführungsverordnung (EU) 2015/2447 in Bezug auf die Verringerung der Gesamtsicherheit für zugelassene Wirtschaftsbeteiligte bei Fernverkäufen und zur Anpassung bestimmter Datenelemente für die Bearbeitungsgebühr der Union</langtitel>
+            <kurztitel>DVO 2026/2403</kurztitel>
+            <abrufkennung>32026R2403</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2406 der Kommission vom 30. Oktober 2026 zur Erteilung einer Unionszulassung für die Biozidproduktfamilie PAA based disinfectants — BPF2 gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2406</kurztitel>
+            <abrufkennung>32026R2406</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2409 der Kommission vom 5. November 2026 zur zollamtlichen Erfassung der Einfuhren bestimmter Polyetherpolyole mit Ursprung in der Volksrepublik China, um die Erhebung von Antidumpingzöllen auf die zollamtlich erfassten Einfuhren zu ermöglichen</langtitel>
+            <kurztitel>DVO 2026/2409</kurztitel>
+            <abrufkennung>32026R2409</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2411 der Kommission vom 30. Oktober 2026 zur Änderung der Durchführungsverordnung (EU) 2025/427 hinsichtlich verwaltungstechnischer Änderungen an der Unionszulassung für die Biozidproduktfamilie Orochemie hand disinfectants</langtitel>
+            <kurztitel>DVO 2026/2411</kurztitel>
+            <abrufkennung>32026R2411</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/244 der Kommission vom 3. Februar 2026 zur Einführung eines endgültigen Antidumpingzolls und zur endgültigen Vereinnahmung des vorläufigen Zolls auf die Einfuhren von nahtlosen Hochdruckstahlflaschen mit Ursprung in der Volksrepublik China</langtitel>
@@ -43676,9 +44047,104 @@
             <abrufkennung>32026R0246</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2466 der Kommission vom 28. Oktober 2026 zur Änderung der Anhänge V und XIV der Durchführungsverordnung (EU) 2021/404 hinsichtlich der Einträge für Kanada, das Vereinigte Königreich und die Vereinigten Staaten in den Listen der Drittländer, Gebiete und Zonen, aus denen der Eingang in die Union von Sendungen von Geflügel und Zuchtmaterial von Geflügel sowie von frischem Fleisch von Geflügel und Wildgeflügel zulässig ist</langtitel>
+            <kurztitel>DVO 2026/2466</kurztitel>
+            <abrufkennung>32026R2466</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2467 der Kommission vom 5. November 2026 über den finanziellen Ausgleich für Endverbraucher von Brennstoffen und über Zertifikate, die für nicht unter Kapitel IVa der Richtlinie 2003/87/EG des Europäischen Parlaments und des Rates fallende Emissionen abgegeben werden</langtitel>
+            <kurztitel>DVO 2026/2467</kurztitel>
+            <abrufkennung>32026R2467</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2470 der Kommission vom 28. Oktober 2026 zur Änderung der Durchführungsverordnung (EU) 2022/996 hinsichtlich des Geltungsbeginns von Artikel 11 Absatz 1 der genannten Durchführungsverordnung</langtitel>
+            <kurztitel>DVO 2026/2470</kurztitel>
+            <abrufkennung>32026R2470</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2474 der Kommission vom 6. November 2026 zur Erteilung einer Unionszulassung für das Biozidprodukt Product 3 gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2474</kurztitel>
+            <abrufkennung>32026R2474</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2476 der Kommission vom 6. November 2026 zur Löschung der Eintragung der geschützten Ursprungsbezeichnung Graves supérieures (g.U.)</langtitel>
+            <kurztitel>DVO 2026/2476</kurztitel>
+            <abrufkennung>32026R2476</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/248 der Kommission vom 2. Februar 2026 zur Festlegung von Vorschriften für die Anwendung der Verordnung (EU) Nr. 910/2014 des Europäischen Parlaments und des Rates in Bezug auf die von öffentlichen Stellen anzuerkennenden Formate fortgeschrittener elektronischer Signaturen und fortgeschrittener elektronischer Siegel und zur Aufhebung des Durchführungsbeschlusses (EU) 2015/1506 der Kommission</langtitel>
             <kurztitel>DVO 2026/248</kurztitel>
             <abrufkennung>32026R0248</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2485 der Kommission vom 10. November 2026 zur Gewährung einer Ausnahme gemäß der Verordnung (EU) 2024/573 des Europäischen Parlaments und des Rates hinsichtlich der Verwendung fluorierter Treibhausgase in bestimmten, für die (Rück-)kühlung und Temperaturregelung von Werkzeugmaschinen verwendeten ortsfesten Kühlern</langtitel>
+            <kurztitel>DVO 2026/2485</kurztitel>
+            <abrufkennung>32026R2485</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2486 der Kommission vom 10. November 2026 zur Gewährung einer Ausnahme gemäß der Verordnung (EU) 2024/573 des Europäischen Parlaments und des Rates hinsichtlich des Inverkehrbringens fluorierter Treibhausgase in bestimmten Arten von in Innenräumen installierten Monoblock-Wärmepumpen</langtitel>
+            <kurztitel>DVO 2026/2486</kurztitel>
+            <abrufkennung>32026R2486</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2487 der Kommission vom 10. November 2026 mit Durchführungsbestimmungen zur Verordnung (EU) 2024/1689 des Europäischen Parlaments und des Rates im Hinblick auf die Einrichtung, die Entwicklung, die Umsetzung, den Betrieb und die Beaufsichtigung von KI-Reallaboren</langtitel>
+            <kurztitel>DVO 2026/2487</kurztitel>
+            <abrufkennung>32026R2487</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2489 der Kommission vom 10. November 2026 über die Gewährung einer befristeten Ausnahme gemäß Artikel 9 Absatz 4 der Verordnung (EU) 2024/590 des Europäischen Parlaments und des Rates über Stoffe, die zum Abbau der Ozonschicht führen, ab dem Endtermin für den kritischen Verwendungszweck von Halon-1211 und Halon-2402 in tragbaren Feuerlöschern zum Schutz von Kabinen und Mannschaftsräumen in Nicht-EU-Luftfahrzeugen</langtitel>
+            <kurztitel>DVO 2026/2489</kurztitel>
+            <abrufkennung>32026R2489</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2490 der Kommission vom 3. November 2026 zur 364. Änderung der Verordnung (EG) Nr. 881/2002 des Rates über die Anwendung bestimmter spezifischer restriktiver Maßnahmen gegen bestimmte Personen und Organisationen, die mit den ISIL (Da’esh)- und Al-Qaida-Organisationen in Verbindung stehen</langtitel>
+            <kurztitel>DVO 2026/2490</kurztitel>
+            <abrufkennung>32026R2490</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2491 der Kommission vom 10. November 2026 zur Gewährung einer Ausnahme gemäß der Verordnung (EU) 2024/573 des Europäischen Parlaments und des Rates hinsichtlich der Verwendung fluorierter Treibhausgase in bestimmten ortsfesten medizinischen Kühlgeräten</langtitel>
+            <kurztitel>DVO 2026/2491</kurztitel>
+            <abrufkennung>32026R2491</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2496 der Kommission vom 5. November 2026 zur Änderung des Anhangs I der Durchführungsverordnung (EU) 2023/594 mit besonderen Seuchenbekämpfungsmaßnahmen in Bezug auf die Afrikanische Schweinepest</langtitel>
+            <kurztitel>DVO 2026/2496</kurztitel>
+            <abrufkennung>32026R2496</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2497 der Kommission vom 10. November 2026 zur Einführung eines vorläufigen Antidumpingzolls auf die Einfuhren von Rohren aus Kupfer mit Ursprung in der Volksrepublik China, Mexiko, Vietnam und Usbekistan</langtitel>
+            <kurztitel>DVO 2026/2497</kurztitel>
+            <abrufkennung>32026R2497</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2498 der Kommission vom 5. November 2026 mit Vorschriften über die Anwendung der Verordnung (EU) 2023/956 des Europäischen Parlaments und des Rates in Bezug auf die Umwandlung des in einem Drittland gezahlten CO2-Preises in eine entsprechende Verringerung der Anzahl der abzugebenden CBAM-Zertifikate, den Nachweis für die Zahlung des CO2-Preises, die Qualifikationen der unabhängigen Person und die Bedingungen für die Gewährleistung der Unabhängigkeit und der Qualifikationen dieser Person</langtitel>
+            <kurztitel>DVO 2026/2498</kurztitel>
+            <abrufkennung>32026R2498</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2502 der Kommission vom 12. November 2026 zur Aufhebung der Unionszulassung für das Biozidprodukt Superficid express WIPES gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates und zur Aufhebung der Durchführungsverordnung (EU) 2023/1105 der Kommission</langtitel>
+            <kurztitel>DVO 2026/2502</kurztitel>
+            <abrufkennung>32026R2502</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2503 der Kommission vom 12. November 2026 zur Änderung der Anhänge XIV und XV der Durchführungsverordnung (EU) 2021/404 hinsichtlich der Einträge für Japan in den Listen der Drittländer, aus denen der Eingang von Sendungen von frischem Fleisch von Geflügel sowie von Fleischerzeugnissen von Geflügel in die Union zulässig ist</langtitel>
+            <kurztitel>DVO 2026/2503</kurztitel>
+            <abrufkennung>32026R2503</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2504 der Kommission vom 12. November 2026 zur Aufhebung der Unionszulassung für das Biozidprodukt Sterillium liquid gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates und zur Aufhebung der Durchführungsverordnung (EU) 2025/1867 der Kommission</langtitel>
+            <kurztitel>DVO 2026/2504</kurztitel>
+            <abrufkennung>32026R2504</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2506 der Kommission vom 12. November 2026 zur Aufhebung der Unionszulassung für das Biozidprodukt Superficid express gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates und zur Aufhebung der Durchführungsverordnung (EU) 2023/1133 der Kommission</langtitel>
+            <kurztitel>DVO 2026/2506</kurztitel>
+            <abrufkennung>32026R2506</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2509 der Kommission vom 12. November 2026 zur Gewährung von Schutz in der Union für die im internationalen Register der Ursprungsbezeichnungen und geografischen Angaben der Genfer Akte eingetragene geografische Angabe اللبان العُماني (Omanischer Weihrauch)</langtitel>
+            <kurztitel>DVO 2026/2509</kurztitel>
+            <abrufkennung>32026R2509</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/251 des Rates vom 29. Januar 2026 zur Durchführung der Verordnung (EU) 2023/2147 über restriktive Maßnahmen angesichts von Handlungen, die die Stabilität und den politischen Übergang Sudans untergraben</langtitel>
@@ -43686,9 +44152,104 @@
             <abrufkennung>32026R0251</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2511 der Kommission vom 12. November 2026 zur Erteilung einer Unionszulassung für die Biozidproduktfamilie Hydrogen Peroxide based family – CID LINES NV gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2511</kurztitel>
+            <abrufkennung>32026R2511</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2512 der Kommission vom 10. November 2026 zur Einführung eines vorläufigen Antidumpingzolls auf die Einfuhren bestimmter Acrylester mit Ursprung in der Volksrepublik China, dem Königreich Saudi-Arabien, der Republik Südafrika und den Vereinigten Staaten von Amerika</langtitel>
+            <kurztitel>DVO 2026/2512</kurztitel>
+            <abrufkennung>32026R2512</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2513 der Kommission vom 5. November 2026 zur Eintragung der geografischen Angabe Sulinka (g.U.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2513</kurztitel>
+            <abrufkennung>32026R2513</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2514 der Kommission vom 5. November 2026 zur Eintragung der geografischen Angabe Korytnica/Korytnická (g.U.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2514</kurztitel>
+            <abrufkennung>32026R2514</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2515 der Kommission vom 5. November 2026 zur Eintragung der geografischen Angabe Lipovská minerálna voda Salvator/Salvator (g.U.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2515</kurztitel>
+            <abrufkennung>32026R2515</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2516 der Kommission vom 5. November 2026 zur Eintragung der geografischen Angabe Baldovská/Baldovská minerálna voda (g.U.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2516</kurztitel>
+            <abrufkennung>32026R2516</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2517 der Kommission vom 12. November 2026 zur Nichterneuerung der Genehmigung für den Wirkstoff Buprofezin gemäß der Verordnung (EG) Nr. 1107/2009 des Europäischen Parlaments und des Rates und zur Änderung der Durchführungsverordnung (EU) Nr. 540/2011 der Kommission</langtitel>
+            <kurztitel>DVO 2026/2517</kurztitel>
+            <abrufkennung>32026R2517</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2520 der Kommission vom 13. November 2026 zur Gewährung einer Ausnahme gemäß der Verordnung (EU) 2024/573 des Europäischen Parlaments und des Rates hinsichtlich der Verwendung fluorierter Treibhausgase in bestimmten Einrichtungen mit Wärmepumpen für gewerbliche Wäschereien</langtitel>
+            <kurztitel>DVO 2026/2520</kurztitel>
+            <abrufkennung>32026R2520</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2523 der Kommission vom 9. November 2026 zur Änderung der Anhänge IV, V und XIV der Durchführungsverordnung (EU) 2021/404 hinsichtlich der Einträge für Südafrika, Kanada, das Vereinigte Königreich und die Vereinigten Staaten in den Listen der Drittländer, Gebiete und Zonen, aus denen der Eingang in die Union von Sendungen von bestimmten Tieren und Erzeugnissen tierischen Ursprungs zulässig ist</langtitel>
+            <kurztitel>DVO 2026/2523</kurztitel>
+            <abrufkennung>32026R2523</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2524 der Kommission vom 6. November 2026 zur Eintragung der geografischen Angabe Fior di latte molisano (g.U.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2524</kurztitel>
+            <abrufkennung>32026R2524</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2525 der Kommission vom 6. November 2026 zur Eintragung der geografischen Angabe Cicoria puntarelle molfettese (g.g.A.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2525</kurztitel>
+            <abrufkennung>32026R2525</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2526 der Kommission vom 13. November 2026 zur Aufhebung der Unionszulassung für das Biozidprodukt Manorapid express GEL gemäß der Verordnung (EU) Nr. 528/2012 des Europäischen Parlaments und des Rates und zur Aufhebung der Durchführungsverordnung (EU) 2023/1106 der Kommission</langtitel>
+            <kurztitel>DVO 2026/2526</kurztitel>
+            <abrufkennung>32026R2526</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2529 der Kommission vom 6. November 2026 zur Eintragung der geografischen Angabe Mazzit/Mazzita (g.g.A.) in das Unionsregister der geografischen Angaben gemäß der Verordnung (EU) 2024/1143 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2529</kurztitel>
+            <abrufkennung>32026R2529</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/253 der Kommission vom 6. Februar 2026 über eine technische Spezifikation in Bezug auf das Teilsystem Telematik des Eisenbahnsystems in der Europäischen Union für die Interoperabilität der gemeinsamen Datennutzung im Schienenverkehr (TSI TEL) und zur Aufhebung der Verordnungen (EU) Nr. 454/2011 (TSI TAP) und (EU) Nr. 1305/2014 (TSI TAF)</langtitel>
             <kurztitel>DVO 2026/253</kurztitel>
             <abrufkennung>32026R0253</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2532 der Kommission vom 16. November 2026 zur zollamtlichen Erfassung der Einfuhren von Polyvinylidenfluorid mit Ursprung in der Volksrepublik China, Indien und Japan, um die Erhebung von Antidumpingzöllen auf die zollamtlich erfassten Einfuhren zu ermöglichen</langtitel>
+            <kurztitel>DVO 2026/2532</kurztitel>
+            <abrufkennung>32026R2532</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2537 der Kommission vom 17. November 2026 zur Festlegung des Standard-Datenübermittlungsformulars gemäß Artikel 29 der Richtlinie (EU) 2019/1023 des Europäischen Parlaments und des Rates</langtitel>
+            <kurztitel>DVO 2026/2537</kurztitel>
+            <abrufkennung>32026R2537</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2538 der Kommission vom 17. November 2026 zur Berichtigung der Durchführungsverordnung (EU) 2025/1919 zur Einführung eines endgültigen Antidumpingzolls und zur endgültigen Vereinnahmung des vorläufigen Zolls auf die Einfuhren bestimmter warmgewalzter Flacherzeugnisse aus Eisen, nicht legiertem Stahl oder anderem legiertem Stahl mit Ursprung in Ägypten, Japan und Vietnam und zur Einstellung der Untersuchung betreffend die Einfuhren dieser Erzeugnisse mit Ursprung in Indien</langtitel>
+            <kurztitel>DVO 2026/2538</kurztitel>
+            <abrufkennung>32026R2538</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2547 der Kommission vom 13. November 2026 zur Einführung eines endgültigen Antidumpingzolls auf die Einfuhren bestimmter kaltgewalzter Flachstahlerzeugnisse mit Ursprung in Indien, Japan, Taiwan, der Türkei und Vietnam</langtitel>
+            <kurztitel>DVO 2026/2547</kurztitel>
+            <abrufkennung>32026R2547</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2550 des Rates vom 16. November 2026 zur Durchführung der Verordnung (EU) 2019/796 über restriktive Maßnahmen gegen Cyberangriffe, die die Union oder ihre Mitgliedstaaten bedrohen</langtitel>
+            <kurztitel>DVO 2026/2550</kurztitel>
+            <abrufkennung>32026R2550</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2558 des Rates vom 16. November 2026 zur Durchführung der Verordnung (EU) 2024/2642 über restriktive Maßnahmen angesichts der destabilisierenden Aktivitäten Russlands</langtitel>
+            <kurztitel>DVO 2026/2558</kurztitel>
+            <abrufkennung>32026R2558</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/256 der Kommission vom 30. Januar 2026 über die Datenmeldung gemäß Artikel 7c Absatz 2 und Artikel 8 Absätze 1a, 2 und 6 der Verordnung (EU) Nr. 1227/2011 des Europäischen Parlaments und des Rates über die Integrität und Transparenz des Energiegroßhandelsmarkts und zur Aufhebung der Durchführungsverordnung (EU) Nr. 1348/2014 der Kommission</langtitel>
@@ -43696,14 +44257,84 @@
             <abrufkennung>32026R0256</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2568 des Rates vom 16. November 2026 zur Durchführung der Verordnung (EU) 2024/386 zur Verhängung restriktiver Maßnahmen gegen die Hamas und den Palästinensischen Islamischen Dschihad und gegen diejenigen, die deren Gewalttaten unterstützen, erleichtern oder ermöglichen</langtitel>
+            <kurztitel>DVO 2026/2568</kurztitel>
+            <abrufkennung>32026R2568</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2569 des Rates vom 16. November 2026 zur Durchführung der Verordnung (EU) 2020/1998 über restriktive Maßnahmen gegen schwere Menschenrechtsverletzungen und -verstöße</langtitel>
+            <kurztitel>DVO 2026/2569</kurztitel>
+            <abrufkennung>32026R2569</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2574 des Rates vom 16. November 2026 zur Durchführung der Verordnung (EU) Nr. 269/2014 über restriktive Maßnahmen angesichts von Handlungen, die die territoriale Unversehrtheit, Souveränität und Unabhängigkeit der Ukraine untergraben oder bedrohen</langtitel>
+            <kurztitel>DVO 2026/2574</kurztitel>
+            <abrufkennung>32026R2574</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/259 des Rates vom 29. Januar 2026 zur Durchführung der Verordnung (EU) 2024/2642 über restriktive Maßnahmen angesichts der destabilisierenden Aktivitäten Russlands</langtitel>
             <kurztitel>DVO 2026/259</kurztitel>
             <abrufkennung>32026R0259</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2614 der Kommission vom 23. November 2026 zur Einführung einer vorläufigen Schutzmaßnahme gegenüber den Einfuhren bestimmter neuer Hybridfahrzeuge für die Personenbeförderung</langtitel>
+            <kurztitel>DVO 2026/2614</kurztitel>
+            <abrufkennung>32026R2614</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2616 des Rates vom 23. November 2026 zur Durchführung der Verordnung (EG) Nr. 2580/2001 über spezifische, gegen bestimmte Personen und Organisationen gerichtete restriktive Maßnahmen zur Bekämpfung des Terrorismus</langtitel>
+            <kurztitel>DVO 2026/2616</kurztitel>
+            <abrufkennung>32026R2616</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/262 des Rates vom 29. Januar 2026 zur Durchführung der Verordnung (EU) 2023/1529 über restriktive Maßnahmen angesichts der militärischen Unterstützung des Angriffskriegs Russlands gegen die Ukraine sowie bewaffneter Gruppen und Organisationen im Nahen Osten und in der Region des Roten Meeres durch Iran</langtitel>
             <kurztitel>DVO 2026/262</kurztitel>
             <abrufkennung>32026R0262</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2624 der Kommission vom 20. November 2026 zur Änderung der Anhänge V und XIV der Durchführungsverordnung (EU) 2021/404 hinsichtlich der Einträge für Kanada, das Vereinigte Königreich und die Vereinigten Staaten in den Listen der Drittländer, Gebiete und Zonen, aus denen der Eingang in die Union von Sendungen von Geflügel und Zuchtmaterial von Geflügel sowie von frischem Fleisch von Geflügel und Wildgeflügel zulässig ist</langtitel>
+            <kurztitel>DVO 2026/2624</kurztitel>
+            <abrufkennung>32026R2624</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2625 der Kommission vom 30. November 2026 mit Durchführungsbestimmungen zur Richtlinie 2009/138/EG des Europäischen Parlaments und des Rates im Hinblick auf technische Informationen für die Berechnung von versicherungstechnischen Rückstellungen und Basiseigenmitteln für Meldungen mit Stichtagen vom 30. September 2026 bis 30. Dezember 2026</langtitel>
+            <kurztitel>DVO 2026/2625</kurztitel>
+            <abrufkennung>32026R2625</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2635 der Kommission vom 23. November 2026 zur Änderung der Anhänge I und II der Durchführungsverordnung (EU) 2023/594 mit besonderen Seuchenbekämpfungsmaßnahmen in Bezug auf die Afrikanische Schweinepest</langtitel>
+            <kurztitel>DVO 2026/2635</kurztitel>
+            <abrufkennung>32026R2635</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2640 der Kommission vom 23. November 2026 zum Verbot der Fischerei auf Sandrochen in den Gewässern des Vereinigten Königreichs und den Unionsgewässern von 6a, 6b, 7a-c und 7e-k für Fischereifahrzeuge unter der Flagge eines Mitgliedstaats der Europäischen Union sowie der Befischung dieses Bestands in diesen Gebieten ohne Schiff</langtitel>
+            <kurztitel>DVO 2026/2640</kurztitel>
+            <abrufkennung>32026R2640</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2647 der Kommission vom 1. Dezember 2026 zur zollamtlichen Erfassung der Einfuhren von Furfurylalkohol mit Ursprung in der Volksrepublik China, um die Erhebung von Antidumpingzöllen auf die zollamtlich erfassten Einfuhren zu ermöglichen</langtitel>
+            <kurztitel>DVO 2026/2647</kurztitel>
+            <abrufkennung>32026R2647</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2650 der Kommission vom 3. Dezember 2026 zur Einführung eines endgültigen Ausgleichszolls auf die Einfuhren neuer Luftreifen aus Kautschuk von der für Personenkraftwagen, Omnibusse und Kraftfahrzeuge für den Transport von Waren verwendeten Art mit einer Tragfähigkeitskennzahl von 121 oder weniger (im Folgenden Reifen) mit Ursprung in der Volksrepublik China und zur Änderung der Durchführungsverordnung (EU) 2026/1540 zur Einführung eines endgültigen Antidumpingzolls auf die Einfuhren neuer Luftreifen aus Kautschuk von der für Personenkraftwagen, Omnibusse und Kraftfahrzeuge für den Transport von Waren verwendeten Art mit einer Tragfähigkeitskennzahl von 121 oder weniger (im Folgenden Reifen) mit Ursprung in der Volksrepublik China</langtitel>
+            <kurztitel>DVO 2026/2650</kurztitel>
+            <abrufkennung>32026R2650</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2656 der Kommission vom 3. Dezember 2026 zur Einführung eines endgültigen Ausgleichszolls und zur endgültigen Vereinnahmung des vorläufigen Zolls auf die Einfuhren von bestimmtem leichtgewichtigen Thermopapier mit Ursprung in der Volksrepublik China</langtitel>
+            <kurztitel>DVO 2026/2656</kurztitel>
+            <abrufkennung>32026R2656</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2658 der Kommission vom 30. November 2026 zur Änderung der Anhänge V und XIV der Durchführungsverordnung (EU) 2021/404 hinsichtlich der Einträge für Kanada, das Vereinigte Königreich und die Vereinigten Staaten in den Listen der Drittländer, Gebiete und Zonen, aus denen der Eingang in die Union von Sendungen von Geflügel und Zuchtmaterial von Geflügel sowie von frischem Fleisch von Geflügel und Wildgeflügel zulässig ist</langtitel>
+            <kurztitel>DVO 2026/2658</kurztitel>
+            <abrufkennung>32026R2658</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2665 des Rates vom 1. Dezember 2026 zur Durchführung der Verordnung (EU) 2020/1998 über restriktive Maßnahmen gegen schwere Menschenrechtsverletzungen und -verstöße</langtitel>
+            <kurztitel>DVO 2026/2665</kurztitel>
+            <abrufkennung>32026R2665</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/267 des Rates vom 29. Januar 2026 zur Durchführung der Verordnung (EU) Nr. 359/2011 über restriktive Maßnahmen gegen bestimmte Personen, Organisationen und Einrichtungen angesichts der Lage in Iran</langtitel>
@@ -49351,11 +49982,6 @@
             <abrufkennung>32001L0029</abrufkennung>
         </gesetz>
         <gesetz typ="richtlinie">
-            <langtitel>Richtlinie 2001/34/EG des Europäischen Parlaments und des Rates vom 28. Mai 2001 über die Zulassung von Wertpapieren zur amtlichen Börsennotierung und über die hinsichtlich dieser Wertpapiere zu veröffentlichenden Informationen</langtitel>
-            <kurztitel>RL 2001/34</kurztitel>
-            <abrufkennung>32001L0034</abrufkennung>
-        </gesetz>
-        <gesetz typ="richtlinie">
             <langtitel>Richtlinie 2001/40/EG des Rates vom 28. Mai 2001 über die gegenseitige Anerkennung von Entscheidungen über die Rückführung von Drittstaatsangehörigen</langtitel>
             <kurztitel>RL 2001/40</kurztitel>
             <abrufkennung>32001L0040</abrufkennung>
@@ -51165,11 +51791,6 @@ verschiedener Mitgliedstaaten anwenden können</langtitel>
             <langtitel>Richtlinie 2011/9/EU der Kommission vom 1. Februar 2011 zur Änderung der Richtlinie 91/414/EWG des Rates zwecks Aufnahme des Wirkstoffs Dodin und zur Änderung der Entscheidung 2008/934/EG  Text von Bedeutung für den EWR</langtitel>
             <kurztitel>RL 2011/9</kurztitel>
             <abrufkennung>32011L0009</abrufkennung>
-        </gesetz>
-        <gesetz typ="richtlinie">
-            <langtitel>Richtlinie 2011/90/EU der Kommission vom 14. November 2011 zur Änderung von Anhang I Teil II der Richtlinie 2008/48/EG des Europäischen Parlaments und des Rates mit zusätzlichen Annahmen für die Berechnung des effektiven Jahreszinses Text von Bedeutung für den EWR</langtitel>
-            <kurztitel>RL 2011/90</kurztitel>
-            <abrufkennung>32011L0090</abrufkennung>
         </gesetz>
         <gesetz typ="richtlinie">
             <langtitel>Richtlinie 2011/91/EU des Europäischen Parlaments und des Rates vom 13. Dezember 2011 über Angaben oder Marken, mit denen sich das Los, zu dem ein Lebensmittel gehört, feststellen lässt (Kodifizierter Text) Text von Bedeutung für den EWR</langtitel>
@@ -53242,6 +53863,16 @@ verschiedener Mitgliedstaaten anwenden können</langtitel>
             <abrufkennung>32026L0192</abrufkennung>
         </gesetz>
         <gesetz typ="richtlinie">
+            <langtitel>Richtlinie (EU) 2026/2383 des Europäischen Parlaments und des Rates vom 21. Oktober 2026 zur Änderung der Richtlinien 2009/43/EG und 2009/81/EG im Hinblick auf die Vereinfachung der Verbringung von Verteidigungsgütern innerhalb der Union und die Vereinfachung der Beschaffung im Bereich Sicherheit und Verteidigung</langtitel>
+            <kurztitel>RL 2026/2383</kurztitel>
+            <abrufkennung>32026L2383</abrufkennung>
+        </gesetz>
+        <gesetz typ="richtlinie">
+            <langtitel>Richtlinie (EU) 2026/2450 des Europäischen Parlaments und des Rates vom 21. Oktober 2026 zur Änderung der Richtlinie 2004/37/EG über den Schutz der Arbeitnehmer gegen Gefährdung durch Exposition gegenüber Karzinogenen oder Mutagenen oder reproduktionstoxischen Stoffen bei der Arbeit</langtitel>
+            <kurztitel>RL 2026/2450</kurztitel>
+            <abrufkennung>32026L2450</abrufkennung>
+        </gesetz>
+        <gesetz typ="richtlinie">
             <langtitel>Richtlinie (EU) 2026/288 der Kommission vom 9. Februar 2026 zur Änderung der Richtlinie 91/676/EWG des Rates hinsichtlich der Verwendung bestimmter Düngematerialien aus Dung</langtitel>
             <kurztitel>RL 2026/288</kurztitel>
             <abrufkennung>32026L0288</abrufkennung>
@@ -54110,11 +54741,6 @@ verschiedener Mitgliedstaaten anwenden können</langtitel>
             <langtitel>Richtlinie 91/383/EWG des Rates vom 25. Juni 1991 zur Ergänzung der Maßnahmen zur Verbesserung der Sicherheit und des Gesundheitsschutzes von Arbeitnehmern mit befristetem Arbeitsverhältnis oder Leiharbeitsverhältnis</langtitel>
             <kurztitel>RL 91/383</kurztitel>
             <abrufkennung>31991L0383</abrufkennung>
-        </gesetz>
-        <gesetz typ="richtlinie">
-            <langtitel>Richtlinie 91/412/EWG der Kommission vom 23. Juli 1991 zur Festlegung der Grundsätze und Leitlinien der Guten Herstellungspraxis für Tierarzneimittel</langtitel>
-            <kurztitel>RL 91/412</kurztitel>
-            <abrufkennung>31991L0412</abrufkennung>
         </gesetz>
         <gesetz typ="richtlinie">
             <langtitel>Richtlinie 91/422/EWG der Kommission vom 15. Juli 1991 zur Anpassung der Richtlinie 71/320/EWG des Rates zur Angleichung der Rechtsvorschriften der Mitgliedstaaten über die Bremsanlagen bestimmter Klassen von Kraftfahrzeugen und deren Anhängern an den technischen Fortschritt</langtitel>
@@ -67572,12 +68198,12 @@ verschiedener Mitgliedstaaten anwenden können</langtitel>
             <abrufkennung>32019R2160</abrufkennung>
         </gesetz>
         <gesetz typ="verordnung">
-            <langtitel>Verordnung (EU) 2019/2175 des Europäischen Parlaments und des Rates vom 18. Dezember 2019 zur Änderung der Verordnung (EU) Nr. 1093/2010 zur Errichtung einer Europäischen Aufsichtsbehörde (Europäische Bankenaufsichtsbehörde), der Verordnung (EU) Nr. 1094/2010 zur Errichtung einer Europäischen Aufsichtsbehörde (Europäische Aufsichtsbehörde für das Versicherungswesen und die betriebliche Altersversorgung), der Verordnung (EU) Nr. 1095/2010 zur Errichtung einer Europäischen Aufsichtsbehörde (Europäische Wertpapier- und Marktaufsichtsbehörde), der Verordnung (EU) Nr. 600/2014 über Märkte für Finanzinstrumente, der Verordnung (EU) 2016/1011 über Indizes, die bei Finanzinstrumenten und Finanzkontrakten als Referenzwert oder zur Messung der Wertentwicklung eines Investmentfonds verwendet werden, und der Verordnung (EU) 2015/847 über die Übermittlung von Angaben bei Geldtransfers (Text von Bedeutung für den EWR)</langtitel>
+            <langtitel>Verordnung (EU) 2019/2175 des Europäischen Parlaments und des Rates vom 18. Dezember 2019 zur Änderung der Verordnung (EU) Nr. 1093/2010 zur Errichtung einer Europäischen Aufsichtsbehörde (Europäische Bankenaufsichtsbehörde), der Verordnung (EU) Nr. 1094/2010 zur Errichtung einer Europäischen Aufsichtsbehörde (Europäische Aufsichtsbehörde für das Versicherungswesen und die betriebliche Altersversorgung), der Verordnung (EU) Nr. 1095/2010 zur Errichtung einer Europäischen Aufsichtsbehörde (Europäische Wertpapier- und Marktaufsichtsbehörde), der Verordnung (EU) Nr. 600/2014 über Märkte für Finanzinstrumente, der Verordnung (EU) 2016/1011 über Indizes, die bei Finanzinstrumenten und Finanzkontrakten als Referenzwert oder zur Messung der Wertentwicklung eines Investmentfonds verwendet werden, und der Verordnung (EU) 2015/847 über die Übermittlung von Angaben bei Geldtransfers</langtitel>
             <kurztitel>VO 2019/2175</kurztitel>
             <abrufkennung>32019R2175</abrufkennung>
         </gesetz>
         <gesetz typ="verordnung">
-            <langtitel>Verordnung (EU) 2019/2176 des europäischen Parlaments und des Rates vom 18. Dezember 2019 zur Änderung der Verordnung (EU) Nr. 1092/2010 über die Finanzaufsicht der Europäischen Union auf Makroebene und zur Errichtung eines Europäischen Ausschusses für Systemrisiken (Text von Bedeutung für den EWR)</langtitel>
+            <langtitel>Verordnung (EU) 2019/2176 des europäischen Parlaments und des Rates vom 18. Dezember 2019 zur Änderung der Verordnung (EU) Nr. 1092/2010 über die Finanzaufsicht der Europäischen Union auf Makroebene und zur Errichtung eines Europäischen Ausschusses für Systemrisiken</langtitel>
             <kurztitel>VO 2019/2176</kurztitel>
             <abrufkennung>32019R2176</abrufkennung>
         </gesetz>
@@ -73177,6 +73803,11 @@ verschiedener Mitgliedstaaten anwenden können</langtitel>
             <abrufkennung>32026R0215</abrufkennung>
         </gesetz>
         <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2202 des Europäischen Parlaments und des Rates vom 16. September 2026 zur Änderung der Verordnung (EG) Nr. 261/2004 des Europäischen Parlaments und des Rates über eine gemeinsame Regelung für Ausgleichs- und Unterstützungsleistungen für Fluggäste im Fall der Nichtbeförderung und bei Annullierung oder großer Verspätung von Flügen und der Verordnung (EG) Nr. 2027/97 des Rates über die Haftung von Luftfahrtunternehmen bei der Beförderung von Fluggästen und deren Gepäck im Luftverkehr</langtitel>
+            <kurztitel>VO 2026/2202</kurztitel>
+            <abrufkennung>32026R2202</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
             <langtitel>Verordnung (EU) 2026/2259 des Rates vom 9. Oktober 2026 zur Änderung der Verordnung (EU) 2016/44 über restriktive Maßnahmen angesichts der Lage in Libyen</langtitel>
             <kurztitel>VO 2026/2259</kurztitel>
             <abrufkennung>32026R2259</abrufkennung>
@@ -73192,6 +73823,66 @@ verschiedener Mitgliedstaaten anwenden können</langtitel>
             <abrufkennung>32026R2280</abrufkennung>
         </gesetz>
         <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2289 der Kommission vom 15. Oktober 2026 zur Änderung des Anhangs II der Verordnung (EG) Nr. 396/2005 des Europäischen Parlaments und des Rates hinsichtlich der Höchstgehalte an Rückständen von Acequinocyl, Deltamethrin, Dodin, Maleinhydrazid, Pinoxaden und Prothioconazol in oder auf bestimmten Erzeugnissen</langtitel>
+            <kurztitel>VO 2026/2289</kurztitel>
+            <abrufkennung>32026R2289</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2298 der Kommission vom 16. Oktober 2026 zur Änderung des Anhangs II der Verordnung (EG) Nr. 1333/2008 des Europäischen Parlaments und des Rates sowie des Anhangs der Verordnung (EU) Nr. 231/2012 der Kommission in Bezug auf Curdlan</langtitel>
+            <kurztitel>VO 2026/2298</kurztitel>
+            <abrufkennung>32026R2298</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2299 der Kommission vom 15. Oktober 2026 zur Änderung der Anhänge II und III der Verordnung (EG) Nr. 396/2005 des Europäischen Parlaments und des Rates hinsichtlich der Höchstgehalte an Rückständen von Difenoconazol in oder auf bestimmten Erzeugnissen</langtitel>
+            <kurztitel>VO 2026/2299</kurztitel>
+            <abrufkennung>32026R2299</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2309 der Kommission vom 16. Oktober 2026 zur Änderung des Anhangs der Verordnung (EU) Nr. 231/2012 mit Spezifikationen für die in den Anhängen II und III der Verordnung (EG) Nr. 1333/2008 des Europäischen Parlaments und des Rates aufgeführten Lebensmittelzusatzstoffe hinsichtlich der Spezifikationen für enzymatisch hergestellte Steviolglycoside dahin gehend, dass Rebaudiosid M hergestellt durch enzymatische Konversion von hochreinem Rebaudiosid A aus Blattextrakt der Steviapflanze (E 960c(ii)) unter Verwendung der genetisch veränderten Hefe K. phaffii (CGMCC 7539) aufgenommen wird</langtitel>
+            <kurztitel>VO 2026/2309</kurztitel>
+            <abrufkennung>32026R2309</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2359 des Europäischen Parlaments und des Rates vom 7. Oktober 2026 zur Änderung der Verordnung (EG) Nr. 883/2004 zur Koordinierung der Systeme der sozialen Sicherheit und der Verordnung (EG) Nr. 987/2009 zur Festlegung der Modalitäten für die Durchführung der Verordnung (EG) Nr. 883/2004 (Text von Bedeutung für den EWR und die Schweiz)</langtitel>
+            <kurztitel>VO 2026/2359</kurztitel>
+            <abrufkennung>32026R2359</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2374 des Rates vom 26. Oktober 2026 zur Änderung der Verordnung (EG) Nr. 1183/2005 über restriktive Maßnahmen angesichts der Lage in der Demokratischen Republik Kongo</langtitel>
+            <kurztitel>VO 2026/2374</kurztitel>
+            <abrufkennung>32026R2374</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2376 der Kommission vom 28. Oktober 2026 zur Änderung der Verordnung (EU) 2022/1616 in Bezug auf das Führen des Unionsregisters, die Konformitätsunterlagen, die Prüfverfahren und die bei der Überlassung zum zollrechtlich freien Verkehr vorzulegenden Unterlagen</langtitel>
+            <kurztitel>VO 2026/2376</kurztitel>
+            <abrufkennung>32026R2376</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2381 des Europäischen Parlaments und des Rates vom 21. Oktober 2026 zur Beschleunigung der Genehmigungsverfahren für Projekte zur Verteidigungsbereitschaft</langtitel>
+            <kurztitel>VO 2026/2381</kurztitel>
+            <abrufkennung>32026R2381</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2382 des Europäischen Parlaments und des Rates vom 21. Oktober 2026 zur Änderung der Verordnungen (EG) Nr. 1907/2006, (EG) Nr. 1272/2008, (EU) Nr. 528/2012, (EU) 2019/1021 und (EU) 2021/697 hinsichtlich der Verteidigungsbereitschaft und der Erleichterung von Investitionen im Verteidigungsbereich und der Bedingungen für die Verteidigungsindustrie</langtitel>
+            <kurztitel>VO 2026/2382</kurztitel>
+            <abrufkennung>32026R2382</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2387 des Europäischen Parlaments und des Rates vom 21. Oktober 2026 zur Einrichtung des Programms für agile, schnelle Innovation im Verteidigungsbereich (AGILE) und zur Änderung der Verordnungen (EU) 2024/795 und (EU) 2026/467</langtitel>
+            <kurztitel>VO 2026/2387</kurztitel>
+            <abrufkennung>32026R2387</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2412 der Kommission vom 28. Oktober 2026 zur Änderung von Anhang I der Verordnung (EU) Nr. 10/2011 über Materialien und Gegenstände aus Kunststoff, die dazu bestimmt sind, mit Lebensmitteln in Berührung zu kommen</langtitel>
+            <kurztitel>VO 2026/2412</kurztitel>
+            <abrufkennung>32026R2412</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2446 des Rates vom 26. Oktober 2026 zur Änderung der Verordnung (EU) 2023/2720 zur Eröffnung und Verwaltung autonomer Zollkontingente der Union für bestimmte Fischereierzeugnisse im Zeitraum 2024-2026</langtitel>
+            <kurztitel>VO 2026/2446</kurztitel>
+            <abrufkennung>32026R2446</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
             <langtitel>Verordnung (EU) 2026/245 der Kommission vom 2. Februar 2026 zur Änderung des Anhangs I der Verordnung (EU) Nr. 10/2011 hinsichtlich der Zulassung oder der Bedingungen für die Verwendung mehrerer Stoffe</langtitel>
             <kurztitel>VO 2026/245</kurztitel>
             <abrufkennung>32026R0245</abrufkennung>
@@ -73200,6 +73891,11 @@ verschiedener Mitgliedstaaten anwenden können</langtitel>
             <langtitel>Verordnung (EU) 2026/247 der Kommission vom 2. Februar 2026 zur Änderung der Verordnung (EG) Nr. 300/2008 des Europäischen Parlaments und des Rates in Bezug auf Spezifikationen für nationale Qualitätskontrollprogramme im Bereich der Luftsicherheit in der Zivilluftfahrt</langtitel>
             <kurztitel>VO 2026/247</kurztitel>
             <abrufkennung>32026R0247</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2473 des Europäischen Parlaments und des Rates vom 21. Oktober 2026 zur Änderung der Verordnung (EU) 2023/2124 mit Vorschriften für die Fischerei im Übereinkommensgebiet der Allgemeinen Kommission für die Fischerei im Mittelmeer (GFCM)</langtitel>
+            <kurztitel>VO 2026/2473</kurztitel>
+            <abrufkennung>32026R2473</abrufkennung>
         </gesetz>
         <gesetz typ="verordnung">
             <langtitel>Verordnung (EU) 2026/249 des Rates vom 26. Januar 2026 zur Festsetzung der Fangmöglichkeiten für 2026, 2027 und 2028 für bestimmte Fischbestände in Unionsgewässern sowie für Fischereifahrzeuge der Union in bestimmten Nicht-Unionsgewässern und zur Änderung der Verordnung (EU) 2025/202</langtitel>
@@ -73212,9 +73908,29 @@ verschiedener Mitgliedstaaten anwenden können</langtitel>
             <abrufkennung>32026R0250</abrufkennung>
         </gesetz>
         <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2501 der Kommission vom 12. November 2026 zur Änderung des Anhangs XVII der Verordnung (EG) Nr. 1907/2006 des Europäischen Parlaments und des Rates zur Registrierung, Bewertung, Zulassung und Beschränkung chemischer Stoffe (REACH) in Bezug auf Blei in bestimmtem Fischereigerät</langtitel>
+            <kurztitel>VO 2026/2501</kurztitel>
+            <abrufkennung>32026R2501</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2527 der Kommission vom 16. November 2026 zur Änderung der Anhänge IV, VI und VIII der Verordnung (EU) Nr. 142/2011 hinsichtlich der Liste der Mitgliedstaaten, denen die Verwendung bestimmter tierischer Nebenprodukte für die Fütterung bestimmter Arten aasfressender Vögel gestattet ist, sowie der Beseitigung, Verwendung und Kennzeichnung bestimmter erneuerbarer Brennstoffe</langtitel>
+            <kurztitel>VO 2026/2527</kurztitel>
+            <abrufkennung>32026R2527</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2530 der Kommission vom 16. November 2026 zur Änderung von Anhang XVII der Verordnung (EG) Nr. 1907/2006 des Europäischen Parlaments und des Rates zur Registrierung, Bewertung, Zulassung und Beschränkung chemischer Stoffe (REACH) hinsichtlich Blei in Schrotmunition</langtitel>
+            <kurztitel>VO 2026/2530</kurztitel>
+            <abrufkennung>32026R2530</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
             <langtitel>Verordnung (EU) 2026/261 des Europäischen Parlaments und des Rates vom 26. Januar 2026 zur Einstellung der Einfuhren von russischem Erdgas und zur Vorbereitung der Einstellung von Einfuhren von russischem Öl, zur Verbesserung der Überwachung potenzieller Energieabhängigkeiten und zur Änderung der Verordnung (EU) 2017/1938</langtitel>
             <kurztitel>VO 2026/261</kurztitel>
             <abrufkennung>32026R0261</abrufkennung>
+        </gesetz>
+        <gesetz typ="verordnung">
+            <langtitel>Verordnung (EU) 2026/2632 des Rates vom 25. November 2026 zur Änderung der Verordnung (EU) Nr. 833/2014 über restriktive Maßnahmen angesichts der Handlungen Russlands, die die Lage in der Ukraine destabilisieren</langtitel>
+            <kurztitel>VO 2026/2632</kurztitel>
+            <abrufkennung>32026R2632</abrufkennung>
         </gesetz>
         <gesetz typ="verordnung">
             <langtitel>Verordnung (EU) 2026/266 des Rates vom 26. Januar 2026 zur Festsetzung der Fangmöglichkeiten für bestimmte Fischbestände und Bestandsgruppen im Mittelmeer und im Schwarzen Meer für 2026</langtitel>
@@ -82182,11 +82898,6 @@ verschiedener Mitgliedstaaten anwenden können</langtitel>
             <abrufkennung>31989R0548</abrufkennung>
         </gesetz>
         <gesetz typ="verordnung">
-            <langtitel>Verordnung (EG) Nr. 549/2004 des Europäischen Parlaments und des Rates vom 10. März 2004 zur Festlegung des Rahmens für die Schaffung eines einheitlichen europäischen Luftraums (&quot;Rahmenverordnung&quot;) (Text von Bedeutung für den EWR) - Erklärung der Mitgliedstaaten zu militärischen Aspekten im Zusammenhang mit dem einheitlichen europäischen Luftraum</langtitel>
-            <kurztitel>VO 549/2004</kurztitel>
-            <abrufkennung>32004R0549</abrufkennung>
-        </gesetz>
-        <gesetz typ="verordnung">
             <langtitel>Verordnung (EU) Nr. 549/2013 des Europäischen Parlaments und des Rates vom 21. Mai 2013 zum Europäischen System Volkswirtschaftlicher Gesamtrechnungen auf nationaler und regionaler Ebene in der Europäischen Union  Text von Bedeutung für den EWR</langtitel>
             <kurztitel>VO 549/2013</kurztitel>
             <abrufkennung>32013R0549</abrufkennung>
@@ -82205,11 +82916,6 @@ verschiedener Mitgliedstaaten anwenden können</langtitel>
             <langtitel>Verordnung (EU) Nr. 55/2013 des Rates vom 17. Dezember 2012 über die Erweiterung des Geltungsbereichs der Verordnung (EU) Nr. 1214/2011 des Europäischen Parlaments und des Rates über den gewerbsmäßigen grenzüberschreitenden Straßentransport von Euro-Bargeld zwischen Mitgliedstaaten der Euro-Zone</langtitel>
             <kurztitel>VO 55/2013</kurztitel>
             <abrufkennung>32013R0055</abrufkennung>
-        </gesetz>
-        <gesetz typ="verordnung">
-            <langtitel>Verordnung (EG) Nr. 550/2004 des Europäischen Parlaments und des Rates vom 10. März 2004 über die Erbringung von Flugsicherungsdiensten im einheitlichen europäischen Luftraum (&quot;Flugsicherungsdienste-Verordnung&quot;)</langtitel>
-            <kurztitel>VO 550/2004</kurztitel>
-            <abrufkennung>32004R0550</abrufkennung>
         </gesetz>
         <gesetz typ="verordnung">
             <langtitel>Verordnung (EU) Nr. 550/2011 der Kommission vom 7. Juni 2011 über Maßnahmen zur Beschränkung der Verwendung internationaler Gutschriften aus Industriegasprojekten gemäß der Richtlinie 2003/87/EG des Europäischen Parlaments und des Rates  Text von Bedeutung für den EWR</langtitel>

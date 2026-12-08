@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<verweisaliase version="1">
+  <gesetz kurztitel="KWG" normgeber="de-bund">
+    <alias>Kreditwesengesetz</alias>
+  </gesetz>
+  <gesetz kurztitel="SGB 8" normgeber="de-bund">
+    <alias>Achtes Buch Sozialgesetzbuch</alias>
+    <alias>SGB VIII</alias>
+  </gesetz>
+  <gesetz kurztitel="GG" normgeber="de-bund">
+    <alias>Grundgesetz</alias>
+  </gesetz>
+  <gesetz kurztitel="DSGVO" normgeber="eu">
+    <alias>VO 2016/679</alias>
+    <alias>Verordnung (EU) 2016/679</alias>
+    <alias>Datenschutz-Grundverordnung</alias>
+  </gesetz>
+</verweisaliase>

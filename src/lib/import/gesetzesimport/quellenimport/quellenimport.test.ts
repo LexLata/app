@@ -31,9 +31,10 @@ const versucheGesetzSperreZuErhalten = vi.fn<(gesetz: Gesetzesreferenz) => Promi
 const gibGesetzSperreFrei = vi.fn<(gesetz: Gesetzesreferenz) => Promise<void>>();
 vi.mock('@/lib/import/gesetzesimport/importvorgang/importvorgang.index', () => ({
   mitManuellemImportVorgang: (arbeit: () => Promise<unknown>) => arbeit(),
-  versucheGesetzSperreZuErhalten: (...args: [Gesetzesreferenz]) =>
-    versucheGesetzSperreZuErhalten(...args),
-  gibGesetzSperreFrei: (...args: [Gesetzesreferenz]) => gibGesetzSperreFrei(...args),
+}));
+vi.mock('@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index', () => ({
+  versucheGesetzSperreZuErhalten: async (referenz: Gesetzesreferenz) =>
+    (await versucheGesetzSperreZuErhalten(referenz)) ? () => gibGesetzSperreFrei(referenz) : null,
 }));
 
 const importiereVomInternet =
@@ -78,7 +79,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   readTextFile: (...args: [string]) => readTextFile(...args),
 }));
 
-import { importiereGesetze } from './quellenimport';
+import { importiereGesetze } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 
 function gesetz(kurztitel: string): GesetzDarstellung {
   return { kurztitel } as GesetzDarstellung;
@@ -147,7 +148,7 @@ describe('importiereGesetze', () => {
       'LG',
       expect.any(Function),
       undefined,
-      expect.objectContaining({ referenzenFuer: expect.any(Function) }),
+      expect.objectContaining({ gesetzesbezeichnungenFuer: expect.any(Function) }),
       undefined,
     );
     expect(ergebnis.erfolgreiche).toEqual([gesetz('LG')]);
@@ -180,7 +181,7 @@ describe('importiereGesetze', () => {
       'LG',
       expect.any(Function),
       undefined,
-      expect.objectContaining({ referenzenFuer: expect.any(Function) }),
+      expect.objectContaining({ gesetzesbezeichnungenFuer: expect.any(Function) }),
       undefined,
     );
   });

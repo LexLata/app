@@ -69,7 +69,7 @@ const vorschlaege = (
 
 it('bietet beim leeren Start die Importangebote der Gesetzesrangliste in Rangfolge an', () => {
   const { vorlaeufig, treffer } = vorschlaege('  ', []);
-  expect(vorlaeufig).toEqual({ installierteTreffer: [], brauchtImportindex: true });
+  expect(vorlaeufig).toMatchObject({ installierteTreffer: [], brauchtImportindex: true });
   expect(treffer).toEqual([
     'imp:BGB',
     'imp:GG',
@@ -91,7 +91,8 @@ it.each(['§', '§ ', ' §  '])('behandelt „%s“ wie eine leere Eingabe', (q)
   const zeit = zeiten([[gesetze[2] ?? gesetz('x'), 3]]);
   const leer = vorschlaege('', eintraege, index, { zeit });
   const paragraph = vorschlaege(q, eintraege, index, { zeit });
-  expect(paragraph.vorlaeufig).toEqual(leer.vorlaeufig);
+  expect(paragraph.vorlaeufig.brauchtImportindex).toBe(leer.vorlaeufig.brauchtImportindex);
+  expect(paragraph.vorlaeufig.installierteTreffer).toEqual(leer.vorlaeufig.installierteTreffer);
   expect(paragraph.treffer).toEqual(leer.treffer);
   expect(paragraph.treffer.slice(0, 3)).toEqual(['inst:Gelesen', 'inst:ZPO', 'imp:BGB']);
   const voll = alsSuchverzeichniseintraege(Array.from({ length: 30 }, (_, i) => gesetz(`H${i}`)));
@@ -201,7 +202,7 @@ it('bietet bei reiner Normeingabe mit installiertem Treffer keine Importe an, au
 it('bietet bei reiner Normeingabe ohne Treffer Importangebote der Rangliste an', () => {
   const eintraege = alsSuchverzeichniseintraege([gesetz('GG'), gesetz('Eigenes')]);
   const { vorlaeufig, treffer } = vorschlaege('99999', eintraege);
-  expect(vorlaeufig).toEqual({ installierteTreffer: [], brauchtImportindex: true });
+  expect(vorlaeufig).toMatchObject({ installierteTreffer: [], brauchtImportindex: true });
   expect(treffer.slice(0, 3)).toEqual(['imp:BGB', 'imp:StGB', 'imp:ZPO']);
   expect(treffer).not.toContain('imp:GG');
   expect(treffer).not.toContain('imp:NichtInRangliste');
@@ -237,8 +238,60 @@ it('verwendet das installierte Zwischenresultat beim Eintreffen des Index wieder
   expect(vervollstaendigeVorschlaege(norm, index)[0]).toBe(norm.installierteTreffer[0]);
 });
 
-it('lässt den Standardmodus von berechneTreffer unverändert', () => {
+it('liefert ergänzende Vorschläge nur über den Vorschlagsvertrag', () => {
   const eintraege = alsSuchverzeichniseintraege([gesetz('Eigenes')]);
   expect(berechneTreffer('', eintraege, null, index).map(zeile)).toEqual(['inst:Eigenes']);
   expect(berechneTreffer('99999', eintraege, null, index)).toEqual([]);
+});
+
+it('ordnet einen längeren Zahlentitel aus dem Index vor dem vorläufigen Normtreffer', () => {
+  const gvg = gesetz('GVG');
+  const vorlaeufig = berechneVorlaeufigeVorschlaege(
+    '433 GVG',
+    alsSuchverzeichniseintraege([gvg]),
+    null,
+  );
+  const zahlentitel = angebot('433 GVG');
+  const idx = { 'de-bund': [zahlentitel], 'de-bw': [], eu: [] };
+
+  const vorher = vervollstaendigeVorschlaege(vorlaeufig, null);
+  const nachher = vervollstaendigeVorschlaege(vorlaeufig, idx);
+  expect(vorher.map(zeile)).toEqual(['inst:GVG']);
+  expect(nachher).toEqual([{ art: 'index', eintrag: zahlentitel, quelle: 'de-bund' }, ...vorher]);
+  expect(vervollstaendigeVorschlaege(vorlaeufig, null)).toEqual(vorher);
+});
+
+it('lässt nach installierten und ausgeblendeten Angeboten die besten 30 sichtbaren nachrücken', () => {
+  const installiert = Array.from({ length: 31 }, (_, i) => gesetz(`A${i}`));
+  const verdeckt = Array.from({ length: 31 }, (_, i) =>
+    angebot(`A EU ${i}`, { typ: 'durchfuehrungsverordnung', langtitel: 'A Stichwort' }),
+  );
+  const mehrfache = [
+    angebot('M', { abrufkennung: 'm2', langtitel: 'M Stichwort' }),
+    angebot('M', { abrufkennung: 'm1', langtitel: 'M Stichwort' }),
+  ];
+  const bw = angebot('M', { langtitel: 'M Stichwort' });
+  const folgende = Array.from({ length: 29 }, (_, i) => {
+    const k = `Z ${String(i).padStart(2, '0')}`;
+    return angebot(k, { langtitel: `${k} Stichwort` });
+  });
+  const idx = {
+    'de-bund': [
+      ...folgende.slice().reverse(),
+      ...installiert.map((g) => angebot(g.kurztitel, { langtitel: 'A Stichwort' })),
+      ...mehrfache,
+    ],
+    'de-bw': [bw],
+    eu: verdeckt,
+  };
+  const vorlaeufig = berechneVorlaeufigeVorschlaege(
+    'stichwort',
+    alsSuchverzeichniseintraege(installiert),
+    null,
+  );
+  expect(vervollstaendigeVorschlaege(vorlaeufig, idx)).toEqual([
+    ...mehrfache.map((eintrag) => ({ art: 'index', quelle: 'de-bund', eintrag })),
+    { art: 'index', quelle: 'de-bw', eintrag: bw },
+    ...folgende.slice(0, 27).map((eintrag) => ({ art: 'index', quelle: 'de-bund', eintrag })),
+  ]);
 });

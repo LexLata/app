@@ -2,8 +2,19 @@
 // Gemeinsame Layoutwerte für Textbaum und interne Scrollmessung.
 // Breite der Textspalte (siehe JSX in Gesetzestextansicht: maxWidth) –
 // wird von schaetzeHoehe für die Zeilenumbruch-Schätzung verwendet.
-import { LESBARE_ZEILENLAENGE_BREITE_WERTE } from '@/lib/stil/gesetzTextDarstellung';
+import {
+  LESBARE_ZEILENLAENGE_BREITE_WERTE,
+  SCHRIFTGROESSE_DEFAULT,
+  RANDBREITE_DEFAULT,
+  RANDBREITE_WERTE,
+} from '@/lib/stil/gesetzTextDarstellung';
 export const TEXT_SPALTE_BREITE = LESBARE_ZEILENLAENGE_BREITE_WERTE.normal;
+
+/** Deckel der Textspalte bei lesbarer Zeilenlänge: Breitenreferenz (bei Schriftgröße 15)
+ *  proportional zur Schriftgröße. */
+export function berechneMaxTextBreite(basisBreite: number, schriftgroesse: number): number {
+  return basisBreite * (schriftgroesse / SCHRIFTGROESSE_DEFAULT);
+}
 
 // Höhe/Breite des Chevron-Icons selbst (quadratisch) – siehe KlappChevron
 // in baum/klappChevron.tsx. Anpassen: einfach diesen Wert ändern.
@@ -20,8 +31,8 @@ export const CHEVRON_ABSTAND_ZUM_TEXT = 4;
 // Größe + Abstand abgeleitet statt als eigener, separat zu pflegender Wert
 // – so bleibt der reservierte Platz automatisch exakt so breit wie Icon +
 // Abstand tatsächlich brauchen, ohne dass beide Werte manuell synchron
-// gehalten werden müssen. Im Minimalistischen Modus entfällt die Spalte
-// komplett, die Zeiger-Spalte bleibt erhalten.
+// gehalten werden müssen. Ohne Klapp-Chevrons (Minimalistischer Modus am
+// Desktop, stets auf Mobile) entfällt die Spalte komplett, die Zeiger-Spalte bleibt erhalten.
 const CHEVRON_SPALTE_BREITE = CHEVRON_ICON_GROESSE + CHEVRON_ABSTAND_ZUM_TEXT;
 
 // Sichtbare Breite des Aktiv-Zeigers (siehe AktivZeiger in
@@ -56,13 +67,13 @@ function ermittleZeigerSpalteBreite(schriftgroesse: number): number {
   return ermittleZeigerBreite(schriftgroesse) + ZEIGER_ABSTAND_ZUM_CHEVRON;
 }
 
-// Zeiger bleibt in beiden Modi sichtbar; nur die Chevron-Spalte entfällt minimalistisch.
+// Zeiger bleibt stets sichtbar; die Chevron-Spalte wird nur bei sichtbaren Klapp-Chevrons reserviert.
 export function berechneTitelEinzug(
-  minimalistischerModus: boolean,
+  klappChevronsSichtbar: boolean,
   schriftgroesse: number,
 ): number {
   return (
-    ermittleZeigerSpalteBreite(schriftgroesse) + (minimalistischerModus ? 0 : CHEVRON_SPALTE_BREITE)
+    ermittleZeigerSpalteBreite(schriftgroesse) + (klappChevronsSichtbar ? CHEVRON_SPALTE_BREITE : 0)
   );
 }
 
@@ -127,17 +138,8 @@ export function berechneZeigerMasse(
 // Anpassen: einfach diesen Wert ändern.
 export const CHEVRON_VERTIKALE_FEINJUSTIERUNG_EM = -0.06;
 
-// Faktor für die vertikale Chevron-Zentrierung (fontSize * dieser Faktor =
-// angenommene Zeilenhöhe, siehe KlappChevron in baum/klappChevron.tsx,
-// Prop zeilenHoehePx). Bewusst EIN gemeinsamer, empirisch aus den Normzeilen
-// bestätigter Wert für Überschriften UND Normzeilen – unabhängig vom
-// Horizontaler Seitenrand links/rechts der Textspalte (siehe randInline in
-// VirtualisierteListe/Gesetzestextansicht/StrukturKontextLeiste). Etwas kleiner
-// als früher (60), um den zusätzlichen Einzug durch die Chevron-Spalte
-// optisch auszugleichen. Anpassen: einfach diesen Wert ändern – wirkt nur
-// auf Desktop (Mobile übergibt randInline explizit, siehe MobileApp.tsx/
-// GesetzTextScreen.tsx).
-export const STANDARD_RAND_INLINE = 52;
+// Standardrand in Ansichten, die keine eigene Randbreitenstufe übergeben.
+export const STANDARD_RAND_INLINE = RANDBREITE_WERTE.desktop[RANDBREITE_DEFAULT];
 
 // Abstand Container-Oberkante → Anfang der virtuellen Liste (= paddingBlock: 40).
 // item.start liegt in virtuellen Koordinaten ohne dieses Padding – muss bei

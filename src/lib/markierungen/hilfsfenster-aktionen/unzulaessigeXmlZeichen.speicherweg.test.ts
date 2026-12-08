@@ -3,6 +3,7 @@
 // Übernahme der Fenstereingabe ersetzt (Plan 2026-11-19, Phase 1). Echte
 // Gesetz-, Markierungs- und XML-Module; ersetzt sind nur native Grenzen,
 // Importindexangebote und die Historienkommunikation.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { gesetzDarstellung, gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { speichereKommentar, speichereVerweismarkierung } from './hilfsfenster-aktionen.index';
@@ -41,9 +42,8 @@ const nativ = vi.hoisted(() => ({
   vormerken: vi.fn(),
   abschliessen: vi.fn(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: nativ.befehl }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(nativ.befehl) }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', async () => {
@@ -244,7 +244,7 @@ describe('Verweistext', () => {
     expect(verweisinhaltVon(erster(dateiEintraege())).verweistext).toBe(`vgl.${ersatz}§ 1`);
 
     const result = await verweisSpeichern(`siehe${zeichen}§ 1`, {
-      zitatText: verweisinhaltVon(angelegt).verweistext,
+      verweistext: verweisinhaltVon(angelegt).verweistext,
       vorher: {
         elementstand: angelegt.bezug.elementstand,
         verweisinhalt: verweisinhaltVon(angelegt),
@@ -269,7 +269,7 @@ describe('Verweistext', () => {
   });
 
   it('lässt den Zeichenbereich eines Verweisziels hinter einem Steuerzeichen auf denselben Abschnitt zeigen', async () => {
-    // Zwei Zitate; das zweite „§ 1“ steht in „§ 1; § 1“ an den UTF-16-Positionen 5 bis 8.
+    // Zwei Abschnitte; das zweite „§ 1“ steht in „§ 1; § 1“ an den UTF-16-Positionen 5 bis 8.
     await verweisSpeichern('§ 1;\u0007§ 1');
     const inhalt = verweisinhaltVon(erster(await ladeMarkierungen(gesetz)));
     expect(inhalt.verweistext).toBe('§ 1; § 1');

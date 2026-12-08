@@ -3,15 +3,15 @@
 import { nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { useEffect, act } from 'react';
 import { assert, beforeEach, expect, it } from 'vitest';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import {
   geschlossenenTabPushen,
   geschlossenenTabPoppen,
-} from '@/lib/persistenz/fenster/fenster.index';
+} from '@/desktop/lib/persistenz/fenster/fenster.index';
 import { kleinesGesetz } from '@/test/gesetz/gesetzFabriken';
 import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
-import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
+import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
 import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 import { leererVerlauf } from '@/lib/domain/app/tabVerlauf';

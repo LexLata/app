@@ -62,7 +62,7 @@ geprüft, nicht beim Öffnen eines Gesetzes in der App.
                     <satz zahl="1">Durch den Kaufvertrag wird der Verkäufer
                         einer Sache verpflichtet, dem Käufer die Sache zu
                         übergeben, siehe auch
-                        <verweis norm="§ 434">§ 434</verweis>.
+                        § <verweis norm="§ 434">434</verweis>.
                         <zeilenumbruch/>Weiterer Satzinhalt.</satz>
                     <nummer zahl="1.">
                         <satz zahl="1">Ein Listeneintrag.</satz>
@@ -184,8 +184,9 @@ nicht übernommen. Die mitgelieferte EMRK trägt `letzteNeuerung`.
   `lexlata://de-bund/bgb/433`. Nur beim Lesen von Links wird der Normgeber
   kleingeschrieben: `DE-Bund` wird `de-bund`, `Bund` bleibt der eigene Code
   `bund`. Danach gilt dasselbe Muster.
-- Ungültige Links erhalten einen Formathinweis mit Gesetzes-/Normlink- und
-  Öffnen-Linkbeispiel. Ein gültiges, nicht auflösbares Ziel erhält einen Hinweis,
+- Ungültige Links erhalten einen Formathinweis mit Gesetzes-/Normlinkbeispiel
+  und Öffnen-Linkbeispiel; eine ausstehende Öffnung
+  verfällt. Ein gültiges, nicht auflösbares Ziel erhält einen Hinweis,
   Normgeber, Kurztitel und gegebenenfalls Normangabe zu prüfen. Konkrete
   Ladefehler, etwa fehlende Internetverbindung, behalten ihre aussagekräftigere
   Meldung. Dies gilt für Desktop und Mobile, beim App-Start und bei laufender App.
@@ -240,7 +241,11 @@ verkürzte Anzeige gilt nur bei diesem Status, fehlenden Absätzen und ohne Zusa
 (`<verweis norm="…">`); ohne `gesetz` gilt das eigene Gesetz. Ein Fremdverweis
 trägt `gesetz` und `normgeber` (`<verweis gesetz="…" normgeber="…" norm="…">`).
 Die lange Form eines Eigenverweises mit vollständiger Gesetzesreferenz wird
-weiter gelesen, aber vom Import nicht mehr geschrieben. Bei erneutem Taggen
+weiter gelesen, aber vom Import nicht mehr geschrieben. Der Import umschließt
+nur die Normzahl einschließlich Buchstabenzusatz; Normpräfix, Trenner und
+Zusatzangaben stehen außerhalb, `norm` enthält die vollständige Normbezeichnung.
+Lässt sich eine Normzahl über Inline-Grenzen hinweg nicht ohne Umbau des XML
+umschließen, bleibt sie ungetaggt. Bei erneutem Taggen
 werden vorhandene Verweis-Tags entfernt und neu geschrieben; so erhalten auch
 bestehende Eigenverweise die kurze Form. Wie bei
 [Verweismarkierungen](markierungen.md#gesetzesangaben) entfällt die

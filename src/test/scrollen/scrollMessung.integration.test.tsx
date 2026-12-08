@@ -14,8 +14,8 @@ import { nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativ
 import { createRoot, type Root } from 'react-dom/client';
 import { HauptansichtFixture } from '@/test/hauptfenster/HauptansichtFixture';
 import { gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { useLesezeichenUndFavoriten } from '@/desktop/hooks/useLesezeichenUndFavoriten';
 import {
   bildKennzahlen,
   echteZeit,

@@ -1,4 +1,5 @@
 // Prüft die Bestandsbereinigung über öffentliche Speicher mit echten Parsern und nativen Dateigrenzen.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { beforeEach, expect, it, vi } from 'vitest';
 import {
   ladeAlleGesetzeskurzbefehle,
@@ -17,11 +18,10 @@ const m = vi.hoisted(() => ({
   invoke: vi.fn(),
   emit: vi.fn(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: m.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(m.invoke) }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: m.emit }));
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({

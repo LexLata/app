@@ -3,6 +3,7 @@ import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
 import { useEinstellung } from '@/hooks/einstellungen/useEinstellung';
 import { createContext, useContext } from 'react';
 import type { UiGroesse } from '@/lib/einstellungen/einstellungen.index';
+import type { Plattformart } from '@/lib/plattform/plattformart';
 export type { UiGroesse } from '@/lib/einstellungen/einstellungen.index';
 
 export const UI_SKALIERUNG_WERTE: Record<UiGroesse, number> = {
@@ -11,30 +12,37 @@ export const UI_SKALIERUNG_WERTE: Record<UiGroesse, number> = {
   gross: 1.15,
 };
 
-export function useUiGroesse() {
-  const [uiGroesse, setUiGroesse] = useEinstellung(einstellungen.uiGroesse);
+/** Reihenfolge und Bezeichnungen der Einstellung „Größe der Bedienelemente“,
+ *  gemeinsam für Desktop-Einstellungen und mobile Einstellungen. */
+export const UI_GROESSEN: readonly UiGroesse[] = ['klein', 'normal', 'gross'];
+export const UI_GROESSE_BEZEICHNUNG: Record<UiGroesse, string> = {
+  klein: 'Klein',
+  normal: 'Normal',
+  gross: 'Groß',
+};
 
-  return { uiGroesse, setUiGroesse };
+export function useUiGroesse() {
+  const [uiGroesse] = useEinstellung(einstellungen.uiGroesse);
+  return uiGroesse;
 }
 
-// Der Provider stellt Größe und Skalierung für einen Fensterbaum gemeinsam bereit.
+// Der Provider stellt Größe, Skalierung und die Plattformart der
+// Stilrohwerte für einen Fensterbaum gemeinsam bereit. Ohne Provider
+// (Tests, Browser-Fallback einzelner Bausteine) gelten Faktor 1 und Desktop.
 interface UiGroesseKontextWert {
-  uiGroesse: UiGroesse;
-  setUiGroesse: (wert: UiGroesse) => void;
   faktor: number;
+  plattformart: Plattformart;
 }
 export const UiGroesseContext = createContext<UiGroesseKontextWert>({
-  uiGroesse: 'normal',
-  setUiGroesse: () => {},
   faktor: 1,
+  plattformart: 'desktop',
 });
+
+// Plattformart, deren Rohgrößen die Stilrollen dieses Fensterbaums verwenden.
+export function useStilPlattformart(): Plattformart {
+  return useContext(UiGroesseContext).plattformart;
+}
 
 export function useUiSkalierungsFaktor(): number {
   return useContext(UiGroesseContext).faktor;
-}
-
-// Die Anzeige und das Auswahlfeld beziehen ihren Wert aus demselben Provider.
-export function useUiGroesseEinstellung() {
-  const { uiGroesse, setUiGroesse } = useContext(UiGroesseContext);
-  return { uiGroesse, setUiGroesse };
 }

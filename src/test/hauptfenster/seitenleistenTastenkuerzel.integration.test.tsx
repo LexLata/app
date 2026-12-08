@@ -7,11 +7,12 @@ import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import { HauptansichtFixture } from './HauptansichtFixture';
 import { gesetzOeffnenFixture } from './gesetzOeffnenFixture';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
-import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
-import { useTastenkuerzel } from '@/hooks/eingabe/useTastenkuerzel';
-import { useAppAktionen } from '@/hooks/useAppAktionen';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
+import { useLesezeichenUndFavoriten } from '@/desktop/hooks/useLesezeichenUndFavoriten';
+import { useTastenkuerzel } from '@/desktop/hooks/eingabe/useTastenkuerzel';
+import { menueUndTastenAktionenFuerTest } from '@/test/plattform/menueUndTastenAktionenFuerTest';
+import { useAppAktionen } from '@/desktop/hooks/useAppAktionen';
 import { useSeitenleistenTastenkuerzel } from '@/hooks/einstellungen/useSeitenleistenTastenkuerzel';
 import { hinzufuegenFavoriten } from '@/lib/persistenz/nutzerdaten/favoritenSpeicher';
 import { hinzufuegenLesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
@@ -55,6 +56,7 @@ function Probe() {
     setAktivesOverlay: nichts,
   });
   useTastenkuerzel({
+    ...menueUndTastenAktionenFuerTest(),
     ...t,
     ...n,
     ...aktionen,
@@ -64,17 +66,6 @@ function Probe() {
     gesetze: [],
     lesezeichenEintraege: lesezeichen.lesezeichen,
     handleLesezeichenOeffnen: n.handleLesezeichenOeffnen,
-    setAktivesOverlay: nichts,
-    setOeffnenOverlayInitial: nichts,
-    handleFavoritSpeichern: nichts,
-    handleLesezeichenSpeichern: nichts,
-    handleAlleLesezeichenEntfernen: nichts,
-    handleUnterstreichen: nichts,
-    handleHervorheben: nichts,
-    handleVerweismarkierungAnfrage: nichts,
-    handleKommentarAnfrage: nichts,
-    handleMarkierungRueckgaengig: nichts,
-    handleMarkierungWiederholen: nichts,
     handleZuklappen: nichts,
     handleAufklappen: nichts,
     einfuehrungAktiv: false,

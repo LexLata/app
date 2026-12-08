@@ -3,7 +3,7 @@
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { assert, beforeEach, expect, it } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
-import { exportiere } from './exportSpeicher';
+import { exportiere } from './import-export.index';
 const xml = (titel: string) =>
   `<gesetz><infos><kurztitel>${titel}</kurztitel><normgeber>de-bund</normgeber></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><titel>Titel</titel><text>Text ${titel}</text></norm></inhalt></gesetz>`;
 beforeEach(() => {
@@ -64,4 +64,32 @@ it('liefert bei unlesbarem Gesetzesordner wie bisher keineDaten', async () => {
   });
   await expect(exportiere(new Set(['alleGesetze']), {})).resolves.toBe('keineDaten');
   expect(io.writeFile).not.toHaveBeenCalled();
+});
+
+it('exportiert nur das aktuelle Gesetz und sämtliche Markierungen als gemeinsames ZIP', async () => {
+  const markierungenA = '<markierungen version="1"><!-- A --></markierungen>';
+  const markierungenB = '<markierungen version="1"><!-- B --></markierungen>';
+  io.dateien.set('markierungen/A_de-bund-markierungen.xml', markierungenA);
+  io.dateien.set('markierungen/B_de-bund-markierungen.xml', markierungenB);
+
+  await expect(
+    exportiere(new Set(['aktuellesGesetz', 'alleMarkierungen']), {
+      aktuellesGesetz: { kurztitel: 'A', normgeber: 'de-bund' },
+    }),
+  ).resolves.toBe('exportiert');
+
+  expect(io.save).toHaveBeenCalledExactlyOnceWith({
+    defaultPath: expect.stringMatching(/Gesetzesexport \d{4}-\d{2}-\d{2}\.zip$/u),
+    filters: [{ name: 'ZIP', extensions: ['zip'] }],
+  });
+  const aufruf = io.writeFile.mock.calls[0];
+  assert(aufruf);
+  const zip = unzipSync(aufruf[1]);
+  expect(
+    Object.fromEntries(Object.entries(zip).map(([name, inhalt]) => [name, strFromU8(inhalt)])),
+  ).toEqual({
+    'Gesetze/A_de-bund.xml': xml('A'),
+    'Markierungen/A_de-bund-markierungen.xml': markierungenA,
+    'Markierungen/B_de-bund-markierungen.xml': markierungenB,
+  });
 });

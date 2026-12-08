@@ -15,6 +15,7 @@ export type AnsichtssteuerungOptionen = Pick<
   GesetzestextansichtProps,
   | 'gesetz'
   | 'initialNorm'
+  | 'initialNormKennung'
   | 'initialScrollIndex'
   | 'initialScrollOffsetInItem'
   | 'initialEingeklappteUeberschriften'
@@ -27,25 +28,29 @@ export type AnsichtssteuerungOptionen = Pick<
   | 'onEinklappZustandChange'
   | 'onTabBezeichnung'
   | 'onKlappstufenStatusAendern'
-  | 'schriftgroesse'
-  | 'schriftart'
-  | 'zeilenabstand'
-  | 'randInline'
-  | 'maxTextSpalteBreite'
-  | 'lesbareZeilenlaenge'
+  | 'mobilePfeilbedienung'
   | 'einfuehrungSperren'
-> & {
-  /** Dieselbe aufgelöste Messgrundlage wie für den Textbaum; kein Cachezugriff. */
-  messung: TextMessung;
-  /** Seitenleisten samt Anfangsdaten wurden in das Layout übernommen. */
-  initialLayoutBereit?: boolean;
-  inhaltEinzug: number;
-  satzNeuZeile: boolean;
-  textAlign: 'left' | 'justify';
-  hyphens: 'auto' | 'none';
-  lang: string | undefined;
-  strukturKontextLeisteGroesse: number;
-};
+> &
+  Pick<
+    NonNullable<GesetzestextansichtProps['darstellung']>,
+    | 'schriftgroesse'
+    | 'schriftart'
+    | 'zeilenabstand'
+    | 'randInline'
+    | 'maxTextSpalteBreite'
+    | 'lesbareZeilenlaenge'
+  > & {
+    /** Dieselbe aufgelöste Messgrundlage wie für den Textbaum; kein Cachezugriff. */
+    messung: TextMessung;
+    /** Seitenleisten samt Anfangsdaten wurden in das Layout übernommen. */
+    initialLayoutBereit?: boolean;
+    inhaltEinzug: number;
+    satzNeuZeile: boolean;
+    textAlign: 'left' | 'justify';
+    hyphens: 'auto' | 'none';
+    lang: string | undefined;
+    strukturKontextLeisteGroesse: number;
+  };
 
 /** Beobachtbarer Textbaumzustand und seine Bedienaktionen; keine Setter. */
 export type BaumSteuerung = Pick<
@@ -111,5 +116,5 @@ export interface StrukturKontextLeisteProps {
   skalierungsFaktor: number;
   maxBreite: number | 'none';
   randInline: number;
-  minimalistischerModus: boolean;
+  klappChevronsSichtbar: boolean;
 }

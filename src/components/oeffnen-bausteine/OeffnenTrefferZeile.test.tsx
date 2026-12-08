@@ -95,3 +95,26 @@ it('zeigt die gefundene Alternative statt des Kurztitels', () => {
 it('behält den Komponentenvertrag am öffentlichen Einstieg', () => {
   expectTypeOf<ComponentProps<typeof TrefferZeile>>().toEqualTypeOf<TrefferZeileProps>();
 });
+
+it.each([
+  ['hinweis', 'wird gerade an anderer Stelle gespeichert', 'var(--text-sekundaer)'],
+  ['fehler', 'Keine Verbindung zu gesetze-im-internet.de möglich.', 'var(--akzent-warnung)'],
+] as const)('zeigt %s als zweite Zeile unter dem Treffer', (art, meldung, farbe) => {
+  const html = renderToStaticMarkup(
+    <TrefferZeile
+      idx={0}
+      treffer={{
+        art: 'index',
+        quelle: 'de-bund',
+        eintrag: { kurztitel: 'GG', langtitel: 'Grundgesetz', abrufkennung: 'gg' },
+      }}
+      markiert={false}
+      {...{ [art]: meldung }}
+      onClick={() => {}}
+    />,
+  );
+  const dokument = new DOMParser().parseFromString(html, 'text/html');
+  const zeile = [...dokument.querySelectorAll('div')].find((d) => d.textContent === meldung);
+  expect(zeile?.getAttribute('style')).toContain(`color:${farbe}`);
+  expect(text(html).indexOf(meldung)).toBeGreaterThan(text(html).indexOf('Grundgesetz'));
+});

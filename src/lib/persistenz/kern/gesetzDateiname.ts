@@ -10,6 +10,8 @@ export const NICHTAMTLICHE_TITEL_ORDNER = 'nichtamtliche-titel';
 
 export const LESEZEICHEN_DATEINAME = 'lesezeichen.xml';
 export const GESETZESKURZBEFEHLE_DATEINAME = 'gesetzeskurzbefehle.xml';
+export const AUSGEWAEHLTE_GESETZE_ORDNER = 'ausgewaehlte-gesetze';
+export const AUSGEWAEHLTE_GESETZE_DATEINAME = 'ausgewaehlte-gesetze.xml';
 
 export const MARKIERUNGEN_SUFFIX = '-markierungen.xml';
 export const FAVORITEN_SUFFIX = '-favoriten.xml';

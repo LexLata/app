@@ -1,117 +1,22 @@
 // @vitest-environment jsdom
 // Echte Mobile-Wurzel, Parser, Dateilader und Anzeige; nur native Grenzen ersetzt.
-import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
+import { io } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
+import { ausstehendesPromise } from '@/test/plattform/ausstehendesPromise';
+import { mobileAppTestumgebung, tippe } from '@/test/mobile/mobileAppTestumgebung';
 import { act } from 'react';
-import { assert, beforeEach, expect, it, vi } from 'vitest';
-import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
+import { assert, expect, it, vi } from 'vitest';
+import { leseBannerStand, zeigeBanner } from '@/lib/banner/banner.index';
+import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
+import { sendeGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 import MobileApp from './MobileApp';
 import { ladeAnzeigezeitpunkte } from '@/lib/persistenz/nutzerdaten/zuletztAngezeigtSpeicher';
 const native = vi.hoisted(() => ({ getCurrent: vi.fn() }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
 vi.mock('@tauri-apps/plugin-deep-link', () => ({ getCurrent: native.getCurrent }));
-const dom = domTestWurzel();
-function richteResizeObserverEin(zeilenweise = false) {
-  vi.stubGlobal(
-    'ResizeObserver',
-    class implements ResizeObserver {
-      constructor(private callback: ResizeObserverCallback) {}
-      observe(target: Element) {
-        queueMicrotask(() => {
-          const groesse = [
-            {
-              inlineSize: 390,
-              blockSize: zeilenweise && target.hasAttribute('data-index') ? 40 : 800,
-            },
-          ];
-          this.callback(
-            [
-              {
-                target,
-                contentRect: target.getBoundingClientRect(),
-                borderBoxSize: groesse,
-                contentBoxSize: groesse,
-                devicePixelContentBoxSize: groesse,
-              },
-            ],
-            this,
-          );
-        });
-      }
-      unobserve() {}
-      disconnect() {}
-    },
-  );
-}
-beforeEach(() => {
-  nativeAttrappeZuruecksetzen();
-  localStorage.clear();
-  alleBannerSchliessen();
-  native.getCurrent.mockResolvedValue(null);
-  richteResizeObserverEin();
-  Object.defineProperties(HTMLElement.prototype, {
-    clientHeight: { configurable: true, get: () => 800 },
-    clientWidth: { configurable: true, get: () => 390 },
-    offsetHeight: { configurable: true, get: () => 40 },
-    offsetWidth: { configurable: true, get: () => 390 },
-  });
-  HTMLElement.prototype.getBoundingClientRect = () => ({
-    top: 0,
-    left: 0,
-    right: 390,
-    bottom: 800,
-    width: 390,
-    height: 800,
-    x: 0,
-    y: 0,
-    toJSON() {},
-  });
-  HTMLElement.prototype.scrollTo = vi.fn();
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-  for (const kategorie of ['de-bund', 'de-bw', 'eu'])
-    io.dateien.set(
-      `resources/importindizes/${kategorie}.xml`,
-      '<importindex version="1"><infos><verarbeitungszeit>2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="Test"/></infos><inhalt/></importindex>',
-    );
-  Element.prototype.scrollIntoView = vi.fn();
-  window.matchMedia = vi
-    .fn()
-    .mockReturnValue({ matches: false, addEventListener() {}, removeEventListener() {} });
-  for (const code of ['de-bund', 'bund'])
-    io.dateien.set(
-      `gesetze/BGB_${code}.xml`,
-      `<gesetz><infos><kurztitel>BGB</kurztitel><normgeber>${code}</normgeber></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text>Anfang ${code}</text></norm><norm id="p433"><bezeichnung>§ 433</bezeichnung><text>Ziel ${code}</text></norm></inhalt></gesetz>`,
-    );
-});
-async function starten(url?: string) {
-  native.getCurrent.mockResolvedValue(url ? [url] : null);
-  await act(async () => dom.root.render(<MobileApp />));
-  await vi.waitFor(() => expect(dom.host.textContent).not.toContain('Lädt …'));
-  await act(async () => {
-    await vi.waitFor(() => {
-      const datei = io.dateien.get('cache/suchverzeichnis.json');
-      expect(datei && JSON.parse(datei).abgeglichen).toBe(true);
-    });
-  });
-}
-async function zustellen(url: string, art: 'kalt' | 'warm') {
-  if (art === 'kalt') await starten(url);
-  else {
-    await starten();
-    await warm(url);
-  }
-}
-async function warm(url: string) {
-  await act(async () => {
-    const empfaenger = io.listener.get('tiefenlink-oeffnen');
-    expect(empfaenger?.size).toBeGreaterThan(0);
-    for (const callback of empfaenger ?? []) callback({ payload: [url] });
-  });
-}
+const { dom, starten, warm, zustellen, richteResizeObserverEin } = mobileAppTestumgebung(native);
 for (const art of ['kalt', 'warm'] as const) {
   it.each([
     'de-bund',
@@ -128,7 +33,7 @@ for (const art of ['kalt', 'warm'] as const) {
     expect(dom.host.textContent).not.toContain(
       `Ziel ${code.toLowerCase() === 'bund' ? 'de-bund' : 'bund'}`,
     );
-    expect(dom.host.querySelector('[aria-label="Zurück"]')).not.toBeNull();
+    expect(dom.host.querySelector('[aria-label="Gesetz oder Norm öffnen"]')).not.toBeNull();
     expect(
       dom.host.querySelector('[data-xml-id="p433"] [style*="var(--aktiv-element)"]'),
     ).not.toBeNull();
@@ -158,9 +63,13 @@ for (const art of ['kalt', 'warm'] as const) {
     },
   );
 }
-it.each(['1', '999'])(
+// 999: Startelementregeln greifen auf das zuletzt gespeicherte aktive Element (§ 433) zurück.
+it.each([
+  ['1', 'p1', 'p433'],
+  ['999', 'p433', 'p1'],
+])(
   'öffnet das erneute Linkziel %s im bereits behaltenen Gesetz ohne weiteres XML',
-  async (ziel) => {
+  async (ziel, aktiv, inaktiv) => {
     await starten('lexlata://de-bund/bgb/433');
     expect(
       dom.host.querySelector('[data-xml-id="p433"] [style*="var(--aktiv-element)"]'),
@@ -172,10 +81,10 @@ it.each(['1', '999'])(
     };
     await warm(`lexlata://de-bund/bgb/${ziel}`);
     expect(
-      dom.host.querySelector('[data-xml-id="p1"] [style*="var(--aktiv-element)"]'),
+      dom.host.querySelector(`[data-xml-id="${aktiv}"] [style*="var(--aktiv-element)"]`),
     ).not.toBeNull();
     expect(
-      dom.host.querySelector('[data-xml-id="p433"] [style*="var(--aktiv-element)"]'),
+      dom.host.querySelector(`[data-xml-id="${inaktiv}"] [style*="var(--aktiv-element)"]`),
     ).toBeNull();
     expect(gelesen).toEqual([]);
     if (ziel === '999')
@@ -215,11 +124,6 @@ it('zeigt Warmfehler über der geöffneten Textansicht und schließt den Hinweis
     expect(dom.host.textContent).toContain('Das Linkziel konnte nicht geöffnet werden'),
   );
   expect(dom.host.textContent?.replaceAll('\u00a0', ' ')).toContain('Ziel de-bund');
-  const text = [...dom.host.querySelectorAll('div')].find(
-    (el) => el.textContent?.startsWith('Das Linkziel') && el.style.position === 'relative',
-  );
-  assert(text);
-  await act(async () => text.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })));
   const schliessen = dom.host.querySelector<HTMLButtonElement>('[aria-label="Banner schließen"]');
   assert(schliessen);
   await act(async () => schliessen.click());
@@ -272,7 +176,7 @@ it('erfasst Suchauswahl und Verweis; Suche und erneute Anzeige schreiben nichts'
   const anzahlSchreibzugriffe = () =>
     schreiben.mock.calls.filter(([key]) => key === 'lexlata.zuletztAngezeigt').length;
   const vorher = anzahlSchreibzugriffe();
-  await klicke('[aria-label="Zurück"]');
+  await klicke('[aria-label="Gesetz oder Norm öffnen"]');
   expect(anzahlSchreibzugriffe()).toBe(vorher);
   const zeile = [...dom.host.querySelectorAll<HTMLElement>('[data-idx]')].find((e) =>
     e.textContent?.startsWith('BGB'),
@@ -378,19 +282,19 @@ it('erhält beim fehlenden Fremdgesetz die bisherige Textstelle über den Ladezu
     return nativ?.(name, args);
   });
   await act(async () => verweis.click());
-  expect(dom.host.textContent).toContain('Fehlt wird geladen');
-  expect(textstelle.closest('[inert]')).not.toBeNull();
+  await vi.waitFor(() => expect(dom.host.textContent).toContain('Fehlt wird geladen'));
+  expect(textstelle.closest('[inert]')).toBeNull();
   await act(async () => {
     freigeben();
     await halten;
   });
-  await vi.waitFor(() => expect(dom.host.textContent).not.toContain('wird geladen'));
+  await vi.waitFor(() =>
+    expect(dom.host.textContent).toContain('ist für den Import nicht verfügbar.'),
+  );
   expect(dom.host.querySelector('[aria-label="Gesetzestext"]')).toBe(textstelle);
   expect(textstelle.scrollTop).toBe(237);
   expect(dom.host.textContent).toContain('Ausgang');
-  expect(dom.host.textContent).toContain(
-    'Fehlt ist noch nicht importiert. Bitte über „Gesetz oder Norm öffnen“ importieren.',
-  );
+  expect(dom.host.textContent).toContain('‚Fehlt‘ ist für den Import nicht verfügbar.');
 });
 
 it('liest beim Start mit abgeglichenem Suchverzeichnis kein XML und beim Öffnen nur das gewählte Gesetz', async () => {
@@ -426,4 +330,157 @@ it('initialisiert nur beim Mount, auch wenn die mobile Wurzel erneut gerendert w
   await act(async () => dom.root.render(<MobileApp />));
   expect(native.getCurrent).toHaveBeenCalledTimes(1);
   expect(gelesen.filter((pfad) => pfad.includes('importindizes/'))).toEqual([]);
+});
+
+// Stilgrundlage (Phase 0a): Die Mobile-Wurzel versorgt auch den Bannerhost mit
+// der gespeicherten UI-Größe und mobilen Rohwerten (Standardtext 15).
+it('skaliert gemeinsame Verbraucher in der Mobile-Wurzel mit UI-Größe und mobilen Rohwerten', async () => {
+  localStorage.setItem('lexlata.uiGroesse', 'gross');
+  await starten();
+  await act(async () => {
+    zeigeBanner({ art: 'bedienhinweis', text: 'Stilprobe', typ: 'warnung' });
+  });
+  const banner = [...dom.host.querySelectorAll<HTMLElement>('[style*="font-size"]')].find(
+    (element) => element.textContent?.includes('Stilprobe') && element.style.fontSize === '17px',
+  );
+  expect(banner).toBeDefined();
+});
+
+it('eine Zustellung während des Indexabgleichs verdrängt die Wiederherstellung und die Start-URL', async () => {
+  const abgleich = ausstehendesPromise<void>();
+  const liestIndex = vi.fn();
+  io.vorLesen = (pfad) => {
+    if (pfad !== 'resources/importindizes/de-bund.xml') return;
+    liestIndex();
+    return abgleich.promise;
+  };
+  localStorage.setItem('lexlata.zuletztAngezeigt', JSON.stringify({ '["bund","bgb"]': 1 }));
+  native.getCurrent.mockResolvedValue(['lexlata://bund/bgb/433']);
+  await act(async () => dom.root.render(<MobileApp />));
+  await vi.waitFor(() => expect(liestIndex).toHaveBeenCalled());
+  await warm('lexlata://de-bund/bgb/433');
+  await act(async () => abgleich.resolve());
+  await vi.waitFor(() => expect(dom.host.textContent).toContain('Ziel de-bund'));
+  expect(dom.host.textContent).not.toContain('Ziel bund');
+  expect(native.getCurrent).not.toHaveBeenCalled();
+});
+
+it('ein ungültiger, früh zugestellter Link wird gemeldet und unterdrückt die Wiederherstellung nicht', async () => {
+  const abgleich = ausstehendesPromise<void>();
+  io.vorLesen = (pfad) =>
+    pfad === 'resources/importindizes/de-bund.xml' ? abgleich.promise : undefined;
+  localStorage.setItem('lexlata.zuletztAngezeigt', JSON.stringify({ '["de-bund","bgb"]': 1 }));
+  native.getCurrent.mockResolvedValue(['lexlata://bund/bgb/433']);
+  await act(async () => dom.root.render(<MobileApp />));
+  await warm('lexlata://de_bund/bgb/433');
+  await act(async () => abgleich.resolve());
+  await vi.waitFor(() => expect(dom.host.textContent).toContain('Ziel de-bund'));
+  expect(leseBannerStand().map((b) => b.text)).toEqual([
+    'Der Link konnte nicht geöffnet werden. Das gültige Format ist: lexlata://[normgeber]/[gesetz]/[norm], z.B. lexlata://de-bund/bgb/433, oder lexlata://oeffnen/433%20BGB.',
+  ]);
+  expect(native.getCurrent).not.toHaveBeenCalled();
+});
+
+it.each(['lexlata://bund/bgb/433', 'lexlata://ungültig'])(
+  'eine Zustellung während der Startabfrage verdrängt deren Ergebnis %s',
+  async (startUrl) => {
+    const abfrage = ausstehendesPromise<string[]>();
+    native.getCurrent.mockReturnValue(abfrage.promise);
+    await act(async () => dom.root.render(<MobileApp />));
+    await vi.waitFor(() => expect(native.getCurrent).toHaveBeenCalledTimes(1));
+    await warm('lexlata://de-bund/bgb/433');
+    await act(async () => abfrage.resolve([startUrl]));
+    await vi.waitFor(() => expect(dom.host.textContent).toContain('Ziel de-bund'));
+    expect(dom.host.textContent).not.toContain('Ziel bund');
+    expect(dom.host.textContent).not.toContain('Das gültige Format');
+  },
+);
+
+it('öffnet einen doppelt zugestellten Startlink einmal und denselben Link später erneut', async () => {
+  const url = 'lexlata://de-bund/bgb/999';
+  const abfrage = ausstehendesPromise<string[]>();
+  native.getCurrent.mockReturnValue(abfrage.promise);
+  await act(async () => dom.root.render(<MobileApp />));
+  await vi.waitFor(() => expect(native.getCurrent).toHaveBeenCalledTimes(1));
+  await warm(url);
+  await warm(url);
+  await act(async () => abfrage.resolve([url]));
+  await vi.waitFor(() => expect(dom.host.textContent).toContain('Ziel de-bund'));
+  const linkhinweis = () =>
+    leseBannerStand().find((b) => b.text.startsWith('Das Linkziel konnte nicht geöffnet werden'));
+  expect(linkhinweis()?.zeitNeustarts).toBe(0);
+  await warm(url);
+  expect(linkhinweis()?.zeitNeustarts).toBe(1);
+});
+
+it('berücksichtigt eine native Zustellung vor Verfügbarkeit des Bestands', async () => {
+  io.beiWebviewAnmeldung = (name, callback) => {
+    if (name === 'tiefenlink-oeffnen') callback({ payload: ['lexlata://de-bund/bgb/433'] });
+  };
+  await starten('lexlata://bund/bgb/1');
+  expect(dom.host.textContent).toContain('Ziel de-bund');
+  expect(dom.host.textContent).not.toContain('Ziel bund');
+  expect(
+    dom.host.querySelector('[data-xml-id="p433"] [style*="var(--aktiv-element)"]'),
+  ).not.toBeNull();
+});
+
+const TITELDATEI = 'nichtamtliche-titel/BGB_de-bund-nichtamtliche-titel.xml';
+
+function nichtamtlicherTitel(titel: string) {
+  return `<nichtamtlicheTitel version="1"><infos><gesetz normgeber="de-bund">BGB</gesetz><geaendert>2026-05-26T00:00:00Z</geaendert></infos><inhalt><norm><bezeichnung>§ 433</bezeichnung><titel>${titel}</titel></norm></inhalt></nichtamtlicheTitel>`;
+}
+
+it.each([
+  ['resources/nichtamtliche-titel/de-bund/BGB.xml', 'Mitgelieferter Normtitel'],
+  [TITELDATEI, 'Gespeicherter Normtitel'],
+] as const)(
+  'zeigt bei mobiler Öffnung den nichtamtlichen Normtitel aus %s',
+  async (pfad, titel) => {
+    initialisiereMarkierungen();
+    const invoke = io.invoke.getMockImplementation();
+    io.invoke.mockImplementation(async (name, args) => {
+      if (name === 'pruefvorgang_registrieren') return 'pruefvorgang';
+      if (name === 'pruefvorgang_wiederholung_uebernehmen') return false;
+      if (name === 'datei_sperre_fortsetzen') return true;
+      if (name === 'datei_sperre_unterbrechen') return;
+      if (name.startsWith('pruefvorgang_'))
+        return { offeneQuellen: 0, offenePruefungen: 0, vollbedarf: false };
+      return invoke?.(name, args);
+    });
+    io.dateien.set(pfad, nichtamtlicherTitel(titel));
+    await starten('lexlata://de-bund/bgb/433');
+    expect(dom.host.querySelector('[data-xml-id="p433"]')?.textContent).toContain(titel);
+    expect(io.dateien.get(TITELDATEI)).toBe(nichtamtlicherTitel(titel));
+
+    io.dateien.set(TITELDATEI, nichtamtlicherTitel('Geänderter Normtitel'));
+    await act(async () =>
+      sendeGlobal('gesetze-geaendert', [{ kurztitel: 'BGB', normgeber: 'de-bund' }]),
+    );
+    await klicke('[aria-label="Gesetz oder Norm öffnen"]');
+    const eingabe = dom.host.querySelector('input');
+    assert(eingabe);
+    await tippe(eingabe, '433 BGB');
+    const treffer = dom.host.querySelector<HTMLElement>('[data-idx]');
+    assert(treffer);
+    await act(async () => treffer.click());
+    expect(
+      dom.host.querySelector('[data-xml-id="p433"] [style*="var(--aktiv-element)"]'),
+    ).not.toBeNull();
+    expect(dom.host.querySelector('[data-xml-id="p433"]')?.textContent).toContain(
+      'Geänderter Normtitel',
+    );
+  },
+);
+
+it('meldet eine nicht lesbare Titeldatei und zeigt die gewählte Norm', async () => {
+  io.dateien.set(TITELDATEI, nichtamtlicherTitel('Unlesbarer Titel'));
+  io.vorLesen = async (pfad) => {
+    if (pfad.endsWith(TITELDATEI)) throw new Error('Zugriff');
+  };
+  await starten('lexlata://de-bund/bgb/433');
+  expect(dom.host.querySelector('[data-xml-id="p433"]')?.textContent).toContain('Ziel de-bund');
+  expect(dom.host.textContent).toContain(
+    'BGB_de-bund-nichtamtliche-titel.xml konnte nicht gelesen werden.',
+  );
 });

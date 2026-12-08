@@ -20,6 +20,7 @@ import {
   wendeEinstellungenXMLAn,
   setzeEinstellungenZurueck,
 } from './einstellungen.index';
+import { meldeEinstellungenGeaendert } from './einstellungenBackup';
 import { FARBSCHEMA_KEY } from '@/lib/einstellungen/speicherschluessel';
 import { APP_AKZENTFARBE_KEY } from '@/lib/einstellungen/speicherschluessel';
 import { LETZTER_EXPORT_ORDNER_KEY } from '@/lib/einstellungen/speicherschluessel';
@@ -84,7 +85,7 @@ describe('baueEinstellungenXML', () => {
     expect(xml).toBe(
       [
         '<?xml version="1.0" encoding="UTF-8"?>',
-        '<einstellungen version="1">',
+        '<einstellungen version="1" plattform="desktop">',
         xml.match(/ {4}<verarbeitungszeit>.*<\/verarbeitungszeit>/)![0],
         '</einstellungen>',
       ].join('\n'),
@@ -105,12 +106,20 @@ describe('baueEinstellungenXML', () => {
 
 describe('vergleicheEinstellungsbestand', () => {
   it('meldet einen leeren Bestand ohne exportierbare Werte', () => {
-    expect(vergleicheEinstellungsbestand('<einstellungen/>')).toBe('leer');
+    expect(
+      vergleicheEinstellungsbestand(
+        '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit></einstellungen>',
+      ),
+    ).toBe('leer');
   });
 
   it('meldet eine Abweichung bei gesetzter Schriftgröße und leerem Eingang', () => {
     localStorage.setItem(SCHRIFT_KEY, '16');
-    expect(vergleicheEinstellungsbestand('<einstellungen/>')).toBe('abweichend');
+    expect(
+      vergleicheEinstellungsbestand(
+        '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit></einstellungen>',
+      ),
+    ).toBe('abweichend');
   });
 
   it('behandelt nicht lesbare Einstellungen als ungesetzt', () => {
@@ -120,16 +129,20 @@ describe('vergleicheEinstellungsbestand', () => {
       },
     } as unknown as Storage;
 
-    expect(vergleicheEinstellungsbestand('<einstellungen/>')).toBe('leer');
+    expect(
+      vergleicheEinstellungsbestand(
+        '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit></einstellungen>',
+      ),
+    ).toBe('leer');
   });
 });
 
 describe('wendeEinstellungenXMLAn', () => {
-  it('übernimmt einen in der XML enthaltenen Wert in localStorage', () => {
-    wendeEinstellungenXMLAn(
+  it('übernimmt einen in der XML enthaltenen Wert in localStorage', async () => {
+    await wendeEinstellungenXMLAn(
       [
         '<?xml version="1.0"?>',
-        '<einstellungen>',
+        '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit>',
         '    <farbschema>dunkel</farbschema>',
         '</einstellungen>',
       ].join('\n'),
@@ -138,14 +151,14 @@ describe('wendeEinstellungenXMLAn', () => {
     expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe('dunkel');
   });
 
-  it('"Ersetzen"-Semantik: ein aktuell gesetzter Key, der in der importierten XML fehlt, wird entfernt', () => {
+  it('"Ersetzen"-Semantik: ein aktuell gesetzter Key, der in der importierten XML fehlt, wird entfernt', async () => {
     localStorage.setItem(FARBSCHEMA_KEY, 'dunkel');
     localStorage.setItem(APP_AKZENTFARBE_KEY, '#ff0000');
 
-    wendeEinstellungenXMLAn(
+    await wendeEinstellungenXMLAn(
       [
         '<?xml version="1.0"?>',
-        '<einstellungen>',
+        '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit>',
         '    <farbschema>hell</farbschema>',
         '</einstellungen>',
       ].join('\n'),
@@ -155,27 +168,29 @@ describe('wendeEinstellungenXMLAn', () => {
     expect(localStorage.getItem(APP_AKZENTFARBE_KEY)).toBeNull();
   });
 
-  it('rührt den letzten Exportordner nicht an, da er nicht Teil der exportierbaren Keys ist', () => {
+  it('rührt den letzten Exportordner nicht an, da er nicht Teil der exportierbaren Keys ist', async () => {
     localStorage.setItem(LETZTER_EXPORT_ORDNER_KEY, '/pfad');
 
-    wendeEinstellungenXMLAn('<einstellungen></einstellungen>');
+    await wendeEinstellungenXMLAn(
+      '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit></einstellungen>',
+    );
 
     expect(localStorage.getItem(LETZTER_EXPORT_ORDNER_KEY)).toBe('/pfad');
   });
 
-  it('Rundtrip: baueEinstellungenXML() -> wendeEinstellungenXMLAn() stellt denselben Zustand wieder her', () => {
+  it('Rundtrip: baueEinstellungenXML() -> wendeEinstellungenXMLAn() stellt denselben Zustand wieder her', async () => {
     localStorage.setItem(FARBSCHEMA_KEY, 'dunkel');
     localStorage.setItem(SCHRIFT_KEY, '18');
 
     const xml = baueEinstellungenXML();
     localStorage.clear();
-    wendeEinstellungenXMLAn(xml);
+    await wendeEinstellungenXMLAn(xml);
 
     expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe('dunkel');
     expect(localStorage.getItem(SCHRIFT_KEY)).toBe('18');
   });
 
-  it('localStorage nicht verfügbar (setItem/removeItem werfen) -> kein Crash', () => {
+  it('localStorage nicht verfügbar (setItem/removeItem werfen) -> kein Crash', async () => {
     globalThis.localStorage = {
       getItem: () => null,
       setItem: () => {
@@ -186,9 +201,11 @@ describe('wendeEinstellungenXMLAn', () => {
       },
     } as unknown as Storage;
 
-    expect(() =>
-      wendeEinstellungenXMLAn('<einstellungen><farbschema>dunkel</farbschema></einstellungen>'),
-    ).not.toThrow();
+    await expect(
+      wendeEinstellungenXMLAn(
+        '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><farbschema>dunkel</farbschema></einstellungen>',
+      ),
+    ).resolves.toMatchObject({ aenderungsstand: 'keine' });
   });
 });
 
@@ -211,7 +228,7 @@ describe('setzeEinstellungenZurueck', () => {
     expect(localStorage.getItem(LETZTER_EXPORT_ORDNER_KEY)).toBeNull();
   });
 
-  it('localStorage nicht verfügbar (removeItem wirft) -> kein Crash', async () => {
+  it('meldet einen tatsächlichen Fehler beim Entfernen gespeicherter Einstellungen', async () => {
     globalThis.localStorage = {
       getItem: () => null,
       removeItem: () => {
@@ -219,11 +236,48 @@ describe('setzeEinstellungenZurueck', () => {
       },
     } as unknown as Storage;
 
-    await expect(setzeEinstellungenZurueck()).resolves.toEqual({ erfolgreich: true });
+    await expect(setzeEinstellungenZurueck({ farbschema: 'hell' })).resolves.toEqual({
+      erfolgreich: false,
+      grund: 'speicher',
+    });
+  });
+
+  it('speichert Folgeänderungen nach dem Entfernen und meldet sie dem Backup', async () => {
+    localStorage.setItem(FARBSCHEMA_KEY, 'dunkel');
+    localStorage.setItem(SCHRIFT_KEY, '16');
+    vi.mocked(meldeEinstellungenGeaendert).mockClear();
+
+    await expect(setzeEinstellungenZurueck({ farbschema: 'hell' })).resolves.toEqual({
+      erfolgreich: true,
+      folge: { uebernommen: ['farbschema'], fehlgeschlagen: [] },
+    });
+
+    expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe('hell');
+    expect(localStorage.getItem(SCHRIFT_KEY)).toBeNull();
+    expect(vi.mocked(meldeEinstellungenGeaendert).mock.calls).toEqual([[FARBSCHEMA_KEY]]);
+  });
+
+  it('trennt fehlgeschlagene Folgeänderungen vom bestätigten Zurücksetzen', async () => {
+    localStorage.setItem(SCHRIFT_KEY, '16');
+    const speicher = localStorage;
+    const setzen = speicher.setItem;
+    speicher.setItem = (key: string, wert: string) => {
+      if (key === FARBSCHEMA_KEY) throw new Error('voll');
+      setzen(key, wert);
+    };
+
+    await expect(
+      setzeEinstellungenZurueck({ farbschema: 'hell', appAkzentfarbe: 'rot' }),
+    ).resolves.toEqual({
+      erfolgreich: true,
+      folge: { uebernommen: ['appAkzentfarbe'], fehlgeschlagen: ['farbschema'] },
+    });
+    expect(speicher.getItem(SCHRIFT_KEY)).toBeNull();
+    expect(speicher.getItem(APP_AKZENTFARBE_KEY)).toBe('rot');
   });
 });
 
-it('schreibt wohlgeformtes XML auch mit Sonderzeichen und wörtlichen Entities', () => {
+it('schreibt wohlgeformtes XML auch mit Sonderzeichen und wörtlichen Entities', async () => {
   const wert = `&<>"' &amp; &lt;`;
   localStorage.setItem(FARBSCHEMA_KEY, wert);
   pruefeXmlWohlgeformtheit(baueEinstellungenXML());
@@ -232,28 +286,30 @@ it('schreibt wohlgeformtes XML auch mit Sonderzeichen und wörtlichen Entities',
     new DOMParser().parseFromString(xml, 'text/xml').querySelector('farbschema')?.textContent,
   ).toBe(wert);
   localStorage.clear();
-  wendeEinstellungenXMLAn(xml);
+  await wendeEinstellungenXMLAn(xml);
   expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe(wert);
 });
 
-it('dekodiert die fünf XML-Entities beim Import genau einmal', () => {
-  wendeEinstellungenXMLAn(
-    '<einstellungen version="1"><farbschema>&amp;&lt;&gt;&quot;&apos; &amp;amp; &amp;lt;</farbschema></einstellungen>',
+it('dekodiert die fünf XML-Entities beim Import genau einmal', async () => {
+  await wendeEinstellungenXMLAn(
+    '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><farbschema>&amp;&lt;&gt;&quot;&apos; &amp;amp; &amp;lt;</farbschema></einstellungen>',
   );
   expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe(`&<>"' &amp; &lt;`);
 });
 
-it('liest Einstellungen nur direkt und ignoriert Attribute, Zusatzkinder und Kommentare', () => {
-  wendeEinstellungenXMLAn(
-    `<einstellungen extra='x'><neu><farbschema>hell</farbschema></neu><!-- <farbschema>hell</farbschema> --><farbschema extra='x'>dunkel</farbschema><neu/></einstellungen>`,
+it('liest Einstellungen nur direkt und ignoriert Attribute, Zusatzkinder und Kommentare', async () => {
+  await wendeEinstellungenXMLAn(
+    `<einstellungen version="1" plattform="desktop" extra='x'><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><neu><farbschema>hell</farbschema></neu><!-- <farbschema>hell</farbschema> --><farbschema extra='x'>dunkel</farbschema><neu/></einstellungen>`,
   );
   expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe('dunkel');
 });
-it('beschädigte XML löscht keine vorhandenen Einstellungen', () => {
+it('beschädigte XML löscht keine vorhandenen Einstellungen', async () => {
   localStorage.setItem(FARBSCHEMA_KEY, 'hell');
-  expect(() =>
-    wendeEinstellungenXMLAn('<einstellungen><farbschema>dunkel</einstellungen>'),
-  ).toThrow('Datei ungültig');
+  await expect(
+    wendeEinstellungenXMLAn(
+      '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><farbschema>dunkel</einstellungen>',
+    ),
+  ).rejects.toThrow('Datei ungültig');
   expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe('hell');
 });
 
@@ -261,7 +317,7 @@ const FESTE_EINSTELLUNGS_TAGS = [
   'farbschema',
   'appAkzentfarbe',
   'gesetzestextAkzentfarbe',
-  'hervorhebungsfarbe',
+  'markierungsfarbe',
   'schriftgroesse',
   'leistenSchriftgroesse',
   'schriftart',
@@ -290,9 +346,27 @@ const FESTE_EINSTELLUNGS_TAGS = [
   'appUpdatesAutomatischSuchen',
 ] as const;
 
-it('exportiert jeden eingefrorenen Speicherschlüssel genau einmal mit seinem festen XML-Tag', () => {
+it('exportiert jeden eingefrorenen Speicherschlüssel genau einmal mit seinem festen XML-Tag', async () => {
+  const werte = FESTE_EINSTELLUNGS_TAGS.map((tag, index) => {
+    switch (tag) {
+      case 'schriftgroesse':
+        return '18';
+      case 'randbreite':
+        return 'schmal';
+      case 'nachbereitungBeiImport':
+        return 'aus';
+      case 'euFassung':
+        return 'original';
+      case 'euDurchfuehrungsaktSuche':
+      case 'seitenleistenTastenkuerzel':
+      case 'appUpdatesAutomatischSuchen':
+        return 'false';
+      default:
+        return ` ${index}:true & "false" `;
+    }
+  });
   for (const [index, tag] of FESTE_EINSTELLUNGS_TAGS.entries())
-    localStorage.setItem(`lexlata.${tag}`, ` ${index}:true & "false" `);
+    localStorage.setItem(`lexlata.${tag}`, werte[index] ?? '');
   const lesen = vi.spyOn(localStorage, 'getItem');
   const xml = baueEinstellungenXML();
   expect(lesen.mock.calls.map(([key]) => key)).toEqual(
@@ -305,10 +379,10 @@ it('exportiert jeden eingefrorenen Speicherschlüssel genau einmal mit seinem fe
     ...FESTE_EINSTELLUNGS_TAGS,
   ]);
   localStorage.clear();
-  wendeEinstellungenXMLAn(xml);
+  await wendeEinstellungenXMLAn(xml);
   expect(localStorage.length).toBe(FESTE_EINSTELLUNGS_TAGS.length);
   for (const [index, tag] of FESTE_EINSTELLUNGS_TAGS.entries())
-    expect(localStorage.getItem(`lexlata.${tag}`)).toBe(` ${index}:true & "false" `);
+    expect(localStorage.getItem(`lexlata.${tag}`)).toBe(werte[index]);
 });
 
 it.each(['aus', 'verweise', 'saetze', 'saetze-und-verweise'])(
@@ -318,7 +392,7 @@ it.each(['aus', 'verweise', 'saetze', 'saetze-und-verweise'])(
     const xml = baueEinstellungenXML();
     expect(xml).toContain(`<nachbereitungBeiImport>${modus}</nachbereitungBeiImport>`);
     localStorage.clear();
-    wendeEinstellungenXMLAn(xml);
+    await wendeEinstellungenXMLAn(xml);
     expect(localStorage.getItem('lexlata.nachbereitungBeiImport')).toBe(modus);
     await setzeEinstellungenZurueck();
     expect(localStorage.getItem('lexlata.nachbereitungBeiImport')).toBeNull();
@@ -335,12 +409,18 @@ it('liest, überschreibt und entfernt ausschließlich alte Optionsschlüssel nie
   for (const [tag, wert] of Object.entries(ALTE_OPTIONEN))
     localStorage.setItem(`lexlata.${tag}`, wert);
   const lesen = vi.spyOn(localStorage, 'getItem');
-  expect(vergleicheEinstellungsbestand('<einstellungen/>')).toBe('leer');
+  expect(
+    vergleicheEinstellungsbestand(
+      '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit></einstellungen>',
+    ),
+  ).toBe('leer');
   expect(baueEinstellungenXML()).not.toMatch(
     /<(markierungenAktiviert|strukturLeisteSkalierung|gesetzestextAkzent|zeilenlaengeBreite)>/,
   );
-  wendeEinstellungenXMLAn(
-    `<einstellungen>${Object.entries(ALTE_OPTIONEN)
+  await wendeEinstellungenXMLAn(
+    `<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit>${Object.entries(
+      ALTE_OPTIONEN,
+    )
       .map(([tag, wert]) => `<${tag}>${wert}</${tag}>`)
       .join('')}</einstellungen>`,
   );
@@ -352,7 +432,7 @@ it('liest, überschreibt und entfernt ausschließlich alte Optionsschlüssel nie
     expect(localStorage.getItem(`lexlata.${tag}`)).toBe(wert);
 });
 
-it('berichtet echte Teilübernahme nach fehlgeschlagenem Entfernen und Setzen', () => {
+it('berichtet echte Teilübernahme nach fehlgeschlagenem Entfernen und Setzen', async () => {
   localStorage.setItem(APP_AKZENTFARBE_KEY, 'alt');
   const entfernen = localStorage.removeItem.bind(localStorage);
   const setzen = localStorage.setItem.bind(localStorage);
@@ -364,8 +444,8 @@ it('berichtet echte Teilübernahme nach fehlgeschlagenem Entfernen und Setzen', 
     if (key === SCHRIFT_KEY) throw new Error('Setzen verweigert');
     setzen(key, wert);
   });
-  const ergebnis = wendeEinstellungenXMLAn(
-    '<einstellungen><farbschema>hell</farbschema><schriftgroesse>18</schriftgroesse></einstellungen>',
+  const ergebnis = await wendeEinstellungenXMLAn(
+    '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><farbschema>hell</farbschema><schriftgroesse>18</schriftgroesse></einstellungen>',
   );
   expect(ergebnis).toMatchObject({ aenderungsstand: 'teilweise' });
   expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe('hell');
@@ -374,40 +454,40 @@ it('berichtet echte Teilübernahme nach fehlgeschlagenem Entfernen und Setzen', 
 });
 
 describe('Leisten tauschen im vereinbarten XML-Format', () => {
-  it.each(['true', 'false'])('exportiert %s zuletzt und importiert den Wert', (wert) => {
+  it.each(['true', 'false'])('exportiert %s zuletzt und importiert den Wert', async (wert) => {
     localStorage.setItem('lexlata.farbschema', 'hell');
     localStorage.setItem('lexlata.leistenTauschen', wert);
     const xml = baueEinstellungenXML();
     expect(xml).toContain(`<leistenTauschen>${wert}</leistenTauschen>\n</einstellungen>`);
     localStorage.clear();
-    wendeEinstellungenXMLAn(xml);
+    await wendeEinstellungenXMLAn(xml);
     expect(localStorage.getItem('lexlata.leistenTauschen')).toBe(wert);
   });
-  it('lässt den ungesetzten Standard aus und entfernt beim Import ohne Tag den Altwert', () => {
+  it('lässt den ungesetzten Standard aus und entfernt beim Import ohne Tag den Altwert', async () => {
     expect(baueEinstellungenXML()).not.toContain('<leistenTauschen>');
     localStorage.setItem('lexlata.leistenTauschen', 'true');
-    wendeEinstellungenXMLAn(
-      '<einstellungen version="1"><farbschema>hell</farbschema></einstellungen>',
+    await wendeEinstellungenXMLAn(
+      '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><farbschema>hell</farbschema></einstellungen>',
     );
     expect(localStorage.getItem('lexlata.leistenTauschen')).toBeNull();
   });
 });
 
 describe('Automatisch nach Updates suchen im vereinbarten XML-Format', () => {
-  it.each(['true', 'false'])('exportiert %s zuletzt und importiert den Wert', (wert) => {
+  it.each(['true', 'false'])('exportiert %s zuletzt und importiert den Wert', async (wert) => {
     localStorage.setItem('lexlata.appUpdatesAutomatischSuchen', wert);
     const xml = baueEinstellungenXML();
     expect(xml).toContain(
       `<appUpdatesAutomatischSuchen>${wert}</appUpdatesAutomatischSuchen>\n</einstellungen>`,
     );
     localStorage.clear();
-    wendeEinstellungenXMLAn(xml);
+    await wendeEinstellungenXMLAn(xml);
     expect(localStorage.getItem('lexlata.appUpdatesAutomatischSuchen')).toBe(wert);
   });
-  it('ein fehlendes Element entfernt den gespeicherten Wert', () => {
+  it('ein fehlendes Element entfernt den gespeicherten Wert', async () => {
     localStorage.setItem('lexlata.appUpdatesAutomatischSuchen', 'false');
-    wendeEinstellungenXMLAn(
-      '<einstellungen version="1"><farbschema>hell</farbschema></einstellungen>',
+    await wendeEinstellungenXMLAn(
+      '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><farbschema>hell</farbschema></einstellungen>',
     );
     expect(localStorage.getItem('lexlata.appUpdatesAutomatischSuchen')).toBeNull();
   });
@@ -418,17 +498,20 @@ describe('Automatisch nach Updates suchen im vereinbarten XML-Format', () => {
   });
 });
 
-it.each(['true', 'false'])('erhält Seitenleisten-Tastenkürzel beim XML-Rundlauf: %s', (wert) => {
-  localStorage.setItem('lexlata.seitenleistenTastenkuerzel', wert);
-  const xml = baueEinstellungenXML();
-  expect(xml).toContain(`<seitenleistenTastenkuerzel>${wert}</seitenleistenTastenkuerzel>`);
-  localStorage.clear();
-  wendeEinstellungenXMLAn(xml);
-  expect(localStorage.getItem('lexlata.seitenleistenTastenkuerzel')).toBe(wert);
-});
-it('übernimmt den früheren Seitenleisten-Tag nicht', () => {
-  wendeEinstellungenXMLAn(
-    '<einstellungen version="1"><tastaturHinweiseAusblenden>false</tastaturHinweiseAusblenden></einstellungen>',
+it.each(['true', 'false'])(
+  'erhält Seitenleisten-Tastenkürzel beim XML-Rundlauf: %s',
+  async (wert) => {
+    localStorage.setItem('lexlata.seitenleistenTastenkuerzel', wert);
+    const xml = baueEinstellungenXML();
+    expect(xml).toContain(`<seitenleistenTastenkuerzel>${wert}</seitenleistenTastenkuerzel>`);
+    localStorage.clear();
+    await wendeEinstellungenXMLAn(xml);
+    expect(localStorage.getItem('lexlata.seitenleistenTastenkuerzel')).toBe(wert);
+  },
+);
+it('übernimmt den früheren Seitenleisten-Tag nicht', async () => {
+  await wendeEinstellungenXMLAn(
+    '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><tastaturHinweiseAusblenden>false</tastaturHinweiseAusblenden></einstellungen>',
   );
   expect(localStorage.getItem('lexlata.seitenleistenTastenkuerzel')).toBeNull();
 });

@@ -45,11 +45,8 @@ const ausgeschlossen =
 const roemischeZahl =
   '(?=[MDCLXVI])M{0,3}(?:CM|CD|D?C{0,3})(?:XC|XL|L?X{0,3})(?:IX|IV|V?I{0,3})\\.?';
 const roemisch = new RegExp(`^${roemischeZahl}(?: und ${roemischeZahl})?$`);
-// Beide Verbraucher umfassen zusammen sämtliche Artikel-Schreibweisen der Tabelle.
-const artikel = new RegExp(
-  `^(?:${normPraefixQuelle('zitat', 'artikel')}|${normPraefixQuelle('tagger', 'artikel')})(?=\\s|\\d|$)`,
-  'i',
-);
+// Die Verweiserkennung verwendet sämtliche Artikel-Schreibweisen der Tabelle.
+const artikel = new RegExp(`^${normPraefixQuelle('zitat', 'artikel')}(?=\\s|\\d|$)`, 'i');
 
 // A. und B. belegen gemeinsam eine alphabetische Folge. Einmal je Modell
 // ermitteln, damit die Einordnung der einzelnen Normen konstanten Aufwand hat.

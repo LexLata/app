@@ -23,6 +23,7 @@ export type { ZusatzKontext } from '@/lib/domain/norm/normStrukturPruefung';
 export {
   pruefeZusatzangabe,
   pruefeZusatzangabeMitKette,
+  pruefeZusatzangabeSoweitAufloesbar,
 } from '@/lib/domain/norm/normStrukturPruefung';
 
 export type { KurzformPruefung } from '@/lib/domain/norm/normKurzform';

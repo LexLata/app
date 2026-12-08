@@ -3,16 +3,16 @@
 // Gemeinsame Auswahlpalette für die drei einstellbaren Farbtypen der App
 // (siehe Absprache):
 //   1. Gesetzestext-Akzentfarbe (useGesetzestextAkzentfarbe.ts, [data-gesetzestext-akzent])
-//   2. Markierungsfarbe (useHervorhebungsfarbe.ts, [data-markierungsfarbe])
+//   2. Markierungsfarbe (useMarkierungsfarbe.ts, [data-markierungsfarbe])
 //   3. App-Akzentfarbe (useAppAkzentfarbe.ts, [data-app-akzent])
 //
 // Alle drei nutzen dieselben 8 Farbwerte (Basis: dasselbe Blau, abgeleitet
-// von Apples Systemblau, siehe --c-blue/--h-blue in index.css) und denselben
+// von Apples Systemblau, siehe --c-blue/--h-blue in design-tokens.css) und denselben
 // Options-Text für ihr jeweiliges Dropdown (FarbAuswahlDropdown.tsx) – daher
 // hier zentral definiert statt an drei Stellen dupliziert.
 //
 // "blau" ist bei allen drei Typen der Standardwert und bleibt themenadaptiv
-// (--l-accent/--l-pale in index.css, Absprache: Farben sollen sich zwischen
+// (--l-accent/--l-pale in design-tokens.css, Absprache: Farben sollen sich zwischen
 // Hell/Dunkel bewusst unterscheiden dürfen); alle anderen Farben sind fürs
 // erste für Hell/Dunkel identisch (feste Lightness --l-palette, siehe dort).
 // Einzige Ausnahme: Button-Hintergründe (buttonRollen.ts) nutzen für ALLE

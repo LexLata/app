@@ -7,8 +7,21 @@ import { join } from 'node:path';
 const CODE = /\.(?:ts|tsx|js|jsx|mjs|cjs)$/;
 const TEST = /\.test\.(?:ts|tsx)$/;
 const DOKUMENTATION = /^(?:docs\/.*\.md|(?:AGENTS|README|CHANGELOG)\.md|\.agents\/.*\.md)$/;
+// Baselines, die nur von stets vollständig laufenden Projektprüfungen gelesen werden;
+// sie verändern weder Tests noch Lint noch Rust. Von Tests gelesene Listen gehören nicht hierher.
+// Gemeinsame Gestaltungsquellen von App und Website: Änderungen betreffen beide.
+export const GEMEINSAME_DATEIEN = new Set(['src/design-tokens.css', 'src/assets/lexlata-logo.svg']);
+const WEBSITE = /^website\//;
+const BASELINES_VOLLSTAENDIGER_PRUEFUNGEN = new Set([
+  'scripts/pruefungen/codequalitaet/typzusagen-baseline.json',
+  'scripts/pruefungen/codequalitaet/dateistruktur/jscpd-baseline.json',
+]);
 
-/** Git-Fehler und unbekannte Dateitypen erweitern den Umfang statt ihn zu verkleinern. */
+/**
+ * Git-Fehler und unbekannte Dateitypen erweitern den Umfang statt ihn zu verkleinern.
+ * `app`: App-Prüfungen nötig (entfällt nur, wenn ausschließlich website/ geändert ist).
+ * `website`: Website-Prüfung nötig (website/ oder gemeinsame Dateien geändert).
+ */
 export function kurzpruefungPlanen(ordner = process.cwd()) {
   const voll = (grund, dateien = []) => ({
     dateien,
@@ -16,6 +29,8 @@ export function kurzpruefungPlanen(ordner = process.cwd()) {
     testDateien: [],
     lint: 'alle',
     rust: true,
+    app: true,
+    website: true,
     grund,
   });
   const git = (args) =>
@@ -46,11 +61,33 @@ export function kurzpruefungPlanen(ordner = process.cwd()) {
   } catch {
     return voll('Git-Vergleich mit HEAD nicht lesbar.');
   }
-  const relevant = dateien.filter((pfad) => !DOKUMENTATION.test(pfad));
+  const websiteDateien = dateien.filter((pfad) => WEBSITE.test(pfad));
+  const website = websiteDateien.length > 0 || dateien.some((p) => GEMEINSAME_DATEIEN.has(p));
+  // Begleitende Dokumentation (z. B. Pläne) macht eine Website-Änderung nicht zur App-Änderung.
+  const nurWebsite = dateien.every((pfad) => WEBSITE.test(pfad) || DOKUMENTATION.test(pfad));
+  if (websiteDateien.length > 0 && nurWebsite) {
+    return {
+      dateien,
+      tests: 'keine',
+      testDateien: [],
+      lint: [],
+      rust: false,
+      app: false,
+      website: true,
+      grund: 'Nur website/ geändert: ausschließlich Website-Prüfung.',
+    };
+  }
+  const appDateien = dateien.filter((pfad) => !WEBSITE.test(pfad));
+  const relevant = appDateien.filter(
+    (pfad) => !DOKUMENTATION.test(pfad) && !BASELINES_VOLLSTAENDIGER_PRUEFUNGEN.has(pfad),
+  );
   const rustDateien = relevant.filter((pfad) => /^src-tauri\/.*\.rs$/.test(pfad));
   const codeDateien = relevant.filter((pfad) => /^(?:src|scripts)\//.test(pfad) && CODE.test(pfad));
   if (relevant.length !== rustDateien.length + codeDateien.length) {
-    return voll('Ressourcen, Konfiguration oder unbekannte Betroffenheit.', dateien);
+    return {
+      ...voll('Ressourcen, Konfiguration oder unbekannte Betroffenheit.', dateien),
+      website,
+    };
   }
   const geloescht = codeDateien.some((pfad) => !existsSync(join(ordner, pfad)));
   const testumgebung = codeDateien.some((pfad) => pfad.startsWith('src/test/'));
@@ -85,6 +122,8 @@ export function kurzpruefungPlanen(ordner = process.cwd()) {
     testDateien,
     lint: codeDateien.filter((pfad) => existsSync(join(ordner, pfad))),
     rust: rustDateien.length > 0,
+    app: true,
+    website,
     grund: rustDateien.length
       ? 'Ruständerungen: alle Vitest-Tests einschließlich dateilesender Vertragstests und alle Rustprüfungen.'
       : geloescht || testumgebung

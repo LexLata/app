@@ -15,10 +15,11 @@ export function useEinstellung<T>(einstellung: Einstellung<T>) {
     [einstellung],
   );
 
-  function setWert(neu: T) {
+  /** Übernimmt den Wert; false, wenn er nicht gespeichert (und daher nicht gemeldet) wurde. */
+  function setWert(neu: T): boolean {
     setWertState(neu);
     wertRef.current = neu;
-    einstellung.schreibe(neu);
+    return einstellung.schreibe(neu);
   }
 
   return [wert, setWert, wertRef] as const;

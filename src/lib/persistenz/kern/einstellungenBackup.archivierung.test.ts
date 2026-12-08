@@ -28,7 +28,7 @@ import { stelleEinstellungenAusBackupWiederHer } from '@/lib/einstellungen/einst
 const FARBSCHEMA_KEY = 'lexlata.farbschema';
 
 const gueltig =
-  '<einstellungen version="1"><verarbeitungszeit>2026-10-16T12:00:00Z</verarbeitungszeit><farbschema>dunkel</farbschema></einstellungen>';
+  '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-16T12:00:00Z</verarbeitungszeit><farbschema>dunkel</farbschema></einstellungen>';
 beforeEach(() => {
   vi.clearAllMocks();
   const werte = new Map<string, string>();

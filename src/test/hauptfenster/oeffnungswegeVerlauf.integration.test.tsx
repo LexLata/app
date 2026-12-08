@@ -5,30 +5,34 @@ import { tabFuerTest } from '@/test/tabs/tabFabriken';
 import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
 // Öffnungsziele schreiben standardmäßig; Einführung und Ausnahmen nutzen denselben Ablauf.
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
-import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
+import { useLesezeichenUndFavoriten } from '@/desktop/hooks/useLesezeichenUndFavoriten';
 import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
-import { useTiefenLinks } from '@/hooks/useTiefenLinks';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
-import { useEinfuehrungsAblauf } from '@/hooks/einfuehrung/useEinfuehrungsAblauf';
-import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
+import { useTiefenLinks } from '@/desktop/hooks/useTiefenLinks';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
+import { useSeitenleistenStatus } from '@/desktop/hooks/useSeitenleistenStatus';
+import { useEinfuehrungsAblauf } from '@/desktop/hooks/einfuehrung/useEinfuehrungsAblauf';
+import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { speichereAktivierung } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
-import { behandleGesetzeskurzbefehl } from '@/hooks/eingabe/useTastenkuerzel.helpers';
+import { behandleGesetzeskurzbefehl } from '@/desktop/hooks/eingabe/useTastenkuerzel.helpers';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
 import { normaleNorm } from '@/test/gesetz/gesetzFabriken';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { leseGesetz } from '@/lib/persistenz/gesetz/gesetz.index';
+import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
-import { VerlaufOverlay } from '@/components/hauptfenster/verlauf/verlauf.index';
+import { VerlaufOverlay } from '@/desktop/components/hauptfenster/verlauf-overlay/verlauf-overlay.index';
 
 let lesesperren: (() => void)[] = [];
 let aktivesOverlay: AktivesOverlay | null = null;
 let zeichne: () => Promise<void>;
+let volltextGeschlossen: () => void;
+let suchgesetze: GesetzDarstellung[];
 const gesetz: GesetzDarstellung = {
   kurztitel: 'TestG',
   normgeber: 'de-bund',
@@ -61,6 +65,7 @@ let einfuehrung: ReturnType<typeof useEinfuehrungsAblauf>;
 beforeEach(async () => {
   nativeAttrappeZuruecksetzen();
   lesesperren = [];
+  suchgesetze = [gesetz];
   setzeSuchverzeichnisTestdaten([gesetz]);
   // Suchverzeichnis und Gesetzesdatei sind getrennte native Eingaben.
   // Der Fensterbestand wird nach dem Mount ausdrücklich über seinen Einzelzugriff geladen.
@@ -75,26 +80,28 @@ beforeEach(async () => {
   document.body.append(host);
   root = createRoot(host);
   aktivesOverlay = null;
+  volltextGeschlossen = vi.fn();
   function Probe({ aktivesOverlay }: { aktivesOverlay: AktivesOverlay | null }) {
     tabs = useAppTabs();
     navigation = useGesetzOeffnen(gesetzOeffnenFixture(tabs));
     links = useTiefenLinks({
-      gesetze: [gesetz],
-      elementOeffnen: navigation.elementOeffnen,
+      entwerte: navigation.entwerte,
       gesetzesreferenzOeffnen: navigation.gesetzesreferenzOeffnen,
+      oeffnenLinkEmpfangen: async () => {},
     });
     const speicher = useLesezeichenUndFavoriten(tabs);
+    const klappstatus = useSeitenleistenStatus(false);
     einfuehrung = useEinfuehrungsAblauf({
       holeTabGesetz: tabs.holeTabGesetz,
       tabsRef: tabs.tabsRef,
       aktiverTabIdRef: tabs.aktiverTabIdRef,
       einklappZustandRef: tabs.einklappZustandRef,
       favoritenStatus: { istAktuellFavorit: false, favoritenleisteSichtbar: false },
-      tabZustand: undefined,
+      klappstufenStatus: klappstatus.klappstufenStatus,
+      klappstufenStatusRef: klappstatus.klappstufenStatusRef,
       aktivesOverlay,
       handleFavoritSpeichern: speicher.handleFavoritSpeichern,
       handleLesezeichenSpeichern: speicher.handleLesezeichenSpeichern,
-      elementOeffnen: navigation.elementOeffnen,
       leistenTauschen: false,
       minimalistischerModus: false,
     });
@@ -102,11 +109,13 @@ beforeEach(async () => {
       <AppOverlayHost
         {...appOverlayHostFixture({
           aktivesOverlay,
+          onSchliessen: () => {
+            if (aktivesOverlay === 'volltextSuche' || aktivesOverlay === 'volltextAlle')
+              volltextGeschlossen();
+          },
           ladeGesetz: tabs.ladeGesetz,
-          suchverzeichnisWirdVorbereitet: false,
-          gesetze: [gesetz],
+          gesetze: suchgesetze,
           aktiverTab: tabs.tabs.find((t) => t.id === tabs.aktiverTabId) ?? null,
-          elementOeffnen: navigation.elementOeffnen,
           gesetzesreferenzOeffnen: navigation.gesetzesreferenzOeffnen,
           verlaufNavigieren: tabs.verlaufNavigieren,
           verlauf: tabs.aktiverTabId ? tabs.verlaufLesen(tabs.aktiverTabId) : undefined,
@@ -222,7 +231,14 @@ it.each(['n2', undefined])('führt die Einführung regulär zum Ziel %s', async 
   // Der echte Ablauf erreicht Teilaktion 1 über das Öffnen der Suche.
   await act(async () => einfuehrung.einfuehrungNeuStarten());
   await zeichne();
-  await act(async () => einfuehrung.elementOeffnenFuerSuche({ gesetz, xmlId }));
+  await act(async () =>
+    navigation.gesetzesreferenzOeffnen({
+      gesetzesreferenz: gesetz,
+      xmlId,
+      favoritfaehigeStartnorm: true,
+    }),
+  );
+  await warteAufOeffnungsabschluss();
   expect(einfuehrung.einfuehrungTeilaktion).toBe(1);
   expect(eintraege()).toEqual([xmlId ?? 'n1']);
 });
@@ -247,6 +263,7 @@ it.each(['oeffnen', 'volltextSuche', 'volltextAlle'] as const)(
         expect(document.querySelector('[data-idx="0"]')).not.toBeNull();
       });
       await taste('Enter');
+      expect(volltextGeschlossen).toHaveBeenCalledTimes(1);
     }
     expect(eintraege()).toEqual(['n2', 'ueberschrift:001']);
   },
@@ -348,11 +365,11 @@ it('trägt das Tiefenlinkziel nach erfolgreicher Öffnung ein', async () => {
   await act(async () =>
     links.oeffneTiefenLinkZiel(
       {
-        kurztitel: 'TestG',
-        normgeber: 'de-bund',
+        gesetzesreferenz: { kurztitel: 'TestG', normgeber: 'de-bund' },
         bezeichnung: '§ 2',
+        tiefenlink: true,
       },
-      [gesetz],
+      'aktiver-tab',
     ),
   );
   await warteAufOeffnungsabschluss();
@@ -647,5 +664,122 @@ it.each(['uebersicht', 'kurzbefehl'] as const)(
     expect(tabs.einklappZustandRef.current).toEqual(ansichten);
     expect(tabs.scrollPositionenRef.current).toEqual(positionen);
     expect(['eins', 'zwei'].map((id) => tabs.verlaufLesen(id))).toEqual(verlaeufe);
+  },
+);
+
+it.each(['norm-fehlt', 'nicht-lesbar', 'geschlossen', 'abgeloest'] as const)(
+  'bestätigt einen inzwischen ungültigen Volltexttreffer nicht: %s',
+  async (fall) => {
+    await act(async () => navigation.elementOeffnen({ gesetz, xmlId: 'n1' }));
+    const id = aktiverTabId();
+    const vorher = tabs.verlaufLesen(id);
+    aktivesOverlay = 'volltextSuche';
+    await zeichne();
+    await eingeben('Suchziel');
+    const treffer = document.querySelector<HTMLElement>('[data-idx="0"]');
+    assert(treffer);
+
+    const pfad = 'gesetze/TestG_de-bund.xml';
+    const original = io.dateien.get(pfad);
+    assert(typeof original === 'string');
+    if (fall === 'norm-fehlt') {
+      io.dateien.set(pfad, original.replace(/<norm id="n2">.*?<\/norm>/, ''));
+    }
+    if (fall === 'nicht-lesbar') io.dateien.set(pfad, '');
+
+    let gelesen = () => {};
+    const begonnen = new Promise<void>((resolve) => {
+      gelesen = resolve;
+    });
+    let beenden = () => {};
+    const warten = new Promise<void>((resolve) => {
+      beenden = resolve;
+      lesesperren.push(resolve);
+    });
+    io.vorLesen = (pfad) => {
+      if (!pfad.endsWith('/gesetze/TestG_de-bund.xml')) return;
+      gelesen();
+      return warten;
+    };
+
+    await act(async () => io.emitTo('main', 'gesetze-geaendert', [gesetz]));
+    await begonnen;
+    await act(async () => treffer.click());
+    expect(volltextGeschlossen).not.toHaveBeenCalled();
+    expect(tabs.verlaufLesen(id)).toBe(vorher);
+
+    if (fall === 'geschlossen') {
+      aktivesOverlay = null;
+      await zeichne();
+    }
+    if (fall === 'abgeloest') {
+      await eingeben('Allgemeines');
+      await taste('Enter');
+    }
+    await act(async () => {
+      beenden();
+      await tabs.ladeGesetz(gesetz);
+    });
+    await warteAufOeffnungsabschluss();
+
+    if (fall === 'abgeloest') {
+      expect(volltextGeschlossen).toHaveBeenCalledTimes(1);
+      expect(eintraege()).toEqual(['n1']);
+    } else {
+      expect(volltextGeschlossen).not.toHaveBeenCalled();
+      expect(tabs.verlaufLesen(id)).toBe(vorher);
+      expect(aktiverTabId()).toBe(id);
+      if (fall !== 'geschlossen') {
+        expect(document.querySelector('input')?.value).toBe('Suchziel');
+        expect(leseBannerStand().map((banner) => banner.text)).toContain(
+          fall === 'norm-fehlt'
+            ? 'Norm nicht gefunden.'
+            : 'Das Gesetz konnte nicht verlässlich geladen werden.',
+        );
+      }
+    }
+  },
+);
+
+it.each([true, false])(
+  'prüft einen Treffer in einem anderen Gesetz vor der Zielnavigation (installiert: %s)',
+  async (installiert) => {
+    const xml =
+      '<gesetz><infos><kurztitel>AnderesG</kurztitel><normgeber>de-bund</normgeber></infos><inhalt><norm id="n1"><bezeichnung>§ 1</bezeichnung><text><absatz>Erster Artikel</absatz></text></norm><norm id="n2"><bezeichnung>§ 2</bezeichnung><text><absatz>Anderes Suchziel</absatz></text></norm></inhalt></gesetz>';
+    const anderesGesetz = parseGesetzesXML(xml);
+    assert(anderesGesetz);
+    const pfad = 'gesetze/AnderesG_de-bund.xml';
+    io.dateien.set(pfad, xml);
+    suchgesetze.push(anderesGesetz);
+    await act(async () => navigation.elementOeffnen({ gesetz, xmlId: 'n1' }));
+    const ursprung = aktiverTabId();
+    const vorher = tabs.verlaufLesen(ursprung);
+    aktivesOverlay = 'volltextAlle';
+    await zeichne();
+    await eingeben('Anderes Suchziel');
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(document.querySelector('[data-idx="0"]')?.textContent).toContain('AnderesG');
+    });
+    // Der Textindex hält nur Suchtext. Für die Auswahl ist der tatsächliche
+    // Dateistand maßgeblich, auch wenn der Treffer noch angezeigt wird.
+    if (!installiert) io.dateien.delete(pfad);
+    await taste('Enter');
+    if (installiert) {
+      expect(volltextGeschlossen).toHaveBeenCalledTimes(1);
+      expect(tabs.verlaufLesen(aktiverTabId())?.eintraege[0]).toEqual({
+        gesetzesreferenz: { kurztitel: 'AnderesG', normgeber: 'de-bund' },
+        xmlId: 'n2',
+      });
+    } else {
+      expect(volltextGeschlossen).not.toHaveBeenCalled();
+      expect(document.querySelector('input')?.value).toBe('Anderes Suchziel');
+      expect(tabs.verlaufLesen(ursprung)).toBe(vorher);
+      expect(aktiverTabId()).toBe(ursprung);
+      expect(io.dateien.has(pfad)).toBe(false);
+      expect(leseBannerStand().map((banner) => banner.text)).toContain(
+        'Gesetz nicht mehr vorhanden.',
+      );
+    }
   },
 );

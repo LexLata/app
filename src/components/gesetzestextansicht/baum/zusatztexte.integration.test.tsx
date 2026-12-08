@@ -13,7 +13,6 @@ import {
 import type { NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { ermittleAuswahl } from '@/lib/domain/textpfad/textpfad.index';
-import { istUebertragenesElement } from '@/lib/domain/uebergabe/elementPruefung';
 import { normWeggefallen } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
@@ -188,19 +187,8 @@ it('erhält die Textstelle des folgenden Absatzes über Export, Import und Konfl
   expect(stellen[0]).toEqual(stellen[1]);
 });
 
-it('prüft die optionale Zusatztextliste und verdeckt Zusatztext weggefallener Normen nicht', async () => {
+it('verdeckt Zusatztext weggefallener Normen nicht', async () => {
   const { norm } = await anzeigen('<tabelle>x y</tabelle>');
-  expect(istUebertragenesElement(norm)).toBe(true);
-  for (const zusatztexte of [
-    null,
-    {},
-    [{ text: 1, nachAbsatz: 1 }],
-    [{ text: 'x', nachAbsatz: -1 }],
-    [{ text: 'x', nachAbsatz: 3 }],
-    [{ text: 'x', nachAbsatz: 0.5 }],
-  ]) {
-    expect(istUebertragenesElement({ ...norm, zusatztexte })).toBe(false);
-  }
   expect(
     normWeggefallen({
       ...norm,

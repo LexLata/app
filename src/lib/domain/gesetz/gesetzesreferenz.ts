@@ -81,13 +81,12 @@ export function istGesetzesreferenzSchluessel(wert: unknown): wert is string {
   }
 }
 
-export interface GesetzeskandidatenAuswahl<T extends Gesetzesreferenz> {
-  referenz?: T;
-  mehrdeutig?: true;
-}
+export type GesetzeskandidatenAuswahl<T extends Gesetzesreferenz> =
+  | { referenz: T; mehrdeutig?: never }
+  | { referenz?: never; mehrdeutig: true; kandidaten: readonly T[] };
 
-/** Normgeber-Rangfolge unabhängig von der Schreibweise der Kurztiteleingabe. */
-function kandidatenNachRang<T extends Gesetzesreferenz>(
+/** Gruppiert vollständige Kandidaten in fachlicher Normgeber-Rangfolge, höchste zuerst. */
+export function kandidatenNachRang<T extends Gesetzesreferenz>(
   kandidaten: readonly T[],
   ausgangsnormgeber: Normgeber | undefined,
 ): T[][] {
@@ -115,7 +114,7 @@ function sucheKurztitelInRaengen<T extends Gesetzesreferenz>(
     const treffer = rang.filter((g) => vergleicheKurztitel(kurztitel, g.kurztitel) !== undefined);
     const exakt = treffer.filter((g) => vergleicheKurztitel(kurztitel, g.kurztitel) === 'exakt');
     const massgeblich = exakt.length > 0 ? exakt : treffer;
-    if (massgeblich.length > 1) return { mehrdeutig: true };
+    if (massgeblich.length > 1) return { mehrdeutig: true, kandidaten: massgeblich };
     if (massgeblich.length === 1) return { referenz: massgeblich[0]! };
   }
   return undefined;

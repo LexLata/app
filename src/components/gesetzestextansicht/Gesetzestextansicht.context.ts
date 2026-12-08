@@ -26,10 +26,10 @@ export interface EinklappState {
   /** Klick auf den Normtext (Absätze/Sätze): aktiviert nur, klappt nicht ein/aus
    *  – im Unterschied zu onNormKlick, das beides zugleich tut. */
   onNormTextKlick: (id: string) => void;
-  /** Minimalistischer Modus (siehe useMinimalistischerModus.ts): blendet die
-   *  Hover-Chevron-Spalte vor Überschriften-/Normzeilen aus (siehe
-   *  UeberschriftZeile/NormBlock). */
-  minimalistischerModus: boolean;
+  /** Ob die Hover-Chevron-Spalte vor Überschriften-/Normzeilen dargestellt und
+   *  reserviert wird (siehe UeberschriftZeile/NormBlock). Entscheidung in
+   *  Gesetzestextansicht: Desktop aus dem Minimalistischen Modus, Mobile nie. */
+  klappChevronsSichtbar: boolean;
 }
 
 export const EinklappCtx = createContext<EinklappState>({
@@ -42,5 +42,5 @@ export const EinklappCtx = createContext<EinklappState>({
   onUeberschriftKlick: () => {},
   onNormKlick: () => {},
   onNormTextKlick: () => {},
-  minimalistischerModus: false,
+  klappChevronsSichtbar: true,
 });

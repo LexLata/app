@@ -2,6 +2,7 @@
 // Beschafft Formex-Archive und Herkunft ohne Zugriff auf den App-Speicher.
 import type { EuFassung } from '@/lib/domain/gesetz/euFassungsvertrag';
 import type { ImportindexSucheEintrag } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
+import { pruefeAktualisierungsabbruch } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 import type { ImportFehler } from '@/lib/import/intern/importvertrag.types';
 import {
   ladeFormex,
@@ -29,11 +30,15 @@ export interface EuDownload extends EuQuelle {
   ergaenzungsfehler?: ImportFehler;
 }
 /** Die Gegenfassung wird ausschließlich nach 404/406 und höchstens einmal angefragt. */
-async function ladeFassung(basisCelex: string, fassung: 'konsolidiert' | 'original') {
+async function ladeFassung(
+  basisCelex: string,
+  fassung: 'konsolidiert' | 'original',
+  signal?: AbortSignal,
+) {
   const heute = new Date().toISOString().slice(0, 10);
   let konsolidierung: Konsolidierung | undefined;
   const konsolidierungLaden = async () => {
-    const zeilen = await ladeKonsolidierungen(basisCelex);
+    const zeilen = await ladeKonsolidierungen(basisCelex, signal);
     if ('fehler' in zeilen) return zeilen;
     konsolidierung = waehleKonsolidierung(zeilen, heute);
     return undefined;
@@ -43,17 +48,17 @@ async function ladeFassung(basisCelex: string, fassung: 'konsolidiert' | 'origin
     if (fehler) return fehler;
   }
   let verwendet = fassung === 'konsolidiert' ? konsolidierung : undefined;
-  let download = await ladeFormex(verwendet?.celex ?? basisCelex);
+  let download = await ladeFormex(verwendet?.celex ?? basisCelex, signal);
   if ('fehlt' in download) {
     if (verwendet) {
       verwendet = undefined;
-      download = await ladeFormex(basisCelex);
+      download = await ladeFormex(basisCelex, signal);
     } else if (fassung === 'original') {
       const fehler = await konsolidierungLaden();
       if (fehler) return fehler;
       if (konsolidierung) {
         verwendet = konsolidierung;
-        download = await ladeFormex(konsolidierung.celex);
+        download = await ladeFormex(konsolidierung.celex, signal);
       }
     }
   }
@@ -65,16 +70,19 @@ export async function ladeEuQuelle(
   eintrag: ImportindexSucheEintrag,
   fassung: EuFassung,
   entpacken?: () => void,
+  signal?: AbortSignal,
 ): Promise<EuDownload | { fehler: ImportFehler }> {
   const ergebnis = await ladeFassung(
     eintrag.abrufkennung,
     fassung === 'original' ? 'original' : 'konsolidiert',
+    signal,
   );
   if ('fehler' in ergebnis) return ergebnis;
   const { download, verwendet, konsolidierung } = ergebnis;
   if ('fehler' in download) return download;
   if ('fehlt' in download)
     return { fehler: { grund: 'nichtVerfuegbar', meldung: 'Fassung nicht verfügbar.' } };
+  pruefeAktualisierungsabbruch(signal);
   entpacken?.();
   const archiv = extrahiereFormexZip(download.zip);
   if ('fehler' in archiv)
@@ -93,12 +101,16 @@ export async function ladeEuQuelle(
     konsolidierung,
   };
   if (!brauchtEuOriginal(fassung, verwendet !== undefined, normen)) return quelle;
-  return ergaenzeEuQuelle(quelle, eintrag.abrufkennung);
+  return ergaenzeEuQuelle(quelle, eintrag.abrufkennung, signal);
 }
 
 /** Ergänzungsfehler erhalten die brauchbare Basisquelle. */
-async function ergaenzeEuQuelle(quelle: EuDownload, basisCelex: string): Promise<EuDownload> {
-  const original = await ladeFormex(basisCelex);
+async function ergaenzeEuQuelle(
+  quelle: EuDownload,
+  basisCelex: string,
+  signal?: AbortSignal,
+): Promise<EuDownload> {
+  const original = await ladeFormex(basisCelex, signal);
   if ('fehlt' in original) {
     quelle.herkunft.ergaenzung = 'nicht-verfuegbar';
     quelle.ergaenzungsfehler = { grund: 'download', meldung: 'Kein Formex-Original verfügbar.' };

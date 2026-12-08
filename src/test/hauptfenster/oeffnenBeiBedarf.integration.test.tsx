@@ -1,20 +1,21 @@
 // @vitest-environment jsdom
 // Öffnen verwendet den echten Einzelzugriff; die Dateigrenze hält das Laden an.
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
-import { act, useLayoutEffect, useState } from 'react';
+import { act, useEffect, useLayoutEffect, useState } from 'react';
 import { assert, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
 import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
 import { HauptansichtFixture } from '@/test/hauptfenster/HauptansichtFixture';
-import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
-import { useTiefenLinks } from '@/hooks/useTiefenLinks';
-import { useAppAktionen } from '@/hooks/useAppAktionen';
-import { useInterneNavigation } from '@/hooks/fenster/useInterneNavigation';
-import { geschlossenenTabPushen } from '@/lib/persistenz/fenster/fenster.index';
-import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
+import { useLesezeichenUndFavoriten } from '@/desktop/hooks/useLesezeichenUndFavoriten';
+import { useTiefenLinks } from '@/desktop/hooks/useTiefenLinks';
+import { useAppAktionen } from '@/desktop/hooks/useAppAktionen';
+import { useInterneNavigation } from '@/desktop/hooks/fenster/useInterneNavigation';
+import { geschlossenenTabPushen } from '@/desktop/lib/persistenz/fenster/fenster.index';
+import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
+import { useSuchverzeichnis } from '@/hooks/useSuchverzeichnis';
 import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { speichereAktivierung } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
@@ -46,6 +47,7 @@ function Probe() {
   const t = useAppTabs();
   const n = useGesetzOeffnen(gesetzOeffnenFixture(t));
   const [suche, setSuche] = useState(false);
+  const suchverzeichnis = useSuchverzeichnis();
   const lesezeichen = useLesezeichenUndFavoriten(t);
   const a = useAppAktionen({
     uebersichtExportAktionRef: { current: null },
@@ -54,18 +56,21 @@ function Probe() {
     fensterSchliessen: nichts,
     setAktivesOverlay: nichts,
   });
-  useTiefenLinks({
-    gesetze: [],
-    elementOeffnen: n.elementOeffnen,
+  const links = useTiefenLinks({
+    entwerte: n.entwerte,
     gesetzesreferenzOeffnen: n.gesetzesreferenzOeffnen,
+    oeffnenLinkEmpfangen: async () => {},
   });
   useInterneNavigation({
     startAbgeschlossen: true,
+    zielwahlStand: n.zielwahlStand,
     tabsRef: t.tabsRef,
     aktiverTabIdRef: t.aktiverTabIdRef,
     elementOeffnen: n.elementOeffnen,
     gesetzesreferenzOeffnen: n.gesetzesreferenzOeffnen,
   });
+  // Fensterstart ohne Startziel: Links bei laufender App werden unmittelbar geöffnet.
+  useEffect(() => links.appStartAbschliessen(), [links]);
   useLayoutEffect(() => {
     tabs = t;
     navigation = n;
@@ -95,7 +100,7 @@ function Probe() {
       <AppOverlayHost
         {...appOverlayHostFixture({
           aktivesOverlay: suche ? 'oeffnen' : null,
-          elementOeffnen: n.elementOeffnen,
+          suchverzeichnis,
           gesetzesreferenzOeffnen: n.gesetzesreferenzOeffnen,
           onSchliessen: () => setSuche(false),
         })}
@@ -262,6 +267,7 @@ it('zeigt bei unlesbarer Datei nur ein Banner und öffnet nach ausdrücklicher W
 });
 it('öffnet bei nicht vorhandenem ausdrücklichem Normziel das geladene Gesetz und meldet nur den gescheiterten Normsprung', async () => {
   const abschluss = oeffnungsabschluss();
+  const melden = vi.fn(abschluss.melden);
   await act(async () => {
     navigation.gesetzesreferenzOeffnen(
       {
@@ -271,12 +277,13 @@ it('öffnet bei nicht vorhandenem ausdrücklichem Normziel das geladene Gesetz u
       },
       undefined,
       undefined,
-      abschluss.melden,
+      melden,
     );
   });
   await act(async () => {
     await abschluss.wartet;
   });
+  expect(melden).toHaveBeenCalledExactlyOnceWith(false, 'normziel');
   expect(dom.host.querySelector('output')?.textContent).toBe('BGB:geladen:');
   expect(
     tabs.verlaufLesen(vorhanden(tabs.aktiverTabId))?.eintraege.map((eintrag) => eintrag.xmlId),

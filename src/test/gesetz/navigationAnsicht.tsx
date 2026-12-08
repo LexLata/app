@@ -209,7 +209,7 @@ export const leistenProps = {
   skalierungsFaktor: 0.85,
   maxBreite: 720,
   randInline: 52,
-  minimalistischerModus: false,
+  klappChevronsSichtbar: true,
 };
 export function zeichneNavigationText(
   ansicht: {

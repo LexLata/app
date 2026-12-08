@@ -38,25 +38,10 @@
     {
       "identifier": "fs:allow-read-text-file",
       "allow": [
-        { "path": "$LOCALDATA/LexLata/**" },
         { "path": "$RESOURCE/resources/europa/**" },
         { "path": "$RESOURCE/resources/importindizes/**" },
         { "path": "$RESOURCE/resources/nichtamtliche-titel/**" }
       ]
-    },
-    {
-      "identifier": "fs:allow-read-dir",
-      "allow": [
-        { "path": "$LOCALDATA/LexLata/**" },
-        { "path": "$RESOURCE/resources/europa" },
-        { "path": "$RESOURCE/resources/europa/**" },
-        { "path": "$RESOURCE/resources/nichtamtliche-titel/**" }
-      ]
-    },
-    {
-      "identifier": "fs:allow-exists",
-      "allow": [{ "path": "$LOCALDATA/LexLata/**" }]
-    },
-    { "identifier": "fs:allow-mkdir", "allow": [{ "path": "$LOCALDATA/LexLata/**" }] }
+    }
   ]
 }

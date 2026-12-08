@@ -4,6 +4,9 @@ import {
   FARBSCHEMA_KEY,
   SCHRIFT_KEY,
   LETZTER_EXPORT_ORDNER_KEY,
+  MOBILE_SEITENLEISTEN_GROESSE_KEY,
+  MOBILE_SEITENLEISTE_LINKS_KEY,
+  MOBILE_TASTATUR_MODUS_KEY,
 } from '@/lib/einstellungen/speicherschluessel';
 
 const io = vi.hoisted(() => ({
@@ -14,6 +17,7 @@ const io = vi.hoisted(() => ({
   lesen: vi.fn(),
   existiert: vi.fn(),
   sichern: vi.fn(),
+  plattform: vi.fn(),
 }));
 vi.mock('@/lib/persistenz/kern/kern.index', async (original) => ({
   ...(await original<typeof import('@/lib/persistenz/kern/kern.index')>()),
@@ -26,6 +30,7 @@ vi.mock('@/lib/persistenz/kern/kern.index', async (original) => ({
   appDatenExistiert: io.existiert,
   sichereBeiUngueltigemInhalt: io.sichern,
 }));
+vi.mock('@tauri-apps/plugin-os', () => ({ platform: io.plattform }));
 const PFAD = 'einstellungen/einstellungen-backup.xml';
 let datei: string | null;
 let warteschlange: Promise<unknown>;
@@ -37,8 +42,11 @@ function angehalten() {
   });
   return { promise, weiter };
 }
-async function fenster() {
+async function fenster(plattform: 'linux' | 'android' = 'linux') {
   vi.resetModules();
+  io.plattform.mockReturnValue(plattform);
+  const { holePlattform } = await import('@/lib/plattform/tauriHelpers');
+  await holePlattform();
   return {
     backup: await import('./einstellungenBackup'),
     speicher: await import('./einstellungenSpeicher'),
@@ -98,6 +106,7 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });
@@ -113,6 +122,7 @@ it('fasst schnelle exportierbare Änderungen zu einem aktuellen XML zusammen', a
   expect(io.schreiben).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
   expect(io.schreiben).toHaveBeenCalledTimes(1);
+  expect(datei).toContain('plattform="desktop"');
   expect(datei).toContain('<schriftgroesse>16</schriftgroesse>');
 });
 it.each([
@@ -151,7 +161,7 @@ it('behält bei Schreibfehlern die Einstellung und meldet erst nach einem Erfolg
 });
 it('führt Importänderungen dem Backup zu', async () => {
   const { speicher } = await fenster();
-  speicher.wendeEinstellungenXMLAn('<einstellungen><farbschema>hell</farbschema></einstellungen>');
+  await speicher.wendeEinstellungenXMLAn(XML.replace('dunkel', 'hell'));
   await vi.advanceTimersByTimeAsync(1000);
   expect(io.schreiben).toHaveBeenCalledTimes(1);
   expect(datei).toContain('<farbschema>hell</farbschema>');
@@ -159,7 +169,7 @@ it('führt Importänderungen dem Backup zu', async () => {
 it('löscht ein fehlendes Backup ohne Fehler und setzt unter derselben Sperre zurück', async () => {
   const { speicher } = await fenster();
   localStorage.setItem(FARBSCHEMA_KEY, 'dunkel');
-  await expect(speicher.setzeEinstellungenZurueck()).resolves.toEqual({ erfolgreich: true });
+  await expect(speicher.setzeEinstellungenZurueck()).resolves.toMatchObject({ erfolgreich: true });
   expect(ablauf[0]).toBe('erwerben');
   expect(ablauf[1]).toBe('loeschen');
   expect(ablauf.slice(2, -1).every((schritt) => schritt === 'zuruecksetzen')).toBe(true);
@@ -171,7 +181,10 @@ it.each(['sperre', 'loeschen'] as const)('bricht bei %s-Fehler unverändert ab',
   localStorage.setItem(FARBSCHEMA_KEY, 'dunkel');
   datei = 'alt';
   io[weg].mockRejectedValueOnce(new Error('gesperrt'));
-  await expect(speicher.setzeEinstellungenZurueck()).resolves.toEqual({ erfolgreich: false });
+  await expect(speicher.setzeEinstellungenZurueck()).resolves.toEqual({
+    erfolgreich: false,
+    grund: 'backup',
+  });
   expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe('dunkel');
   expect(datei).toBe('alt');
 });
@@ -190,7 +203,7 @@ describe.each([false, true])('Konkurrenz mit getrennten Fensterkontexten: %s', (
     async (reihenfolge) => {
       const erstes = await fenster();
       const zweites = getrennt ? await fenster() : erstes;
-      localStorage.setItem(FARBSCHEMA_KEY, 'alt');
+      localStorage.setItem(FARBSCHEMA_KEY, 'dunkel');
       const halt = angehalten();
       let reset: Promise<unknown>;
       if (reihenfolge === 'schreiben-zuerst') {
@@ -239,7 +252,7 @@ it('erhält über loescheEinstellungenBackup die Sperre bis nach der synchronen 
 });
 
 const XML =
-  '<einstellungen version="1"><verarbeitungszeit>2026-10-16T12:00:00Z</verarbeitungszeit><farbschema>dunkel</farbschema></einstellungen>';
+  '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-16T12:00:00Z</verarbeitungszeit><farbschema>dunkel</farbschema></einstellungen>';
 it('stellt ein geschriebenes Backup ohne erneutes Schreiben wieder her und nach Reset nicht mehr', async () => {
   const { backup, speicher } = await fenster();
   localStorage.setItem(FARBSCHEMA_KEY, 'dunkel');
@@ -285,6 +298,7 @@ it('liefert bei Lesefehlern einen Fehler statt den Start abzubrechen', async () 
   datei = XML;
   io.lesen.mockRejectedValueOnce(new Error('Lesefehler'));
   expect(await backup.stelleEinstellungenAusBackupWiederHer()).toBe('fehler');
+  expect(io.melden).toHaveBeenCalledWith(expect.objectContaining({ typ: 'fehler' }));
 });
 
 it.each(
@@ -304,7 +318,7 @@ it('übernimmt namensräumliche Erweiterungen nicht als bekannte Einstellungen',
     '<farbschema>dunkel</farbschema>',
     '<farbschema xmlns="urn:erweiterung">roh</farbschema>',
   );
-  expect(await backup.stelleEinstellungenAusBackupWiederHer()).toBe('wiederhergestellt');
+  expect(await backup.stelleEinstellungenAusBackupWiederHer()).toBe('nichts-zu-tun');
   expect(localStorage.getItem(FARBSCHEMA_KEY)).toBeNull();
 });
 
@@ -347,4 +361,151 @@ it('beeinflusst mit fehlerhaften Anzeigehandlern weder Schreibversuche noch die 
   } finally {
     abmelden();
   }
+});
+
+it('stellt aus einem mobilen Backup nur plattformübergreifende Einstellungen wieder her', async () => {
+  const { backup } = await fenster();
+  datei = XML.replace('plattform="desktop"', 'plattform="mobile"').replace(
+    '</einstellungen>',
+    '<schriftgroesse>10</schriftgroesse><seitenleistenGroesse>56</seitenleistenGroesse></einstellungen>',
+  );
+  expect(await backup.stelleEinstellungenAusBackupWiederHer()).toBe('wiederhergestellt');
+  expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe('dunkel');
+  expect(localStorage.getItem(SCHRIFT_KEY)).toBeNull();
+  expect(localStorage.getItem('lexlata.mobile.seitenleistenGroesse')).toBeNull();
+});
+
+it('sichert mobile Einstellungen unter dem gemeinsamen Pfad und stellt sie erneut bereit', async () => {
+  const { backup } = await fenster('android');
+  const { einstellungen } = await import('./einstellungen.index');
+  einstellungen.schriftgroesse.schreibe(10);
+  einstellungen.seitenleistenGroesse.schreibe(56);
+  einstellungen.seitenleisteLinks.schreibe(true);
+  einstellungen.tastaturModus.schreibe('lexlata');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(io.schreiben).toHaveBeenCalledTimes(1);
+  expect(datei).toContain('plattform="mobile"');
+  expect(datei).toContain('<schriftgroesse>10</schriftgroesse>');
+  expect(datei).toContain('<seitenleistenGroesse>56</seitenleistenGroesse>');
+  expect(datei).toContain('<seitenleisteLinks>true</seitenleisteLinks>');
+  expect(datei).toContain('<tastaturModus>lexlata</tastaturModus>');
+  localStorage.removeItem(SCHRIFT_KEY);
+  localStorage.removeItem(MOBILE_SEITENLEISTEN_GROESSE_KEY);
+  localStorage.removeItem(MOBILE_SEITENLEISTE_LINKS_KEY);
+  localStorage.removeItem(MOBILE_TASTATUR_MODUS_KEY);
+  localStorage.setItem('lexlata.mobile.schriftgroesse', '20');
+  localStorage.setItem('lexlata.mobile.randInline', '7');
+  expect(await backup.stelleEinstellungenAusBackupWiederHer()).toBe('wiederhergestellt');
+  expect(localStorage.getItem(SCHRIFT_KEY)).toBe('10');
+  expect(localStorage.getItem(MOBILE_SEITENLEISTEN_GROESSE_KEY)).toBe('56');
+  expect(localStorage.getItem(MOBILE_SEITENLEISTE_LINKS_KEY)).toBe('true');
+  expect(localStorage.getItem(MOBILE_TASTATUR_MODUS_KEY)).toBe('lexlata');
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(io.schreiben).toHaveBeenCalledTimes(1);
+});
+
+it('stellt aus einem Desktop-Backup auf Mobile nur plattformübergreifende Einstellungen wieder her', async () => {
+  const { backup } = await fenster('android');
+  datei = XML.replace(
+    '</einstellungen>',
+    '<schriftgroesse>16</schriftgroesse><leistenTauschen>true</leistenTauschen></einstellungen>',
+  );
+  expect(await backup.stelleEinstellungenAusBackupWiederHer()).toBe('wiederhergestellt');
+  expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe('dunkel');
+  expect(localStorage.getItem(SCHRIFT_KEY)).toBeNull();
+  expect(localStorage.getItem('lexlata.leistenTauschen')).toBeNull();
+});
+
+it('behandelt einen ungültigen aktuellen Wert als gesetzt, schreibt daraus aber kein leeres Backup', async () => {
+  const { backup } = await fenster('android');
+  localStorage.setItem(MOBILE_SEITENLEISTEN_GROESSE_KEY, '39');
+  datei = XML;
+  expect(await backup.stelleEinstellungenAusBackupWiederHer()).toBe('nichts-zu-tun');
+  expect(io.lesen).not.toHaveBeenCalled();
+  backup.meldeEinstellungenGeaendert(MOBILE_SEITENLEISTEN_GROESSE_KEY);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(io.schreiben).not.toHaveBeenCalled();
+  expect(datei).toBe(XML);
+});
+
+it('meldet einen Fehler beim Lesen des Laufzeitbestands und belässt das Backup', async () => {
+  const { backup } = await fenster('android');
+  datei = XML;
+  vi.spyOn(localStorage, 'getItem').mockImplementation(() => {
+    throw new Error('Zugriff verweigert');
+  });
+  expect(await backup.stelleEinstellungenAusBackupWiederHer()).toBe('fehler');
+  expect(io.lesen).not.toHaveBeenCalled();
+  await ausloesen(backup);
+  expect(io.schreiben).not.toHaveBeenCalled();
+  expect(datei).toBe(XML);
+  expect(io.melden).toHaveBeenCalledTimes(2);
+});
+
+it('meldet Teilfortschritt beim Wiederherstellen mit tatsächlichem Schreibfehler im Laufzeitbestand', async () => {
+  const { backup } = await fenster();
+  datei = XML.replace('</einstellungen>', '<schriftgroesse>16</schriftgroesse></einstellungen>');
+  const setzen = localStorage.setItem;
+  vi.spyOn(localStorage, 'setItem').mockImplementation((key, wert) => {
+    if (key === SCHRIFT_KEY) throw new Error('Zugriff verweigert');
+    setzen(key, wert);
+  });
+  expect(await backup.stelleEinstellungenAusBackupWiederHer()).toBe('fehler');
+  expect(io.melden).toHaveBeenCalledWith(
+    expect.objectContaining({
+      typ: 'fehler',
+      aenderungsstand: 'teilweise',
+    }),
+  );
+  expect(localStorage.getItem(FARBSCHEMA_KEY)).toBe('dunkel');
+  expect(localStorage.getItem(SCHRIFT_KEY)).toBeNull();
+});
+
+it('beendet beim mobilen Reset auch den während der Backup-Löschung erfassten Importauftrag', async () => {
+  const { speicher } = await fenster('android');
+  const { einstellungen } = await import('./einstellungen.index');
+  localStorage.setItem(LETZTER_EXPORT_ORDNER_KEY, '/export');
+  for (const fremd of [
+    'lexlata.leistenTauschen',
+    'lexlata.mobile.randInline',
+    'lexlata.aktivierung',
+  ]) {
+    localStorage.setItem(fremd, 'alt');
+  }
+  const halt = angehalten();
+  io.loeschen.mockImplementationOnce(async () => {
+    await halt.promise;
+    datei = null;
+  });
+  const reset = speicher.setzeEinstellungenZurueck();
+  await Promise.resolve();
+  const folgelaufErfassen = vi.fn<(lauf: Promise<unknown>) => void>();
+  const empfangen = Object.assign(vi.fn(), { folgelaufErfassen });
+  const xml = XML.replace('plattform="desktop"', 'plattform="mobile"').replace(
+    '</einstellungen>',
+    '<schriftgroesse>10</schriftgroesse><seitenleistenGroesse>56</seitenleistenGroesse><seitenleisteLinks>true</seitenleisteLinks><tastaturModus>lexlata</tastaturModus></einstellungen>',
+  );
+  expect((await speicher.wendeEinstellungenXMLAn(xml, empfangen)).aenderungsstand).toBe(
+    'vollstaendig',
+  );
+  halt.weiter();
+  await expect(reset).resolves.toMatchObject({ erfolgreich: true });
+  expect(folgelaufErfassen).toHaveBeenCalledTimes(1);
+  await expect(folgelaufErfassen.mock.calls[0]?.[0]).resolves.toBeUndefined();
+  expect(empfangen).toHaveBeenCalledWith(expect.objectContaining({ typ: 'warnung' }));
+  expect(einstellungen.schriftgroesse.lese()).toBe(13);
+  expect(einstellungen.seitenleistenGroesse.lese()).toBe(44);
+  expect(einstellungen.seitenleisteLinks.lese()).toBe(false);
+  expect(localStorage.getItem(MOBILE_TASTATUR_MODUS_KEY)).toBeNull();
+  expect(localStorage.getItem(LETZTER_EXPORT_ORDNER_KEY)).toBeNull();
+  for (const fremd of [
+    'lexlata.leistenTauschen',
+    'lexlata.mobile.randInline',
+    'lexlata.aktivierung',
+  ]) {
+    expect(localStorage.getItem(fremd)).toBe('alt');
+  }
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(io.schreiben).not.toHaveBeenCalled();
+  expect(datei).toBeNull();
 });

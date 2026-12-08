@@ -12,7 +12,9 @@
 //               favoritenSpeicher.ts. Beim Laden wird der Dateiinhalt
 //               unverändert übernommen (kein erneutes Sortieren).
 // Toggle:       Eintrag hinzufügen wenn nicht vorhanden, entfernen wenn
-//               vorhanden. Bei leerer Liste wird die Datei gelöscht.
+//               vorhanden (nur für bewusstes Umschalten, z. B. Tastenkürzel).
+//               Gezielt: hinzufuegenLesezeichen, entferneLesezeichen.
+//               Bei leerer Liste wird die Datei gelöscht.
 
 import { meldeScrollDiagnose } from '@/lib/utils/scrollAufzeichnungDiagnose';
 import { kurztitelVergleichsform } from '@/lib/domain/gesetz/kurztitelVergleich';
@@ -189,6 +191,21 @@ async function ladeEintraege(
   return xml === null ? [] : parseLesezeichenEintraege(xml, meldungEmpfangen);
 }
 
+function istGleich(a: Lesezeichen, b: Lesezeichen): boolean {
+  return a.bezeichnung === b.bezeichnung && istGleichesGesetz(a.gesetz, b.gesetz);
+}
+
+/** Schreibt die Einträge neu; eine leere Liste löscht die Datei vollständig. */
+async function schreibeEintraege(eintraege: Lesezeichen[], token: string): Promise<void> {
+  if (eintraege.length === 0) {
+    await sichereNutzerdatenVorAenderung(DATEINAME, token);
+    await appDatenLoeschen(DATEINAME, token);
+    return;
+  }
+  await sicherstelleOrdner('lesezeichen');
+  await nutzerdatenSchreiben(DATEINAME, baueXML(eintraege), token);
+}
+
 // ---------------------------------------------------------------------------
 // Öffentliche API
 // ---------------------------------------------------------------------------
@@ -208,21 +225,13 @@ export async function umschaltenLesezeichen(
 ): Promise<boolean> {
   const ergebnis = await mitDateiSperre(DATEINAME, async (token) => {
     const bisherige = await ladeEintraege(token);
-    const istVorhanden = bisherige.some(
-      (e) => e.bezeichnung === bezeichnung && istGleichesGesetz(e.gesetz, gesetz),
-    );
+    const istVorhanden = bisherige.some((e) => istGleich(e, { gesetz, bezeichnung }));
 
     if (istVorhanden) {
-      const aktualisiert = bisherige.filter(
-        (e) => !(e.bezeichnung === bezeichnung && istGleichesGesetz(e.gesetz, gesetz)),
+      await schreibeEintraege(
+        bisherige.filter((e) => !istGleich(e, { gesetz, bezeichnung })),
+        token,
       );
-      if (aktualisiert.length === 0) {
-        await sichereNutzerdatenVorAenderung(DATEINAME, token);
-        await appDatenLoeschen(DATEINAME, token);
-      } else {
-        await sicherstelleOrdner('lesezeichen');
-        await nutzerdatenSchreiben(DATEINAME, baueXML(aktualisiert), token);
-      }
       return false;
     } else {
       const aktualisiert = [...bisherige, { bezeichnung, gesetz }].sort(vergleicheLesezeichen);
@@ -234,6 +243,30 @@ export async function umschaltenLesezeichen(
   meldeScrollDiagnose({ art: ergebnis ? 'lesezeichen-hinzugefuegt' : 'lesezeichen-geloescht' });
   await nutzerdatenAenderungMelden('lesezeichen-geaendert');
   return ergebnis;
+}
+
+/**
+ * Entfernt gezielt ein Lesezeichen (gleiches Gesetz + gleiche Bezeichnung),
+ * idempotent unter der Dateisperre: Fehlt der Eintrag inzwischen, bleibt die
+ * Datei unverändert und es wird nichts angelegt (kein Toggle). Ist die Liste
+ * danach leer, wird die Datei gelöscht. Liefert true nur nach tatsächlicher
+ * Entfernung.
+ */
+export async function entferneLesezeichen(
+  gesetz: Gesetzesreferenz,
+  bezeichnung: string,
+): Promise<boolean> {
+  const entfernt = await mitDateiSperre(DATEINAME, async (token) => {
+    const bisherige = await ladeEintraege(token);
+    const verbleibend = bisherige.filter((e) => !istGleich(e, { gesetz, bezeichnung }));
+    if (verbleibend.length === bisherige.length) return false;
+    await schreibeEintraege(verbleibend, token);
+    return true;
+  });
+  if (!entfernt) return false;
+  meldeScrollDiagnose({ art: 'lesezeichen-geloescht' });
+  await nutzerdatenAenderungMelden('lesezeichen-geaendert');
+  return true;
 }
 
 /**

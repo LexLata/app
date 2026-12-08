@@ -1,3 +1,6 @@
+const { mitRegistriertemImportvorgang } = await vi.hoisted(
+  () => import('@/test/plattform/datenordnerAttrappe'),
+);
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 // Echte Prüfqueue und Quellen-/Konfliktdateiketten; nur native I/O-Grenzen ersetzt.
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
@@ -19,10 +22,11 @@ const io = vi.hoisted(() => ({
   wiederholen: false,
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: (befehl: string, ...argumente: unknown[]) =>
+  invoke: mitRegistriertemImportvorgang((befehl: string, ...argumente: unknown[]) =>
     befehl === 'gesetz_dateistempel_lesen'
       ? Promise.resolve(gesetzDateistempelAttrappe(io.dateien))
       : io.invoke(befehl, ...argumente),
+  ),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: io.emit }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
@@ -30,7 +34,6 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   zeigeBanner: io.banner,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));

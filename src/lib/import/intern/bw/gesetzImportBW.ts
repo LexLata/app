@@ -22,7 +22,10 @@ import {
   taggeUndSpeichereGesetzesXML,
   type ReferenzKontext,
 } from '@/lib/import/intern/importabschluss/importabschluss.index';
-import { pruefeQuelleErreichbar } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
+import {
+  pruefeAktualisierungsabbruch,
+  pruefeQuelleErreichbar,
+} from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import type {
   AktualisierungsErgebnis,
@@ -39,6 +42,7 @@ async function ladeGesetzHTMLUeberIndex(
   zielpruefung?: GesetzImportZielpruefung,
   fortschritt?: (f: ImportFortschritt) => void,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<
   | {
       eintrag: NonNullable<Awaited<ReturnType<typeof sucheImImportindex>>>;
@@ -65,10 +69,11 @@ async function ladeGesetzHTMLUeberIndex(
     if (fehler) return { fehler };
   }
 
-  const erreichbarkeit = await pruefeQuelleErreichbar(NORMGEBER_DE_BW);
+  const erreichbarkeit = await pruefeQuelleErreichbar(NORMGEBER_DE_BW, signal);
   if (erreichbarkeit.fehler)
     return { fehler: { grund: 'keineVerbindung', meldung: erreichbarkeit.fehler } };
 
+  pruefeAktualisierungsabbruch(signal);
   const download = await ladeGesetzHTMLBW(eintrag, fortschritt);
   if ('fehler' in download) return download;
   return { eintrag, gesamtausgabeHTML: download.gesamtausgabeHTML };
@@ -124,6 +129,7 @@ export async function aktualisierungGesetzVomInternetBW(
   fortschritt?: (f: ImportFortschritt) => void,
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<AktualisierungsErgebnis> {
   const download = await ladeGesetzHTMLUeberIndex(
     gesetz.kurztitel,
@@ -132,8 +138,10 @@ export async function aktualisierungGesetzVomInternetBW(
     undefined,
     fortschritt,
     meldungEmpfangen,
+    signal,
   );
   if ('fehler' in download) return { art: 'fehler', fehler: download.fehler };
+  pruefeAktualisierungsabbruch(signal);
   const { eintrag, gesamtausgabeHTML } = download;
 
   return verarbeiteGeladenesGesetz(
@@ -144,6 +152,7 @@ export async function aktualisierungGesetzVomInternetBW(
     undefined,
     kontext,
     meldungEmpfangen,
+    signal,
   );
 }
 
@@ -165,6 +174,7 @@ function verarbeiteGeladenesGesetz(
   zielpruefung?: GesetzImportZielpruefung,
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<AktualisierungsErgebnis>;
 async function verarbeiteGeladenesGesetz(
   html: string,
@@ -174,6 +184,7 @@ async function verarbeiteGeladenesGesetz(
   zielpruefung?: GesetzImportZielpruefung,
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<ImportEinzelErgebnis | AktualisierungsErgebnis> {
   const ergebnis = parseGeladenesGesetz(html, kurztitel, fortschritt);
   if (ergebnis.fehler)
@@ -192,6 +203,7 @@ async function verarbeiteGeladenesGesetz(
       zielpruefung,
       kontext,
       meldungEmpfangen,
+      signal,
     );
   return taggeUndSpeichereGesetzesXML(
     ...argumente,

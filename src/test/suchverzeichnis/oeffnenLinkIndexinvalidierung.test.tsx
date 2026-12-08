@@ -8,7 +8,7 @@ import {
 import { act, useEffect, useRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useOeffnenLinkNavigation } from '@/hooks/fenster/useOeffnenLinkNavigation';
+import { useOeffnenLinkNavigation } from '@/hooks/useOeffnenLinkNavigation';
 import {
   leseImportindexZwischenspeicher,
   sucheKandidatenAlleQuellen,
@@ -16,12 +16,16 @@ import {
 } from '@/lib/import/importindex/importindex.index';
 import { gesetzDarstellung, normaleNorm } from '@/test/gesetz/gesetzFabriken';
 import { importindexFixture } from '@/test/import/europaImportFixtures';
+import { useOeffnenLinkSteuerung } from '@/test/suchverzeichnis/oeffnenLinkSteuerung';
 
 let root: Root;
 let navigieren: ReturnType<typeof useOeffnenLinkNavigation>;
+/** Öffnen über die echte Öffnungssteuerung, damit Importtreffer tatsächlich importieren. */
+let steuerungOeffnen: ReturnType<typeof useOeffnenLinkSteuerung>;
 const fehler = vi.fn();
 const oeffnen = vi.fn();
 function Host() {
+  const steuerung = useOeffnenLinkSteuerung(oeffnen);
   const importindexVorbereitungRef = useRef<Promise<void> | null>(Promise.resolve());
   const ausfuehren = useOeffnenLinkNavigation({
     importindexVorbereitungRef,
@@ -29,7 +33,8 @@ function Host() {
   });
   useEffect(() => {
     navigieren = ausfuehren;
-  }, [ausfuehren]);
+    steuerungOeffnen = steuerung;
+  }, [ausfuehren, steuerung]);
   return null;
 }
 function bund(mitNeu: boolean) {
@@ -92,14 +97,14 @@ it.each([
       { type: 'oeffnen', suchtext: 'NeuG' },
 
       istAktuell,
-      oeffnen,
+      steuerungOeffnen,
     );
     await begonnen;
     await uebernehmeImportindexDatei(bund(nachher).replace('2026-10-01', '2026-10-29'));
     const aktuell = await sucheKandidatenAlleQuellen();
     expect(aktuell['de-bund'].some((e) => e.kurztitel === 'NeuG')).toBe(nachher);
     freigeben();
-    expect(await lauf).toBe(true);
+    expect(await lauf).toBe('erledigt');
     if (nachher) {
       expect(importindexAnsichtNativ.netz).toHaveBeenCalled();
       expect(fehler).not.toHaveBeenCalledWith(
@@ -127,7 +132,7 @@ it('verwendet ein Teilergebnis einmalig ohne automatische erneute Dateilesungen'
       async () => true,
       oeffnen,
     ),
-  ).toBe(true);
+  ).toBe('erledigt');
   expect(fehler).toHaveBeenCalledExactlyOnceWith({
     suchtext: 'NichtVorhanden',
     meldung: 'Kein Treffer für diesen Link.',
@@ -158,8 +163,8 @@ async function erwarteKeineWeiterenLesungen() {
   expect(importindexLesungen()).toBe(lesungen);
 }
 
-/** Hält das erste Lesen des Europa-Ordners an, bis alle Indexdateien gelesen sind. */
-function halteErsteOrdnerlesung() {
+/** Hält das erste Lesen der mitgelieferten Europa-Datei an, bis alle Indexdateien gelesen sind. */
+function halteErsteEuropadateilesung() {
   let freigeben!: () => void;
   let begonnen!: () => void;
   const sperre = new Promise<void>((r) => {
@@ -168,16 +173,16 @@ function halteErsteOrdnerlesung() {
   const gesperrt = new Promise<void>((r) => {
     begonnen = r;
   });
-  const ordner = importindexAnsichtNativ.ordner.getMockImplementation();
-  if (!ordner) throw Error('Ordnermock fehlt');
+  const ressource = importindexAnsichtNativ.ressourcen.getMockImplementation();
+  if (!ressource) throw Error('Ressourcenmock fehlt');
   let erstes = true;
-  importindexAnsichtNativ.ordner.mockImplementation(async (pfad: string) => {
-    if (erstes) {
+  importindexAnsichtNativ.ressourcen.mockImplementation(async (pfad: string) => {
+    if (erstes && pfad.endsWith('EMRK_europarat.xml')) {
       erstes = false;
       begonnen();
       await sperre;
     }
-    return ordner(pfad);
+    return ressource(pfad);
   });
   const start = gesperrt.then(() =>
     vi.waitFor(() =>
@@ -193,7 +198,7 @@ function halteErsteOrdnerlesung() {
 
 it('lädt das bereits aktuelle Teilergebnis nach Invalidierung im Ladevorgang nicht nochmals', async () => {
   importindexAnsichtNativ.fehler = true;
-  const { start, freigeben } = halteErsteOrdnerlesung();
+  const { start, freigeben } = halteErsteEuropadateilesung();
 
   const lauf = navigieren(
     { type: 'oeffnen', suchtext: 'NichtVorhanden' },
@@ -211,7 +216,7 @@ it('lädt das bereits aktuelle Teilergebnis nach Invalidierung im Ladevorgang ni
     payload: { kategorie: 'de-bund', absender: 'fenster-a' },
   });
   freigeben();
-  expect(await lauf).toBe(true);
+  expect(await lauf).toBe('erledigt');
   expect(fehler).toHaveBeenCalledTimes(1);
   expect(
     importindexAnsichtNativ.lesen.mock.calls.filter(
@@ -225,7 +230,7 @@ it.each([false, true])(
   async (teilfehler) => {
     importindexAnsichtNativ.fehler = teilfehler;
     importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', bund(true));
-    const { start, freigeben } = halteErsteOrdnerlesung();
+    const { start, freigeben } = halteErsteEuropadateilesung();
     const laden = sucheKandidatenAlleQuellen();
     // Dieser Wartende läuft vor der bereits wartenden Hookfortsetzung.
     const invalidiert = laden.then(() => {
@@ -246,7 +251,7 @@ it.each([false, true])(
     await act(async () => {});
     freigeben();
     await invalidiert;
-    expect(await lauf).toBe(true);
+    expect(await lauf).toBe('erledigt');
     expect(importindexAnsichtNativ.netz).not.toHaveBeenCalled();
     expect(fehler).toHaveBeenCalledExactlyOnceWith({
       suchtext: 'NeuG',
@@ -260,6 +265,47 @@ it.each([false, true])(
     ).toHaveLength(18);
   },
 );
+
+it.each([
+  ['g', 'GG'],
+  ['GAbc', 'GAbc'],
+])('wählt bei der Gesetzeseingabe %s das Importangebot %s', async (suchtext, kurztitel) => {
+  importindexAnsichtNativ.lokal.set(
+    'importindizes/de-bund.xml',
+    importindexFixture(
+      'de-bund',
+      '<gesetz><kurztitel>GAbc</kurztitel><langtitel>Gesetz A</langtitel><abrufkennung>gabc</abrufkennung></gesetz>' +
+        '<gesetz><kurztitel>GG</kurztitel><langtitel>Grundgesetz</langtitel><abrufkennung>gg</abrufkennung></gesetz>',
+    ),
+  );
+  expect(await navigieren({ type: 'oeffnen', suchtext }, async () => true, oeffnen)).toBe(
+    'erledigt',
+  );
+  expect(oeffnen).toHaveBeenCalledTimes(1);
+  expect(oeffnen).toHaveBeenCalledWith(
+    { gesetzesreferenz: { kurztitel, normgeber: 'de-bund' } },
+    expect.anything(),
+  );
+  expect(fehler).not.toHaveBeenCalled();
+});
+
+it.each([' § ', '99999'])('öffnet bei %j keinen bloßen Vorschlag automatisch', async (suchtext) => {
+  const gesetz = gesetzDarstellung({ kurztitel: 'GG' });
+  importindexAnsichtNativ.lokal.set(
+    'cache/suchverzeichnis.json',
+    suchverzeichnisTestdatei([gesetz]),
+  );
+
+  expect(await navigieren({ type: 'oeffnen', suchtext }, async () => true, oeffnen)).toBe(
+    'erledigt',
+  );
+  expect(oeffnen).not.toHaveBeenCalled();
+  expect(fehler).toHaveBeenCalledExactlyOnceWith({
+    suchtext,
+    meldung: 'Kein Treffer für diesen Link.',
+    ohneAktivesGesetz: true,
+  });
+});
 
 it('öffnet beim Öffnen-Link zum exakten Gesetz die Hauptnorm vor der vorangestellten Anlage', async () => {
   const gesetz = gesetzDarstellung({
@@ -281,11 +327,25 @@ it('öffnet beim Öffnen-Link zum exakten Gesetz die Hauptnorm vor der vorangest
       async () => true,
       oeffnen,
     ),
-  ).toBe(true);
+  ).toBe('erledigt');
   expect(oeffnen).toHaveBeenCalledExactlyOnceWith({
     gesetzesreferenz: { kurztitel: gesetz.kurztitel, normgeber: gesetz.normgeber },
     xmlId: 'paragraph',
     nurInstalliert: true,
   });
   expect(fehler).not.toHaveBeenCalled();
+});
+
+it('bricht nach Fensterabbau ab, statt den Importindex endlos neu zu laden', async () => {
+  window.dispatchEvent(new Event('pagehide'));
+  const lauf = navigieren({ type: 'oeffnen', suchtext: 'NeuG' }, async () => true, oeffnen);
+  const ergebnis = await Promise.race([
+    lauf,
+    new Promise((r) => setTimeout(() => r('haengt'), 1000)),
+  ]);
+  expect(ergebnis).toBe('unausfuehrbar');
+  // Genau ein Ladevorgang: 9 Bestandslesungen (siehe oben) und 4 Ressourcen.
+  expect(importindexLesungen()).toBe(13);
+  expect(fehler).not.toHaveBeenCalled();
+  expect(oeffnen).not.toHaveBeenCalled();
 });

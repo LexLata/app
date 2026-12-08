@@ -16,9 +16,9 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
 import { ladeGesetzBestand } from '@/test/tabs/gesetzBestandAbschluss';
 
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
-import { GesetzInfoOverlay } from '@/components/hauptfenster/gesetze/gesetzesinformation/gesetzesinformation.index';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
+import { GesetzInfoOverlay } from '@/desktop/components/hauptfenster/gesetze/gesetzesinformation-overlay/GesetzInfoOverlay';
 import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
 import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { ladeLesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';

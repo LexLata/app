@@ -1,5 +1,8 @@
 // Fortschrittsvertrag von importierePfade und Stand des laufenden Datei-Imports.
 // Gemockt sind nur Dateisystem und native Tauri-Grenzen; Import und Stand sind echt.
+const { mitRegistriertemImportvorgang } = await vi.hoisted(
+  () => import('@/test/plattform/datenordnerAttrappe'),
+);
 import { beforeEach, expect, it, vi, type Mock } from 'vitest';
 
 const io = vi.hoisted<{
@@ -27,16 +30,17 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   mkdir: async () => {},
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: vi.fn(async (name: string) => {
-    return name === 'datei_sperre_erwerben' ? 'token' : undefined;
-  }),
+  invoke: mitRegistriertemImportvorgang(
+    vi.fn(async (name: string) => {
+      return name === 'datei_sperre_erwerben' ? 'token' : undefined;
+    }),
+  ),
 }));
 vi.mock('@tauri-apps/api/event', () => ({
   emitTo: vi.fn(async () => {}),
   listen: async () => () => {},
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 

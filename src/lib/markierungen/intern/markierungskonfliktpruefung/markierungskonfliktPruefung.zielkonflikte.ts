@@ -65,7 +65,7 @@ export function klassifiziereZielnorm(
 }
 
 /** Ergänzt ausschließlich die zum Befund gehörende Gruppe des Zielgesetzes. */
-function verarbeiteZitatZiel(
+function verarbeiteAbschnittsziel(
   ziel: Verweisziel,
   gesetz: Gesetzesreferenz,
   eigenesGesetz: GesetzDarstellung,
@@ -107,7 +107,7 @@ export function berechneZielKonflikte(
   for (const ziel of eintrag.verweisinhalt.verweisziele) {
     const gesetz = ziel.gesetz ?? eigeneReferenz(eigenesGesetz);
     if (nurGesetze && !nurGesetze.has(gesetzesreferenzSchluessel(gesetz))) continue;
-    verarbeiteZitatZiel(ziel, gesetz, eigenesGesetz, alleGesetze, konflikte);
+    verarbeiteAbschnittsziel(ziel, gesetz, eigenesGesetz, alleGesetze, konflikte);
   }
   return ordneZielKonflikte(eintrag, eigenesGesetz, konflikte);
 }

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Kommentaraktionen verwenden den echten Markierungsspeicher und Persistenzkern.
 // Native Datei-I/O und die Historien-IPC-Grenze sind ersetzt; der gesamte Ladeweg ist echt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -24,7 +25,7 @@ const m = vi.hoisted(() => ({
   abschliessen: vi.fn(),
   historie: vi.fn(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: m.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(m.invoke) }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn(), listen: async () => () => {} }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -35,7 +36,6 @@ vi.mock('./markierungsUebertragung', () => ({
   schliesseGespeicherteMarkierungsAktionAb: m.historie,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));

@@ -2,6 +2,7 @@
 // Echte Timerbesitzer, UI-Abgrenzung und Reset im Einstellungenimport; nur native APIs ersetzt.
 import {
   einstellungenImportNativ,
+  fehlerEntfernen,
   richteEinstellungenImportProbeEin,
 } from '@/test/einstellungen/einstellungenImportNativeAttrappe';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -13,12 +14,13 @@ import {
   stelleEinstellungenAusBackupWiederHer,
 } from '@/lib/einstellungen/einstellungen.index';
 import { erzeugeImportAbschluss } from './dateiImport.einfach';
+import { loeseImportKonflikt } from './datei-import.index';
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
 const PFAD = 'einstellungen/einstellungen-backup.xml';
 const FARBE = 'lexlata.farbschema';
 function xml(farbe = 'hell') {
-  return `<einstellungen version="1"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><farbschema>${farbe}</farbschema></einstellungen>`;
+  return `<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><farbschema>${farbe}</farbschema></einstellungen>`;
 }
 function angehalten() {
   let weiter!: () => void;
@@ -38,9 +40,9 @@ it('zwei Importbesitzer und UI-Änderung teilen den Timer; ein späterer UI-Auft
     meldungenB: AktionsMeldung[] = [];
   const a = erzeugeImportAbschluss(meldungenA),
     b = erzeugeImportAbschluss(meldungenB);
-  wendeEinstellungenXMLAn(xml(), a.meldungEmpfangen);
+  await wendeEinstellungenXMLAn(xml(), a.meldungEmpfangen);
   await vi.advanceTimersByTimeAsync(600);
-  wendeEinstellungenXMLAn(xml('dunkel'), b.meldungEmpfangen);
+  await wendeEinstellungenXMLAn(xml('dunkel'), b.meldungEmpfangen);
   einstellungen.schriftgroesse.schreibe(20);
   expect(a.hatOffeneFolgelaeufe()).toBe(true);
   expect(b.hatOffeneFolgelaeufe()).toBe(true);
@@ -69,8 +71,8 @@ it('zwei Importbesitzer und UI-Änderung teilen den Timer; ein späterer UI-Auft
 it('Reset schließt vorgesehene Importbackups ohne Schreibwiederholung ab und Wiederherstellung bleibt möglich', async () => {
   const meldungen: AktionsMeldung[] = [],
     abschluss = erzeugeImportAbschluss(meldungen);
-  wendeEinstellungenXMLAn(xml(), abschluss.meldungEmpfangen);
-  expect(await setzeEinstellungenZurueck()).toEqual({ erfolgreich: true });
+  await wendeEinstellungenXMLAn(xml(), abschluss.meldungEmpfangen);
+  expect(await setzeEinstellungenZurueck()).toMatchObject({ erfolgreich: true });
   await abschluss.warte();
   expect(abschluss.hatOffeneFolgelaeufe()).toBe(false);
   expect(meldungen).toEqual([expect.objectContaining({ anlass: 'sicherung' })]);
@@ -97,7 +99,7 @@ it('nach Timerbeginn geplante UI-Änderung bekommt ihren eigenen Backupfehler', 
     }
     return gesund(name, args);
   });
-  wendeEinstellungenXMLAn(xml(), abschluss.meldungEmpfangen);
+  await wendeEinstellungenXMLAn(xml(), abschluss.meldungEmpfangen);
   await vi.advanceTimersByTimeAsync(1000);
   expect(abschluss.hatOffeneFolgelaeufe()).toBe(true);
   einstellungen.schriftgroesse.schreibe(24);
@@ -143,7 +145,7 @@ it.each([
     expect(backup).toContain('<farbschema>hell</farbschema>');
     const eingang = [
       '<?xml version="1.0" encoding="UTF-8"?>',
-      '<einstellungen version="1">',
+      '<einstellungen version="1" plattform="desktop">',
       '    <verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit>',
       `    <farbschema>${farbe}</farbschema>`,
       '</einstellungen>',
@@ -168,5 +170,126 @@ it.each([
     expect(einstellungenImportNativ.invoke.mock.calls.map(([name]) => name)).not.toContain(
       'atomar_datei_schreiben',
     );
+  },
+);
+
+const LEERE_EINSTELLUNGEN = xml().replace('<farbschema>hell</farbschema>', '');
+const NUR_MOBILE_EINSTELLUNGEN = LEERE_EINSTELLUNGEN.replace('desktop', 'mobile').replace(
+  '</einstellungen>',
+  '<tastaturModus>lexlata</tastaturModus></einstellungen>',
+);
+
+async function ersetzeEinstellungen(inhalt: string) {
+  einstellungenImportNativ.dateien.set(IMPORTPFAD, inhalt);
+  const { konflikte } = await importierePfade([IMPORTPFAD]);
+  expect(konflikte).toHaveLength(1);
+  const [konflikt] = konflikte;
+  if (!konflikt) throw new Error('Importkonflikt fehlt');
+  return loeseImportKonflikt(konflikt, 'ersetzen');
+}
+
+it('löscht beim bestätigten Import das alte Backup vor der letzten gespeicherten Einstellung', async () => {
+  localStorage.setItem(FARBE, 'dunkel');
+  einstellungenImportNativ.dateien.set(PFAD, xml('dunkel'));
+  const gesund = einstellungenImportNativ.invoke.getMockImplementation();
+  if (!gesund) throw new Error('Native Testimplementation fehlt');
+  einstellungenImportNativ.invoke.mockImplementation(async (name, args) => {
+    if (name === 'app_daten_loeschen') expect(localStorage.getItem(FARBE)).toBe('dunkel');
+    return gesund(name, args);
+  });
+
+  expect(await ersetzeEinstellungen(LEERE_EINSTELLUNGEN)).toMatchObject({ aktion: 'ersetzt' });
+  expect(einstellungenImportNativ.dateien.has(PFAD)).toBe(false);
+  expect(localStorage.getItem(FARBE)).toBeNull();
+  expect(await stelleEinstellungenAusBackupWiederHer()).toBe('nichts-zu-tun');
+});
+
+it('berichtet einen Löschfehler als nicht übernommen und erhält den Bestand', async () => {
+  localStorage.setItem(FARBE, 'dunkel');
+  einstellungenImportNativ.dateien.set(PFAD, xml('dunkel'));
+  const gesund = einstellungenImportNativ.invoke.getMockImplementation();
+  if (!gesund) throw new Error('Native Testimplementation fehlt');
+  einstellungenImportNativ.invoke.mockImplementation(async (name, args) => {
+    if (name === 'app_daten_loeschen') throw new Error('Zugriff verweigert');
+    return gesund(name, args);
+  });
+
+  expect(await ersetzeEinstellungen(LEERE_EINSTELLUNGEN)).toMatchObject({
+    aktion: 'nichtUebernommen',
+    kategorie: 'einstellungen',
+    meldungen: [
+      expect.objectContaining({
+        text: expect.stringContaining('Backup konnte nicht gelöscht werden'),
+      }),
+    ],
+  });
+  expect(einstellungenImportNativ.dateien.get(PFAD)).toBe(xml('dunkel'));
+  expect(localStorage.getItem(FARBE)).toBe('dunkel');
+});
+
+it('berichtet Teilübernahme nach erfolgreicher Backup-Löschung und sichert verbliebene Einstellungen', async () => {
+  localStorage.setItem(FARBE, 'dunkel');
+  localStorage.setItem('lexlata.schriftgroesse', '18');
+  fehlerEntfernen.add('lexlata.schriftgroesse');
+  einstellungenImportNativ.dateien.set(PFAD, xml('dunkel'));
+
+  const lauf = ersetzeEinstellungen(LEERE_EINSTELLUNGEN);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(await lauf).toMatchObject({
+    aktion: 'ersetzt',
+    meldungen: [expect.objectContaining({ aenderungsstand: 'teilweise' })],
+  });
+  expect(localStorage.getItem(FARBE)).toBeNull();
+  expect(localStorage.getItem('lexlata.schriftgroesse')).toBe('18');
+  expect(einstellungenImportNativ.dateien.get(PFAD)).toContain(
+    '<schriftgroesse>18</schriftgroesse>',
+  );
+});
+
+it('löscht ein vorhandenes Backup bei leerem Import und bereits leerem Bestand nicht', async () => {
+  einstellungenImportNativ.dateien.set(PFAD, xml('dunkel'));
+  einstellungenImportNativ.dateien.set(IMPORTPFAD, LEERE_EINSTELLUNGEN);
+
+  const lauf = importierePfade([IMPORTPFAD]);
+  await vi.advanceTimersByTimeAsync(1000);
+  await lauf;
+  expect(einstellungenImportNativ.dateien.get(PFAD)).toBe(xml('dunkel'));
+});
+
+it.each([null, 'dunkel'])(
+  'berichtet fehlende übertragbare Werte bei Ausgangsfarbschema %s',
+  async (farbe) => {
+    if (farbe) localStorage.setItem(FARBE, farbe);
+    einstellungenImportNativ.dateien.set(PFAD, xml('dunkel'));
+    einstellungenImportNativ.dateien.set(IMPORTPFAD, NUR_MOBILE_EINSTELLUNGEN);
+
+    const lauf = importierePfade([IMPORTPFAD]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(await lauf).toMatchObject({
+      konflikte: [],
+      fehler: [],
+      berichtEintraege: [
+        {
+          aktion: 'nichtUebernommen',
+          kategorie: 'einstellungen',
+          meldungen: [
+            expect.objectContaining({
+              text: 'Die Datei enthält keine Einstellungen, die auf diesem Gerät übernommen werden können.',
+            }),
+          ],
+        },
+      ],
+    });
+    expect(localStorage.getItem(FARBE)).toBe(farbe);
+    expect(einstellungenImportNativ.dateien.get(PFAD)).toBe(xml('dunkel'));
+  },
+);
+
+it.each([LEERE_EINSTELLUNGEN, NUR_MOBILE_EINSTELLUNGEN])(
+  'erhält ein gültiges Backup ohne übertragbare Werte und meldet keine Wiederherstellung',
+  async (inhalt) => {
+    einstellungenImportNativ.dateien.set(PFAD, inhalt);
+    expect(await stelleEinstellungenAusBackupWiederHer()).toBe('nichts-zu-tun');
+    expect(einstellungenImportNativ.dateien.get(PFAD)).toBe(inhalt);
   },
 );

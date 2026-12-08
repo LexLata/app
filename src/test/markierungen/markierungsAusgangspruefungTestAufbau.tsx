@@ -1,11 +1,11 @@
 // Gemeinsame native Grenzen, Ausgangsdaten und Formular für echte Ausgangsstellenprüfungen.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { vi } from 'vitest';
 import { useEffect } from 'react';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
-import { useMarkierungsAusgangsstellePruefung } from '@/hooks/markierungen/useVerweismarkierungUndKommentarHilfsfenster';
 import type { KommentarKontext } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
@@ -26,13 +26,13 @@ const m = vi.hoisted(() => ({
 }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: m.emit }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: (befehl: string, ...argumente: unknown[]) =>
+  invoke: mitDatenordner((befehl: string, ...argumente: unknown[]) =>
     befehl === 'gesetz_dateistempel_lesen'
       ? Promise.resolve(gesetzDateistempelAttrappe(m.dateien))
       : m.invoke(befehl, ...argumente),
+  ),
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', async () => {
@@ -66,14 +66,23 @@ export function markierungsAusgangspruefungNativeAttrappe() {
   return m;
 }
 
-const hinweiseUebergeben = (meldungen: AktionsMeldung[], oeffner: string) =>
-  m.hinweise(meldungen, oeffner) as Promise<void>;
-export function markierungsAusgangspruefungTestFormular() {
-  let pruefung: ReturnType<typeof useMarkierungsAusgangsstellePruefung>;
-  function FormularPruefung() {
-    const aktuell = useMarkierungsAusgangsstellePruefung(
+const hinweiseUebergeben = (meldungen: AktionsMeldung[]) => m.hinweise(meldungen) as Promise<void>;
+export function markierungsAusgangspruefungTestFormular<
+  Pruefung extends { aktionsFehler: string | null; bezugPrueffehler: string | null },
+>(
+  usePruefung: (
+    kontext: KommentarKontext,
+    ladeGesetz: typeof markierungsEinzelzugriffFuerTest,
+    mitKonfliktfenster: boolean,
+    hinweise: typeof hinweiseUebergeben,
+  ) => Pruefung,
+) {
+  let pruefung: Pruefung;
+  function FormularPruefung({ mitKonfliktfenster = true }: { mitKonfliktfenster?: boolean }) {
+    const aktuell = usePruefung(
       kontext,
       markierungsEinzelzugriffFuerTest,
+      mitKonfliktfenster,
       hinweiseUebergeben,
     );
     useEffect(() => {

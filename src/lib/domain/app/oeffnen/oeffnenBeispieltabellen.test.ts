@@ -17,10 +17,14 @@ const g4 = gesetz('G4', ['§ 9']);
 const cic = gesetz('CIC', ['Can. 1']);
 const bestand = [lbo, g2, g3, g4, cic];
 it.each([
-  ['1', lbo, ['LBO: § 1', 'LBO: Anlage 1', 'LBO: Anhang 1']],
+  [
+    '1',
+    lbo,
+    ['LBO: § 1', 'LBO: Anlage 1', 'LBO: Anhang 1', 'G2: Anlage 1', 'G3: Art. 1', 'CIC: Can. 1'],
+  ],
   ['1 LBO', g4, ['LBO: § 1', 'LBO: Anlage 1', 'LBO: Anhang 1']],
   ['§ 1', lbo, ['LBO: § 1']],
-  ['Art. 1', lbo, ['LBO: § 1']],
+  ['Art. 1', lbo, ['LBO: § 1', 'G3: Art. 1']],
   ['1', g4, ['LBO: § 1', 'G2: Anlage 1', 'G3: Art. 1', 'CIC: Can. 1']],
   ['§ 1', g4, ['LBO: § 1']],
   ['Art. 1', g4, ['G3: Art. 1']],

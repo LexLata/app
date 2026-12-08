@@ -2,7 +2,7 @@
 // Grenzen: Nur direkte Aufrufe werden erkannt, keine internen Bibliotheksaufrufe
 // (z. B. onCloseRequested → destroy). Ersetzt nicht die manuelle Plattformprüfung.
 
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
@@ -14,8 +14,14 @@ const moduleTabelle: Record<string, Record<string, string | null>> = {
     isTauri: null,
     // Resource.close nutzt core:resources:allow-close, enthalten in core:default.
     close: 'core:default',
+    // PluginListener.unregister (onBackButtonPress) nutzt core:app:allow-remove-listener aus core:default.
+    unregister: 'core:default',
   },
-  '@tauri-apps/api/app': { getName: 'core:default', getVersion: 'core:default' },
+  '@tauri-apps/api/app': {
+    getName: 'core:default',
+    getVersion: 'core:default',
+    onBackButtonPress: 'core:default',
+  },
   '@tauri-apps/api/path': Object.fromEntries(
     ['join', 'localDataDir', 'resolveResource', 'downloadDir', 'dirname'].map((name) => [
       name,
@@ -109,26 +115,46 @@ const moduleTabelle: Record<string, Record<string, string | null>> = {
 
 type Permission =
   string | { identifier: string; allow?: Array<{ path?: string; url?: string }>; deny?: unknown[] };
+type Capability = { identifier: string; platforms?: string[]; permissions: Permission[] };
 const lesen = (pfad: string) => JSON.parse(readFileSync(resolve(pfad), 'utf8'));
-const permissions: Permission[] = lesen('src-tauri/capabilities/default.json').permissions;
+const capabilityDateien = readdirSync(resolve('src-tauri/capabilities')).sort();
+const capabilities: Record<string, Capability> = Object.fromEntries(
+  capabilityDateien.map((datei) => [datei, lesen(`src-tauri/capabilities/${datei}`)]),
+);
 const identifier = (permission: Permission) =>
   typeof permission === 'string' ? permission : permission.identifier;
-const ids = permissions.map(identifier);
-const fsScopes: Record<string, string[]> = {
-  'fs:allow-read-text-file': [
-    '$LOCALDATA/LexLata/**',
-    '$RESOURCE/resources/europa/**',
-    '$RESOURCE/resources/importindizes/**',
-    '$RESOURCE/resources/nichtamtliche-titel/**',
-  ],
-  'fs:allow-read-dir': [
-    '$LOCALDATA/LexLata/**',
-    '$RESOURCE/resources/europa',
-    '$RESOURCE/resources/europa/**',
-    '$RESOURCE/resources/nichtamtliche-titel/**',
-  ],
-  'fs:allow-exists': ['$LOCALDATA/LexLata/**'],
-  'fs:allow-mkdir': ['$LOCALDATA/LexLata/**'],
+const ids = [...new Set(Object.values(capabilities).flatMap((c) => c.permissions.map(identifier)))];
+const ressourcenLesen = [
+  '$RESOURCE/resources/europa/**',
+  '$RESOURCE/resources/importindizes/**',
+  '$RESOURCE/resources/nichtamtliche-titel/**',
+];
+// Gebündelte Ressourcen werden nicht aufgelistet (Android: APK-Assets), daher
+// kein fs:allow-read-dir für $RESOURCE.
+// Desktop und Android beschränken den Zugriff auf $LOCALDATA/LexLata.
+const datenordnerScopes = (inhalt: string) =>
+  Object.fromEntries(
+    ['fs:allow-read-text-file', 'fs:allow-read-dir', 'fs:allow-exists', 'fs:allow-mkdir'].map(
+      (id) => [id, [inhalt]],
+    ),
+  );
+const vereinbart: Record<string, { platforms?: string[]; fsScopes: Record<string, string[]> }> = {
+  'default.json': {
+    fsScopes: {
+      'fs:allow-read-text-file': ressourcenLesen,
+    },
+  },
+  'datenordner.json': {
+    platforms: ['macOS', 'windows', 'linux', 'android'],
+    fsScopes: datenordnerScopes('$LOCALDATA/LexLata/**'),
+  },
+  'datenordner-ios.json': {
+    platforms: ['iOS'],
+    fsScopes: {
+      ...datenordnerScopes('$DOCUMENT/**'),
+      'fs:allow-read-dir': ['$DOCUMENT', '$DOCUMENT/**'],
+    },
+  },
 };
 
 function importModul(node: ts.Node): string | undefined {
@@ -215,38 +241,76 @@ function direkteAufrufe(): Set<string> {
   return genutzt;
 }
 
+function pruefePermission(datei: string, permission: Permission) {
+  const fsScopes = vereinbart[datei]?.fsScopes ?? {};
+  const id = identifier(permission);
+  expect(id).not.toMatch(
+    /^fs:allow-app-|^opener:|^(fs:default|fs:scope|os:default|core:event:default)$/,
+  );
+  if (id === 'fs:allow-write-file' || id === 'fs:allow-write-text-file')
+    expect(typeof permission).toBe('string');
+  if (fsScopes[id] || id === 'http:allow-fetch')
+    expect(typeof permission, `Enger Scope erforderlich: ${datei} ${id}`).toBe('object');
+  if (typeof permission === 'string') return;
+  if (id.startsWith('fs:')) {
+    expect(permission.allow, `Vereinbarter fs-Scope: ${datei} ${id}`).toEqual(
+      fsScopes[id]?.map((path) => ({ path })),
+    );
+    const verboten =
+      datei === 'datenordner-ios.json'
+        ? /\$(APPDATA|HOME|DOWNLOAD|DESKTOP|LOCALDATA)/
+        : /\$(APPDATA|HOME|DOWNLOAD|DESKTOP|DOCUMENT)/;
+    expect(JSON.stringify(permission)).not.toMatch(verboten);
+  }
+  if (id === 'http:allow-fetch') {
+    expect(permission.allow?.map(({ url }) => url)).toEqual([
+      'https://www.gesetze-im-internet.de/:kuerzel/xml.zip',
+      'https://www.gesetze-im-internet.de/Teilliste_*.html',
+      'https://www.landesrecht-bw.de/*',
+      'https://publications.europa.eu/**',
+    ]);
+  }
+}
+
 describe('Tauri-Capability', () => {
+  it('enthält genau die vereinbarten Capability-Dateien und Plattformen', () => {
+    expect(capabilityDateien).toEqual(Object.keys(vereinbart).sort());
+    for (const [datei, { platforms }] of Object.entries(vereinbart))
+      expect(capabilities[datei]?.platforms, datei).toEqual(platforms);
+  });
+
   it('verbietet breite und doppelte Rechte und hält die vereinbarten Scopes ein', () => {
-    expect(new Set(ids).size).toBe(ids.length);
     for (const id of ['core:default', 'http:default', 'dialog:default', 'deep-link:default'])
-      expect(ids).toContain(id);
-    for (const permission of permissions) {
-      const id = identifier(permission);
-      expect(id).not.toMatch(
-        /^fs:allow-app-|^opener:|^(fs:default|fs:scope|os:default|core:event:default)$/,
+      expect(capabilities['default.json']?.permissions.map(identifier)).toContain(id);
+    for (const [datei, capability] of Object.entries(capabilities)) {
+      const dateiIds = capability.permissions.map(identifier);
+      expect(new Set(dateiIds).size, datei).toBe(dateiIds.length);
+      expect(dateiIds, datei).toEqual(
+        expect.arrayContaining(Object.keys(vereinbart[datei]?.fsScopes ?? {})),
       );
-      if (id === 'fs:allow-write-file' || id === 'fs:allow-write-text-file')
-        expect(typeof permission).toBe('string');
-      if (fsScopes[id] || id === 'http:allow-fetch')
-        expect(typeof permission, `Enger Scope erforderlich: ${id}`).toBe('object');
-      if (typeof permission === 'string') continue;
-      if (id.startsWith('fs:')) {
-        expect(permission.allow, `Vereinbarter fs-Scope: ${id}`).toEqual(
-          fsScopes[id]?.map((path) => ({ path })),
-        );
-        expect(JSON.stringify(permission)).not.toMatch(
-          /\$(APPDATA|HOME|DOWNLOAD|DESKTOP|DOCUMENT)/,
-        );
-      }
-      if (id === 'http:allow-fetch') {
-        expect(permission.allow?.map(({ url }) => url)).toEqual([
-          'https://www.gesetze-im-internet.de/:kuerzel/xml.zip',
-          'https://www.gesetze-im-internet.de/Teilliste_*.html',
-          'https://www.landesrecht-bw.de/*',
-          'https://publications.europa.eu/**',
-        ]);
-      }
+      for (const permission of capability.permissions) pruefePermission(datei, permission);
     }
+  });
+
+  it('gibt den Datenordner je Plattform genau einmal frei', () => {
+    const datenordnerPfade = (plattform: string) =>
+      Object.values(capabilities)
+        .filter((c) => !c.platforms || c.platforms.includes(plattform))
+        .flatMap((c) => c.permissions)
+        .flatMap((p) => (typeof p === 'string' ? [] : (p.allow ?? [])))
+        .map(({ path }) => path)
+        .filter((path) => path && !path.startsWith('$RESOURCE'));
+    for (const plattform of ['macOS', 'windows', 'linux', 'android'])
+      expect(new Set(datenordnerPfade(plattform))).toEqual(new Set(['$LOCALDATA/LexLata/**']));
+    expect(new Set(datenordnerPfade('iOS'))).toEqual(new Set(['$DOCUMENT', '$DOCUMENT/**']));
+  });
+
+  it('verwendet für iOS die zur Freigabe passende Rust-Pfadauflösung', () => {
+    const rust = readFileSync(resolve('src-tauri/src/lib.rs'), 'utf8');
+    // Cargo-Tests verwenden einen Testordner. Hier den produktiven iOS-Zweig prüfen.
+    expect(rust).toMatch(
+      /#\[cfg\(all\(not\(test\), target_os = "ios"\)\)\]\s+return app\.path\(\)\.document_dir\(\);/,
+    );
   });
 
   it('deckt direkte Aufrufe ab und enthält keine ungenutzten expliziten Rechte', () => {

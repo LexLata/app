@@ -5,13 +5,16 @@
 
 import type { AktualisierungsKategorie } from '@/lib/import/intern/importvertrag.types';
 
-/** Die Kategorien stammen aus dem gemeinsamen Importvertrag. */
-
 /** Baut aus den Aktualisierungs-Ergebnissen mehrerer Gesetze den gemeinsamen
  *  Benachrichtigungstext. Gibt null zurück, wenn keine Ergebnisse vorliegen. */
 export function baueAktualisierungsNachricht(
   ergebnisse: { kurztitel: string; kategorie: AktualisierungsKategorie }[],
+  abschluss?: { abgebrochen: boolean; geprueft: number },
 ): string | null {
+  if (abschluss?.abgebrochen) {
+    const aktualisiert = ergebnisse.filter((e) => e.kategorie === 'aktualisiert').length;
+    return `Aktualisierung abgebrochen. Geprüft: ${abschluss.geprueft}, aktualisiert: ${aktualisiert}.`;
+  }
   if (ergebnisse.length === 0) return null;
 
   const aktualisiert = ergebnisse

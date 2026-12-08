@@ -1,17 +1,22 @@
 // commands/datenordner.rs
-// Öffnet einen Ordner des LexLata-Datenordners im Dateimanager (Desktop).
+// Liefert der Oberfläche den absoluten Datenordner (alle Plattformen) und
+// öffnet einen Ordner des LexLata-Datenordners im Dateimanager (Desktop).
 // Die Oberfläche hat keine eigene Opener-Berechtigung: Sie kann nur diesen
 // Befehl mit einem relativen Ordner aufrufen. Dateien (etwa eingeschleuste
 // Skripte) und Ziele außerhalb des Datenordners werden nie geöffnet.
 
+#[cfg(any(desktop, test))]
 use std::fs;
+#[cfg(any(desktop, test))]
 use std::path::{Path, PathBuf};
 
+#[cfg(any(desktop, test))]
 use super::datei_io::validiere_relativen_pfad;
 
 /// Ermittelt den zu öffnenden Ordner: ohne Angabe den Datenordner selbst,
 /// sonst den relativen Ordner darin. Jeder Pfadteil muss ein echter Ordner
 /// sein (keine Datei, kein symbolischer Link); das Ziel muss existieren.
+#[cfg(any(desktop, test))]
 fn ordner_im_datenordner(basis: &Path, relativer_ordner: Option<&str>) -> Result<PathBuf, String> {
     let relativ = match relativer_ordner {
         None => PathBuf::new(),
@@ -47,7 +52,32 @@ fn ordner_im_datenordner(basis: &Path, relativer_ordner: Option<&str>) -> Result
     Ok(ziel)
 }
 
+/// Absoluter Datenordner als Text für die Oberfläche. Derselbe Pfad wie bei
+/// allen nativen Dateioperationen (`app_daten_basis_pfad`); nicht als UTF-8
+/// darstellbare Pfade werden abgelehnt statt verfälscht weitergegeben.
+fn datenordner_pfad_text<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> Result<String, String> {
+    let basis = crate::app_daten_basis_pfad(app)
+        .map_err(|fehler| format!("App-Daten-Ordner konnte nicht ermittelt werden: {fehler}"))?;
+    if !basis.is_absolute() {
+        return Err(format!(
+            "App-Daten-Ordner ist nicht absolut: {}",
+            basis.display()
+        ));
+    }
+    basis
+        .into_os_string()
+        .into_string()
+        .map_err(|_| "App-Daten-Ordner ist nicht als Text darstellbar".to_string())
+}
+
+/// Einzige Quelle des Datenordners für die Oberfläche (alle Plattformen).
+#[tauri::command]
+pub fn datenordner_pfad<R: tauri::Runtime>(app: tauri::AppHandle<R>) -> Result<String, String> {
+    datenordner_pfad_text(&app)
+}
+
 /// Öffnet den Datenordner oder einen Ordner darin im Dateimanager.
+#[cfg(desktop)]
 #[tauri::command]
 pub async fn datenordner_oeffnen<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
@@ -92,6 +122,22 @@ mod tests {
         fn drop(&mut self) {
             let _ = fs::remove_dir_all(&self.0);
         }
+    }
+
+    #[test]
+    fn befehl_liefert_dieselbe_absolute_basis_wie_native_dateioperationen() {
+        let app = tauri::test::mock_builder()
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        let basis = crate::app_daten_basis_pfad(app.handle()).unwrap();
+        let geliefert = datenordner_pfad(app.handle().clone()).unwrap();
+        assert_eq!(PathBuf::from(&geliefert), basis);
+        assert!(PathBuf::from(&geliefert).is_absolute());
+        // Testbetrieb: separater Wegwerfordner, nie der echte Datenordner.
+        assert_eq!(
+            basis,
+            std::env::temp_dir().join(format!("lexlata-testdaten-{}", std::process::id()))
+        );
     }
 
     #[test]

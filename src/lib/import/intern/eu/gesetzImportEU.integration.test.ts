@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // gesetzImportEU.integration.test.ts
 // Echter Formex-Erstimport einschließlich Nachbereitung und Gesetzpersistenz; nur native I/O ersetzt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { dateiAttrappen, gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
@@ -16,10 +17,9 @@ vi.mock('@/lib/import/intern/importindexbestand/importindexbestand.index', async
   sucheImImportindex: io.suche,
 }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: io.fetch }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: io.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(io.invoke) }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn() }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
@@ -72,7 +72,7 @@ it('speichert Rom I und erkennt den zweiten Import aus dem gespeicherten Bestand
     mitMeldungsempfaenger: async () => {
       throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
     },
-    referenzenFuer: async () => [],
+    gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
     meldeEinschraenkung: () => {},
   };
   const ergebnis = await importiereVomInternetEU(
@@ -263,7 +263,7 @@ for (const gesetz of gesetze) {
           mitMeldungsempfaenger: async () => {
             throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
           },
-          referenzenFuer: async () => [],
+          gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
           meldeEinschraenkung: () => {},
         },
         undefined,
@@ -352,7 +352,7 @@ it('vergleicht echte EU-Aktualisierungen und meldet Prüfbedarf nur bei geänder
     mitMeldungsempfaenger: async () => {
       throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
     },
-    referenzenFuer: async () => [],
+    gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
     meldeEinschraenkung: () => {},
   };
   const erstimport = await importiereVomInternetEU(eintrag, undefined, undefined, kontext);
@@ -424,7 +424,7 @@ const ergaenzungsKontext = {
   mitMeldungsempfaenger: async () => {
     throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
   },
-  referenzenFuer: async () => [],
+  gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
   meldeEinschraenkung: () => {},
 };
 it.each([404, 406, 500, 'verbindung', 'zip', 'xml', 'leer'] as const)(

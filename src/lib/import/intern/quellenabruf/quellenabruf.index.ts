@@ -15,6 +15,9 @@ export {
   istVerbindungsFehler,
   pruefeErreichbarkeit,
   timeoutSignal,
+  AktualisierungAbgebrochen,
+  pruefeAktualisierungsabbruch,
+  pruefeHttpAbbruch,
   type ImportFehlerKategorie,
 } from './internetVerbindung';
 /** Erreichbarkeitsprüfung der Quelle eines Normgebers (Bund, BW, EU) mit einheitlicher Adresse. */

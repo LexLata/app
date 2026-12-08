@@ -1,5 +1,6 @@
 // Konfliktaktionen: verknuepfen; nutzt gemeinsame Helfer ohne eigenen Zustand.
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
+import { loeseNormEindeutigAuf } from '@/lib/domain/norm/norm.index';
 import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   gesetzesreferenzSchluessel,
@@ -209,10 +210,23 @@ export interface Verknuepfungsangebote {
     bezeichnung: string;
     verknuepfen: boolean;
     entfernen: boolean;
+    xmlId?: string;
   }[];
 }
 
 const ZIELZEILENARTEN = ['zielNormUnpassend', 'zielNormNichtEindeutig', 'zielNormFehlt'] as const;
+
+function zielnormOeffnungsangebot(
+  gesetz: GesetzDarstellung | undefined,
+  zeilenart: ZielnormZeilenUmfang['zeilenart'],
+  bezeichnung: string,
+): { xmlId?: string } {
+  if (zeilenart !== 'zielNormUnpassend' || !gesetz) return {};
+  const xmlId = loeseNormEindeutigAuf(gesetz, bezeichnung).norm?.xmlId;
+  return xmlId && gesetz.elemente.filter((element) => element.data.xmlId === xmlId).length === 1
+    ? { xmlId }
+    : {};
+}
 
 /**
  * Ermittelt die konkreten Einzelaktionen EINER live geladenen Markierung aus
@@ -259,6 +273,7 @@ export function ermittleVerknuepfungsangebote(
           bezeichnung: ziel.bezeichnung,
           verknuepfen,
           entfernen,
+          ...zielnormOeffnungsangebot(zielgesetz, zeilenart, ziel.bezeichnung),
         });
     }
   }

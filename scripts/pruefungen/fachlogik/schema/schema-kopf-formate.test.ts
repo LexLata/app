@@ -80,15 +80,15 @@ describe('RelaxNG: Einstellungen', () => {
   it('lässt neue Werte und Attribute außerhalb bekannter Einzelangaben zu', async () => {
     await pruefe(
       'einstellungen',
-      `<einstellungen version="1" neu="ja">${zeit}<neu><farbschema>kein Eintrag</farbschema></neu><farbschema extra="ja">"dunkel"</farbschema></einstellungen>`,
+      `<einstellungen version="1" plattform="desktop" neu="ja">${zeit}<neu><farbschema>kein Eintrag</farbschema></neu><farbschema extra="ja">"dunkel"</farbschema></einstellungen>`,
     );
   });
   it.each([
-    `<einstellungen version="1"><farbschema>x</farbschema></einstellungen>`,
+    `<einstellungen version="1" plattform="desktop"><farbschema>x</farbschema></einstellungen>`,
     `<einstellungen version="2">${zeit}</einstellungen>`,
-    `<einstellungen version="1">${zeit}${zeit}</einstellungen>`,
-    `<einstellungen version="1">${zeit}<farbschema>x</farbschema><farbschema>y</farbschema></einstellungen>`,
-    '<einstellungen version="1"><verarbeitungszeit>kein Datum</verarbeitungszeit></einstellungen>',
+    `<einstellungen version="1" plattform="desktop">${zeit}${zeit}</einstellungen>`,
+    `<einstellungen version="1" plattform="desktop">${zeit}<farbschema>x</farbschema><farbschema>y</farbschema></einstellungen>`,
+    '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>kein Datum</verarbeitungszeit></einstellungen>',
   ])('weist fehlende, doppelte und ungültige Kopfwerte zurück', async (xml) => {
     await pruefe('einstellungen', xml, false);
   });
@@ -290,7 +290,7 @@ it.each([
 ])('weist doppelte bekannte Einstellung %s zurück', async (tag) => {
   await pruefe(
     'einstellungen',
-    `<einstellungen version="1">${zeit}<${tag}>true</${tag}><${tag}>false</${tag}></einstellungen>`,
+    `<einstellungen version="1" plattform="desktop">${zeit}<${tag}>true</${tag}><${tag}>false</${tag}></einstellungen>`,
     false,
   );
 });

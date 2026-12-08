@@ -100,6 +100,7 @@ export interface DateiKonflikt extends ImportDateiBefunde {
     | 'favoriten'
     | 'lesezeichen'
     | 'gesetzeskurzbefehle'
+    | 'ausgewaehlteGesetze'
     | 'markierung'
     | 'nichtamtlicheTitel'
     | 'einstellungen';
@@ -129,6 +130,7 @@ type BerichtKategorie =
   | 'nichtamtlicheTitel'
   | 'lesezeichen'
   | 'gesetzeskurzbefehle'
+  | 'ausgewaehlteGesetze'
   | 'einstellungen'
   | 'index';
 type BerichtAktion = 'neu' | 'zusammengefuehrt' | 'ersetzt' | 'unveraendert' | 'nichtUebernommen';
@@ -160,6 +162,7 @@ export interface DateiImportErgebnis {
 
 type DateiImportFehlerGrund =
   | 'formatUnbekannt'
+  | 'plattformNichtUnterstuetzt'
   | 'zipVerschachtelt'
   | 'lesefehler'
   | 'nachbereitung'
@@ -200,6 +203,7 @@ const KATEGORIE_REIHENFOLGE: readonly BerichtKategorie[] = [
   'nichtamtlicheTitel',
   'lesezeichen',
   'gesetzeskurzbefehle',
+  'ausgewaehlteGesetze',
   'einstellungen',
   'index',
 ];
@@ -211,6 +215,7 @@ const KATEGORIE_LABEL: Record<BerichtKategorie, string> = {
   nichtamtlicheTitel: 'Nichtamtliche Titel',
   lesezeichen: 'Lesezeichen',
   gesetzeskurzbefehle: 'Gesetzeskurzbefehle',
+  ausgewaehlteGesetze: 'Ausgewählte Gesetze',
   einstellungen: 'Einstellungen',
   index: 'Importindizes',
 };
@@ -222,6 +227,7 @@ const KATEGORIE_LABEL: Record<BerichtKategorie, string> = {
  *  den Plural verlangt. */
 const IMMER_PLURAL_KATEGORIEN: ReadonlySet<BerichtKategorie> = new Set([
   'gesetzeskurzbefehle',
+  'ausgewaehlteGesetze',
   'lesezeichen',
   'einstellungen',
 ]);
@@ -296,6 +302,7 @@ const FEHLER_UEBERSCHRIFT: Record<
   string
 > = {
   formatUnbekannt: 'Dateiformat nicht erkannt',
+  plattformNichtUnterstuetzt: 'Datei wird auf dieser Plattform nicht unterstützt',
   zipVerschachtelt: 'ZIP-Archive in ZIP-Archiven werden nicht unterstützt',
   lesefehler: 'Nicht lesbar',
   nachbereitung: 'Nachbereitung fehlgeschlagen',
@@ -391,7 +398,12 @@ function hinweiseUndDetail(
 }
 
 function fehlerEintrag(f: DateiImportFehler): Gliederungseintrag {
-  const name = f.datei ? anzeigeDateiname(f.datei) : (f.gesetz ?? '');
+  const name =
+    f.grund === 'plattformNichtUnterstuetzt' && f.datei?.includes(' → ')
+      ? f.datei
+      : f.datei
+        ? anzeigeDateiname(f.datei)
+        : (f.gesetz ?? '');
   if (f.grund === 'importAbgebrochen')
     return { satz: `Der Datei-Import wurde abgebrochen${f.detail ? `: ${f.detail}` : '.'}` };
   if (f.grund === 'meldung' && !f.meldungsgrund)

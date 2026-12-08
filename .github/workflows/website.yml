@@ -1,0 +1,73 @@
+# Prüft die Website und veröffentlicht den Produktions-Build (website/dist/) über Cloudflare Workers
+# Static Assets. Öffentlich unter lexlata.org (Custom Domain einmalig im Dashboard gebunden; der
+# Token hat keine Zonenrechte), workers.dev und Preview-URLs sind in website/wrangler.jsonc aus.
+# Start nur manuell auf main (gh workflow run website.yml --ref main).
+# Secrets nur im Environment „Website“ (auf main beschränkt) und nur im Deploy-Schritt.
+name: Website-Deployment
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: website-deployment
+  cancel-in-progress: false
+
+env:
+  # Optionale Wrangler-Telemetrie und Fehlerberichte aus (zusätzlich send_metrics in wrangler.jsonc).
+  WRANGLER_SEND_METRICS: 'false'
+  WRANGLER_SEND_ERROR_REPORTS: 'false'
+  # Ohne Banner fragt Wrangler nicht bei der npm-Registry nach neueren Versionen.
+  WRANGLER_HIDE_BANNER: 'true'
+
+jobs:
+  produktion:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: Website
+    defaults:
+      run:
+        working-directory: website
+    steps:
+      - name: Repository auschecken
+        # Vollständiges Repo: Der Build nutzt gemeinsame Dateien aus src/, die Tests README.md
+        # und veroeffentlichung/.
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node einrichten
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: 'website/package.json'
+
+      - name: Abhängigkeiten installieren
+        run: npm ci
+
+      - name: Website prüfen
+        # Baut und prüft beide Modi; zuletzt bleibt der nicht indexierbare Vorschau-Build in dist/.
+        run: npm run pruefen
+
+      - name: Produktions-Build erzeugen und prüfen
+        # Ersetzt den Vorschau-Build in dist/; die Prüfung sperrt u. a. Entwurfshinweise und Platzhalter.
+        run: |
+          npm run build:produktion
+          npm run pruefen:artefakt:produktion
+
+      - name: Wrangler-Telemetrie prüfen
+        env:
+          # Ohne Farbcodes, damit der Statustext verlässlich verglichen werden kann.
+          FORCE_COLOR: '0'
+        run: |
+          status="$(npm exec --no -- wrangler telemetry status)"
+          echo "$status"
+          echo "$status" | grep -q 'Status: Disabled' || { echo 'Wrangler-Telemetrie nicht deaktiviert.'; exit 1; }
+
+      - name: Produktions-Build hochladen
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npm exec --no -- wrangler deploy

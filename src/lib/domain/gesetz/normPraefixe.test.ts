@@ -1,4 +1,4 @@
-// Prüft die gemeinsame Schreibweisenquelle ohne Erweiterung einzelner Verbraucher.
+// Prüft die Schreibweisen der Normpräfixe und die Erkennungsgrenzen der Verbraucher.
 import { describe, expect, it } from 'vitest';
 import { familieVonText, kanonischesPraefix, normPraefixQuelle } from './normPraefixe';
 
@@ -28,10 +28,10 @@ describe('Normpräfixe', () => {
     expect(plural.test('canon')).toBe(false);
     expect(aufloesung.test('§§')).toBe(false);
     expect(aufloesung.test('Artikeln')).toBe(false);
-    const tagger = new RegExp(`^${normPraefixQuelle('tagger', 'artikel')}$`, 'i');
-    expect(tagger.test('Artikeln')).toBe(true);
-    expect(tagger.test('Art.')).toBe(false);
-    expect(tagger.test('Art')).toBe(false);
+    const verweis = new RegExp(`^${normPraefixQuelle('zitat', 'artikel')}$`, 'i');
+    expect(verweis.test('Artikeln')).toBe(true);
+    expect(verweis.test('Art.')).toBe(true);
+    expect(verweis.test('Art')).toBe(true);
     expect(new RegExp(`^${normPraefixQuelle('abstand')}$`, 'i').test('§§')).toBe(true);
   });
 });

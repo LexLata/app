@@ -47,3 +47,11 @@ export function merkeAnzeige(gesetz: Gesetzesreferenz): void {
   const juengste = [...zeitpunkte].sort((a, b) => b[1] - a[1]).slice(0, 100);
   speichereJSON(STORAGE_KEY, Object.fromEntries(juengste));
 }
+
+/** Schlüssel des tatsächlich zuletzt angezeigten Gesetzes, unabhängig vom Bestand. */
+export function juengsterAnzeigeschluessel(): string | null {
+  let juengster: [string, number] | null = null;
+  for (const eintrag of ladeAnzeigezeitpunkte())
+    if (!juengster || eintrag[1] > juengster[1]) juengster = eintrag;
+  return juengster?.[0] ?? null;
+}

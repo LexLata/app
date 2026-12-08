@@ -35,6 +35,16 @@ Zielgesetz ändert die Aktion nichts. Rückmeldungen zählen tatsächlich gespei
 Änderungen. Die Anzeige trennt nicht eindeutige und fehlende Ziele in eigene
 Zeilen; beide bieten dieselben Aktionen.
 
+Die Konfliktverwaltung verwendet auf Desktop und Mobile dieselben
+Aktionsangebote, Liveprüfungen, Bestätigungen und Prüfabschlüsse.
+Direkte Konfliktaktionen erzeugen keine Einträge in der Markierungshistorie.
+Beim **Verweis bearbeiten** übernimmt Mobile den bestätigten
+Speicherabschluss in die bestehende Markierungshistorie. Rückgängig und
+Wiederholen prüfen die betroffenen Markierungen erneut auf Konflikte.
+Im Desktop-Konfliktfenster erfolgt der Verweisabschluss ohne
+Historienregistrierung. Beim Aufruf aus dem Desktop-Gesetzestext bestätigt
+das aufrufende Hauptfenster die Historienübernahme.
+
 ### Regeln zur Zuordnung
 
 - Die drei eigenen Bezugskonflikte schließen sich gegenseitig aus.
@@ -115,6 +125,14 @@ Der Ablauf gilt für Desktop und Mobile gleichermaßen; die öffentliche Grenze 
    die Prüfung des geänderten Bestands; die Sammellöschung schließt wie bisher mit
    einer vollständigen Prüfung ab.
 
+Desktop verwendet für die Konfliktverwaltung das Hilfsfenster mit Liste und
+Aktionsseitenleiste. Mobil öffnet der Menüeintrag die
+[Konfliktübersicht](mobile-oberflaeche.md#markierungskonflikte) mit festem Kopf
+und einer scrollbaren Liste. Menüzahl und Übersicht verwenden dort dieselbe
+Anzeige des Prüfstands. Die beiden Teiloverlays zeigen die bestätigte
+Erklärung des ausgewählten Konflikts oder den Rahmen für mehrere Konflikte.
+Die hier beschriebenen Fachaktionen sind an der Desktop-Seitenleiste angebunden.
+
 ### Grenzen des Neuverknüpfens
 
 „Aktuell“ meint die Fassung auf dem Gerät.
@@ -150,8 +168,14 @@ während sie ihre Quellen lesen; Vormerken und Speichern anderer Vorgänge laufe
 in dieser Zeit weiter. Danach meldet die native Sperrverwaltung, ob sich
 inzwischen Prüfvorgänge oder die Konfliktdatei geändert haben; dann wird
 (höchstens dreimal, danach unter der Sperre) neu gelesen, sodass kein
-veralteter Prüfstand geschrieben wird. Neu entdeckte Konflikte stoßen das Öffnen des
-Markierungskonfliktfensters an; Einzelprüfungen aus dem geöffneten Fenster öffnen es nicht erneut.
+veralteter Prüfstand geschrieben wird.
+
+Neue gespeicherte Befunde aus der gemeinsamen Bestandsprüfung werden nach
+Speicher- und Prüfruhe veröffentlicht. Desktop öffnet dabei das
+Markierungskonfliktfenster automatisch. Mobil erscheint ein dauerhafter
+[Hinweisbanner](banner.md), sofern die Konfliktverwaltung geschlossen ist.
+Die bloße Bestätigung eines bereits gespeicherten Befunds löst keine
+Benachrichtigung aus.
 
 Jeder Prüfpfad speichert neben den Konflikten die Vorschauangaben der Markierung
 (aktuelle Anzeigebezeichnung oder Mehrdeutigkeit der Ausgangsstelle, Bezugstext,

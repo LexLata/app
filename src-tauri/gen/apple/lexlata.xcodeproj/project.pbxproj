@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		04362BF4913CB71F3D3F29B4 /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 692D711726E30CA5BB475517 /* Security.framework */; };
 		10A9471EBB70C593FF1EC586 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = F5C06773C710B1C7E107EB00 /* main.mm */; };
+		AA1EF6B068731E461A74E91C /* UniformTypeIdentifiers.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = AA1EF6B068731E461A74E91D /* UniformTypeIdentifiers.framework */; };
 		5705F15FDC8A8E5C16E76A8B /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = B82A3247E3DBC5BA5292BEA0 /* UIKit.framework */; };
 		5BDC14983C8033D2BE27DE14 /* assets in Resources */ = {isa = PBXBuildFile; fileRef = FBDFB390F7CF6CA989C0B49F /* assets */; };
 		5DA8DE8747A8D3FCED15DDF3 /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 7703FF0C683A558666DF0741 /* QuartzCore.framework */; };
@@ -71,6 +72,7 @@
 		ACAAD4CD2367510B97ADC46D /* LaunchScreen.storyboard */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; path = LaunchScreen.storyboard; sourceTree = "<group>"; };
 		B09DA3012C93EA1C44EB8340 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		B1D51AF28735DC39E54F9508 /* beenden.rs */ = {isa = PBXFileReference; path = beenden.rs; sourceTree = "<group>"; };
+		AA1EF6B068731E461A74E91D /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
 		B82A3247E3DBC5BA5292BEA0 /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		B8DF23C64FC794FFB47FF49D /* navigationsmenue.rs */ = {isa = PBXFileReference; path = navigationsmenue.rs; sourceTree = "<group>"; };
 		B917A60152779868ED73E540 /* landesrecht_import.rs */ = {isa = PBXFileReference; path = landesrecht_import.rs; sourceTree = "<group>"; };
@@ -87,6 +89,7 @@
 		E34159DA4D3DCD236042C9A8 /* ziehvorschau.rs */ = {isa = PBXFileReference; path = ziehvorschau.rs; sourceTree = "<group>"; };
 		ECAC20A4AEAEDA8A3EE03EEF /* fensteranfragen.rs */ = {isa = PBXFileReference; path = fensteranfragen.rs; sourceTree = "<group>"; };
 		EF20CF701102C0F7EF91FB60 /* hinweise.rs */ = {isa = PBXFileReference; path = hinweise.rs; sourceTree = "<group>"; };
+		AA1EF6B068731E461A74E91B /* Dateiaustausch.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = Dateiaustausch.mm; sourceTree = "<group>"; };
 		F5C06773C710B1C7E107EB00 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
 		F60BD5BDC3ADB01D821C694D /* plugin.rs */ = {isa = PBXFileReference; path = plugin.rs; sourceTree = "<group>"; };
 		F8E08494642928CD770A371F /* hauptfenster.rs */ = {isa = PBXFileReference; path = hauptfenster.rs; sourceTree = "<group>"; };
@@ -104,6 +107,7 @@
 				C40DC0F9EC9CCCAF6C4FBEB3 /* MetalKit.framework in Frameworks */,
 				5DA8DE8747A8D3FCED15DDF3 /* QuartzCore.framework in Frameworks */,
 				04362BF4913CB71F3D3F29B4 /* Security.framework in Frameworks */,
+				AA1EF6B068731E461A74E91C /* UniformTypeIdentifiers.framework in Frameworks */,
 				5705F15FDC8A8E5C16E76A8B /* UIKit.framework in Frameworks */,
 				D2B86D37D91270756FF58C73 /* WebKit.framework in Frameworks */,
 			);
@@ -160,6 +164,7 @@
 				D3BDB555FD1488953DD1F058 /* MetalKit.framework */,
 				7703FF0C683A558666DF0741 /* QuartzCore.framework */,
 				692D711726E30CA5BB475517 /* Security.framework */,
+				AA1EF6B068731E461A74E91D /* UniformTypeIdentifiers.framework */,
 				B82A3247E3DBC5BA5292BEA0 /* UIKit.framework */,
 				98FAB1392AF4EFDDCD59CDA3 /* WebKit.framework */,
 			);
@@ -307,6 +312,7 @@
 		EE763750B43090B4F9B0CA13 /* gesetze */ = {
 			isa = PBXGroup;
 			children = (
+				AA1EF6B068731E461A74E91B /* Dateiaustausch.mm */,
 				F5C06773C710B1C7E107EB00 /* main.mm */,
 				FC14ECC3DAE466B206B840C5 /* bindings */,
 			);
@@ -460,6 +466,7 @@
 		B01AF807AEC8C32858461224 /* release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ARCHS = arm64;
 				ASSETCATALOG_COMPILER_APPICON_NAME = LexLata;
 				CODE_SIGN_ENTITLEMENTS = lexlata_iOS/lexlata_iOS.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -532,7 +539,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
 				ONLY_ACTIVE_ARCH = YES;
@@ -547,6 +554,7 @@
 		E1231CBE65108CE810707E2B /* debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ARCHS = arm64;
 				ASSETCATALOG_COMPILER_APPICON_NAME = LexLata;
 				CODE_SIGN_ENTITLEMENTS = lexlata_iOS/lexlata_iOS.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
@@ -613,7 +621,7 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.4;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
 				PRODUCT_NAME = "$(TARGET_NAME)";

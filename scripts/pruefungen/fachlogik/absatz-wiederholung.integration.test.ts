@@ -1,6 +1,6 @@
 // Prüft Absatzadressen vom Parser über DOM und MarkierungsXML zurück zum Rechtstext.
 import { normtextPfad, pfadAusBlatt } from '@/test/gesetz/textpfadFabrik';
-import { expect, it } from 'vitest';
+import { assert, expect, it } from 'vitest';
 import { createElement } from 'react';
 import fc from 'fast-check';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -20,13 +20,18 @@ import {
   baueXML,
   parseEintraege,
 } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
-import { identitaetsSchluessel } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
+import {
+  identitaetsSchluessel,
+  pruefeMarkierung,
+} from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
 import {
   baueMarkierungskonflikteXML,
   erstelleGespeicherteGesetzKonflikte,
 } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import type { Textstelle } from '@/lib/domain/textpfad/textpfad.index';
 import { formatiereZitat } from '@/lib/zitatformatierung/zitatformatierung.index';
+import { taggeGesetzesXMLMitKontext } from '@/lib/import/intern/importabschluss/importabschluss.index';
+import { berechneElementstand } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import type { NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 
@@ -259,4 +264,54 @@ it('erhält Präambelmarkierung und getaggten Verweis nach Satz-Nachbereitung', 
       roemischeAbsaetze: false,
     }),
   ).toBe('Präambel TestG');
+});
+
+it('behält nach dem Neutagging Bezugstext und Elementstand ohne Markierungskonflikt', async () => {
+  const referenz = { kurztitel: 'TestG', normgeber: 'de-bund' };
+  const vorher = `<gesetz><infos><kurztitel>TestG</kurztitel><normgeber>de-bund</normgeber></infos>
+    <inhalt><norm id="n1"><bezeichnung>§ 1</bezeichnung><text><absatz>A\u0308 😀 § <i>4</i>33a</absatz></text></norm>
+    <norm id="n433a"><bezeichnung>§ 433a</bezeichnung><text>Gültiges Ziel.</text></norm></inhalt></gesetz>`;
+  const alt = parseGesetzesXML(vorher);
+  assert(alt);
+  const ziel = alt.elemente[1];
+  assert(ziel?.typ === 'norm');
+  const elementstand = berechneElementstand(ziel.data);
+  const markierung: MarkierungsEintrag = {
+    typ: 'verweismarkierung',
+    ausgangsstelle: { typ: 'norm', bezeichnung: '§ 1' },
+    bezug: {
+      typ: 'bezugstext',
+      textstelle: { pfad: normtextPfad({}), zeichenbereichStart: 5, zeichenbereichEnde: 11 },
+      bezugstext: '§\u00a0433a',
+    },
+    verweisinhalt: {
+      verweistext: '§ 433a',
+      verweisziele: [
+        { typ: 'zielnorm', elementstand, bezeichnung: '§ 433a', verweistextZeichenbereich: [0, 6] },
+      ],
+    },
+  };
+  const gespeichert = parseEintraege(baueXML(referenz, [markierung])).eintraege[0]!;
+  expect(pruefeMarkierung(gespeichert, alt, [], new Set())).toEqual([]);
+
+  const xml = await taggeGesetzesXMLMitKontext(vorher, referenz.kurztitel, referenz.normgeber, {
+    gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
+  });
+  const neu = parseGesetzesXML(xml);
+  assert(neu);
+  const ausgang = neu.elemente[0];
+  const neuesZiel = neu.elemente[1];
+  assert(ausgang?.typ === 'norm' && neuesZiel?.typ === 'norm');
+  expect(ausgang.data.getaggteVerweise).toMatchObject([
+    {
+      bezugstext: '433a',
+      zielBezeichnung: '§ 433a',
+      textstelle: {
+        zeichenbereichStart: 7,
+        zeichenbereichEnde: 11,
+      },
+    },
+  ]);
+  expect(berechneElementstand(neuesZiel.data)).toEqual(elementstand);
+  expect(pruefeMarkierung(gespeichert, neu, [], new Set())).toEqual([]);
 });

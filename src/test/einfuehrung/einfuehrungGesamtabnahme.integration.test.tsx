@@ -76,6 +76,28 @@ it('G1: zwei echte Durchläufe zeigen 1,2,3,3,4,5,5,5 und schalten auch beim Ent
     if (!wiederholung) await act(async () => einfuehrung.einfuehrungNeuStarten());
   }
 });
+it.each(['metaKey', 'ctrlKey'] as const)(
+  'globale Klapp-Aktionen per Tastenkürzel schalten die Einführung weiter (%s)',
+  async (modifikator) => {
+    await hauptansichtBis(6);
+    // Ein einzelnes weiteres Element zu klappen ist noch kein Erfolg.
+    const normzeile = dom.host.querySelectorAll<HTMLElement>('.gt-klapp-zeile')[3];
+    assert(normzeile);
+    await act(async () => normzeile.click());
+    expect(einfuehrung.einfuehrungTeilaktion).toBe(6);
+    await act(async () =>
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', [modifikator]: true })),
+    );
+    expect(einfuehrung.einfuehrungTeilaktion).toBe(7);
+    await act(async () =>
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'ArrowRight', [modifikator]: true }),
+      ),
+    );
+    expect(einfuehrung.einfuehrungTeilaktion).toBe(8);
+  },
+);
+
 it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])(
   'P6-A2: Favoriteneinträge beachten Teilaktion %s in der echten Hauptansicht',
   async (t) => {

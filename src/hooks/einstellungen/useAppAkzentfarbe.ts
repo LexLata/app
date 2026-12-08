@@ -5,7 +5,7 @@
 // Textauswahl (::selection), das ausgewählte Element im
 // Öffnen-Overlay, Buttonfarben, den Link auf der Willkommensseite u. Ä.
 // (siehe --akzent/--akzent-blass/--auswahl-bg/--textauswahl-bg in
-// index.css).
+// design-tokens.css).
 //
 // Ersetzt den bisherigen automatischen Import der macOS-Hervorhebungsfarbe
 // (vormals tauriHelpers.ts::systemfarbeAnwenden(), siehe Absprache – dieser

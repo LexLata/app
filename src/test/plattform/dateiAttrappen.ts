@@ -1,4 +1,6 @@
 // Native Datei-I/O-Attrappen für echte Lade-/Speicherintegration mit einem flüchtigen Dateibestand.
+import { verweigereRessourcenAuflistung } from './ressourcenAuflistung';
+
 export function dateiAttrappen(
   dateien: Map<string, string>,
   leseDatei: (pfad: string) => Promise<string>,
@@ -10,6 +12,7 @@ export function dateiAttrappen(
     mkdir: async () => {},
     readDir: async (ordner: string) => {
       const ordnerpfad = relativ(ordner);
+      verweigereRessourcenAuflistung(ordnerpfad);
       return [...dateien.keys()]
         .filter((pfad) => pfad.startsWith(`${ordnerpfad}/`))
         .map((pfad) => ({

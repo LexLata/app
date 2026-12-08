@@ -22,6 +22,7 @@ const ERREICHBARKEITS_URL: Record<ImportindexKategorie, string> = {
 /** Prüft die Quelle des Normgebers; `fehler` enthält den Verbindungstext bei Ausfall. */
 export function pruefeQuelleErreichbar(
   normgeber: ImportindexKategorie,
+  signal?: AbortSignal,
 ): Promise<{ fehler?: string }> {
-  return pruefeErreichbarkeit(ERREICHBARKEITS_URL[normgeber]);
+  return pruefeErreichbarkeit(ERREICHBARKEITS_URL[normgeber], signal);
 }

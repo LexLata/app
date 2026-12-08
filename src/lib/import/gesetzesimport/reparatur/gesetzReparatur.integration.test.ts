@@ -155,8 +155,8 @@ beforeEach(() => {
   daten.invoke.mockImplementation(async (befehl: string, args: Record<string, string>) => {
     if (befehl === 'gesetz_dateistempel_lesen') return gesetzDateistempelAttrappe(daten.dateien);
     if (befehl === 'datei_sperre_erwerben') return 'quelltoken';
-    if (befehl === 'import_aktualisierung_starten') return 'Vorgang';
-    if (befehl === 'gesetz_import_sperre_versuchen_zu_erhalten') return true;
+    if (befehl === 'import_aktualisierung_starten') return args?.vorgangskennung;
+    if (befehl === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
     if (befehl === 'lade_gesetz_html_bw') return bwHTML;
     if (befehl === 'archiviere_beschaedigte_datei') {
       expect(daten.dateien.get(args.relativerPfad!)).toBe(args.erwarteterInhalt);
@@ -230,7 +230,8 @@ describe('Reparaturintegration', () => {
         relativerPfad: 'gesetze/TestG_de-bw.xml',
       });
       expect(daten.invoke).toHaveBeenCalledWith('import_aktualisierung_beenden', {
-        vorgangskennung: 'Vorgang',
+        vorgangskennung: expect.any(String),
+        vorgang: { art: 'importOderReparatur' },
       });
     } finally {
       abmelden();
@@ -522,11 +523,13 @@ describe('gemeinsame Referenzvorgänge', () => {
       }),
     ).rejects.toBe(ursache);
     expect(daten.banner).toHaveBeenCalledTimes(1);
-    expect(daten.invoke).toHaveBeenCalledWith('gesetz_import_sperre_freigeben', {
-      kurztitel: '["de-bund","testg"]',
+    expect(daten.invoke).toHaveBeenCalledWith('gesetz_vorgangs_sperre_freigeben', {
+      besitznachweis: expect.any(String),
+      gesetzesreferenzSchluessel: '["de-bund","testg"]',
     });
     expect(daten.invoke).toHaveBeenCalledWith('import_aktualisierung_beenden', {
-      vorgangskennung: 'Vorgang',
+      vorgangskennung: expect.any(String),
+      vorgang: { art: 'importOderReparatur' },
     });
   });
 
@@ -624,10 +627,11 @@ it('wartet nach vorzeitigem Sammelcallbackfehler auf alle gestarteten Dateiarbei
   expect(daten.dateien.has('gesetze/LandG_de-bw.xml')).toBe(true);
   expect(daten.banner).toHaveBeenCalledTimes(1);
   expect(
-    daten.invoke.mock.calls.filter(([befehl]) => befehl === 'gesetz_import_sperre_freigeben'),
+    daten.invoke.mock.calls.filter(([befehl]) => befehl === 'gesetz_vorgangs_sperre_freigeben'),
   ).toHaveLength(2);
   expect(daten.invoke).toHaveBeenCalledWith('import_aktualisierung_beenden', {
-    vorgangskennung: 'Vorgang',
+    vorgangskennung: expect.any(String),
+    vorgang: { art: 'importOderReparatur' },
   });
 });
 

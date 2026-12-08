@@ -26,11 +26,15 @@ import type {
   HinzufuegenErgebnis,
   MarkierungsAktion,
 } from '@/lib/markierungen/intern/markierungsspeicher/markierungsspeicher.index';
-import type { ZitatFehler } from './verweismarkierungAktionen.zitatAufloesung';
+import type { VerweistextFehler } from './verweismarkierungAktionen.zielaufloesung';
 import type { Ausgangsstelle } from '@/lib/domain/app/ausgangsstelle';
 
 export type VerweismarkierungBefund =
-  | { art: 'fehler'; fehler: ZitatFehler[]; ablehnungsgrund?: 'ausgangsstelle-nicht-eindeutig' }
+  | {
+      art: 'fehler';
+      fehler: VerweistextFehler[];
+      ablehnungsgrund?: 'ausgangsstelle-nicht-eindeutig';
+    }
   /** Entspricht dem "!ergebnis.erfolgreich || !ergebnis.aktion"-Fall in der
    *  ursprünglichen Funktion: kein Fehler anzuzeigen, aber auch keine
    *  weitere Aktion (Fenster bleibt offen, laeuft wird zurückgesetzt). */
@@ -64,7 +68,7 @@ export interface TextbezugDomainFns {
  * bisherige Textbezug aus kontext.bearbeiten – nur eine der beiden ist
  * jemals gesetzt), berechnet daraus den frischen bezugstext (siehe
  * aktuellerTextAnPfad-Docstring am ursprünglichen Aufrufort) sowie – bei
- * allgemeinem Zitat ohne Textbezug – die elementstand der Ausgangsstelle.
+ * allgemeinem Verweis ohne Textbezug – die elementstand der Ausgangsstelle.
  */
 export function baueTextbezugUndElementstand(
   kontext: Pick<VerweismarkierungEingabe, 'gesetz' | 'ausgangsstelle' | 'auswahl'> & {
@@ -254,8 +258,8 @@ export async function persistiereNeuenVerweis(
   // 'duplikat' (inhaltlich identischer allgemeiner Verweis existiert
   // bereits, siehe istIdentischeAllgemeineMarkierung) wird wie eine
   // Überlappung als reguläre
-  // ZitatFehler INLINE im Formular angezeigt (siehe Absprache, gleiches
-  // Muster wie "Gesetz fehlt"/"Norm existiert nicht" in zitatAufloesung.ts).
+  // VerweistextFehler INLINE im Formular angezeigt (siehe Absprache, gleiches
+  // Muster wie "Gesetz fehlt"/"Norm existiert nicht" in zielaufloesung.ts).
   if (ergebnis.ablehnungsgrund === 'ausgangsstelle-nicht-eindeutig') {
     return {
       art: 'fehler',

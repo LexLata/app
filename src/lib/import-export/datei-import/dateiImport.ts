@@ -35,7 +35,11 @@
 // bleiben privat; benötigte Konfliktoperationen und Berichtstypen werden über
 // datei-import.index.ts öffentlich angeboten.
 
-import { NORMGEBER_DE_BW } from '@/lib/domain/gesetz/normgeber';
+import { holePlattform } from '@/lib/plattform/tauriHelpers';
+import { aktuellePlattformart } from '@/lib/plattform/plattformart';
+import { unterstuetztAustauschbestand } from '@/lib/import-export/austauschbestand';
+import { UngueltigeAusgewaehlteGesetzeXML } from '@/lib/persistenz/nutzerdaten/ausgewaehlteGesetzeSpeicher';
+import { NORMGEBER_DE_BW, NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
 import {
   ImportAbschlussFehler,
   anzeigeDateiname,
@@ -49,7 +53,10 @@ import {
   type GesetzDateiErgebnis,
   type GesetzDateiFormat,
 } from '@/lib/import/gesetzesimport/gesetzesimport.index';
-import { leseNachbereitungBeiImport } from '@/lib/einstellungen/einstellungen.index';
+import {
+  leseNachbereitungBeiImport,
+  UngueltigeEinstellungenXML,
+} from '@/lib/einstellungen/einstellungen.index';
 import { uebernehmeImportindexDatei } from '@/lib/import/importindex/importindex.index';
 import {
   erzeugeImportAbschluss,
@@ -126,7 +133,7 @@ async function klassifiziereGesetzDatei(
   meldungEmpfangen: AktionsMeldungEmpfaenger,
 ): Promise<GesetzVerarbeitungsErgebnis> {
   const ergebnis: GesetzDateiErgebnis = await importiereGesetzDatei(format, inhalt, {
-    // Nutzer-Einstellung "Beim Import taggen" (ErweitertAbschnitt.tsx,
+    // Nutzer-Einstellung "Beim Import taggen" (components/einstellungsinhalte/ErweitertAbschnitt.tsx,
     // Default aus) – für extern erzeugte, noch unverarbeitete kanonische
     // XML-Dateien, nicht für Re-Importe eigener Exporte gedacht, die bereits
     // vollständig verarbeitet sind. Bei den anderen Quelldateien hat diese
@@ -233,7 +240,12 @@ async function verarbeiteImportindexDatei(
   berichtEintraege: BerichtEintrag[],
 ): Promise<void> {
   const { kategorie, aktion } = await uebernehmeImportindexDatei(datei.inhalt);
-  const name = kategorie === NORMGEBER_DE_BW ? 'Landesrecht BW' : 'Bundesrecht';
+  const name =
+    kategorie === NORMGEBER_DE_BW
+      ? 'Landesrecht BW'
+      : kategorie === NORMGEBER_EU
+        ? 'Europarecht'
+        : 'Bundesrecht';
   berichtEintraege.push({ kategorie: 'index', aktion, name });
 }
 
@@ -255,6 +267,8 @@ export async function verarbeiteDateien(
   dateien: RohDatei[],
   fortschritt?: DateiImportFortschrittEmpfaenger,
 ): Promise<DateiImportErgebnis> {
+  await holePlattform();
+  const plattform = aktuellePlattformart();
   // Gesetzabschlüsse folgen erst dem gemeinsamen Sammelbatch, also nach
   // mitGesetzDateiImport; erst danach ist das Ergebnis vollständig.
   const gesetzAbschluesse: ((fristMs: number) => Promise<void>)[] = [];
@@ -280,8 +294,12 @@ export async function verarbeiteDateien(
           if (eingangsMeldungen.some((m) => m.text === meldung.text)) return;
           eingangsMeldungen.push(meldung);
         };
-        await pruefeSchemaversion(datei.inhalt, meldungEmpfangen);
         const format = erkenneDateiFormat(datei.inhalt, datei.name);
+        if (!unterstuetztAustauschbestand(format.replace(/-xml$/, ''), plattform)) {
+          fehler.push({ grund: 'plattformNichtUnterstuetzt', datei: quelle });
+          continue;
+        }
+        await pruefeSchemaversion(datei.inhalt, meldungEmpfangen);
 
         switch (format) {
           case 'bja-xml':
@@ -308,6 +326,7 @@ export async function verarbeiteDateien(
           case 'favoriten-xml':
           case 'lesezeichen-xml':
           case 'gesetzeskurzbefehle-xml':
+          case 'ausgewaehlteGesetze-xml':
           case 'markierung-xml':
           case 'nichtamtlicheTitel-xml':
           case 'einstellungen-xml': {
@@ -370,6 +389,13 @@ function erfasseDateiImportFehler(
 ) {
   if (ausnahme instanceof ImportAbschlussFehler) {
     berichte.push(ausnahme.bericht);
+    return;
+  }
+  if (
+    ausnahme instanceof UngueltigeEinstellungenXML ||
+    ausnahme instanceof UngueltigeAusgewaehlteGesetzeXML
+  ) {
+    fehler.push({ grund: 'meldung', datei: quelle, detail: ausnahme.message });
     return;
   }
   console.error(`Datei-Import: unerwarteter Fehler bei ${quelle}:`, ausnahme);

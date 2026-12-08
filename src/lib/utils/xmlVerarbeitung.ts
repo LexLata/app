@@ -137,3 +137,25 @@ export function xmlOhneZeitstempel(xml: string, tag: 'geaendert' | 'verarbeitung
     },
   );
 }
+
+/** XSD dateTime: Kalenderprüfung einschließlich Schaltjahren, 24:00:00,
+ * beliebig langen Jahren und optionaler Zeitzone bis einschließlich 14:00. */
+export function istSchemaDatum(wert: string): boolean {
+  const teile =
+    /^(-?)([0-9]{4,})-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])T([01][0-9]|2[0-4]):([0-5][0-9]):([0-5][0-9])(\.[0-9]+)?(Z|[+-](?:0[0-9]|1[0-3]):[0-5][0-9]|[+-]14:00)?$/.exec(
+      wert.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, ''),
+    );
+  if (!teile) return false;
+  const [, , jahrText = '', monat, tag, stunde, minute, sekunde, sekundenbruchteil] = teile;
+  if (jahrText.length > 4 && jahrText.startsWith('0')) return false;
+  const jahr = BigInt(jahrText);
+  if (jahr === 0n) return false;
+  const schaltjahr = jahr % 4n === 0n && (jahr % 100n !== 0n || jahr % 400n === 0n);
+  const tage = [31, schaltjahr ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  const tageImMonat = tage[Number(monat) - 1] ?? 0;
+  if (Number(tag) > tageImMonat) return false;
+  return (
+    stunde !== '24' ||
+    (minute === '00' && sekunde === '00' && !/[1-9]/.test(sekundenbruchteil ?? ''))
+  );
+}

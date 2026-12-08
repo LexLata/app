@@ -106,12 +106,12 @@ export type NormDarstellung =
   | (NormBasis & { art: 'erwaegungsgrund' });
 
 /** Strukturebene innerhalb einer Norm (Absatz/Unterabsatz/Satz/Nummer/
- *  Litera) – ursprünglich in zitatParser.tokenizer.ts definiert, hierher
+ *  Litera) – ursprünglich in normgrammatik.tokenizer.ts definiert, hierher
  *  verschoben: sowohl das Zitat-Parsing (markierungen) als auch
  *  normStrukturPruefung.ts (domain, siehe dort) brauchen dieselbe
  *  Vokabel für "welche Ebene einer Norm ist gemeint" – rein strukturelle
  *  Domain-Vokabular wie ListenEintragEbene, keine markierungen-
- *  spezifische Logik. zitatParser.tokenizer.ts importiert diesen Typ jetzt
+ *  spezifische Logik. normgrammatik.tokenizer.ts importiert diesen Typ jetzt
  *  von hier. */
 export type ZusatzArt = 'absatz' | 'unterabsatz' | 'satz' | 'nummer' | 'litera';
 

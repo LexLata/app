@@ -7,13 +7,13 @@
       }
     },
     {
-      "interface": "src/components/seitenleisten/seitenleisten.index.ts",
+      "interface": "src/desktop/components/seitenleisten/seitenleisten.index.ts",
       "namen": {
         "Favoritenleiste": "Bedienung der echten Favoritenleiste im Einführungs- und Sprungnachweis (Test: src/test/einfuehrung/EinfuehrungBedienungProbe.tsx, textSpruengeVerlauf.integration.test.tsx).",
         "FavoritSchnellaktion": "Bedienung der echten Favoriten-Schnellaktion (Test: src/test/einfuehrung/EinfuehrungBedienungProbe.tsx, textSpruengeVerlauf.integration.test.tsx).",
         "Lesezeichenleiste": "Bedienung der echten Lesezeichenleiste im Einführungsnachweis; Props-Vertrag der Leiste (Test: src/test/einfuehrung/EinfuehrungBedienungProbe.tsx).",
         "Schnellaktionen": "Bedienung der echten Schnellaktionen im Einführungsnachweis (Test: src/test/einfuehrung/EinfuehrungBedienungProbe.tsx).",
-        "Seitenleiste": "Bannergrenze an der echten Seitenleiste vor dem Rendern einer Hilfsfensterwurzel (Test: src/components/hauptfenster/meldungsanzeige/BannerHost.grenze.test.tsx)."
+        "Seitenleiste": "Bannergrenze an der echten Seitenleiste vor dem Rendern einer Hilfsfensterwurzel (Test: src/desktop/components/hauptfenster/meldungsanzeige/BannerHost.grenze.test.tsx)."
       }
     },
     {
@@ -45,14 +45,20 @@
     {
       "interface": "src/lib/markierungen/markierungskonflikte/markierungskonflikte.index.ts",
       "namen": {
-        "baueKonfliktVorschau": "Vertrag der reinen Vorschauaufbereitung, an dem die Übersichtszeilen charakterisiert werden (Test: src/components/hilfsfenster/markierungskonflikte/konfliktVorschau.charakterisierung.test.ts).",
-        "baueKonfliktDetail": "Vertrag der reinen Detailangaben getrennt von der Vorschau (Test: src/components/hilfsfenster/markierungskonflikte/konfliktVorschau.charakterisierung.test.ts)."
+        "baueKonfliktVorschau": "Vertrag der reinen Vorschauaufbereitung, an dem die Übersichtszeilen charakterisiert werden (Test: src/components/markierungskonfliktansicht/konfliktVorschau.charakterisierung.test.ts).",
+        "baueKonfliktDetail": "Vertrag der reinen Detailangaben getrennt von der Vorschau (Test: src/components/markierungskonfliktansicht/konfliktVorschau.charakterisierung.test.ts)."
       }
     },
     {
       "interface": "src/lib/markierungen/eintrag/eintrag.index.ts",
       "namen": {
-        "ladeMarkierungen": "Tests lesen gespeicherte Markierungen als Dateiausgabe über den öffentlichen Lesevertrag (Test: u. a. src/components/hilfsfenster/kommentar/KommentarFenster.speicherweg.test.tsx, src/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.zielkonflikte.integration.test.tsx, scripts/pruefungen/fachlogik/schema/xmlFormateGesamtabnahme.integration.test.ts)."
+        "ladeMarkierungen": "Tests lesen gespeicherte Markierungen als Dateiausgabe über den öffentlichen Lesevertrag (Test: u. a. src/desktop/components/hilfsfenster/kommentar/KommentarFenster.speicherweg.test.tsx, src/components/markierungskonfliktansicht/Konfliktansicht.zielkonflikte.integration.test.tsx, scripts/pruefungen/fachlogik/schema/xmlFormateGesamtabnahme.integration.test.ts)."
+      }
+    },
+    {
+      "interface": "src/lib/import/gesetzesimport/gesetzesimport.index.ts",
+      "namen": {
+        "importiereGesetze": "Testvorbereitung: Tests bringen über den echten Quellenimport mehrere Gesetze verschiedener Normgeber in den Bestand; die App nutzt dafür gezieltere Einstiege wie importiereImportangebot (Test: u. a. src/test/import/normgeberGesamtabnahme.integration.test.tsx, src/test/import/importBeiBedarf.integration.test.ts, src/hooks/useHintergrundAktualisierung.integration.test.tsx)."
       }
     }
   ]

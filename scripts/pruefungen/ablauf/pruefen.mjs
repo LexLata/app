@@ -119,7 +119,7 @@ export async function pruefungenAusfuehren(
         'Gezielt den Abschnitt der fehlgeschlagenen Prüfung lesen; ' +
         'der Wiederholungsbefehl steht dort.\n',
     );
-    for (const { name, befehl, args } of pruefungen) {
+    for (const { name, befehl, args, wiederholung: eigeneWiederholung } of pruefungen) {
       const anfang = protokoll === undefined ? 0 : fstatSync(protokoll).size;
       protokollieren(`\nPrüfung: ${name}\n`);
       const ausgabeAnfang = protokoll === undefined ? 0 : fstatSync(protokoll).size;
@@ -155,7 +155,9 @@ export async function pruefungenAusfuehren(
         if (!ausfuehrlich) {
           console.error(readFileSync(protokollPfad).subarray(anfang).toString('utf8').trim());
         }
-        const wiederholung = `Erneut ausführen: npm run ${name}${args.includes('--') ? ' -- ' + args.slice(args.indexOf('--') + 1).join(' ') : ''}`;
+        const wiederholung = eigeneWiederholung
+          ? `Erneut ausführen: ${eigeneWiederholung}`
+          : `Erneut ausführen: npm run ${name}${args.includes('--') ? ' -- ' + args.slice(args.indexOf('--') + 1).join(' ') : ''}`;
         console.log(wiederholung);
         protokollieren(`${wiederholung}\n`);
       }
@@ -188,10 +190,77 @@ export function pruefskripteAuswaehlen(scripts, { voll = false } = {}) {
 }
 
 /**
- * Übersetzt die ausgewählten npm-Prüfungen in Aufrufe. Mit `korrigieren` (lokal)
+ * Zustand der privaten Website für den Prüflauf: im öffentlichen Arbeitsbaum fehlt
+ * website/ ('fehlt'); ohne website/node_modules ist sie nicht prüfbar ('unvorbereitet').
+ */
+export function websiteZustand(ordner = process.cwd()) {
+  if (!existsSync(join(ordner, 'website', 'package.json'))) return 'fehlt';
+  return existsSync(join(ordner, 'website', 'node_modules')) ? 'bereit' : 'unvorbereitet';
+}
+
+const WEBSITE_BEFEHL = 'npm --prefix website run pruefen';
+
+/**
+ * App-Prüfungen, die website/ voraussetzen. Sie laufen auch bei reinen App-Änderungen
+ * (Importgrenzen), entfallen aber, wo website/ fehlt (öffentlicher Arbeitsbaum).
+ */
+const WEBSITE_ABHAENGIGE_SKRIPTE = ['pruefen:website-grenzen', 'pruefen:lockfile-website'];
+
+/** Website-Prüfung als eigener Schritt; nicht prüfbare Website lässt den Lauf scheitern. */
+function websitePruefung(zustand, npmPfad) {
+  if (zustand === 'fehlt') return [];
+  if (zustand === 'unvorbereitet') {
+    const meldung = 'website/node_modules fehlt: zuerst "npm ci" in website/ ausführen.';
+    return [
+      {
+        name: 'website',
+        befehl: process.execPath,
+        args: ['-e', `console.error(${JSON.stringify(meldung)}); process.exit(1);`],
+        wiederholung: WEBSITE_BEFEHL,
+      },
+    ];
+  }
+  return [
+    {
+      name: 'website',
+      befehl: process.execPath,
+      args: [npmPfad, '--prefix', 'website', 'run', 'pruefen'],
+      wiederholung: WEBSITE_BEFEHL,
+    },
+  ];
+}
+
+/** Text zum Website-Umfang für Konsole und Protokoll. */
+export function websiteUmfang(noetig, zustand) {
+  if (!noetig) return 'Website: ausgelassen (nicht betroffen).';
+  if (zustand === 'fehlt')
+    return `Website: ausgelassen (website/ nicht vorhanden; auch ${WEBSITE_ABHAENGIGE_SKRIPTE.join(', ')}).`;
+  if (zustand === 'unvorbereitet')
+    return 'Website: nötig, aber nicht prüfbar (npm ci in website/).';
+  return `Website: geprüft (${WEBSITE_BEFEHL}).`;
+}
+
+/**
+ * Übersetzt die ausgewählten npm-Prüfungen in Aufrufe. Ohne `plan` (Vollprüfung) laufen
+ * App- und Website-Prüfung; mit `plan` nur die betroffenen. `website` ist der Zustand
+ * aus websiteZustand (Vorgabe 'fehlt': keine Website-Prüfung und keine website/-abhängigen
+ * App-Prüfungen). Mit `korrigieren` (lokal)
  * behebt der Lint korrigierbare ESLint-Funde selbst; ohne (CI) wird nur geprüft.
  */
-export function pruefungenPlanen(namen, { plan, npmPfad, korrigieren }) {
+export function pruefungenPlanen(namen, { plan, npmPfad, korrigieren, website = 'fehlt' }) {
+  const appNamen =
+    website === 'fehlt'
+      ? namen.filter((name) => !WEBSITE_ABHAENGIGE_SKRIPTE.includes(name))
+      : namen;
+  const app = appPruefungenPlanen(plan?.app === false ? [] : appNamen, {
+    plan,
+    npmPfad,
+    korrigieren,
+  });
+  return [...app, ...(!plan || plan.website ? websitePruefung(website, npmPfad) : [])];
+}
+
+function appPruefungenPlanen(namen, { plan, npmPfad, korrigieren }) {
   const fix = korrigieren ? ['--fix'] : [];
   return namen.flatMap((name) => {
     if (plan) {
@@ -256,19 +325,26 @@ if (istHauptmodul) {
     );
     const { kurzpruefungPlanen } = await import('./kurzpruefung.mjs');
     const plan = vollstaendig ? undefined : kurzpruefungPlanen();
-    const umfang = plan
-      ? `Kurzprüfung gegen HEAD (staged, unstaged, ungetrackt): ${plan.dateien.length} geänderte Dateien.\n` +
-        `${plan.grund}\nTests: ${plan.tests}; Lint: ${plan.lint === 'alle' || plan.lint.length >= 100 ? 'alle' : plan.lint.length + ' Dateien'}; Rust: ${plan.rust ? 'vollständig' : 'ausgelassen'}.\n` +
-        'Typprüfung und übrige Projektprüfungen: vollständig.\n' +
-        (plan.tests === 'betroffen'
-          ? `Testauswahl: ${plan.testDateien.join(', ')}\nKeine zugeordneten Tests oder Analysefehler lassen den Lauf scheitern.`
-          : '')
+    const website = websiteZustand();
+    const websiteText = websiteUmfang(!plan || plan.website, website);
+    const appUmfang = plan
+      ? plan.app === false
+        ? `Kurzprüfung gegen HEAD (staged, unstaged, ungetrackt): ${plan.dateien.length} geänderte Dateien.\n` +
+          `${plan.grund}\nApp-Prüfungen (Tests, Lint, Rust, Typen, Projektprüfungen): ausgelassen.\n`
+        : `Kurzprüfung gegen HEAD (staged, unstaged, ungetrackt): ${plan.dateien.length} geänderte Dateien.\n` +
+          `${plan.grund}\nTests: ${plan.tests}; Lint: ${plan.lint === 'alle' || plan.lint.length >= 100 ? 'alle' : plan.lint.length + ' Dateien'}; Rust: ${plan.rust ? 'vollständig' : 'ausgelassen'}.\n` +
+          'Typprüfung und übrige Projektprüfungen: vollständig.\n' +
+          (plan.tests === 'betroffen'
+            ? `Testauswahl: ${plan.testDateien.join(', ')}\nKeine zugeordneten Tests oder Analysefehler lassen den Lauf scheitern.`
+            : '')
       : 'Vollprüfung: alle Prüfklassen und Dateien.';
+    const umfang = `${appUmfang}\n${websiteText}`;
     console.log(umfang);
     const pruefungen = pruefungenPlanen(pruefskripteAuswaehlen(scripts, { voll: vollstaendig }), {
       plan,
       npmPfad,
       korrigieren: !process.env.CI,
+      website,
     });
     if (pruefungen.length === 0) {
       console.error('Keine Prüfungen in package.json gefunden.');

@@ -5,21 +5,42 @@ import {
   bearbeiteKommentar,
   type KommentarBefund,
 } from '@/lib/markierungen/intern/eintragsbearbeitung/eintragsbearbeitung.index';
-import type { KommentarKontext } from './markierungen.hilfsfensterKontext';
-import { schliesseHilfsfensterSpeicherungAb } from './speicherAbschluss';
+import type { KommentarKontext, KommentarAnfrage } from './markierungen.hilfsfensterKontext';
+import {
+  schliesseMarkierungsspeicherungAb,
+  type DirekteHistorienuebernahme,
+} from './speicherAbschluss';
 import type { MarkierungsSpeicherAbschluss } from './markierungsUebertragung';
 
 export type SpeichernErgebnisKommentar = KommentarBefund | MarkierungsSpeicherAbschluss;
 
-/** Speichert und wartet bei einer Änderung auf die bestätigte Historienübernahme. */
+/** Speichert gemeinsam; Desktop bestätigt per Fensterübertragung,
+ *  Mobile übernimmt die bestätigte Aktion synchron und ohne Fenstertransport. */
 export async function speichereKommentar(
-  { gesetz, ausgangsstelle, auswahl, bearbeiten, openerLabel }: KommentarKontext,
+  kontext: KommentarKontext,
+  ladeGesetz: GesetzLader,
+  kommentarTextRoh: string,
+  textbezug: boolean,
+  signal?: AbortSignal,
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<SpeichernErgebnisKommentar>;
+export async function speichereKommentar(
+  kontext: KommentarAnfrage & DirekteHistorienuebernahme,
+  ladeGesetz: GesetzLader,
+  kommentarTextRoh: string,
+  textbezug: boolean,
+  signal?: AbortSignal,
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<KommentarBefund | { art: 'erfolg' }>;
+export async function speichereKommentar(
+  kontext: KommentarKontext | (KommentarAnfrage & DirekteHistorienuebernahme),
   ladeGesetz: GesetzLader,
   kommentarTextRoh: string,
   textbezug: boolean,
   signal?: AbortSignal,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<SpeichernErgebnisKommentar> {
+  const { gesetz, ausgangsstelle, auswahl, bearbeiten } = kontext;
   const befund = await bearbeiteKommentar(
     { gesetz, ausgangsstelle, auswahl, bearbeiten },
     ladeGesetz,
@@ -27,5 +48,5 @@ export async function speichereKommentar(
     textbezug,
     meldungEmpfangen,
   );
-  return schliesseHilfsfensterSpeicherungAb(befund, openerLabel, signal);
+  return schliesseMarkierungsspeicherungAb(befund, kontext, signal);
 }

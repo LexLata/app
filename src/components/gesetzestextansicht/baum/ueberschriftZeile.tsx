@@ -46,7 +46,7 @@ export function UeberschriftZeile({
     onUeberschriftKlick,
     trennerVorIds,
     unterArtikelIds,
-    minimalistischerModus,
+    klappChevronsSichtbar,
   } = useContext(EinklappCtx);
   const { markierungenNachXmlId } = useContext(MarkierungCtx);
   const istAktiv = aktivesElementId === u.id;
@@ -98,7 +98,7 @@ export function UeberschriftZeile({
           style={{
             borderTop: '1px solid var(--trenner-ebene)',
             marginTop: trennerOben,
-            marginLeft: berechneTitelEinzug(minimalistischerModus, schrift),
+            marginLeft: berechneTitelEinzug(klappChevronsSichtbar, schrift),
           }}
         />
       )}
@@ -110,7 +110,7 @@ export function UeberschriftZeile({
         style={
           {
             position: 'relative',
-            paddingLeft: berechneTitelEinzug(minimalistischerModus, schrift),
+            paddingLeft: berechneTitelEinzug(klappChevronsSichtbar, schrift),
             paddingTop: zeigeTrenner ? trennerUnten : topPad,
             paddingBottom,
             fontSize: istUntergeordnet ? schrift : schrift * 1.1,
@@ -139,7 +139,7 @@ export function UeberschriftZeile({
             schriftgroesse={schrift}
           />
         )}
-        {!minimalistischerModus && <KlappChevron eingeklappt={istEingeklappt} />}
+        {klappChevronsSichtbar === true && <KlappChevron eingeklappt={istEingeklappt} />}
         {u.titel ? (
           <>
             <TextBlatt
@@ -181,7 +181,7 @@ export function UeberschriftZeile({
         <div
           data-nicht-markierbar
           style={{
-            paddingLeft: berechneTitelEinzug(minimalistischerModus, schrift),
+            paddingLeft: berechneTitelEinzug(klappChevronsSichtbar, schrift),
             paddingBlockStart: gesetzTextAbsatzAbstand(schrift),
           }}
         >

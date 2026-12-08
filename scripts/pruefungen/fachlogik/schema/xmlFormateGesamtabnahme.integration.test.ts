@@ -504,6 +504,7 @@ it('validiert alle vollständigen XML-Beispiele der Dokumentation gegen ihr Form
     ['markierungskonflikte', 'markierungskonflikte'],
     ['favoriten', 'favoriten'],
     ['lesezeichen', 'lesezeichen'],
+    ['ausgewaehlteGesetze', 'ausgewaehlte-gesetze'],
     ['gesetzeskurzbefehle', 'gesetzeskurzbefehle'],
     ['einstellungen', 'einstellungen'],
     ['importindex', 'importindex'],
@@ -511,6 +512,7 @@ it('validiert alle vollständigen XML-Beispiele der Dokumentation gegen ihr Form
     ['praefixstrukturen', 'praefixstrukturen'],
     ['datenbankindex', 'datenbankindex'],
     ['grundbestand', 'grundbestand'],
+    ['verweisaliase', 'verweisaliase'],
   ]);
   const dokuOrdner = new DateiURL('../../../../docs/doku/', import.meta.url);
   const gepruefteFormate = new Set<string>();

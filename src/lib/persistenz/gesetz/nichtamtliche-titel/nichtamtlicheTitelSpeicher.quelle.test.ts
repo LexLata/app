@@ -1,4 +1,5 @@
 // Titelquellen: echter Vorabkanal und echte Dateisperren mit ersetzter nativer I/O.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { readTextFile, exists } from '@tauri-apps/plugin-fs';
 import { beforeEach, afterEach, expect, it, vi } from 'vitest';
 import { ladeNichtamtlicheTitel } from './nichtamtlicheTitelSpeicher.laden';
@@ -37,14 +38,13 @@ vi.mock('@/lib/persistenz/kern/dateizugriff/dateizugriff.index', async (importOr
     },
   };
 });
-vi.mock('@tauri-apps/api/core', () => ({ invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(invoke) }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   zeigeBanner,
   meldeDateibefund: zeigeBanner,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
@@ -75,6 +75,8 @@ beforeEach(() => {
   abschliessen.mockResolvedValue(undefined);
   readDir.mockImplementation(async (ordner: string) => {
     const relativ = ordner.replace('/daten/LexLata/', '');
+    // Wie auf Android: Gebündelte Ressourcen (APK-Assets) sind nicht auflistbar.
+    if (relativ.startsWith('resources/')) throw new Error(`forbidden path: ${ordner}`);
     return [...dateien.keys()]
       .filter((pfad) => pfad.startsWith(`${relativ}/`))
       .map((pfad) => ({ name: pfad.slice(relativ.length + 1), isDirectory: false }));

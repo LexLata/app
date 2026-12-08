@@ -1,22 +1,26 @@
 // @vitest-environment jsdom
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 import { tabFuerTest } from '@/test/tabs/tabFabriken';
 import { suchverzeichnisTestdatei } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // Öffnen-Overlay über echte Tastenkürzel, Eingabefeld und Trefferliste bedienen.
-import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
+import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { artikelkontextGesetz } from '@/test/gesetz/artikelkontext';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { act, useEffect, useState } from 'react';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { useAktivesOverlay } from '@/desktop/hooks/fenster/useAktivesOverlay';
+import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { OeffnenOverlay } from '@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
-import { OeffnenScreen } from '@/mobile/screens/OeffnenScreen';
-import { useTastenkuerzel } from '@/hooks/eingabe/useTastenkuerzel';
-import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
+import { OeffnenScreenMitSuchverzeichnis as OeffnenScreen } from '@/test/suchverzeichnis/OeffnenScreenFixture';
+import { useTastenkuerzel } from '@/desktop/hooks/eingabe/useTastenkuerzel';
 import { gesetzDarstellung, normaleNorm, gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
-import { suchtrefferOeffnenFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
+import {
+  mobileZielwahlFuerTest,
+  suchtrefferOeffnenFuerTest,
+} from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
+import { OeffnenOverlayProbe } from '@/test/suchverzeichnis/OeffnenOverlayProbe';
 
 vi.mock('@tauri-apps/api/webview', () => ({
   getCurrentWebview: () => ({ listen: async () => () => {} }),
@@ -40,9 +44,10 @@ vi.mock('@tauri-apps/plugin-fs', async () => {
   };
 });
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {}, emitTo: async () => {} }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: async () => 'sperre' }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: mitDatenordner(async () => 'sperre', '/test/LexLata'),
+}));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/test',
   appDataDir: async () => '/test',
   resourceDir: async () => '/test',
   resolveResource: async (pfad: string) => pfad,
@@ -61,11 +66,18 @@ let root: Root;
 const oeffnen = vi.fn();
 function ohneAktion() {}
 function Host() {
-  const [overlay, setAktivesOverlay] = useState<AktivesOverlay | null>(null);
-  const [initial, setOeffnenOverlayInitial] = useState('');
+  const {
+    aktivesOverlay,
+    setAktivesOverlay,
+    belegeSucheVor,
+    sucheAufrufen,
+    suchtext,
+    setSuchtext,
+  } = useAktivesOverlay();
   useTastenkuerzel({
     setAktivesOverlay,
-    setOeffnenOverlayInitial,
+    setOeffnenOverlayInitial: belegeSucheVor,
+    sucheAufrufen: (ziel, umschalten) => sucheAufrufen(ziel, false, umschalten),
     tabsRef: { current: [] },
     aktiverTabIdRef: { current: null },
     gesetzeskurzbefehle: {},
@@ -95,15 +107,18 @@ function Host() {
     erstelleLeerenTab: ohneAktion,
     tabWiederherstellen: ohneAktion,
     handleDateiImportAnfrage: ohneAktion,
+    gesetzesschriftVergroessern: ohneAktion,
+    gesetzesschriftVerkleinern: ohneAktion,
+    gesetzesschriftZuruecksetzen: ohneAktion,
   });
   return (
     <>
       <textarea aria-label="Kommentar" />
-      {overlay === 'oeffnen' && (
-        <OeffnenOverlay
+      {aktivesOverlay === 'oeffnen' && (
+        <OeffnenOverlayProbe
           gesetze={gesetze}
           aktivesGesetz={null}
-          initialInput={initial}
+          sucheingabe={{ suchtext, setSuchtext }}
           onSchliessen={() => {}}
           onGesetzOeffnen={oeffnen}
           onNeuenTabOeffnen={vi.fn()}
@@ -236,10 +251,8 @@ it('öffnet mit mobilem Fertig direkt nach 1 gg den Treffer zum vollständigen T
     root.render(
       <OeffnenScreen
         zuletztGezeigtesGesetz={null}
-        onGesetzGewaehlt={oeffnen}
-        onGesetzImportiert={async () => {}}
-        customTastaturAktiv
-        onReferenzGewaehlt={suchtrefferOeffnenFuerTest(gesetze, oeffnen, oeffnen)}
+        {...mobileZielwahlFuerTest(gesetze, oeffnen)}
+        lexlataTastaturAktiv
       />,
     ),
   );
@@ -287,7 +300,7 @@ it('öffnet Hauptnorm und Anlage durch Enter, Pfeiltaste, Klick und neuen Tab oh
   suchbestand = [gesetz];
   await act(async () =>
     root.render(
-      <OeffnenOverlay
+      <OeffnenOverlayProbe
         gesetze={[gesetz]}
         aktivesGesetz={gesetz}
         initialInput="1"
@@ -341,10 +354,8 @@ it('öffnet mobil mit echter Trefferzeile und Bildschirmtastatur Hauptnorm oder 
     root.render(
       <OeffnenScreen
         zuletztGezeigtesGesetz={null}
-        onGesetzGewaehlt={oeffnen}
-        onGesetzImportiert={async () => {}}
-        customTastaturAktiv
-        onReferenzGewaehlt={suchtrefferOeffnenFuerTest([gesetz], oeffnen, oeffnen)}
+        {...mobileZielwahlFuerTest([gesetz], oeffnen)}
+        lexlataTastaturAktiv
       />,
     ),
   );
@@ -375,7 +386,7 @@ it('zeigt im Rückfall mit Paragraphpräfix nur Paragraphen und ohne Präfix je 
   suchbestand = bestand;
   await act(async () =>
     root.render(
-      <OeffnenOverlay
+      <OeffnenOverlayProbe
         gesetze={bestand}
         aktivesGesetz={bestand[4] ?? null}
         initialInput="§ 1"
@@ -460,10 +471,8 @@ it('öffnet in der mobilen Suche ohne Artikelkontext Art. 4', async () => {
     root.render(
       <OeffnenScreen
         zuletztGezeigtesGesetz={eg}
-        onGesetzGewaehlt={oeffnen}
-        onGesetzImportiert={async () => {}}
-        customTastaturAktiv={false}
-        onReferenzGewaehlt={suchtrefferOeffnenFuerTest([eg], oeffnen, oeffnen)}
+        {...mobileZielwahlFuerTest([eg], oeffnen)}
+        lexlataTastaturAktiv={false}
       />,
     ),
   );

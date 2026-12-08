@@ -15,19 +15,20 @@ import {
 } from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   alleImportindexEintraege,
+  istImportquelleVerfuegbar,
   leseEuropaVerzeichnis,
 } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
 import { leseGesetz, leseSuchverzeichnis } from '@/lib/persistenz/gesetz/gesetz.index';
 import type { GesetzImportErgebnis } from './quellenimport.types';
 import type { ImportEinzelErgebnis, ImportFehler } from '@/lib/import/intern/importvertrag.types';
 import type { GesetzLeseErgebnis } from '@/lib/persistenz/gesetz/gesetz.index';
-import { warteAufGesetzImport } from '@/lib/import/gesetzesimport/importvorgang/importvorgang.index';
 import { parallelMitLimit } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 import { erstelleFehlersicherenFortschritt } from '@/lib/import/gesetzesimport/fortschritt';
-import { importiereGesetze } from './quellenimport';
+import { importiereImportangebot } from './importangebotImport';
 
 export interface Gesetzeskandidat extends Gesetzesreferenz {
   abrufkennung?: string;
+  langtitel?: string;
 }
 
 /** Indexangebote und installierte Gesetze; übrige Normgeber stammen nur aus dem Bestand. */
@@ -37,7 +38,9 @@ export async function ladeGesetzeskandidaten(
 ): Promise<Gesetzeskandidat[]> {
   const ergebnisse = await Promise.allSettled([
     alleImportindexEintraege(NORMGEBER_DE_BUND),
-    alleImportindexEintraege(NORMGEBER_DE_BW),
+    istImportquelleVerfuegbar(NORMGEBER_DE_BW).then((verfuegbar) =>
+      verfuegbar ? alleImportindexEintraege(NORMGEBER_DE_BW) : [],
+    ),
     leseEuropaVerzeichnis(),
   ]);
   const kandidaten = new Map<string, Gesetzeskandidat>();
@@ -49,6 +52,7 @@ export async function ladeGesetzeskandidaten(
         kurztitel: eintrag.kurztitel,
         normgeber: eintrag.normgeber ?? quellen[index]!,
         abrufkennung: eintrag.abrufkennung,
+        langtitel: eintrag.langtitel,
       };
       kandidaten.set(gesetzesreferenzSchluessel(kandidat), kandidat);
     }
@@ -60,7 +64,11 @@ export async function ladeGesetzeskandidaten(
       normgeber: gesetz.normgeber,
     });
     if (!kandidaten.has(schluessel))
-      kandidaten.set(schluessel, { kurztitel: gesetz.kurztitel, normgeber: gesetz.normgeber });
+      kandidaten.set(schluessel, {
+        kurztitel: gesetz.kurztitel,
+        normgeber: gesetz.normgeber,
+        ...(gesetz.status === 'in-ordnung' ? { langtitel: gesetz.langtitel } : {}),
+      });
   }
   if (ausgangsgesetz && !kandidaten.has(gesetzesreferenzSchluessel(ausgangsgesetz)))
     kandidaten.set(gesetzesreferenzSchluessel(ausgangsgesetz), ausgangsgesetz);
@@ -85,11 +93,20 @@ function importfehlerErgebnis(
   return { art: 'fehler', fehler };
 }
 
-/** Importiert genau die Referenz; Erfolg benötigt einen frischen lesbaren Bestand. */
+/** Importiert genau die Referenz; Erfolg benötigt einen frischen lesbaren Bestand.
+ * Eine Abrufkennung kann aus dem dafür gewählten Importangebot übernommen werden. */
 export async function importiereGesetzesreferenz(
   referenz: Gesetzesreferenz,
   fortschritt?: (meldung: string) => void,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  {
+    abrufkennung,
+    beiWartenAufSperre,
+  }: {
+    abrufkennung?: string;
+    /** Meldet, dass auf ein anderswo gerade gespeichertes Gesetz gewartet wird. */
+    beiWartenAufSperre?: () => void;
+  } = {},
 ): Promise<GesetzesreferenzImportErgebnis> {
   const bestandspruefung = await leseGesetz(referenz, meldungEmpfangen);
   let importergebnis: GesetzImportErgebnis | undefined;
@@ -117,36 +134,33 @@ export async function importiereGesetzesreferenz(
       meldung: `‚${referenz.kurztitel}‘ ist für den Import nicht verfügbar.`,
     },
   };
-  if (
-    normgeber !== NORMGEBER_DE_BUND &&
-    normgeber !== NORMGEBER_DE_BW &&
-    normgeber !== NORMGEBER_EU &&
-    normgeber !== NORMGEBER_EUROPARAT
-  )
-    return abschliessen(nichtVerfuegbar);
+  if (!(await istImportquelleVerfuegbar(normgeber))) return abschliessen(nichtVerfuegbar);
   try {
     let eingabe: string | { kurztitel: string; abrufkennung: string } = referenz.kurztitel;
-    if (normgeber === NORMGEBER_EU || normgeber === NORMGEBER_EUROPARAT) {
+    if (abrufkennung) eingabe = { kurztitel: referenz.kurztitel, abrufkennung };
+    else if (normgeber === NORMGEBER_EU || normgeber === NORMGEBER_EUROPARAT) {
       const eintrag = (await leseEuropaVerzeichnis()).find((kandidat) =>
         istGleichesGesetz({ ...kandidat, normgeber: kandidat.normgeber ?? NORMGEBER_EU }, referenz),
       );
       if (!eintrag) return abschliessen(nichtVerfuegbar);
       eingabe = eintrag;
     }
-    const ergebnis = await importiereGesetze(
-      [eingabe],
-      referenz.normgeber,
-      (_kurztitel, _status, _gesetz, meldung) => {
-        if (meldung) fortschritt?.(meldung);
+    const ergebnis = await importiereImportangebot(
+      { referenz, eingabe },
+      {
+        fortschritt: (_kurztitel, _status, _gesetz, meldung) => {
+          if (meldung) fortschritt?.(meldung);
+        },
+        meldungEmpfangen,
+        beiWartenAufSperre,
       },
-      meldungEmpfangen,
     );
-    importergebnis = ergebnis;
+    const { bestand, erfolgreiche, fehlgeschlagene } = ergebnis;
+    importergebnis = bestand ? { erfolgreiche, fehlgeschlagene } : ergebnis;
     const fehler = ergebnis.fehlgeschlagene[0]?.fehler;
-    if (fehler?.grund === 'beschaeftigt') await warteAufGesetzImport(referenz);
-    else if (!ergebnis.erfolgreiche.length)
+    if (!bestand && !erfolgreiche.length)
       return abschliessen(importfehlerErgebnis(fehler, nichtVerfuegbar));
-    ladeabschluss = await leseGesetz(referenz, meldungEmpfangen);
+    ladeabschluss = bestand ?? (await leseGesetz(referenz, meldungEmpfangen));
     if (ladeabschluss.status === 'nicht-lesbar') return ladefehler();
     const gesetz = ladeabschluss.status === 'geladen' ? ladeabschluss.gesetz : undefined;
     if (gesetz) return abschliessen({ art: 'erfolg', gesetz });

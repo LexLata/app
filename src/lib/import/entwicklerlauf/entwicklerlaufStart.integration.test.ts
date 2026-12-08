@@ -27,9 +27,9 @@ vi.mock('@/lib/import/intern/importabschluss/importabschluss.index', () => ({
     empfangen: (meldung: { text: string }) => void,
   ) =>
     arbeit({
-      referenzenFuer: async () => {
+      gesetzesbezeichnungenFuer: async () => {
         empfangen({ text: 'Tagging-Diagnose' });
-        return [];
+        return { finde: () => undefined };
       },
     }),
 }));
@@ -44,12 +44,19 @@ vi.mock('./praefixlauf/praefixlaufNachladen', async (original) => {
     },
   };
 });
-import { fuehreEntwicklerlaufAuftragAus } from './entwicklerlaufStart';
+import { starteEntwicklerlauf } from './entwicklerlauf.index';
+// Warte die Modulinitialisierung vor den zeitgesteuerten Laufprüfungen ab.
+import './entwicklerlaufStart';
 beforeEach(() => {
   vi.clearAllMocks();
   f.taggen.mockImplementation(
-    async (_xml, _kurztitel, _normgeber, kontext: { referenzenFuer: () => Promise<unknown> }) => {
-      await kontext.referenzenFuer();
+    async (
+      _xml,
+      _kurztitel,
+      _normgeber,
+      kontext: { gesetzesbezeichnungenFuer: () => Promise<unknown> },
+    ) => {
+      await kontext.gesetzesbezeichnungenFuer();
       return 'getaggt';
     },
   );
@@ -69,7 +76,7 @@ it.each([false, true])(
         await diagnoseAusgabe;
     });
     const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const lauf = fuehreEntwicklerlaufAuftragAus({
+    const lauf = starteEntwicklerlauf({
       modus: 'praefix',
       normgeber: 'de-bund',
       anzahl: 1,

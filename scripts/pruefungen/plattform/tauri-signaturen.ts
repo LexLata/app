@@ -22,6 +22,48 @@ type Struktur = {
 // Gleichnamige Auftrag-/Uebergabe-Typen der Module bleiben getrennt.
 const strukturen: Struktur[] = [
   {
+    modul: 'commands/import.rs',
+    befehl: 'import_aktualisierung_starten',
+    position: 'vorgang',
+    rust: 'ManuellerImportVorgang',
+    typescript: 'ManuellerImportVorgang',
+  },
+  {
+    modul: 'commands/import.rs',
+    befehl: 'import_aktualisierung_beenden',
+    position: 'vorgang',
+    rust: 'Vorgangsart',
+    typescript: 'ImportVorgang',
+  },
+  {
+    modul: 'mobile_geraeteklasse.rs',
+    befehl: 'mobile_geraeteklasse_lesen',
+    position: 'ergebnis',
+    rust: 'Geraeteklasse',
+    typescript: 'MobileGeraeteklasse',
+  },
+  {
+    modul: 'dateiaustausch/dateiaustausch_befehle.rs',
+    befehl: 'mobile_importdateien_auswaehlen',
+    position: 'ergebnis',
+    rust: 'Importauswahl',
+    typescript: 'MobileDateiauswahl',
+  },
+  {
+    modul: 'dateiaustausch/dateiaustausch_befehle.rs',
+    befehl: 'mobiler_export_ausgeben',
+    position: 'ziel',
+    rust: 'Exportziel',
+    typescript: 'MobilesExportziel',
+  },
+  {
+    modul: 'dateiaustausch/dateiaustausch_befehle.rs',
+    befehl: 'mobiler_export_ausgeben',
+    position: 'ergebnis',
+    rust: 'Exportergebnis',
+    typescript: 'MobilesExportergebnis',
+  },
+  {
     modul: 'fenster/menu_sync.rs',
     befehl: 'menu_normstatus_melden',
     position: 'status',

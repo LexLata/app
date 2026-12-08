@@ -7,7 +7,10 @@ export { GESETZE_ORDNER } from '@/lib/persistenz/kern/kern.index';
 
 /** Entfernung erfolgreich; ein fehlender Fensterabgleich bleibt gesondert erkennbar. */
 export type GesetzLoeschErgebnis =
-  { benachrichtigung: 'gesendet' } | { benachrichtigung: 'fehlgeschlagen'; fehler: unknown };
+  | { benachrichtigung: 'beschaeftigt' }
+  | ({ folgefehler?: unknown[] } & (
+      { benachrichtigung: 'gesendet' } | { benachrichtigung: 'fehlgeschlagen'; fehler: unknown }
+    ));
 
 /** Nur nach bestätigtem Gesetzesschreiben: die nachfolgende Titelergänzung
  * ist gescheitert. Kein fachlicher Importabschluss und kein erneuter Schreibgrund. */

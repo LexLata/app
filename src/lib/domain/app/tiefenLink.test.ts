@@ -6,7 +6,7 @@
 // und die Ablehnung von Queries ab.
 
 import { describe, it, expect } from 'vitest';
-import { parseTiefenLink } from './tiefenLink';
+import { parseTiefenLink, TIEFENLINK_FORMATHINWEIS, tiefenlinkNavigationsziel } from './tiefenLink';
 import vertraege from '@/test/plattform/native-vertraege.json';
 import type { TiefenLinkZiel } from './tiefenLink';
 
@@ -218,5 +218,31 @@ it('behandelt den früheren Befehl wie einen unbekannten Normgeber', () => {
     normgeber: 'suche',
     kurztitel: '433 BGB',
     bezeichnung: undefined,
+  });
+});
+
+describe('Öffnung und Formathinweis', () => {
+  it('öffnet ein Linkziel als öffentlichen Link mit reiner Gesetzesreferenz', () => {
+    expect(
+      tiefenlinkNavigationsziel({ kurztitel: 'a/b', normgeber: 'de-bw', bezeichnung: '249 3' }),
+    ).toEqual({
+      gesetzesreferenz: { kurztitel: 'a/b', normgeber: 'de-bw' },
+      bezeichnung: '249 3',
+      tiefenlink: true,
+    });
+    expect(tiefenlinkNavigationsziel({ kurztitel: 'BGB', normgeber: 'de-bund' })).toEqual({
+      gesetzesreferenz: { kurztitel: 'BGB', normgeber: 'de-bund' },
+      bezeichnung: undefined,
+      tiefenlink: true,
+    });
+  });
+  it('nennt im Formathinweis das Linkformat und den Öffnen-Link', () => {
+    expect(TIEFENLINK_FORMATHINWEIS).toMatch(
+      /^Der Link konnte nicht geöffnet werden\. Das gültige Format ist: /,
+    );
+    expect(TIEFENLINK_FORMATHINWEIS).toContain(
+      'lexlata://[normgeber]/[gesetz]/[norm], z.B. lexlata://de-bund/bgb/433',
+    );
+    expect(TIEFENLINK_FORMATHINWEIS.endsWith(', oder lexlata://oeffnen/433%20BGB.')).toBe(true);
   });
 });

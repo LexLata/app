@@ -11,6 +11,7 @@ const wurzeln = new Set([
   'favoriten',
   'gesetzeskurzbefehle',
   'lesezeichen',
+  'ausgewaehltegesetze',
   'markierungskonflikte',
   'einstellungen',
   'importindex',

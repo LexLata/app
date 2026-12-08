@@ -6,6 +6,7 @@
 // vollständigen Eintrag mit CELEX oder Bundle-Dateiname. Der tatsächliche
 // Normgeber bestimmt Bestandsreferenz und Gesetzsperre.
 
+import { versucheGesetzSperreZuErhalten } from '@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index';
 import {
   NORMGEBER_EU,
   NORMGEBER_DE_BUND,
@@ -22,11 +23,7 @@ import {
   parallelMitLimit,
   berechneImportParallelitaet,
 } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
-import {
-  versucheGesetzSperreZuErhalten,
-  gibGesetzSperreFrei,
-  mitManuellemImportVorgang,
-} from '@/lib/import/gesetzesimport/importvorgang/importvorgang.index';
+import { mitManuellemImportVorgang } from '@/lib/import/gesetzesimport/importvorgang/importvorgang.index';
 import type { GesetzImportErgebnis, GesetzImportEingabe } from './quellenimport.types';
 import type {
   ImportEinzelErgebnis,
@@ -64,7 +61,8 @@ async function importiereEinzelnesGesetz(
     kurztitel: kurztitelVon(eingabe),
     normgeber,
   };
-  if (!(await versucheGesetzSperreZuErhalten(gesetz)))
+  const freigeben = await versucheGesetzSperreZuErhalten(gesetz);
+  if (!freigeben)
     return {
       art: 'fehler',
       fehler: {
@@ -82,7 +80,7 @@ async function importiereEinzelnesGesetz(
       meldungEmpfangen,
     );
   } finally {
-    await gibGesetzSperreFrei(gesetz);
+    await freigeben();
   }
   if (
     quellenwahl === undefined &&

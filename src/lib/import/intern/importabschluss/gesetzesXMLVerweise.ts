@@ -11,16 +11,17 @@ export async function taggeGesetzesXMLMitKontext(
   xmlString: string,
   kurztitel: string,
   normgeber: Normgeber,
-  kontext: Pick<ReferenzKontext, 'referenzenFuer'>,
+  kontext: Pick<ReferenzKontext, 'gesetzesbezeichnungenFuer'>,
 ): Promise<string> {
   const gesetz = parseGesetzesXML(xmlString);
   if (!gesetz || normgeber !== gesetz.normgeber) {
     throw new Error('GesetzesXML ist nicht lesbar oder enthält einen unpassenden Normgeber.');
   }
-  const gesetzRefs = await kontext.referenzenFuer(gesetz.normgeber);
+  const bezeichnungen = await kontext.gesetzesbezeichnungenFuer(gesetz.normgeber);
   return messeSync('taggeVerweise', () =>
-    taggeVerweise(xmlString, { kurztitel, normgeber: gesetz.normgeber }, gesetzRefs, {
+    taggeVerweise(xmlString, { kurztitel, normgeber: gesetz.normgeber }, bezeichnungen, {
       normpraefix: gesetz.normpraefix,
+      ausgangsstruktur: gesetz,
     }),
   );
 }

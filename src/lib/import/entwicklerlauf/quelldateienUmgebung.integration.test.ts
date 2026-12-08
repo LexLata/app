@@ -1,12 +1,12 @@
 // quelldateienUmgebung.integration.test.ts
 // Echter Bund-Download, Konvertierung und Start mit gefaktem Netz und Dateisystem.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
 const extern = vi.hoisted(() => ({ invoke: vi.fn(), fetch: vi.fn() }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: extern.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(extern.invoke) }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: extern.fetch }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
@@ -21,7 +21,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
     throw new Error('Datei fehlt');
   },
 }));
-import { fuehreEntwicklerlaufAuftragAus } from './entwicklerlaufStart';
+import { starteEntwicklerlauf } from './entwicklerlauf.index';
 import { erzeugeTauriQuelldateienUmgebung } from './quelldateienUmgebung';
 import { fuehreQuelldateienLaufAus } from './quelldateienLauf';
 const quelle =
@@ -44,7 +44,7 @@ it('speichert entpackte Quelle und nachbereitetes GesetzesXML ohne Listenbefehle
     mitMeldungsempfaenger: async () => {
       throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
     },
-    referenzenFuer: async () => [],
+    gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
     meldeEinschraenkung: () => {},
   });
   const bericht = await fuehreQuelldateienLaufAus(
@@ -75,7 +75,7 @@ it('speichert entpackte Quelle und nachbereitetes GesetzesXML ohne Listenbefehle
   );
 });
 it('verzweigt im gemeinsamen Start und nennt Modus und Normgeber im Fehlerbericht', async () => {
-  await fuehreEntwicklerlaufAuftragAus({ modus: 'quelldateien', normgeber: 'de-bund', anzahl: 1 });
+  await starteEntwicklerlauf({ modus: 'quelldateien', normgeber: 'de-bund', anzahl: 1 });
   expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_bericht_schreiben', {
     zeitstempel: expect.any(String),
     inhalt: expect.stringContaining('Modus: quelldateien / Normgeber: de-bund'),
@@ -107,7 +107,7 @@ it.each(['leer', 'zeitüberschreitung'])(
       }
       return normal(befehl, args);
     });
-    await fuehreEntwicklerlaufAuftragAus({ modus: 'quelldateien', normgeber: 'de-bw', anzahl: 1 });
+    await starteEntwicklerlauf({ modus: 'quelldateien', normgeber: 'de-bw', anzahl: 1 });
     const quellen = extern.invoke.mock.calls.filter(
       ([b, args]) => b === 'entwicklerlauf_arbeitsdatei_schreiben' && args.art === 'quelle',
     );
@@ -150,7 +150,7 @@ it.each(['de-bund', 'de-bw'] as const)(
           : bwHTML('<h4 style="font-family: Arial">§ 1 Titel</h4><p>Text.</p>');
       return normal(befehl, args);
     });
-    await fuehreEntwicklerlaufAuftragAus({
+    await starteEntwicklerlauf({
       modus: 'gesetzesxml',
       normgeber,
       anzahl: 1,
@@ -202,7 +202,7 @@ it.each(['gesetzesxml', 'praefix', 'auswerten', 'quelldateien'] as const)(
     );
     // Für die reine Auswertung zunächst gültiges GesetzesXML aus derselben Quelle erzeugen.
     if (modus === 'auswerten') {
-      await fuehreEntwicklerlaufAuftragAus({
+      await starteEntwicklerlauf({
         modus: 'gesetzesxml',
         normgeber: 'de-bund',
         anzahl: 1,
@@ -210,19 +210,18 @@ it.each(['gesetzesxml', 'praefix', 'auswerten', 'quelldateien'] as const)(
       });
       extern.invoke.mockClear();
     }
-    if (modus === 'auswerten')
-      await fuehreEntwicklerlaufAuftragAus({ modus, normgeber: 'de-bund' });
+    if (modus === 'auswerten') await starteEntwicklerlauf({ modus, normgeber: 'de-bund' });
     else if (modus === 'gesetzesxml')
-      await fuehreEntwicklerlaufAuftragAus({ modus, normgeber: 'de-bund', anzahl: 1, neu: true });
+      await starteEntwicklerlauf({ modus, normgeber: 'de-bund', anzahl: 1, neu: true });
     else if (modus === 'quelldateien')
-      await fuehreEntwicklerlaufAuftragAus({
+      await starteEntwicklerlauf({
         modus,
         normgeber: 'de-bund',
         anzahl: 1,
         kurztitel: ['GG'],
         neu: true,
       });
-    else await fuehreEntwicklerlaufAuftragAus({ modus, normgeber: 'de-bund', anzahl: 1 });
+    else await starteEntwicklerlauf({ modus, normgeber: 'de-bund', anzahl: 1 });
     expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 0 });
     expect(dateien.size).toBe(2);
     expect(dateien.get('gesetzesxml/gG')).toContain('Die Würde ist unantastbar.');
@@ -247,7 +246,7 @@ it('entfernt anders geschriebenes altes XML bei fehlerhafter Quelle tatsächlich
       if (befehl === 'entwicklerlauf_arbeitsdatei_loeschen') dateien.delete(key);
     },
   );
-  await fuehreEntwicklerlaufAuftragAus({
+  await starteEntwicklerlauf({
     modus: 'gesetzesxml',
     normgeber: 'de-bund',
     anzahl: 1,
@@ -262,7 +261,7 @@ it('weist mehrdeutige physische Quellen vor jedem Dateizugriff ab', async () => 
     if (befehl === 'entwicklerlauf_dateistand')
       return { quellen: ['gg', 'GG'], gesetzesxml: [], original: [], konsolidiert: [] };
   });
-  await fuehreEntwicklerlaufAuftragAus({ modus: 'gesetzesxml', normgeber: 'de-bund', anzahl: 1 });
+  await starteEntwicklerlauf({ modus: 'gesetzesxml', normgeber: 'de-bund', anzahl: 1 });
   expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 1 });
   expect(
     extern.invoke.mock.calls.some(([b]) =>

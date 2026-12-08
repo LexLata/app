@@ -8,7 +8,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true));
 afterEach(() => vi.unstubAllGlobals());
 import { SuchleisteKopf } from './SuchleisteKopf';
-vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({ useUiSkalierungsFaktor: () => 1 }));
+vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({
+  useUiSkalierungsFaktor: () => 1,
+  useStilPlattformart: () => 'desktop',
+}));
 
 it('schützt den Platzhalter, erhält Originalwert und Ref und löscht mit Fokus', async () => {
   const host = document.createElement('div');
@@ -67,4 +70,34 @@ it('erhält gesperrte Originaleingaben mit Tabs und Zeilenumbruch', async () => 
   expect(inputRef.current?.placeholder).toBe('§\u00a09999');
   expect(host.querySelector('button')).toBeNull();
   await act(async () => root.unmount());
+});
+
+it('behält den vollen unteren Abstand, wenn die Modusleiste wegfällt', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  const root = createRoot(host);
+  const kopf = () => {
+    const element = host.firstElementChild;
+    if (!(element instanceof HTMLElement)) throw new Error('Suchkopf fehlt');
+    return element;
+  };
+  const zeige = (mitModusleiste: boolean) =>
+    act(async () =>
+      root.render(
+        <SuchleisteKopf
+          value=""
+          onChange={vi.fn()}
+          platzhalter="Suche"
+          mitModusleiste={mitModusleiste}
+        />,
+      ),
+    );
+  await zeige(true);
+  expect(kopf().style.paddingBottom).toBe('6px');
+  // Etwa beim Einschalten des minimalistischen Modus in einem eingehängten Overlay.
+  await zeige(false);
+  expect(kopf().style.paddingBottom).toBe('14px');
+  expect(kopf().style.borderBottom).toBe('1px solid var(--rahmen)');
+  await act(async () => root.unmount());
+  host.remove();
 });

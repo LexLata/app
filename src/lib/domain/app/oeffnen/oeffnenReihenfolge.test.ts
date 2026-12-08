@@ -10,6 +10,7 @@ import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   berechneTreffer,
+  bereiteInstallierteOeffnenSuchdatenVor,
   berechneVorlaeufigeVorschlaege,
   brauchtImportindexPruefung,
   vervollstaendigeVorschlaege,
@@ -79,12 +80,6 @@ it.each(['', '   ', '§'])(
     ]);
   },
 );
-it('bevorzugt das aktive Gesetz nur bei passender Norm und ordnet den Fallback nach Anzeige', () => {
-  assert(gesetze[0]);
-  expect(namen('433', gesetze, gesetze[0])).toEqual(['GG']);
-  for (const aktiv of [null, { ...gesetz('Leer'), elemente: [] }])
-    expect(namen('433', gesetze, aktiv)).toEqual(['ZPO', 'ZVG', 'StGB', 'GG', 'GVG', 'GmbHG']);
-});
 it('ordnet namensgleiche und exakte Treffer vor Normgebervorrang und jüngeren Teiltreffern', () => {
   const bund = gesetz('StGB');
   const bw = gesetz('StGB', 'de-bw');
@@ -194,19 +189,7 @@ it('erhält Alternativname und Anzeigeordnung für zusammenhängende Gesetzesgru
   ).toEqual(['A', 'A', 'B', 'B']);
 });
 
-// Gesetzesrangliste in den Öffnen-Oberflächen (Vorschlagsvertrag) gegenüber der bisherigen Suche
 type Index = Parameters<typeof berechneTreffer>[3];
-const suche = (
-  q: string,
-  eintraege: readonly Suchverzeichniseintrag[],
-  aktiv: GesetzDarstellung | null,
-  index: Index,
-  zeit: Map<string, number> | undefined,
-  modus: 'standard' | 'vorschlag',
-) =>
-  modus === 'standard'
-    ? berechneTreffer(q, eintraege, aktiv, index, false, zeit)
-    : vervollstaendigeVorschlaege(berechneVorlaeufigeVorschlaege(q, eintraege, aktiv, zeit), index);
 const angebot = (kurztitel: string, normgeber = 'de-bund') => ({
   kurztitel,
   langtitel: `Titel ${kurztitel}`,
@@ -220,11 +203,10 @@ const ranglistenIndex = {
 };
 const mitRangliste = (
   q: string,
-  modus: 'standard' | 'vorschlag' = 'vorschlag',
   installiert: GesetzDarstellung[] = [],
-  index = ranglistenIndex,
+  index: NonNullable<Index> = ranglistenIndex,
 ) =>
-  suche(q, alsSuchverzeichniseintraege(installiert), null, index, undefined, modus).map((t) =>
+  berechneTreffer(q, alsSuchverzeichniseintraege(installiert), null, index).map((t) =>
     t.art === 'installiert'
       ? `installiert:${t.gesetzesreferenz.kurztitel}`
       : `${t.eintrag.kurztitel}/${t.eintrag.normgeber ?? t.quelle}`,
@@ -242,17 +224,17 @@ it('ordnet Importangebote gleicher Relevanzstufe nach Gesetzesrangliste, übrige
   ]);
 });
 
-it('belässt den Standardmodus alphabetisch', () => {
-  expect(mitRangliste('g', 'standard')).toEqual([
-    'GAbc/de-bund',
-    'GBO/de-bund',
-    'GemO/de-bw',
-    'GewO/de-bund',
-    'GVG/de-bund',
-    'GZzz/de-bund',
-    'VGabc/de-bund',
-  ]);
-});
+it.each(['g', 'gbo', '433'])(
+  'liefert in der gemeinsamen Suche und in den Öffnen-Oberflächen dieselben Treffer für %s',
+  (q) => {
+    const eintraege = alsSuchverzeichniseintraege(gesetze);
+    const aktiv = gesetze[0] ?? null;
+    const vorlaeufig = berechneVorlaeufigeVorschlaege(q, eintraege, aktiv, zeitpunkte);
+    expect(vervollstaendigeVorschlaege(vorlaeufig, ranglistenIndex)).toEqual(
+      berechneTreffer(q, eintraege, aktiv, ranglistenIndex, false, zeitpunkte),
+    );
+  },
+);
 
 it('stellt ein exaktes Importangebot vor höherrangige Angebote', () => {
   expect(mitRangliste('gbo')[0]).toBe('GBO/de-bund');
@@ -264,10 +246,7 @@ it('lässt eine höhere Relevanzstufe die Gesetzesrangliste schlagen', () => {
 
 it('ändert die installierte Titelreihenfolge nicht und stellt Installierte vor übrige Angebote', () => {
   const installiert = ['GZzz', 'GBOEG'].map((k) => gesetz(k));
-  const vorschlag = mitRangliste('g', 'vorschlag', installiert);
-  const standard = mitRangliste('g', 'standard', installiert);
-  expect(vorschlag.slice(0, 2)).toEqual(standard.slice(0, 2));
-  expect(vorschlag).toEqual([
+  expect(mitRangliste('g', installiert)).toEqual([
     'installiert:GBOEG',
     'installiert:GZzz',
     'GVG/de-bund',
@@ -280,15 +259,12 @@ it('ändert die installierte Titelreihenfolge nicht und stellt Installierte vor 
 });
 
 it('stellt ein exaktes Importangebot vor einen installierten Teiltreffer', () => {
-  expect(mitRangliste('gbo', 'vorschlag', [gesetz('GBOEG')])).toEqual([
-    'GBO/de-bund',
-    'installiert:GBOEG',
-  ]);
+  expect(mitRangliste('gbo', [gesetz('GBOEG')])).toEqual(['GBO/de-bund', 'installiert:GBOEG']);
 });
 
 it('behält die exakte Normgeberregel bei namensgleichen Angeboten', () => {
   const index = { ...ranglistenIndex, 'de-bund': [angebot('LBO')] };
-  expect(mitRangliste('lbo', 'vorschlag', [], index)).toEqual(['LBO/de-bund', 'LBO/de-bw']);
+  expect(mitRangliste('lbo', [], index)).toEqual(['LBO/de-bund', 'LBO/de-bw']);
 });
 
 const normsuche = (
@@ -296,15 +272,14 @@ const normsuche = (
   liste: readonly GesetzDarstellung[],
   aktiv: GesetzDarstellung | null,
   zeit: Map<string, number>,
-  modus: 'standard' | 'vorschlag' = 'vorschlag',
   eintraege: readonly Suchverzeichniseintrag[] = alsSuchverzeichniseintraege(liste),
   index: Index = null,
 ) =>
-  suche(q, eintraege, aktiv, index, zeit, modus).map((t) =>
+  berechneTreffer(q, eintraege, aktiv, index, false, zeit).map((t) =>
     t.art === 'installiert' ? t.gesetzesreferenz.kurztitel : `Import:${t.eintrag.kurztitel}`,
   );
 
-it('sucht reine Normeingaben im Vorschlagsmodus im aktiven, dann zuletzt angezeigten, dann übrigen Gesetzen', () => {
+it('sucht reine Normeingaben im aktiven, dann zuletzt angezeigten, dann übrigen Gesetzen', () => {
   const [, , , stgb, , zpo] = gesetze;
   assert(stgb && zpo);
   const zeit = zeiten([
@@ -345,8 +320,6 @@ it('sucht reine Normeingaben im Vorschlagsmodus im aktiven, dann zuletzt angezei
     'GmbHG',
     'StGB',
   ]);
-  // Standardmodus bleibt beim aktiven Gesetz allein.
-  expect(normsuche('433', gesetze, stgb, zeit, 'standard')).toEqual(['StGB']);
 });
 
 it('überspringt unlesbare Einträge und beendet die reine Normsuche nach 30 priorisierten Treffern', () => {
@@ -374,9 +347,7 @@ it('überspringt unlesbare Einträge und beendet die reine Normsuche nach 30 pri
     'G40',
     ...Array.from({ length: 31 }, (_, i) => `G${i + 1}`).filter((k) => k !== 'G2' && k !== 'G5'),
   ].slice(0, 30);
-  expect(normsuche('433', liste, liste[4] ?? null, zeit, 'vorschlag', beobachtet)).toEqual(
-    erwartet,
-  );
+  expect(normsuche('433', liste, liste[4] ?? null, zeit, beobachtet)).toEqual(erwartet);
   expect(gelesen.has('G2')).toBe(false);
   expect(gelesen.has('G31')).toBe(false);
 });
@@ -398,12 +369,87 @@ it('behält bei potentiellem Zahlentitel Indexbedarf und Namensvorrang trotz ins
     eu: [{ kurztitel: titel, langtitel: 'Freizügigkeitsrichtlinie', abrufkennung: 'celex' }],
   };
   expect(brauchtImportindexPruefung(titel)).toBe(true);
-  const kalt = normsuche(titel, [normgesetz], normgesetz, new Map(), 'vorschlag', undefined, null);
-  const warm = () =>
-    normsuche(titel, [normgesetz], normgesetz, new Map(), 'vorschlag', undefined, index);
-  expect(warm()[0]).toBe(`Import:${titel}`);
-  expect(warm()).toEqual(
-    normsuche(titel, [normgesetz], normgesetz, new Map(), 'standard', undefined, index),
-  );
+  const kalt = normsuche(titel, [normgesetz], normgesetz, new Map());
+  const warm = normsuche(titel, [normgesetz], normgesetz, new Map(), undefined, index);
+  expect(warm[0]).toBe(`Import:${titel}`);
   expect(kalt).not.toContain(`Import:${titel}`);
+});
+
+it('bewahrt deutsche Kollation und stabile Gleichstände', () => {
+  const index = {
+    'de-bund': [
+      { ...angebot('EUVz'), abrufkennung: 'z' },
+      { ...angebot('EUVä\u00AD'), abrufkennung: 'erst' },
+      { ...angebot('EUVä'), abrufkennung: 'zweit' },
+    ],
+    'de-bw': [angebot('EUVä', 'de-bw')],
+    eu: [angebot('EUVä', 'eu')],
+  };
+  expect(mitRangliste('euv', [], index)).toEqual([
+    'EUVä/eu',
+    'EUVä\u00AD/de-bund',
+    'EUVä/de-bund',
+    'EUVä/de-bw',
+    'EUVz/de-bund',
+  ]);
+});
+
+it('verwendet in einem großen Suchverzeichnis statische Titel und dynamische Anzeigeprioritäten', () => {
+  const bund = gesetz('BGB');
+  const land = gesetz('BGB', 'de-bw');
+  const bgh = { ...gesetz('BGH'), langtitel: 'Besonderer Gerichts-Hof' };
+  const weitere = Array.from({ length: 1_997 }, (_, i) =>
+    gesetzMitNormen(['§ 1'], { kurztitel: `G${i + 1}`, langtitel: 'Allgemeines Recht' }),
+  );
+  const eintraege = alsSuchverzeichniseintraege([bund, land, bgh, ...weitere]);
+  const letzter = eintraege.at(-1);
+  assert(letzter?.status === 'in-ordnung');
+  let titelzugriffe = 0;
+  Object.defineProperty(letzter, 'langtitel', {
+    get: () => {
+      titelzugriffe++;
+      return 'Allgemeines Recht';
+    },
+  });
+  bereiteInstallierteOeffnenSuchdatenVor(eintraege);
+  const baurecht = { kurztitel: 'BauGB', langtitel: 'Baugesetzbuch', abrufkennung: 'baugb' };
+  const doppeltesAngebot = {
+    kurztitel: 'BGB',
+    langtitel: 'Bürgerliches Gesetzbuch',
+    abrufkennung: 'bgb',
+  };
+  const index = { 'de-bund': [doppeltesAngebot, baurecht], 'de-bw': [], eu: [] };
+  const suche = (text: string, aktiv: GesetzDarstellung | null, neu?: GesetzDarstellung) =>
+    berechneTreffer(
+      text,
+      eintraege,
+      aktiv,
+      index,
+      false,
+      neu ? new Map([[gesetzesreferenzSchluessel(neu), 5]]) : undefined,
+    ).map((t) =>
+      t.art === 'installiert'
+        ? [t.gesetzesreferenz.kurztitel, t.gesetzesreferenz.normgeber, t.norm?.xmlId]
+        : [t.eintrag.kurztitel, t.quelle, 'Importangebot'],
+    );
+  expect(suche('b', null)).toEqual([
+    ['BGB', 'de-bund', undefined],
+    ['BGB', 'de-bw', undefined],
+    ['BGH', 'de-bund', undefined],
+    ['BauGB', 'de-bund', 'Importangebot'],
+  ]);
+  expect(suche('433 bgb', null, land)).toEqual([
+    ['BGB', 'de-bw', '433'],
+    ['BGB', 'de-bund', '433'],
+  ]);
+  expect(suche('433', land, bgh)).toEqual([
+    ['BGB', 'de-bw', '433'],
+    ['BGH', 'de-bund', '433'],
+    ['BGB', 'de-bund', '433'],
+  ]);
+  expect(suche('gerichts-hof', null)).toEqual([['BGH', 'de-bund', undefined]]);
+  expect(suche('zzzxxyynirgends', null)).toEqual([]);
+  expect(titelzugriffe).toBe(1);
+  bereiteInstallierteOeffnenSuchdatenVor(eintraege.slice(1));
+  expect(titelzugriffe).toBe(2);
 });

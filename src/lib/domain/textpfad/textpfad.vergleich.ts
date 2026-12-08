@@ -150,7 +150,7 @@ function pruefeUndSetze<T>(
 // derselben Norm: verfeinert Feld für Feld (bereich → absatz
 // → unterabsatz → satz → eintraege (als Präfix, siehe
 // gemeinsamerEintragPraefix) → satzInEintrag – dieselbe Hierarchie wie
-// VERFEINERUNGS_EBENE in zitatParser.helpers.ts), bricht bei den
+// VERFEINERUNGS_EBENE in normgrammatik.syntax.ts), bricht bei den
 // Einzelfeldern beim ersten Feld ab, in dem sich die Blätter unterscheiden.
 // Listen-`wiederholung` fließt bewusst NICHT ein – für die reine Zitat-Bildung
 // (einziger Verwendungszweck dieser Funktion) ist die interne Dedup-Ziffer

@@ -17,7 +17,7 @@ import {
   mitFixierterLeerzeichenbreite,
   mitLeerzeichenboxen,
   mitUmbruchschutz,
-  geschuetzterZitattext,
+  geschuetzterVerweistext,
   teileDarstellungstext,
   type GeschuetzterDarstellungstext,
 } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
@@ -90,10 +90,10 @@ export function VerweisAnzeige({
   ausgangsXmlId?: string;
 }) {
   const { onVerweisKlick } = useContext(MarkierungCtx);
-  const anzeigeText = geschuetzterZitattext(verweisinhalt.verweistext);
+  const anzeigeText = geschuetzterVerweistext(verweisinhalt.verweistext);
   return (
     <span
-      data-zitatanhang=""
+      data-anzeigeanhang=""
       style={{
         color: 'var(--markierungsfarbe-aktuell, var(--markierungsfarbe))',
         // Der Anhang kann innerhalb einer Schutzgruppe des Basistextes liegen.
@@ -102,7 +102,7 @@ export function VerweisAnzeige({
       }}
     >
       {' '}
-      {/* eslint-disable-next-line lexlata/textanzeige-verbindlich -- Bereits geschützt: VerweisAnzeige gibt geschuetzterZitattext über mitUmbruchschutz und geschützte Zielteile aus; markierungsBausteine.test.tsx prüft Zitat- und Zielgrenzen. */}
+      {/* eslint-disable-next-line lexlata/textanzeige-verbindlich -- Bereits geschützt: VerweisAnzeige gibt geschuetzterVerweistext über mitUmbruchschutz und geschützte Zielteile aus; markierungsBausteine.test.tsx prüft Verweistext- und Zielgrenzen. */}
       {mitUmbruchschutz(anzeigeText, (teil, versatz) => {
         const teile: ReactNode[] = [];
         let position = 0;
@@ -154,16 +154,16 @@ export function VerweisAnzeige({
 // Hilfsfenster zum Bearbeiten (kein Kontextmenü, anders als beim Verweismarkierung – siehe
 // Absprache).
 //
-// data-zitatanhang: wie beim Verweismarkierung-Zitatanhang (siehe VerweisAnzeige
+// data-anzeigeanhang: wie beim Verweistext-Anhang (siehe VerweisAnzeige
 // oben) muss auch das Infosymbol selbst aus der Zeichen-Zählung für
 // Textauswahlen ausgenommen werden (textpfad.ts:
-// absoluterOffsetImBlatt entfernt alle [data-zitatanhang]-Elemente vor dem
+// absoluterOffsetImBlatt entfernt alle [data-anzeigeanhang]-Elemente vor dem
 // Zählen) – sonst verschiebt sich jede spätere Markierung im selben Satz
 // um die Symbol-Länge nach hinten.
 export function KommentarSymbol({ onKlick }: { onKlick?: () => void }) {
   return (
     <span
-      data-zitatanhang=""
+      data-anzeigeanhang=""
       onClick={
         onKlick
           ? (e: MouseEvent) => {

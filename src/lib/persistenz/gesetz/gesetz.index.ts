@@ -11,7 +11,6 @@ export {
   LANDESRECHT_BW_QUELLE,
   BeschaedigteGesetzdateiFehler,
   GesetzSpeicherFolgefehler,
-  type GesetzLoeschErgebnis,
   ladeGesetzesXML,
   ladeAlleGesetzeFuerPruefung,
   ladeGesetzeFuerPruefung,

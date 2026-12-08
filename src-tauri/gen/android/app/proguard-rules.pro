@@ -19,3 +19,18 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# Tauri lädt die Klasse und den Befehl per Reflection.
+-keep class org.lexlata.GeraeteklassePlugin {
+    public <init>(android.app.Activity);
+    @app.tauri.annotation.Command <methods>;
+}
+
+# Nativer Dateiaustausch: Rust lädt das Plugin und Tauri liest JSON-Argumente per Reflection.
+-keep class org.lexlata.DateiaustauschPlugin {
+    public <init>(android.app.Activity);
+    @app.tauri.annotation.Command <methods>;
+    @app.tauri.annotation.ActivityCallback <methods>;
+}
+-keep class org.lexlata.DateiauswahlArgumente { *; }
+-keep class org.lexlata.DateiausgabeArgumente { *; }

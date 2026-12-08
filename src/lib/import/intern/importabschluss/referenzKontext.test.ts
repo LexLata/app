@@ -22,7 +22,10 @@ beforeEach(() => {
 });
 it('bündelt mehrfach gelesene gleiche Diagnosen in genau einem Banner im finally', async () => {
   await mitReferenzKontext(async (k: ReferenzKontext) => {
-    await Promise.all([k.referenzenFuer('de-bund'), k.referenzenFuer('de-bw')]);
+    await Promise.all([
+      k.gesetzesbezeichnungenFuer('de-bund'),
+      k.gesetzesbezeichnungenFuer('de-bw'),
+    ]);
     expect(mocks.banner).not.toHaveBeenCalled();
   });
   expect(mocks.banner).toHaveBeenCalledTimes(1);
@@ -37,7 +40,7 @@ it('erhält den Arbeitsfehler und meldet trotzdem die Diagnose', async () => {
   const fehler = new Error('Arbeitsfehler');
   await expect(
     mitReferenzKontext(async (k: ReferenzKontext) => {
-      await k.referenzenFuer('eu');
+      await k.gesetzesbezeichnungenFuer('eu');
       throw fehler;
     }),
   ).rejects.toBe(fehler);
@@ -45,7 +48,7 @@ it('erhält den Arbeitsfehler und meldet trotzdem die Diagnose', async () => {
 });
 it('zeigt bei erfolgreichen Zugriffen kein Referenzbanner', async () => {
   mocks.lesen.mockResolvedValue({ eintraege: [], fehler: [] });
-  await mitReferenzKontext((k) => k.referenzenFuer('de-bund'));
+  await mitReferenzKontext((k) => k.gesetzesbezeichnungenFuer('de-bund'));
   expect(mocks.banner).not.toHaveBeenCalled();
 });
 it('verdeckt den Arbeitsfehler auch bei einem fehlerhaften Banner-Listener nicht', async () => {
@@ -56,7 +59,7 @@ it('verdeckt den Arbeitsfehler auch bei einem fehlerhaften Banner-Listener nicht
   const fehler = new Error('Arbeit');
   await expect(
     mitReferenzKontext(async (k: ReferenzKontext) => {
-      await k.referenzenFuer('eu');
+      await k.gesetzesbezeichnungenFuer('eu');
       throw fehler;
     }),
   ).rejects.toBe(fehler);
@@ -66,7 +69,8 @@ it('verdeckt den Arbeitsfehler auch bei einem fehlerhaften Banner-Listener nicht
 it.each(['de-sn', 'unbekannt'])(
   'erzeugt für %s keine unpassenden Referenzen oder Diagnosen',
   async (normgeber) => {
-    expect(await mitReferenzKontext((k) => k.referenzenFuer(normgeber))).toEqual([]);
+    const bezeichnungen = await mitReferenzKontext((k) => k.gesetzesbezeichnungenFuer(normgeber));
+    expect(bezeichnungen.finde('BGB', 0, normgeber)).toBeUndefined();
     expect(mocks.lesen).not.toHaveBeenCalled();
     expect(mocks.banner).not.toHaveBeenCalled();
   },
@@ -81,7 +85,7 @@ it('erhält den Arbeitsfehler bei einem fehlerhaften Vorgangsempfänger ohne Ban
   try {
     await expect(
       mitReferenzKontext(async (kontext) => {
-        await kontext.referenzenFuer('eu');
+        await kontext.gesetzesbezeichnungenFuer('eu');
         throw fehler;
       }, empfangen),
     ).rejects.toBe(fehler);

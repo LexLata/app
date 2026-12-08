@@ -1,3 +1,10 @@
+const istTauri = vi.fn().mockReturnValue(false);
+const appDatenBasisPfad = vi.fn().mockResolvedValue('/appdaten');
+vi.mock('@tauri-apps/api/core', async (original) => ({
+  ...(await original<typeof import('@tauri-apps/api/core')>()),
+  isTauri: istTauri,
+}));
+vi.mock('@/lib/plattform/datenordner', () => ({ appDatenBasisPfad }));
 const auftragAbfragen = vi.fn().mockResolvedValue(null);
 const entwicklerlaufStarten = vi.fn().mockResolvedValue(undefined);
 vi.mock('@/lib/plattform/entwicklerlaufAuftrag', () => ({
@@ -31,7 +38,6 @@ const getCurrentWindow = vi.fn();
 const holePlattform = vi.fn().mockResolvedValue(undefined);
 const initialisiereFensterFarbschema = vi.fn().mockResolvedValue(() => {});
 vi.mock('@/hooks/einstellungen/farbschemaAnwendung', () => ({ initialisiereFensterFarbschema }));
-const istMobilePlattform = vi.fn().mockResolvedValue(false);
 const zeigeSchemaversionBannerEinmal = vi.fn();
 
 const createRoot = vi.fn(() => ({ render }));
@@ -40,14 +46,14 @@ const ladeHilfsfensterWurzel = vi.fn().mockResolvedValue(null);
 const AppWurzel = () => null;
 const MobileWurzel = () => null;
 const FensterStartFehler = () => null;
-vi.mock('@/components/hilfsfenster/hilfsfenster.index', () => ({
+vi.mock('@/desktop/components/hilfsfenster/hilfsfenster.index', () => ({
   ladeHilfsfensterWurzel,
   FensterStartFehler,
 }));
 vi.mock('@/mobile/MobileApp', () => ({ default: MobileWurzel }));
-vi.mock('@/App', () => ({ default: AppWurzel }));
+vi.mock('@/desktop/App', () => ({ default: AppWurzel }));
 vi.mock('@/index.css', () => ({}));
-vi.mock('@/lib/plattform/tauriHelpers', () => ({ holePlattform, istMobilePlattform }));
+vi.mock('@/lib/plattform/tauriHelpers', () => ({ holePlattform }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow }));
 vi.mock('@tauri-apps/api/event', () => ({ listen, emitTo: vi.fn() }));
 vi.mock('@/lib/persistenz/kern/kern.index', () => ({
@@ -60,7 +66,7 @@ afterEach(() => {
 });
 
 it.each(['main', 'fenster-1'])('meldet den Listener nur in main an (%s)', async (label) => {
-  vi.stubGlobal('document', { getElementById: () => ({}) });
+  vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
   getCurrentWindow.mockReturnValue({ label });
   await import('./main');
   await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
@@ -72,9 +78,9 @@ it.each(['main', 'fenster-1'])('meldet den Listener nur in main an (%s)', async 
 });
 
 it.each(['main', 'verweismarkierung-1', 'kommentar-1', 'markierungskonflikte', 'einstellungen'])(
-  'initialisiert Markierungen vor Plattformarbeit und Rendern in %s',
+  'bestimmt die Plattform vor der Markierungsinitialisierung und rendert danach in %s',
   async (label) => {
-    vi.stubGlobal('document', { getElementById: () => ({}) });
+    vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
     getCurrentWindow.mockReturnValue({ label });
     await import('./main');
     await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
@@ -83,8 +89,8 @@ it.each(['main', 'verweismarkierung-1', 'kommentar-1', 'markierungskonflikte', '
     expect(initialisiereFensterFarbschema.mock.invocationCallOrder[0]!).toBeLessThan(
       render.mock.invocationCallOrder[0]!,
     );
-    expect(initialisiereMarkierungen.mock.invocationCallOrder[0]!).toBeLessThan(
-      holePlattform.mock.invocationCallOrder[0]!,
+    expect(holePlattform.mock.invocationCallOrder[0]!).toBeLessThan(
+      initialisiereMarkierungen.mock.invocationCallOrder[0]!,
     );
     expect(initialisiereMarkierungen.mock.invocationCallOrder[0]!).toBeLessThan(
       render.mock.invocationCallOrder[0]!,
@@ -93,8 +99,8 @@ it.each(['main', 'verweismarkierung-1', 'kommentar-1', 'markierungskonflikte', '
   },
 );
 
-it('wartet vor Plattformarbeit und Rendern auf die Startvorbereitung', async () => {
-  vi.stubGlobal('document', { getElementById: () => ({}) });
+it('wartet nach der Plattformbestimmung mit dem Rendern auf die Startvorbereitung', async () => {
+  vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
   getCurrentWindow.mockReturnValue({ label: 'main' });
   let weiter!: () => void;
   bereiteMarkierungsStartPruefungVor.mockImplementationOnce(
@@ -105,14 +111,14 @@ it('wartet vor Plattformarbeit und Rendern auf die Startvorbereitung', async () 
   );
   await import('./main');
   await vi.waitFor(() => expect(bereiteMarkierungsStartPruefungVor).toHaveBeenCalledTimes(1));
-  expect(holePlattform).not.toHaveBeenCalled();
+  expect(holePlattform).toHaveBeenCalledTimes(1);
   expect(render).not.toHaveBeenCalled();
   weiter();
   await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
   vi.unstubAllGlobals();
 });
 it('wartet mit dem ersten Render auf die native Farbschema-Anwendung', async () => {
-  vi.stubGlobal('document', { getElementById: () => ({}) });
+  vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
   getCurrentWindow.mockReturnValue({ label: 'kommentar-1' });
   let weiter!: () => void;
   initialisiereFensterFarbschema.mockImplementationOnce(
@@ -131,7 +137,7 @@ it('wartet mit dem ersten Render auf die native Farbschema-Anwendung', async () 
 });
 
 it('rendert trotz fehlgeschlagener Startvorbereitung', async () => {
-  vi.stubGlobal('document', { getElementById: () => ({}) });
+  vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
   getCurrentWindow.mockReturnValue({ label: 'main' });
   bereiteMarkierungsStartPruefungVor.mockRejectedValueOnce(new Error('Lesen verweigert'));
   await import('./main');
@@ -149,7 +155,7 @@ it.each(['verweismarkierung-1', 'kommentar-1', 'markierungskonflikte', 'einstell
   async (label) => {
     const Wurzel = () => null;
     ladeHilfsfensterWurzel.mockResolvedValueOnce(Wurzel);
-    vi.stubGlobal('document', { getElementById: () => ({}) });
+    vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
     getCurrentWindow.mockReturnValue({ label });
     await import('./main');
     await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
@@ -158,14 +164,13 @@ it.each(['verweismarkierung-1', 'kommentar-1', 'markierungskonflikte', 'einstell
       ladeHilfsfensterWurzel.mock.invocationCallOrder[0]!,
     );
     expect(gerenderteWurzel()).toBe(Wurzel);
-    expect(istMobilePlattform).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   },
 );
 
 it.each([false, true])('nutzt bei null die Haupt-/Mobile-Weiche (mobil: %s)', async (mobil) => {
-  istMobilePlattform.mockResolvedValueOnce(mobil);
-  vi.stubGlobal('document', { getElementById: () => ({}) });
+  holePlattform.mockResolvedValueOnce(mobil ? 'android' : 'unbekannt');
+  vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
   getCurrentWindow.mockReturnValue({ label: 'main' });
   await import('./main');
   await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
@@ -187,7 +192,7 @@ it.each(['verweismarkierung-1', 'kommentar-1', 'markierungskonflikte', 'einstell
     ladeHilfsfensterWurzel
       .mockRejectedValueOnce(new Error('Laden fehlgeschlagen'))
       .mockRejectedValueOnce(new Error('Weiterhin fehlgeschlagen'));
-    vi.stubGlobal('document', { getElementById: () => ({}) });
+    vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
     getCurrentWindow.mockReturnValue({ label });
     await import('./main');
     await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
@@ -216,7 +221,6 @@ it.each(['verweismarkierung-1', 'kommentar-1', 'markierungskonflikte', 'einstell
     expect(initialisiereMarkierungen).toHaveBeenCalledTimes(1);
     expect(bereiteMarkierungsStartPruefungVor).toHaveBeenCalledTimes(1);
     expect(holePlattform).toHaveBeenCalledTimes(1);
-    expect(istMobilePlattform).not.toHaveBeenCalled();
     vi.unstubAllGlobals();
   },
 );
@@ -226,7 +230,7 @@ it('lädt bei identischem zwischengespeicherten Importfehler nur das eigene WebV
   ladeHilfsfensterWurzel.mockRejectedValueOnce(fehler).mockRejectedValueOnce(fehler);
   const reload = vi.fn();
   vi.stubGlobal('window', { location: { reload } });
-  vi.stubGlobal('document', { getElementById: () => ({}) });
+  vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
   getCurrentWindow.mockReturnValue({ label: 'kommentar-1' });
   await import('./main');
   await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
@@ -234,7 +238,6 @@ it('lädt bei identischem zwischengespeicherten Importfehler nur das eigene WebV
   expect(reload).toHaveBeenCalledTimes(1);
   expect(createRoot).toHaveBeenCalledTimes(1);
   expect(bereiteMarkierungsStartPruefungVor).toHaveBeenCalledTimes(1);
-  expect(istMobilePlattform).not.toHaveBeenCalled();
   vi.unstubAllGlobals();
 });
 
@@ -242,8 +245,8 @@ it.each([false, true])('nutzt im Browser die normale Weiche (mobil: %s)', async 
   getCurrentWindow.mockImplementation(() => {
     throw new Error('Kein Tauri');
   });
-  istMobilePlattform.mockResolvedValueOnce(mobil);
-  vi.stubGlobal('document', { getElementById: () => ({}) });
+  holePlattform.mockResolvedValueOnce(mobil ? 'android' : 'unbekannt');
+  vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
   await import('./main');
   await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
   expect(ladeHilfsfensterWurzel).not.toHaveBeenCalled();
@@ -251,41 +254,46 @@ it.each([false, true])('nutzt im Browser die normale Weiche (mobil: %s)', async 
   vi.unstubAllGlobals();
 });
 
-it('wartet nach Plattform und Label vor Farbschema und Render auf die Wiederherstellung', async () => {
-  vi.stubGlobal('document', { getElementById: () => ({}) });
-  getCurrentWindow.mockReturnValue({ label: 'main' });
-  holePlattform.mockResolvedValueOnce('linux');
-  let weiter!: (ergebnis: string) => void;
-  wiederherstellen.mockImplementationOnce(
-    () =>
-      new Promise<string>((resolve) => {
-        weiter = resolve;
-      }),
-  );
-  await import('./main');
-  await vi.waitFor(() => expect(wiederherstellen).toHaveBeenCalledTimes(1));
-  expect(holePlattform.mock.invocationCallOrder[0]!).toBeLessThan(
-    wiederherstellen.mock.invocationCallOrder[0]!,
-  );
-  expect(getCurrentWindow.mock.invocationCallOrder[0]!).toBeLessThan(
-    wiederherstellen.mock.invocationCallOrder[0]!,
-  );
-  expect(initialisiereFensterFarbschema).not.toHaveBeenCalled();
-  expect(render).not.toHaveBeenCalled();
-  weiter('wiederhergestellt');
-  await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
-  expect(backupBanner).toHaveBeenCalledTimes(1);
-  expect(initialisiereFensterFarbschema.mock.invocationCallOrder[0]!).toBeLessThan(
-    render.mock.invocationCallOrder[0]!,
-  );
-  vi.unstubAllGlobals();
-});
+it.each(['linux', 'android', 'ios'])(
+  'wartet auf die Datenbasis und vor Farbschema und Render auf die Wiederherstellung (%s)',
+  async (plattform) => {
+    vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
+    getCurrentWindow.mockReturnValue({ label: 'main' });
+    holePlattform.mockResolvedValueOnce(plattform);
+    istTauri.mockReturnValueOnce(true);
+    let weiter!: (ergebnis: string) => void;
+    wiederherstellen.mockImplementationOnce(
+      () =>
+        new Promise<string>((resolve) => {
+          weiter = resolve;
+        }),
+    );
+    await import('./main');
+    await vi.waitFor(() => expect(wiederherstellen).toHaveBeenCalledTimes(1));
+    expect(holePlattform.mock.invocationCallOrder[0]!).toBeLessThan(
+      wiederherstellen.mock.invocationCallOrder[0]!,
+    );
+    expect(getCurrentWindow.mock.invocationCallOrder[0]!).toBeLessThan(
+      wiederherstellen.mock.invocationCallOrder[0]!,
+    );
+    expect(appDatenBasisPfad).toHaveBeenCalledBefore(wiederherstellen);
+    expect(initialisiereFensterFarbschema).not.toHaveBeenCalled();
+    expect(render).not.toHaveBeenCalled();
+    weiter('wiederhergestellt');
+    await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
+    expect(backupBanner).toHaveBeenCalledTimes(1);
+    expect(initialisiereFensterFarbschema.mock.invocationCallOrder[0]!).toBeLessThan(
+      render.mock.invocationCallOrder[0]!,
+    );
+    vi.unstubAllGlobals();
+  },
+);
 it.each(['einstellungen', 'kommentar-1', 'fenster-1', 'main'])(
-  'stellt auf Mobile oder in Hilfsfenstern nicht wieder her (%s)',
+  'stellt bei unbekannter Plattform oder außerhalb von main nicht wieder her (%s)',
   async (label) => {
-    vi.stubGlobal('document', { getElementById: () => ({}) });
+    vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
     getCurrentWindow.mockReturnValue({ label });
-    holePlattform.mockResolvedValueOnce(label === 'main' ? 'android' : 'linux');
+    holePlattform.mockResolvedValueOnce(label === 'main' ? 'unbekannt' : 'linux');
     await import('./main');
     await vi.waitFor(() => expect(render).toHaveBeenCalledTimes(1));
     expect(wiederherstellen).not.toHaveBeenCalled();
@@ -296,7 +304,7 @@ it.each(['einstellungen', 'kommentar-1', 'fenster-1', 'main'])(
 it.each(['nichts-zu-tun', 'fehler'])(
   'zeigt ohne Wiederherstellung keinen Banner und startet weiter (%s)',
   async (ergebnis) => {
-    vi.stubGlobal('document', { getElementById: () => ({}) });
+    vi.stubGlobal('document', { getElementById: (id: string) => (id === 'root' ? {} : null) });
     getCurrentWindow.mockReturnValue({ label: 'main' });
     holePlattform.mockResolvedValueOnce('linux');
     wiederherstellen.mockResolvedValueOnce(ergebnis);

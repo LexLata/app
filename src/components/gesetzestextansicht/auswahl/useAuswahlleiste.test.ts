@@ -3,13 +3,17 @@
 
 import { normaleNorm, gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import { normtextPfad } from '@/test/gesetz/textpfadFabrik';
+import { auswahlAttrappe } from '@/test/plattform/auswahlAttrappe';
 import { act, createElement, StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { useAuswahlleiste } from './useAuswahlleiste';
 import { Auswahlleiste } from './auswahlleiste';
-vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({ useUiSkalierungsFaktor: () => 1 }));
+vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({
+  useUiSkalierungsFaktor: () => 1,
+  useStilPlattformart: () => 'desktop',
+}));
 vi.mock('@/hooks/stil/useTextRollen', () => ({ useTextRollen: () => ({ standardtext: {} }) }));
 vi.mock('@/hooks/stil/useRadiusRollen', () => ({ useRadiusRollen: () => ({ standard: 4 }) }));
 
@@ -67,14 +71,14 @@ async function render(mitLeiste = false, strict = false) {
   const container = document.getElementById('text')! as HTMLDivElement;
   let text = 'a';
   window.getSelection = () =>
-    ({
+    auswahlAttrappe({
       isCollapsed: !text,
       toString: () => text,
       getRangeAt: () => ({
         getBoundingClientRect: () => ({ top: 100, bottom: 120, left: 20, right: 80 }),
         getClientRects: () => [{ top: 100, width: 60, height: 20 }],
       }),
-    }) as unknown as Selection;
+    });
   let hook!: ReturnType<typeof useAuswahlleiste>;
   const params = {
     containerRef: { current: container },
@@ -204,6 +208,34 @@ describe('Auswahlermittlung-Lebensdauer', () => {
     expect(h.pruefen).not.toHaveBeenCalled();
     expect(h.hook.leiste).toBeNull();
   });
+  it.each(['Markierungen', 'Gesetz'])(
+    'verwirft eine ausstehende Berechnung beim Wechsel (%s)',
+    async (wechsel) => {
+      const h = await render();
+      await h.mouseup();
+      if (wechsel === 'Markierungen') h.params.markierungenNachXmlId = new Map();
+      else h.params.gesetz = gesetzMitNormen(['§ 3'], { kennung: ['a'] });
+      await h.anzeigen();
+      await h.fertig();
+      expect(h.pruefen).not.toHaveBeenCalled();
+      expect(h.hook.leiste).toBeNull();
+    },
+  );
+  it.each(['Markierungen', 'Gesetz'])(
+    'blendet die alte Anzeige beim Wechsel aus (%s)',
+    async (wechsel) => {
+      const h = await render();
+      await h.mouseup();
+      await h.fertig();
+      expect(h.hook.leiste?.xmlId).toBe('a');
+      await h.anzeigen();
+      expect(h.hook.leiste?.xmlId).toBe('a');
+      if (wechsel === 'Markierungen') h.params.markierungenNachXmlId = new Map();
+      else h.params.gesetz = gesetzMitNormen(['§ 3'], { kennung: ['a'] });
+      await h.anzeigen();
+      expect(h.hook.leiste).toBeNull();
+    },
+  );
   it('öffnet die unverändert gültige Auswahl', async () => {
     const h = await render();
     await h.mouseup();
@@ -213,11 +245,12 @@ describe('Auswahlermittlung-Lebensdauer', () => {
   it('übernimmt bei zwei Imports B vor dem verzögerten Abschluss von A', async () => {
     const h = await render();
     await h.mouseup();
-    vi.doUnmock('@/lib/markierungen/eintrag/eintrag.index');
+    const pruefenB = vi.fn(() => ({ ueberlappende: [], blockiertNeueMarkierung: false }));
+    vi.doMock('@/lib/markierungen/eintrag/eintrag.index', () => ({
+      beurteileMarkierungsauswahl: pruefenB,
+    }));
     h.text('b');
     await h.mouseup();
-    // Der zweite Import nutzt die inzwischen verfügbare echte Modulauflösung.
-    // A bleibt durch seinen kontrollierten Import weiterhin ausstehend.
     await vi.waitFor(async () => {
       await act(async () => {});
       expect(h.hook.leiste?.xmlId).toBe('b');

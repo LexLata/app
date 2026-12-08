@@ -1,5 +1,6 @@
 // Reine Verlaufsregeln: höchstens 100 Elemente, Nachtragen, Zeiger und Rückkehrmarke.
 import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { TabVerlauf, VerlaufEintrag } from '@/lib/domain/app/appTypes';
 
 const MAX_VERLAUF_EINTRAEGE = 100;
@@ -119,5 +120,34 @@ export function verlaufPfeilzustaende(verlauf: TabVerlauf | undefined): {
   return {
     kannZurueck: !!verlaufSchrittNavigieren(verlauf, 'zurueck'),
     kannVorwaerts: !!verlaufSchrittNavigieren(verlauf, 'vorwaerts'),
+  };
+}
+
+/** Entfernt gelöschte Referenzen einschließlich Aktivierung und Rückkehrmarke (V14). */
+export function verlaufNachGesetzesloeschung(
+  verlauf: TabVerlauf,
+  geloescht: readonly Gesetzesreferenz[],
+): TabVerlauf {
+  const behalten = (eintrag: VerlaufEintrag) =>
+    !geloescht.some((referenz) => istGleichesGesetz(referenz, eintrag.gesetzesreferenz));
+  const eintraege = verlauf.eintraege.filter(behalten);
+  const aktiv = verlauf.aktivesElement;
+  const marke = verlauf.rueckkehrmarke;
+  if (
+    eintraege.length === verlauf.eintraege.length &&
+    (!aktiv || behalten(aktiv)) &&
+    (!marke || behalten(marke.eintrag))
+  )
+    return verlauf;
+
+  const verschiebePosition = (position: number) =>
+    Math.max(0, verlauf.eintraege.slice(0, position + 1).filter(behalten).length - 1);
+  return {
+    eintraege,
+    position: verschiebePosition(verlauf.position),
+    ...(aktiv && behalten(aktiv) ? { aktivesElement: aktiv } : {}),
+    ...(marke && eintraege.length && behalten(marke.eintrag)
+      ? { rueckkehrmarke: { ...marke, position: verschiebePosition(marke.position) } }
+      : {}),
   };
 }

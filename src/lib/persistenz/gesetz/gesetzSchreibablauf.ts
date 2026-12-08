@@ -9,6 +9,7 @@ import {
   nachSpeichernPruefen,
   type SpeicherSammelbatch,
   mitPruefpflichtigemGesetzVorgang,
+  mitSpeicherSammelbatch,
   schreibeGesetzDatei,
   loescheGesetzDatei,
   type GesetzLoeschErgebnis,
@@ -18,6 +19,7 @@ import {
 import { synchronisiereEinNichtamtlicheTitel } from './nichtamtliche-titel/nichtamtliche-titel.index';
 import { meldePersistenzBefund } from '@/lib/persistenz/kern/kern.index';
 import { sendeGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
+import { versucheGesetzSperreZuErhalten } from '@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index';
 import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   merkeSuchverzeichnisPflege,
@@ -29,7 +31,9 @@ import {
 // Verzeichnismetadaten.
 beiSpeicherBatchAbgeschlossen((betroffene, _vorgaenge, ausloeser) => {
   return (async () => {
-    const verzeichnisGepflegt = await pflegeSuchverzeichnis();
+    const verzeichnisGepflegt = await pflegeSuchverzeichnis({
+      fehlerWeitergeben: ausloeser?.some((ausloeser) => ausloeser.meldungEmpfangen),
+    });
     if (!betroffene.length && !verzeichnisGepflegt) return;
     try {
       await sendeGlobal('gesetze-geaendert', Array.from(betroffene));
@@ -152,30 +156,86 @@ export async function speichereGesetz(
 }
 
 /**
- * Löscht ein Gesetz. Seine Gesetzesreferenz wird mitgegeben
- * (siehe useGesetzVerwaltung.ts: dort aus der bereits geladenen Gesetzeliste
- * bekannt) – anders als beim Speichern liegt hier kein GesetzDarstellung-
- * Objekt vor, aus dem sie sich ableiten ließe. Läuft über denselben
- * nachSpeichernPruefen()-Mechanismus wie speichereGesetz(): auch beim
- * Löschen kann sich der Konflikt-Status ändern (das Gesetz selbst wird zu
- * gesetzFehlt, Verweise anderer Gesetze darauf ggf. von zielNormUnpassend zu
- * zielGesetzFehlt – siehe markierungskonfliktPruefung.ts), daher immer inhaltGeaendert:
- * true.
+ * Löscht die Datei nach Erwerb der Gesetzesvorgangssperre. Der lokale Empfänger
+ * erfährt die bestätigte Entfernung unmittelbar. Folgeschritte laufen unter
+ * derselben Sperre und ihre Fehler ändern das Löschresultat nicht.
  */
-export async function loescheGesetz(gesetz: Gesetzesreferenz): Promise<GesetzLoeschErgebnis> {
-  const referenz = { kurztitel: gesetz.kurztitel, normgeber: gesetz.normgeber };
-  await mitPruefpflichtigemGesetzVorgang(gesetz, async (vorgang, abgeschlossen) => {
-    await loescheGesetzDatei(gesetz, vorgang, async () => {
-      await merkeSuchverzeichnisPflege(referenz, null);
-      abgeschlossen('geaendert');
-    });
-  });
-  // Die Entfernung ist abgeschlossen. Ein Transportfehler darf ihren Erfolg
-  // nicht nachträglich als Dateilöschfehler ausgeben.
+export async function loescheGesetz(
+  gesetz: Gesetzesreferenz,
+  geloescht?: (referenz: Gesetzesreferenz) => void,
+): Promise<GesetzLoeschErgebnis> {
+  const referenz = referenzVon(gesetz);
+  const freigeben = await versucheGesetzSperreZuErhalten(referenz);
+  if (!freigeben) return { benachrichtigung: 'beschaeftigt' };
+  let dateiGeloescht = false;
+  const folgefehler: unknown[] = [];
+  const nachbereiten = async (arbeit: () => void | Promise<unknown>) => {
+    try {
+      await arbeit();
+    } catch (fehler) {
+      folgefehler.push(fehler);
+    }
+  };
+  let meldung: GesetzLoeschErgebnis = { benachrichtigung: 'gesendet' };
+  const folgelaeufe: Promise<void>[] = [];
+  const meldungEmpfangen: AktionsMeldungEmpfaenger = (befund) => {
+    if (befund.typ === 'fehler') folgefehler.push(befund);
+  };
+  meldungEmpfangen.folgelaufErfassen = (lauf) => {
+    folgelaeufe.push(
+      lauf.then(
+        () => undefined,
+        (fehler: unknown) => void folgefehler.push(fehler),
+      ),
+    );
+  };
   try {
-    await sendeGlobal('gesetze-geloescht', [referenz]);
-    return { benachrichtigung: 'gesendet' };
-  } catch (fehler) {
-    return { benachrichtigung: 'fehlgeschlagen', fehler };
+    try {
+      await mitSpeicherSammelbatch((sammelbatch) =>
+        mitPruefpflichtigemGesetzVorgang(
+          referenz,
+          async (vorgang, abgeschlossen) => {
+            await loescheGesetzDatei(referenz, vorgang, async () => {
+              dateiGeloescht = true;
+              abgeschlossen('geaendert');
+              await nachbereiten(() => geloescht?.(referenz));
+              await nachbereiten(() => merkeSuchverzeichnisPflege(referenz, null));
+            });
+          },
+          { meldungEmpfangen, sammelbatch },
+        ),
+      );
+    } catch (fehler) {
+      if (!dateiGeloescht) throw fehler;
+      folgefehler.push(fehler);
+    }
+
+    while (folgelaeufe.length) await Promise.all(folgelaeufe.splice(0));
+    await nachbereiten(async () => {
+      const { entferneAktivierung } =
+        await import('@/lib/persistenz/nutzerdaten/aktivierungSpeicher');
+      entferneAktivierung(referenz);
+    });
+    await nachbereiten(async () => {
+      const { loescheGesetzeskurzbefehl } =
+        await import('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher');
+      await loescheGesetzeskurzbefehl(referenz);
+    });
+    // Andere Fenster laden ihre Kurzbefehle nach dieser Meldung erneut.
+    // Sie kommt auch bei fehlgeschlagener Bereinigung oder ohne Kurzbefehl.
+    try {
+      await sendeGlobal('gesetze-geloescht', [referenz]);
+    } catch (fehler) {
+      meldung = { benachrichtigung: 'fehlgeschlagen', fehler };
+    }
+    await nachbereiten(async () => {
+      const { bereinigeAusgewaehlteGesetzeNachLoeschung } =
+        await import('@/lib/persistenz/nutzerdaten/ausgewaehlteGesetzeSpeicher');
+      await bereinigeAusgewaehlteGesetzeNachLoeschung(referenz);
+    });
+  } finally {
+    if (dateiGeloescht) await nachbereiten(freigeben);
+    else await freigeben();
   }
+  return folgefehler.length ? { ...meldung, folgefehler } : meldung;
 }

@@ -7,7 +7,10 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { TrefferZeile } from './oeffnen-bausteine.index';
 import { SuchleisteKeinErgebnis } from '@/components/suchanzeige/suchanzeige.index';
 
-vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({ useUiSkalierungsFaktor: () => 1 }));
+vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({
+  useUiSkalierungsFaktor: () => 1,
+  useStilPlattformart: () => 'desktop',
+}));
 vi.mock('@/hooks/utils/usePlattform', () => ({ usePlattform: () => ({ istMac: false }) }));
 beforeEach(() => vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true));
 afterEach(() => vi.unstubAllGlobals());

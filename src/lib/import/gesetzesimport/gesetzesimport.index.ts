@@ -18,9 +18,6 @@
  * die Arbeit wie bisher zu. Batch-Ergebnisse folgen der Abschlussreihenfolge.
  */
 export { importiereGesetze } from './quellenimport/quellenimport';
-/** Wartet nach einem beschaeftigt-Ergebnis höchstens hoechstdauerMs auf die
- * Freigabe der Gesetzsperre; true, sobald sie frei ist. Startet keinen Import. */
-export { warteAufGesetzImport } from './importvorgang/importvorgang.index';
 /** Repariert konkrete Dateiziele nach ihrer Quelle, einschließlich bestehender
  * Sicherungs-/Archivierungsregeln. Referenzfehler allein berechtigen nicht zur
  * Archivierung. Ergebnisse beschreiben jeden tatsächlich erreichten Zielzustand.
@@ -64,6 +61,8 @@ export type { GesetzDateiErgebnis, GesetzDateiFormat } from './dateiimport/datei
 export { ermittleFaelligeGesetze } from './aktualisierung/aktualisierungsKandidaten';
 /** Liest benötigte Indizes einmal; unlesbarer Index verwirft die gesamte Auswahl, ohne Aktualisierung. */
 export { ermittleAktualisierbareGesetze } from './aktualisierung/aktualisierungsKandidaten';
+/** Filtert über Kurz- und Langtitel in Eingabereihenfolge und liefert das Label der Sammelaktion. */
+export { filtereAktualisierungskandidaten } from './aktualisierung/aktualisierungsKandidaten';
 /** Reine Zeitermittlung ohne Dateizugriffe. */
 export { ermittleFruehesteVerarbeitungszeit } from './aktualisierung/aktualisierungsKandidaten';
 /** Formatiert Ergebnisse erfolgreicher Aktualisierungen ohne Nebenwirkungen. */
@@ -74,7 +73,8 @@ export { baueAktualisierungsNachricht } from './aktualisierung/aktualisierungsNa
  * Fehler werden zurückgegeben; Fehler eines Fortschritt-Callbacks können werfen.
  * Der optionale dritte Meldungsempfänger erhält Lade-/Speicherbefunde und die
  * gemeinsame Referenzdiagnose. Ohne Empfänger gilt die Hauptfensteranzeige.
- * Bei manuellen Koordinationsfehlern läuft die Arbeit mit der bestehenden Degradation weiter.
+ * Aufrufe mit Abbruchsignal unterscheiden Abbruch, übersprungene Referenzen
+ * und native Startablehnung. Aufrufe ohne Signal behandeln die Ablehnung als Fehler.
  */
 export { aktualisiereGesetz } from './aktualisierung/gesetzAktualisierung';
 /** Aktualisiert einen manuellen Batch; isoliert Einzel-/Teilfehler.
@@ -82,7 +82,8 @@ export { aktualisiereGesetz } from './aktualisierung/gesetzAktualisierung';
  * Bei ok enthält ergebnis die Kategorie, bei fehler den ImportFehler.
  * Callbackfehler erst nach allen gestarteten Arbeiten und interner Freigabe werfen.
  * Der optionale dritte Meldungsempfänger sammelt Hinweise und Fehler mit Gesetzesreferenz.
- * Manuelle Koordinationsfehler erlauben weiterhin die Arbeit.
+ * Ein optionales Abbruchsignal stoppt neue Entnahmen. Das Ergebnis enthält
+ * tatsächlich geprüfte, übersprungene, abgebrochene und unbegonnene Referenzen.
  */
 export { aktualisiereGesetze } from './aktualisierung/gesetzAktualisierung';
 /** Startet einen automatischen Batch nur nach erfolgreicher atomarer Registrierung.
@@ -91,15 +92,14 @@ export { aktualisiereGesetze } from './aktualisierung/gesetzAktualisierung';
  * Ein unlesbarer benötigter Index ergibt importindexNichtLesbar ohne Quellenabruf.
  * Ohne Kandidaten erfolgreiches leeres Ergebnis ohne Meldung; kein verschachtelter Vorgang.
  * Der optionale zweite Meldungsempfänger erhält dieselben Befunde wie der manuelle Batch.
+ * Ein optionales Abbruchsignal wirkt auch während der Quellen- und Indexvorprüfung.
+ * Die optionale Beobachtung erhält die feste Auswahl nach der Vorprüfung und den Fortschritt je Gesetz.
  */
 export { aktualisiereGesetzeAutomatisch } from './aktualisierung/gesetzAktualisierung';
 
 export type { ImportFehlerKategorie } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
-/** Erkennt Verbindungsfehler für zusätzliche Hinweise bei Suchimporten. */
-export {
-  FEHLERTEXT_KEINE_VERBINDUNG,
-  istVerbindungsFehler,
-} from '@/lib/import/intern/quellenabruf/quellenabruf.index';
+/** Allgemeiner Hinweis auf eine fehlende Internetverbindung. */
+export { FEHLERTEXT_KEINE_VERBINDUNG } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 
 export type { GesetzDateiImport } from './dateiimport/dateiimport.types';
 

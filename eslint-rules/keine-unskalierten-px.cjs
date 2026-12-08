@@ -13,7 +13,7 @@
 // eingebettetem px-Muster ('12px', '2px 0', '1px solid var(--rahmen)').
 // Erkennt NICHT: CallExpressions (pxSkaliert(4, faktor)), Identifier
 // (Variablen/Konstanten-Referenzen), TemplateLiteral MIT Interpolation
-// (`${pxSkaliert(4, faktor)}px`), den Zahlen-Literal `0` (siehe
+// (`${pxSkaliert(4, faktor)}px`), den Zahlen-Literal `0` bzw. '0px' (siehe
 // enthaeltRohenPxWert() unten – 0 braucht in keiner Einheit eine Skalierung).
 //
 // SCOPE: feuert NUR innerhalb eines echten Style-Kontexts – entweder einem
@@ -24,11 +24,12 @@
 // useVerweismarkierungUndKommentarHilfsfenster.ts, eine reine Fenstergrößen-Schätzung
 // ohne jeden Bezug zu CSS) – ein Fehlalarm, kein echter unskalierter Wert.
 //
-// Bewusst 'warn', nicht 'error': etliche bestehende Stellen (v. a. in
-// src/mobile/, dort per Datei-Override komplett ausgenommen, siehe
-// eslint.config.js) nutzen noch Roh-px – siehe Rückfrage im Chat, ob z. B.
-// 1px-Haarlinien-Ränder ('1px solid ...') explizit ausgenommen werden
-// sollen, bevor auf 'error' hochgestuft wird.
+// Als 'error' für den gesamten Quellbaum aktiv (eslint.config.js), seit
+// Phase 0d ausdrücklich auch für src/mobile/ – ohne Verzeichnis- oder
+// Komponentenausnahme. Begründete technische Ausnahmen (Haarlinien, Gesetzestext-
+// Feinabstände, gemessene Geometrie, eigene Maßsysteme wie die LexLata-
+// Tastatur) stehen punktuell als begründetes eslint-disable-next-line an der
+// Verwendungsstelle bzw. als benannte Konstante.
 
 const SKALIERTE_EIGENSCHAFTEN = new Set([
   'padding',
@@ -66,16 +67,22 @@ const SKALIERTE_EIGENSCHAFTEN = new Set([
   // Fall eines String-px-Werts wie '20px' würde hier nicht erfasst).
 ]);
 
-const PX_MUSTER = /-?\d+(\.\d+)?px/;
+const PX_MUSTER = /-?\d+(\.\d+)?px/g;
+
+// Wie beim Zahlen-Literal 0 braucht auch '0px' keine Skalierung (z. B. als
+// Fallback in env(safe-area-inset-top, 0px)); jeder andere px-Wert zählt.
+function enthaeltPxUngleichNull(text) {
+  return [...text.matchAll(PX_MUSTER)].some((treffer) => parseFloat(treffer[0]) !== 0);
+}
 
 function enthaeltRohenPxWert(node) {
   if (node.type === 'Literal') {
     if (typeof node.value === 'number') return node.value !== 0;
-    if (typeof node.value === 'string') return PX_MUSTER.test(node.value);
+    if (typeof node.value === 'string') return enthaeltPxUngleichNull(node.value);
     return false;
   }
   if (node.type === 'TemplateLiteral' && node.expressions.length === 0) {
-    return node.quasis.some((quasi) => PX_MUSTER.test(quasi.value.raw));
+    return node.quasis.some((quasi) => enthaeltPxUngleichNull(quasi.value.raw));
   }
   return false;
 }

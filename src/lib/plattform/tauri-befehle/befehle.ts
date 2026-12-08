@@ -15,11 +15,14 @@ type GesetzdateiStempel = {
   dateistempel: { groesse: string; aenderungszeit: string };
 };
 
-type MenueNormstatus = {
+/** Normstatus eines Fensters, wie ihn das native Menü erwartet. */
+export type MenueNormstatus = {
   bezeichnung: string | null;
   ist_favorit: boolean;
   ist_lesezeichen: boolean;
 };
+
+export type MobileGeraeteklasse = 'handy' | 'tablet';
 
 type KeineArgumente = Record<string, never>;
 type KeinErgebnis = void;
@@ -78,8 +81,13 @@ type HinweisArgumente = { kennung: string; hinweis: Hinweis; oeffner?: string };
 type HinweisBestaetigung = AnmeldungArgumente & { kennung: string };
 type HinweisUebergabe = { kennung: string; hinweis: Hinweis };
 type HinweisErgebnis = HinweisUebergabe[];
+type ManuellerImportVorgang =
+  | { art: 'importOderReparatur' }
+  | { art: 'einzelaktualisierung'; gesetzesreferenzSchluessel: string }
+  | { art: 'sammelaktualisierung' };
+type ImportVorgang = ManuellerImportVorgang | { art: 'automatisch' };
 type VorgangskennungArgumente = { vorgangskennung: string };
-type KurztitelArgumente = { kurztitel: string };
+type GesetzVorgangsSperreArgumente = { gesetzesreferenzSchluessel: string; besitznachweis: string };
 type KuerzelArgumente = { kuerzel: string };
 type DokArgumente = { dokId: string };
 type UrlArgumente = { url: string };
@@ -107,7 +115,42 @@ type AuftragErgebnis = EntwicklerlaufAuftrag | null;
 type StartaufgabenAuftrag = { kennung: number; schritt: number };
 type Startaufgabe = StartaufgabenAuftrag | null;
 
+type MobileDateiauswahl =
+  | { status: 'ausgewaehlt'; kennung: string; dateien: { name: string; groesse: number }[] }
+  | { status: 'abgebrochen' }
+  | { status: 'fehlgeschlagen'; fehler: string };
+
+type MobilesExportziel = 'speichern' | 'teilen';
+
+type MobilesExportergebnis =
+  | { status: 'gespeichert' | 'uebergeben' | 'abgebrochen' }
+  | { status: 'fehlgeschlagen'; fehler: string };
+
 export interface Befehlsverzeichnis {
+  /** Wählt Dateien im Systemdialog und hält sie bis zur Freigabe zur Abschnittslesung bereit. */
+  mobile_importdateien_auswaehlen: { argumente: KeineArgumente; ergebnis: MobileDateiauswahl };
+  /** Liest bis zu 256 KiB als Binärdaten; nummer ist der nullbasierte Index der Auswahl. */
+  mobile_importdatei_lesen: {
+    argumente: { kennung: string; nummer: number; offset: number; laenge: number };
+    ergebnis: number[];
+  };
+  mobile_importdateien_freigeben: { argumente: { kennung: string }; ergebnis: KeinErgebnis };
+  /** Legt eine leere temporäre XML- oder ZIP-Datei zum Export an. */
+  mobiler_export_beginnen: { argumente: { name: string }; ergebnis: string };
+  /** Hängt bis zu 256 KiB an. Ein Schreibfehler verwirft den temporären Export. */
+  mobiler_export_schreiben: {
+    argumente: { kennung: string; daten: number[] };
+    ergebnis: KeinErgebnis;
+  };
+  mobiler_export_verwerfen: { argumente: { kennung: string }; ergebnis: KeinErgebnis };
+  /** Verbraucht den vorbereiteten Export und wartet auf die native Rückmeldung. */
+  mobiler_export_ausgeben: {
+    argumente: { kennung: string; ziel: MobilesExportziel };
+    ergebnis: MobilesExportergebnis;
+  };
+  // Mobile Geräteklasse für den Tastaturstandard
+  mobile_geraeteklasse_lesen: { argumente: KeineArgumente; ergebnis: MobileGeraeteklasse | null };
+  ios_markierungsfeld_fokussieren: { argumente: { kennung: string }; ergebnis: KeinErgebnis };
   startaufgaben_anmelden: { argumente: AnmeldungArgumente; ergebnis: Startaufgabe };
   startaufgaben_lesen: { argumente: AnmeldungArgumente; ergebnis: Startaufgabe };
   startaufgaben_fortschritt: { argumente: KeineArgumente; ergebnis: number };
@@ -152,6 +195,10 @@ export interface Befehlsverzeichnis {
   atomar_datei_schreiben: { argumente: SchreibArgumente; ergebnis: KeinErgebnis };
   archiviere_beschaedigte_datei: { argumente: ArchivArgumente; ergebnis: ArchivErgebnis };
   sichere_abweichende_version: { argumente: DateiArgumente; ergebnis: TextErgebnis };
+  /** Absoluter Datenordner aus der einzigen nativen Auflösung (alle Plattformen). */
+  datenordner_pfad: { argumente: KeineArgumente; ergebnis: TextErgebnis };
+  /** Öffnet eine der drei festgelegten Adressen aus Über LexLata. */
+  ueber_link_oeffnen: { argumente: { url: string }; ergebnis: KeinErgebnis };
   /** Öffnet den Datenordner bzw. einen existierenden Ordner darin im Dateimanager (Desktop). */
   datenordner_oeffnen: { argumente: { relativerOrdner?: string }; ergebnis: KeinErgebnis };
   // Sperren
@@ -160,11 +207,14 @@ export interface Befehlsverzeichnis {
   datei_sperre_unterbrechen: { argumente: TokenArgumente; ergebnis: KeinErgebnis };
   /** true: seit dem Unterbrechen keine Prüfvorgangsänderung und kein Konfliktdatei-Schreiben. */
   datei_sperre_fortsetzen: { argumente: TokenArgumente; ergebnis: Wahrheitswert };
-  gesetz_import_sperre_versuchen_zu_erhalten: {
-    argumente: KurztitelArgumente;
+  gesetz_vorgangs_sperre_versuchen_zu_erhalten: {
+    argumente: GesetzVorgangsSperreArgumente;
     ergebnis: Wahrheitswert;
   };
-  gesetz_import_sperre_freigeben: { argumente: KurztitelArgumente; ergebnis: KeinErgebnis };
+  gesetz_vorgangs_sperre_freigeben: {
+    argumente: GesetzVorgangsSperreArgumente;
+    ergebnis: KeinErgebnis;
+  };
   pruefvorgang_registrieren: { argumente: KonfliktArgumente; ergebnis: TextErgebnis };
   pruefvorgang_wiederholung_uebernehmen: { argumente: KonfliktArgumente; ergebnis: Wahrheitswert };
   pruefvorgang_quellen_abwarten: { argumente: KeineArgumente; ergebnis: KeinErgebnis };
@@ -217,12 +267,18 @@ export interface Befehlsverzeichnis {
   hauptfenster_hinweis_bestaetigen: { argumente: HinweisBestaetigung; ergebnis: KeinErgebnis };
   hauptfenster_hinweise_abmelden: { argumente: AnmeldungArgumente; ergebnis: KeinErgebnis };
   // Import
-  import_aktualisierung_starten: { argumente: KeineArgumente; ergebnis: TextErgebnis };
-  import_aktualisierung_automatisch_starten: {
-    argumente: KeineArgumente;
+  import_aktualisierung_starten: {
+    argumente: VorgangskennungArgumente & { vorgang: ManuellerImportVorgang };
     ergebnis: OptionalerText;
   };
-  import_aktualisierung_beenden: { argumente: VorgangskennungArgumente; ergebnis: KeinErgebnis };
+  import_aktualisierung_automatisch_starten: {
+    argumente: VorgangskennungArgumente;
+    ergebnis: OptionalerText;
+  };
+  import_aktualisierung_beenden: {
+    argumente: VorgangskennungArgumente & { vorgang: ImportVorgang };
+    ergebnis: KeinErgebnis;
+  };
   lade_gesetz_html_bw: { argumente: KuerzelArgumente; ergebnis: TextErgebnis };
   lade_landesrecht_uebersichtsseite: { argumente: DokArgumente; ergebnis: TextErgebnis };
   lade_landesrecht_dokumentseite: { argumente: UrlArgumente; ergebnis: TextErgebnis };

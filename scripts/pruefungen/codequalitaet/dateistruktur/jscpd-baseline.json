@@ -8,16 +8,16 @@
   },
   "fingerprints": [
     {
-      "fingerprint": "67e38df2ff4eed806249ecc48eac3b97372bd604fa2bbf79a002718a2272413c",
+      "fingerprint": "a4dd772df21f0f483ada083e59c2f1ca05e2074eac238f353b3820db3c8e3fe4",
       "cluster": "K-TabButtonHover"
     },
     {
       "cluster": "K-TastenkuerzelLeisten",
-      "fingerprint": "3afb09a359c7e13bbefbef1c149cf0908dd6ad733310ffc2c7d63ee059d2c750"
+      "fingerprint": "005926c6769cdd80ff895527a906005bbde248781a1244f08fc225fd845a29eb"
     },
     {
       "cluster": "K-TastenkuerzelLeisten",
-      "fingerprint": "28de7bf0169a6a8b1fd3236b621c0cf40e04354728f49b6586a0d35a08bcfd37"
+      "fingerprint": "3dd01b6a26fa1424e3077721aa4617bdffa43470b1407db28cde366f780bc734"
     }
   ]
 }

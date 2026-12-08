@@ -71,11 +71,11 @@ it.each([
     const szenario = await richteStartfehlerEin(n, befehl);
     const { act, createElement, useRef, useEffect, useState, useCallback } = await import('react');
     const { createRoot } = await import('react-dom/client');
-    const { useAppTabs } = await import('@/hooks/tabs/useAppTabs');
-    const { useFensterRestore } = await import('@/hooks/fenster/useFensterRestore');
+    const { useAppTabs } = await import('@/desktop/hooks/tabs/useAppTabs');
+    const { useFensterRestore } = await import('@/desktop/hooks/fenster/useFensterRestore');
     const { useFensterstartInitialisierung } =
-      await import('@/hooks/useFensterstartInitialisierung');
-    const { useOeffnenLinkNavigation } = await import('@/hooks/fenster/useOeffnenLinkNavigation');
+      await import('@/desktop/hooks/useFensterstartInitialisierung');
+    const { useOeffnenLinkNavigation } = await import('@/hooks/useOeffnenLinkNavigation');
     const oeffnen = vi.fn();
     function Fenster() {
       const tabs = useAppTabs();
@@ -95,8 +95,11 @@ it.each([
         tabWiederherstellen: () => {},
         fensterRestore,
         importindexVorbereitungRef,
-        leseAppStartZiel: async () => null,
-        oeffneTiefenLinkZiel: () => {},
+        tiefenLinks: {
+          leseAppStartZiel: async () => null,
+          oeffneTiefenLinkZiel: () => {},
+          appStartAbschliessen: () => {},
+        },
       });
       const [meldung, setMeldung] = useState('wartend');
       const [beendet, setBeendet] = useState(false);
@@ -114,7 +117,7 @@ it.each([
           { type: 'oeffnen', suchtext: '999 BGB' },
           () => Promise.resolve(true),
           oeffnen,
-        ).then(setBeendet);
+        ).then(() => setBeendet(true));
       }, [gestartet, ausfuehren]);
       return createElement('output', null, `${beendet ? 'beendet' : 'wartend'}: ${meldung}`);
     }

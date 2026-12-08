@@ -1,0 +1,25 @@
+# Natives Tauri-Plugin der unsichtbaren Browseransicht für den Landesrecht-
+# Import auf iOS (ios/, Swift-Paket) und Android (android/, Library-Modul).
+# Die Ablauflogik liegt in der App (src-tauri/src/landesrecht_import/mobil.rs).
+[package]
+name = "tauri-plugin-lexlata-landesrecht"
+version = "0.1.0"
+edition = "2021"
+# Über `links` reicht tauri-plugin die Pfade der nativen Projekte an das
+# Build-Skript der App weiter (tauri.settings.gradle bzw. Swift-Verknüpfung).
+links = "tauri-plugin-lexlata-landesrecht"
+publish = false
+license = "AGPL-3.0-or-later"
+# Eigene Dateinamen statt build.rs/lib.rs: Quelldateinamen sind im Repository
+# eindeutig (pruefen:dateinamen).
+build = "plugin_build.rs"
+
+[lib]
+path = "src/landesrecht_mobil.rs"
+
+[dependencies]
+serde = "1"
+tauri = "2"
+
+[build-dependencies]
+tauri-plugin = { version = "2", features = ["build"] }

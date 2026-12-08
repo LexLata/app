@@ -22,6 +22,18 @@ pub(crate) fn accelerator(id: &str) -> Option<&'static str> {
         .map(|eintrag| eintrag.accelerator.as_str())
 }
 
+/// Leitet für die drei Gesetzesschrift-Punkte das logische AppKit-Zeichen aus
+/// der bestehenden Katalogbelegung ab (keine zweite Belegungsquelle).
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+pub(crate) fn schriftkuerzel_key_equivalent(id: &str) -> Option<&'static str> {
+    match accelerator(id)? {
+        "CmdOrCtrl+Plus" => Some("+"),
+        "CmdOrCtrl+Minus" => Some("-"),
+        "CmdOrCtrl+0" => Some("0"),
+        _ => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -41,7 +53,25 @@ mod tests {
                 anzahl += 1;
             }
         }
-        assert_eq!(anzahl, 22);
+        assert_eq!(anzahl, 25);
+    }
+
+    #[test]
+    fn schriftkuerzel_leitet_logische_native_zeichen_ab() {
+        assert_eq!(
+            schriftkuerzel_key_equivalent("gesetzesschrift-vergroessern"),
+            Some("+")
+        );
+        assert_eq!(
+            schriftkuerzel_key_equivalent("gesetzesschrift-verkleinern"),
+            Some("-")
+        );
+        assert_eq!(
+            schriftkuerzel_key_equivalent("gesetzesschrift-zuruecksetzen"),
+            Some("0")
+        );
+        assert_eq!(schriftkuerzel_key_equivalent("oeffnen"), None);
+        assert_eq!(schriftkuerzel_key_equivalent("unbekannt"), None);
     }
 
     #[test]

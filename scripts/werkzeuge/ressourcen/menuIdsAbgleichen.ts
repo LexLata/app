@@ -6,7 +6,7 @@
 //
 // Prüft NUR die ID-MENGE (nicht Labels/Tastenkürzel/Reihenfolge!) zwischen den
 // beiden separat gegliederten Menü-Definitionen:
-//   - src/lib/plattform/menu/menuStruktur.ts (Dropdown, Windows/Linux + Mac-Test)
+//   - src/desktop/lib/plattform/menu/menuStruktur.ts (Dropdown, Windows/Linux + Mac-Test)
 //   - src-tauri/src/menu.rs und menu/*.rs (native macOS-Menübar)
 // Die Menügliederung und Labels werden von Hand gepflegt. Tastenkürzel
 // lesen beide Menüs aus dem gemeinsamen Katalog; dessen Konsistenz wird
@@ -20,7 +20,7 @@
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { leseMenuQuellen, sammleRustMenuIds } from '@/../scripts/gemeinsam/menuQuellenLesen';
-import { HAMBURGER_MENU_STRUKTUR, type MenuKnoten } from '@/lib/plattform/menu/menu.index';
+import { HAMBURGER_MENU_STRUKTUR, type MenuKnoten } from '@/desktop/lib/plattform/menu/menu.index';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 

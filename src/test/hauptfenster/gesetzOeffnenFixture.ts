@@ -1,6 +1,6 @@
 // Gemeinsame Tabzugriffe für Integrationstests der echten Öffnungssteuerung.
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
-import type { useAppTabs } from '@/hooks/tabs/useAppTabs';
+import type { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
 
 export function gesetzOeffnenFixture(
   tabs: ReturnType<typeof useAppTabs>,
@@ -19,6 +19,5 @@ export function gesetzOeffnenFixture(
     sprung: tabs.sprung,
     verlaufHinzufuegen: tabs.verlaufHinzufuegen,
     verlaufSetzen: tabs.verlaufSetzen,
-    verlaufFristStoppen: tabs.verlaufFristStoppen,
   };
 }

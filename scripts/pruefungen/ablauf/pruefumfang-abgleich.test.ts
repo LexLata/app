@@ -1,9 +1,11 @@
 // pruefumfang-abgleich.test.ts
 // Hält npm run vollpruefen (umfasst npm run pruefen) und den Pre-Commit deckungsgleich:
 // Jede Prüfung läuft in beiden oder ist hier mit Grund nur einem Lauf zugeordnet.
+// Die Website-Prüfung bindet der Prüflauf als eigenen Schritt ein; ihren Abgleich mit dem
+// Hook hält website/scripts/hook-abgleich.test.ts (Website darf nichts aus scripts/ importieren).
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { pruefskripteAuswaehlen } from './pruefen.mjs';
+import { pruefskripteAuswaehlen, pruefungenPlanen } from './pruefen.mjs';
 
 const hook = readFileSync(new URL('../../../.husky/pre-commit', import.meta.url), 'utf8');
 const { scripts } = JSON.parse(
@@ -27,6 +29,7 @@ const HOOK_PRUEFUNGEN: Record<string, { skript: string } | { nurCommit: string }
   zeilenlimit: { skript: 'pruefen:zeilenlimit' },
   unterdrueckungen: { skript: 'pruefen:unterdrueckungen' },
   'lockfile-lint': { skript: 'pruefen:lockfile' },
+  'lockfile-lint-website': { skript: 'pruefen:lockfile-website' },
   'dependency-cruiser': { skript: 'pruefen:modulgrenzen' },
   modulzyklen: { skript: 'pruefen:modulzyklen' },
   'modulgrenzen-attrappen': { skript: 'pruefen:modulgrenzen-attrappen' },
@@ -49,6 +52,26 @@ const HOOK_PRUEFUNGEN: Record<string, { skript: string } | { nurCommit: string }
   'Rust-AppData-Guard': { skript: 'pruefen:rust-appdata' },
   'cargo test': { skript: 'pruefen:rust' },
   'cargo clippy': { skript: 'pruefen:rust-clippy' },
+  'website-abhaengigkeiten': {
+    nurCommit: 'Website-Prüfschritt; Abgleich in website/scripts/hook-abgleich.test.ts',
+  },
+  'website-typen': {
+    nurCommit: 'Website-Prüfschritt; Abgleich in website/scripts/hook-abgleich.test.ts',
+  },
+  // Auch bei App-Commits: App-Quellen dürfen nichts aus website/ importieren.
+  'website-grenzen': { skript: 'pruefen:website-grenzen' },
+  'website-build-produktion': {
+    nurCommit: 'Website-Prüfschritt; Abgleich in website/scripts/hook-abgleich.test.ts',
+  },
+  'website-artefakt-produktion': {
+    nurCommit: 'Website-Prüfschritt; Abgleich in website/scripts/hook-abgleich.test.ts',
+  },
+  'website-build': {
+    nurCommit: 'Website-Prüfschritt; Abgleich in website/scripts/hook-abgleich.test.ts',
+  },
+  'website-artefakt': {
+    nurCommit: 'Website-Prüfschritt; Abgleich in website/scripts/hook-abgleich.test.ts',
+  },
 };
 
 /**
@@ -56,6 +79,7 @@ const HOOK_PRUEFUNGEN: Record<string, { skript: string } | { nurCommit: string }
  * am 25.11.2026 auf dem Entwicklungsrechner (Apple Silicon).
  */
 const NUR_PRUEFLAUF: Record<string, string> = {
+  'pruefen:ios-kompatibilitaet': 'statischer Plattformabgleich im regulären Prüflauf',
   'pruefen:format': 'etwa 2 s; im Commit formatiert lint-staged die vorgemerkten Dateien',
   'pruefen:tests': 'etwa 105 s; im Commit nur betroffene Tests über lint-staged',
   'pruefen:ordnergroesse': 'nur Hinweis ohne Fehlerfolge; kein zusätzlicher Pre-Commit-Schritt',
@@ -104,5 +128,17 @@ describe('Abgleich von Prüflauf und Pre-Commit', () => {
     expect(offen, 'Prüfung in den Hook aufnehmen oder in NUR_PRUEFLAUF begründen').toEqual([]);
     const doppelt = Object.keys(NUR_PRUEFLAUF).filter((name) => imHook.has(name));
     expect(doppelt, 'läuft im Hook, steht aber in NUR_PRUEFLAUF').toEqual([]);
+  });
+});
+
+describe('Einbindung der Website-Prüfung', () => {
+  it('bindet die Website-Prüfung in den Prüflauf ein', () => {
+    const schritte = pruefungenPlanen([], { npmPfad: 'npm', website: 'bereit' }) as {
+      args?: string[];
+    }[];
+    expect(
+      schritte.some((schritt) => schritt.args?.join(' ').endsWith('--prefix website run pruefen')),
+      'Root-Prüflauf ruft npm --prefix website run pruefen nicht auf',
+    ).toBe(true);
   });
 });

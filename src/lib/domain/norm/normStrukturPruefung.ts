@@ -1,17 +1,13 @@
 // normStrukturPruefung.ts
 // Gemeinsame Strukturprüfung und Gliederungsartikelzuordnung von Normen.
 //
-// Prüft, ob eine Norm einen Absatz/Satz/Nummer/litera mit einer bestimmten
-// Bezeichnung enthält – wird ausschließlich für die Auflösung mehrdeutiger
-// Kommagrenzen in Freitext-Normzitaten gebraucht (siehe zitatParser.ts:
-// AmbiguerPunkt, VerweismarkierungFenster.tsx). Arbeitet auf dem bereits geladenen
-// GesetzDarstellung-Modell (Darstellungs-Pipeline), NICHT auf rohem XML –
-// konsistent mit der Zwei-Stufen-Architektur des Projekts (nur die
-// Import-Pipeline liest rohes XML).
+// Prüft Zusatzangaben mehrdeutiger Normangaben anhand der vorliegenden
+// GesetzDarstellung. Verweistext und die Nachbereitung von Normtext entscheiden
+// anhand des jeweiligen Ergebnisses, ob eine Folgenorm vorliegt.
 //
 // HIERARCHISCHE Prüfung: ist im Zitat-Text bereits ein übergeordneter
 // Absatz-/Satz-/Nummer-Wert genannt (siehe ZusatzKontext, aus
-// AmbiguerPunkt.absatzKontext/satzKontext/nummerKontext), wird NUR innerhalb
+// MehrdeutigeNormgrenze.absatzKontext/satzKontext/nummerKontext), wird NUR innerhalb
 // dieser Ebene gesucht (z.B. "434 III 2 Nr 1, 4" → prüft, ob Absatz 3 Satz 2
 // eine Nr. 4 hat, NICHT ob irgendwo in der Norm eine Nr. 4 vorkommt). Ist der
 // genannte Absatz/Satz in der Norm nicht auffindbar, gilt die Prüfung als
@@ -32,7 +28,7 @@ import type {
 } from '@/lib/domain/gesetz/gesetzTypes';
 
 /** Hierarchischer Kontext für die Existenzprüfung (siehe Kopfkommentar) –
- *  entspricht AmbiguerPunkt.absatzKontext/unterabsatzKontext/satzKontext/
+ *  entspricht MehrdeutigeNormgrenze.absatzKontext/unterabsatzKontext/satzKontext/
  *  nummerKontext. */
 export interface ZusatzKontext {
   absatz?: string;
@@ -298,22 +294,30 @@ function pruefeLitera(
   wert: string,
   kontext: ZusatzKontext | undefined,
 ): boolean {
-  let eintraege = eintraegeImKontext(norm, kontext);
+  const eintraege = literaEintraegeImKontext(norm, kontext);
   if (!eintraege) return false;
-  if (kontext?.nummer !== undefined) {
-    const nummerEintrag = eintragMitNummer(eintraege, kontext.nummer);
-    if (!nummerEintrag) return false;
-    const tiefer: ListenEintragDarstellung[] = [...nummerEintrag.untereintraege];
-    if (nummerEintrag.saetze)
-      for (const s of nummerEintrag.saetze) sammleAlleEintraege(s.eintraege, tiefer);
-    eintraege = tiefer;
-  }
   return eintraege.some((e) => fuehrenderBuchstabe(e.bezeichnung) === wert.toLowerCase());
+}
+
+/** Wie eintraegeImKontext, für Litera zusätzlich auf die genannte Nummer
+ *  beschränkt. undefined bedeutet: der genannte Kontext existiert nicht. */
+function literaEintraegeImKontext(
+  norm: NormDarstellung,
+  kontext: ZusatzKontext | undefined,
+): ListenEintragDarstellung[] | undefined {
+  const eintraege = eintraegeImKontext(norm, kontext);
+  if (!eintraege || kontext?.nummer === undefined) return eintraege;
+  const nummerEintrag = eintragMitNummer(eintraege, kontext.nummer);
+  if (!nummerEintrag) return undefined;
+  const tiefer: ListenEintragDarstellung[] = [...nummerEintrag.untereintraege];
+  if (nummerEintrag.saetze)
+    for (const s of nummerEintrag.saetze) sammleAlleEintraege(s.eintraege, tiefer);
+  return tiefer;
 }
 
 /**
  * Prüft, ob `norm` einen Absatz/Satz/Nummer/litera mit der Bezeichnung
- * `wert` enthält (siehe ZusatzArt in zitatParser.ts). `kontext` schränkt die
+ * `wert` enthält (siehe ZusatzArt in verweistextParser.ts). `kontext` schränkt die
  * Suche hierarchisch ein (siehe Kopfkommentar) – ohne `kontext` verhält sich
  * die Prüfung wie bisher normweit-flach.
  */
@@ -340,7 +344,7 @@ export function pruefeZusatzangabe(
 /**
  * Wie pruefeZusatzangabe, prüft zusätzlich aber, ob der Kandidat SELBST eine
  * Kette weiterer Abs/S/Nr/lit-Angaben enthält (siehe
- * AmbiguerPunkt.verfeinerung in zitatParser.ts, z.B. "434 Abs 1, 2 Abs 3" →
+ * MehrdeutigeNormgrenze.verfeinerung in verweistextParser.ts, z.B. "434 Abs 1, 2 Abs 3" →
  * prüft nicht nur "hat § 434 einen Abs. 2", sondern zusätzlich "hat Abs. 2
  * einen Abs. 3" – hier strukturell unmöglich, siehe VERFEINERUNGS_EBENE im
  * Parser, der solche Ketten in dem Fall gar nicht erst erzeugt). Jede
@@ -393,4 +397,80 @@ export function findeUebergeordnetenArtikel(
     }
   }
   return null;
+}
+
+/** Prüft, ob der angegebene Pfad bis zur gesuchten Zusatzangabe aufgelöst
+ * werden kann. Die boolesche Zusatzprüfung setzt diesen Kontext voraus. */
+function zusatzKontextAufloesbar(norm: NormDarstellung, kontext: ZusatzKontext): boolean {
+  if (!norm.absaetze.length) return false;
+  const { absatz, unterabsatz, satz, nummer } = kontext;
+  if (absatz !== undefined && !absatzMitWert(norm, absatz)) return false;
+  if (absatz === undefined && (unterabsatz !== undefined || satz !== undefined)) return false;
+  if (unterabsatz !== undefined && !pruefeUnterabsatz(norm, unterabsatz, kontext)) return false;
+  if (satz !== undefined && !pruefeSatz(norm, satz, kontext)) return false;
+  if (nummer !== undefined && !pruefeNummer(norm, nummer, kontext)) return false;
+  return true;
+}
+
+/** Ein unnummerierter Satz kann aus ungeteiltem Text bestehen. */
+function satznummerierungPruefbar(norm: NormDarstellung, kontext: ZusatzKontext): boolean {
+  const absatz = kontext.absatz === undefined ? undefined : absatzMitWert(norm, kontext.absatz);
+  const unterabsatz =
+    absatz && kontext.unterabsatz !== undefined
+      ? unterabsatzMitWert(absatz, kontext.unterabsatz)
+      : undefined;
+  const saetze = unterabsatz
+    ? alleSaetzeEinesUnterabsatzes(unterabsatz)
+    : absatz
+      ? alleSaetzeEinesAbsatzes(absatz)
+      : sammleAlleSaetze(norm);
+  return saetze.length > 0 && saetze.every((satz) => satz.zahl !== undefined);
+}
+
+/** Bildet die Struktur im maßgeblichen Bereich die Zusatzart überhaupt ab?
+ * Nur dann belegt ein vergeblicher Treffer das Fehlen der Zusatzangabe;
+ * etwa Nummern, die nur als Fließtext vorliegen, belegen nichts. */
+function zusatzartPruefbar(norm: NormDarstellung, art: ZusatzArt, kontext: ZusatzKontext): boolean {
+  switch (art) {
+    case 'absatz':
+      return norm.absaetze.some((absatz) => fuehrendeZahl(absatz.bezeichnung));
+    case 'unterabsatz': {
+      const absatz = kontext.absatz === undefined ? undefined : absatzMitWert(norm, kontext.absatz);
+      return (absatz ? [absatz] : norm.absaetze).some((a) => !!a.unterabsaetze?.length);
+    }
+    case 'satz':
+      return satznummerierungPruefbar(norm, kontext);
+    case 'nummer':
+      return !!eintraegeImKontext(norm, kontext)?.some((e) => fuehrendeZahl(e.bezeichnung));
+    case 'litera':
+      return !!literaEintraegeImKontext(norm, kontext)?.some(
+        (e) => !fuehrendeZahl(e.bezeichnung) && fuehrenderBuchstabe(e.bezeichnung),
+      );
+  }
+}
+
+/** Prüft eine Zusatzangabe mit ihren Verfeinerungen. undefined bedeutet, dass
+ * die Struktur das Fehlen nicht sicher belegt. Für Verweistext gilt weiterhin
+ * die einfachere Prüfung mit pruefeZusatzangabeMitKette. */
+export function pruefeZusatzangabeSoweitAufloesbar(
+  norm: NormDarstellung,
+  art: ZusatzArt,
+  wert: string,
+  kontext: ZusatzKontext,
+  kette: ReadonlyArray<{ art: ZusatzArt; wert: string }>,
+): boolean | undefined {
+  if (!zusatzKontextAufloesbar(norm, kontext)) return undefined;
+  if (!pruefeZusatzangabe(norm, art, wert, kontext)) {
+    return zusatzartPruefbar(norm, art, kontext) ? false : undefined;
+  }
+  const [naechste, ...rest] = kette;
+  return naechste
+    ? pruefeZusatzangabeSoweitAufloesbar(
+        norm,
+        naechste.art,
+        naechste.wert,
+        { ...kontext, [art]: wert },
+        rest,
+      )
+    : true;
 }

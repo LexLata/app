@@ -1,10 +1,19 @@
 // SuchleisteKopf.tsx
 // Gesteuertes Suchfeld mit Lösch-Knopf und fester Trennlinie zur Trefferliste.
 
+import { X } from '@phosphor-icons/react';
+import { Bedienknopf } from '@/components/bedienbausteine/bedienknopf/bedienknopf.index';
+import { useButtonRollen } from '@/hooks/stil/useButtonRollen';
+import { useIconGroessen } from '@/hooks/stil/useTextRollen';
 import { TextAttributElement } from '@/components/textanzeige/textanzeige.index';
-import type { RefObject } from 'react';
-import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
-import { overlayKopfPadding, pxSkaliert } from '@/lib/stil/paddingRollen';
+import type { ComponentProps, ReactElement, RefObject } from 'react';
+import { useStilPlattformart, useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
+import {
+  overlayKopfPadding,
+  overlayKopfPaddingMitLeiste,
+  pxSkaliert,
+} from '@/lib/stil/paddingRollen';
+import { useEingabefeldStile } from '@/hooks/stil/useEingabefeldStile';
 import { useAbstandRollen } from '@/hooks/stil/useAbstandRollen';
 
 interface SuchleisteKopfProps {
@@ -12,7 +21,25 @@ interface SuchleisteKopfProps {
   onChange: (wert: string) => void;
   platzhalter: string;
   disabled?: boolean;
+  beschriftung?: string;
   inputRef?: RefObject<HTMLInputElement | null>;
+  /** Ergänzt bei mobiler LexLata-Tastatur die Bedienung und den sichtbaren Cursor. */
+  eingabeBedienung?: {
+    props: Pick<
+      ComponentProps<'input'>,
+      | 'inputMode'
+      | 'readOnly'
+      | 'onFocus'
+      | 'onClick'
+      | 'onSelect'
+      | 'onPointerDown'
+      | 'onPointerMove'
+      | 'onPointerUp'
+      | 'onKeyDown'
+    >;
+  };
+  cursor?: ReactElement;
+  mitModusleiste?: boolean;
   /** DOM-Marker für die Einführungstour (siehe EinfuehrungsOverlay.teilaktionen.ts)
    *  – nur bei OeffnenOverlay gesetzt. */
   dataEinfuehrungZiel?: string;
@@ -23,59 +50,93 @@ export function SuchleisteKopf({
   onChange,
   platzhalter,
   disabled = false,
+  beschriftung,
   inputRef,
   dataEinfuehrungZiel,
+  eingabeBedienung,
+  cursor,
+  mitModusleiste = false,
 }: SuchleisteKopfProps) {
+  const plattformart = useStilPlattformart();
+  const mobil = plattformart === 'mobile';
+  const buttonRollen = useButtonRollen();
+  const iconGroessen = useIconGroessen();
   const uiFaktor = useUiSkalierungsFaktor();
   const abstandRollen = useAbstandRollen();
+  const eingabefeldStile = useEingabefeldStile();
+  function loeschen() {
+    onChange('');
+    inputRef?.current?.focus({ preventScroll: mobil });
+  }
+  const eingabe = (
+    <TextAttributElement
+      element="input"
+      ref={inputRef}
+      data-einfuehrung-ziel={dataEinfuehrungZiel}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      placeholder={platzhalter}
+      aria-label={beschriftung}
+      autoCorrect="off"
+      autoCapitalize="none"
+      spellCheck={false}
+      disabled={disabled}
+      inputMode={eingabeBedienung?.props.inputMode}
+      readOnly={eingabeBedienung?.props.readOnly}
+      onFocus={eingabeBedienung?.props.onFocus}
+      onClick={eingabeBedienung?.props.onClick}
+      onSelect={eingabeBedienung?.props.onSelect}
+      onPointerDown={eingabeBedienung?.props.onPointerDown}
+      onPointerMove={eingabeBedienung?.props.onPointerMove}
+      onPointerUp={eingabeBedienung?.props.onPointerUp}
+      onKeyDown={eingabeBedienung?.props.onKeyDown}
+      style={{
+        ...(mobil ? eingabefeldStile.suchfeld() : eingabefeldStile.rahmenlos()),
+        flex: 1,
+        ...(mobil ? { minWidth: 0 } : { fontSize: pxSkaliert(17, uiFaktor) }),
+        color: 'var(--text-primaer)',
+        fontFamily: 'var(--schrift)',
+        caretColor: eingabeBedienung?.props.readOnly ? 'transparent' : undefined,
+      }}
+    />
+  );
   return (
     <div
       style={{
         display: 'flex',
         alignItems: 'center',
         gap: abstandRollen.gross,
-        padding: overlayKopfPadding(uiFaktor),
+        // Nur Kurzform: ein später entferntes paddingBottom löscht sonst den unteren Abstand.
+        padding: mitModusleiste
+          ? overlayKopfPaddingMitLeiste(uiFaktor, plattformart, abstandRollen.kompakt)
+          : overlayKopfPadding(uiFaktor, plattformart),
         flexShrink: 0,
-        // Trennlinie zum Inhalt darunter fester Bestandteil der Kopfzeile
-        // selbst (Bugfix) – vorher eine separate <OverlayTrennlinie/> je
-        // Verwendungsstelle, deren Sichtbarkeit vom jeweiligen Listenzustand
-        // abhing und beim Wechsel der markierten Zeile optisch mit der
-        // Hervorhebung der ersten Ergebniszeile verschmelzen konnte. Jetzt
-        // immer vorhanden, unabhängig von Liste/Auswahl – die Zeilen
-        // darunter bleiben nur für die Trennlinie UNTER sich zuständig.
-        borderBottom: '1px solid var(--rahmen)',
+        // Ohne Modusleiste trennt der Suchkopf die Eingabe direkt von den Treffern.
+        borderBottom: mitModusleiste ? undefined : '1px solid var(--rahmen)',
       }}
     >
-      <TextAttributElement
-        element="input"
-        ref={inputRef}
-        data-einfuehrung-ziel={dataEinfuehrungZiel}
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder={platzhalter}
-        autoCorrect="off"
-        autoCapitalize="none"
-        spellCheck={false}
-        disabled={disabled}
-        style={{
-          flex: 1,
-          background: 'none',
-          border: 'none',
-          padding: 0,
-          outline: 'none',
-          fontSize: pxSkaliert(17, uiFaktor),
-          color: 'var(--text-primaer)',
-          fontFamily: 'var(--schrift)',
-        }}
-      />
+      {eingabeBedienung ? (
+        <div style={{ position: 'relative', display: 'flex', flex: 1, minWidth: 0 }}>
+          {eingabe}
+          {cursor}
+        </div>
+      ) : (
+        eingabe
+      )}
 
-      {value && !disabled && (
+      {mobil === true && value.length > 0 && !disabled && (
+        <Bedienknopf
+          onClick={loeschen}
+          beschriftung="Eingabe löschen"
+          stil={buttonRollen.iconButton()}
+        >
+          <X size={iconGroessen.iconButton} />
+        </Bedienknopf>
+      )}
+      {!!value && !disabled && !mobil && (
         <TextAttributElement
           element="button"
-          onClick={() => {
-            onChange('');
-            inputRef?.current?.focus();
-          }}
+          onClick={loeschen}
           title="Eingabe löschen"
           style={{
             background: 'none',

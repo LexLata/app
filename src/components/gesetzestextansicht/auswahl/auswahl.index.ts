@@ -16,6 +16,13 @@
  * aufgeräumt. Die gelieferten Funktionen steuern Ausblenden und Kopierschutz. */
 export { useAuswahlleiste } from '@/components/gesetzestextansicht/auswahl/useAuswahlleiste';
 
+/** Liefert die erfasste Stelle oder den Auswahlfehler für Markierungsaktionen. */
+export { erfassteAuswahl } from '@/components/gesetzestextansicht/auswahl/useAuswahlleiste';
+
+/** Hardwarekürzel für die Symbole U/H der sichtbaren Auswahlleiste: gleicher
+ * Handler und Abschluss wie ein Klick; ohne Leiste bleibt das Ereignis unberührt. */
+export { useAuswahlkuerzel } from '@/components/gesetzestextansicht/auswahl/useAuswahlkuerzel';
+
 /** Rendert Auswahlaktionen und ruft die übergebenen Handler auf.
  * Ein erfolgreicher Kopierabschluss zeigt kurz die bestehende Rückmeldung;
  * überholte Abschlüsse und Timer haben keine weiteren UI-Wirkungen. */

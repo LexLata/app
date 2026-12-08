@@ -8,7 +8,10 @@ import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { Verweisziel } from '@/lib/markierungen/markierungsmodell.types';
+import { GESETZ_TEXT_SCREEN_TESTPROPS } from '@/test/mobile/gesetzTextScreenTestprops';
 import { GesetzTextScreen } from './GesetzTextScreen';
+import type { AuswahlFehler } from '@/lib/domain/textpfad/textpfad.index';
+import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 
 vi.mock('@/components/gesetzestextansicht/gesetzestextansicht.index', () => ({
   Gesetzestextansicht: (
@@ -16,11 +19,32 @@ vi.mock('@/components/gesetzestextansicht/gesetzestextansicht.index', () => ({
       typeof import('@/components/gesetzestextansicht/gesetzestextansicht.index').Gesetzestextansicht
     >,
   ) => (
-    <div data-ziel={props.initialNorm ?? ''}>
+    <div
+      data-ziel={props.initialNorm ?? ''}
+      data-auswahl={JSON.stringify({
+        deaktiviert: props.markierungenDeaktiviert,
+        bedienbar: props.auswahlBedienbar,
+        direkt: [props.onUnterstreichen, props.onHervorheben, props.onMarkierungLoeschen].map(
+          Boolean,
+        ),
+        // Verweis/Kommentar folgen in späteren Phasen; keine leeren Handler.
+        formulare: [
+          props.onVerweismarkierungAnfrage,
+          props.onVerweisBearbeiten,
+          props.onKommentarAnfrage,
+          props.onKommentarKlick,
+        ].some(Boolean),
+      })}
+    >
+      <button data-aktion="u" onClick={() => props.onUnterstreichen?.(erfassteAuswahl)} />
+      <button data-aktion="h" onClick={() => props.onHervorheben?.(erfassteAuswahl)} />
+      <button data-aktion="x" onClick={() => props.onMarkierungLoeschen?.('n1', kommentar)} />
       <button onClick={() => props.onVerweisKlick?.('start', verweis, false)}>Verweis</button>
     </div>
   ),
 }));
+const erfassteAuswahl: AuswahlFehler = { fehler: 'ueberspannt-mehrere' };
+const kommentar = markierungsEintrag({ typ: 'kommentar' });
 vi.mock('@/mobile/components/MobileSeitenleiste', () => ({ MobileSeitenleiste: () => null }));
 
 const gesetz: GesetzDarstellung = gesetzMitNormen(['§ 312', '§ 31a', '§ 31', 'Art. 31'], {
@@ -47,12 +71,10 @@ beforeEach(() => {
     gesetz,
 
     initialNorm: 'start',
-    schriftgroesse: 16,
-    randInline: 16,
-    seitenleistenGroesse: 16,
-    onZurueckZuOeffnen: vi.fn(),
-    onEinstellungenOeffnen: vi.fn(),
-    onAnderesGesetzOeffnen: vi.fn(),
+    seitenleistenGroesse: 36,
+    seitenleisteLinks: false,
+    ...GESETZ_TEXT_SCREEN_TESTPROPS,
+    onVerweisZiel: vi.fn(),
   };
 });
 afterEach(() => {
@@ -64,108 +86,125 @@ function klicken() {
   act(() => root.render(<GesetzTextScreen {...props} />));
   act(() => document.querySelector<HTMLButtonElement>('button:last-child')!.click());
 }
-it.each([
-  { bezeichnung: '§ 31', ziel: 'n2' },
-  { bezeichnung: '§ 31', ziel: 'n2' },
-  { bezeichnung: 'Art. 31', ziel: 'n3' },
-])('springt im eigenen Gesetz genau zu $ziel', ({ ziel, ...angabe }) => {
-  verweis = verweisziel({
-    typ: 'zielnormOhneElementstand',
-    verweistextZeichenbereich: [0, 1],
-    ...angabe,
+// Die Auflösung (eigenes/fremdes Gesetz, fehlende Norm) liegt in der
+// Zielnavigation (MobileApp.zielnavigation.integration.test.tsx).
+it('reicht Verweise ohne Gesetzesangabe mit dem eigenen Gesetz an die Zielnavigation', () => {
+  klicken();
+  expect(props.onVerweisZiel).toHaveBeenCalledExactlyOnceWith({
+    gesetzesreferenz: { kurztitel: 'G', normgeber: 'de-bund' },
+    bezeichnung: '§ 31',
+    ausgangsVerlaufEintrag: {
+      gesetzesreferenz: { kurztitel: 'G', normgeber: 'de-bund' },
+      xmlId: 'start',
+    },
   });
-  klicken();
-  expect(document.querySelector('[data-ziel]')?.getAttribute('data-ziel')).toBe(ziel);
-  expect(props.onAnderesGesetzOeffnen).not.toHaveBeenCalled();
-  expect(document.body.textContent).not.toContain('Norm nicht gefunden.');
+  expect(document.querySelector('[data-ziel]')?.getAttribute('data-ziel')).toBe('start');
 });
-it.each(['unbekannt', 'de-bund'])(
-  'erkennt dasselbe Gesetz bei anderer Schreibweise (Normgeber: %s)',
-  (normgeber) => {
-    props.gesetz = { ...gesetz, normgeber };
-    const zielgesetz = {
-      ...gesetz,
-
-      kurztitel: 'g',
-      normgeber: normgeber?.toLowerCase(),
-    };
-    verweis.gesetz = zielgesetz;
-    klicken();
-    expect(document.querySelector('[data-ziel]')?.getAttribute('data-ziel')).toBe('n2');
-    expect(props.onAnderesGesetzOeffnen).not.toHaveBeenCalled();
-  },
-);
-it('öffnet in einem anderen Gesetz das vollständige Ziel', () => {
-  const anderes = gesetzDarstellung({ ...gesetz, kurztitel: 'Anderes' });
-  verweis.gesetz = anderes;
-  klicken();
-  expect(props.onAnderesGesetzOeffnen).toHaveBeenCalledExactlyOnceWith(anderes, '§ 31');
-});
-it.each(['§ 32', '31'])(
-  'zeigt bei fehlendem oder mehrdeutigem Ziel %s einen Hinweis und navigiert nicht',
-  (bezeichnung) => {
-    verweis.bezeichnung = bezeichnung;
-    klicken();
-    expect(document.querySelector('[data-ziel]')?.getAttribute('data-ziel')).toBe('start');
-    expect(props.onAnderesGesetzOeffnen).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain('Norm nicht gefunden.');
-  },
-);
-it('übergibt ein ungeladenes Zielgesetz sofort an die Referenzöffnung', () => {
+it('reicht ein fremdes, auch ungeladenes Zielgesetz unverändert weiter', () => {
   verweis.gesetz = gesetzesreferenz({ kurztitel: 'Fehlt' });
   klicken();
-  expect(props.onAnderesGesetzOeffnen).toHaveBeenCalledExactlyOnceWith(verweis.gesetz, '§ 31');
+  expect(props.onVerweisZiel).toHaveBeenCalledExactlyOnceWith({
+    gesetzesreferenz: { kurztitel: 'Fehlt', normgeber: 'de-bund' },
+    bezeichnung: '§ 31',
+    ausgangsVerlaufEintrag: {
+      gesetzesreferenz: { kurztitel: 'G', normgeber: 'de-bund' },
+      xmlId: 'start',
+    },
+  });
 });
-
-it.each([false, true])(
-  'öffnet bei fehlendem § 31 auch neben § 312 kein Ersatz-Ziel (anderes Gesetz: %s)',
-  (anderesGesetz) => {
-    const zielgesetz = {
-      ...gesetz,
-
-      kurztitel: anderesGesetz ? 'Anderes' : gesetz.kurztitel,
-      elemente: gesetz.elemente.slice(0, 2),
-    };
-    if (anderesGesetz) verweis.gesetz = zielgesetz;
-    else props.gesetz = zielgesetz;
-    klicken();
-    expect(document.querySelector('[data-ziel]')?.getAttribute('data-ziel')).toBe('start');
-    if (anderesGesetz)
-      expect(props.onAnderesGesetzOeffnen).toHaveBeenCalledWith(zielgesetz, '§ 31');
-    else {
-      expect(props.onAnderesGesetzOeffnen).not.toHaveBeenCalled();
-      expect(document.body.textContent).toContain('Norm nicht gefunden.');
-    }
-  },
-);
-
-// Anzeigegrenze: Kurztitel und Hinweis schützen, fachliche Verweiswerte erhalten.
-it('schützt Normangaben im mobilen Kurztitel und zeigt ein fehlendes eigenes Normziel', () => {
+it('bindet die direkten Markierungsaktionen an den gemeinsamen Kern, ohne Formularaktionen freizuschalten', () => {
+  const lesen = () =>
+    JSON.parse(document.querySelector('[data-auswahl]')?.getAttribute('data-auswahl') ?? 'null');
+  const markieren = vi.fn(async () => {});
+  const loeschen = vi.fn(async () => {});
+  props.markierungsaktionen = { ...props.markierungsaktionen, markieren, loeschen };
+  act(() => root.render(<GesetzTextScreen {...props} />));
+  expect(lesen()).toEqual({
+    deaktiviert: false,
+    bedienbar: true,
+    direkt: [true, true, true],
+    formulare: false,
+  });
+  const tippe = (aktion: string) =>
+    act(() => document.querySelector<HTMLButtonElement>(`[data-aktion="${aktion}"]`)?.click());
+  tippe('u');
+  tippe('h');
+  tippe('x');
+  expect(markieren.mock.calls).toEqual([
+    [gesetz, erfassteAuswahl, 'unterstreichung'],
+    [gesetz, erfassteAuswahl, 'hervorhebung'],
+  ]);
+  expect(loeschen).toHaveBeenCalledExactlyOnceWith(gesetz, kommentar);
+  act(() => root.render(<GesetzTextScreen {...props} bedienbar={false} />));
+  expect(lesen().bedienbar).toBe(false);
+});
+it('schützt Normangaben im mobilen Kurztitel', () => {
   props.gesetz = gesetzDarstellung({ ...gesetz, kurztitel: 'Art. 1 Abs. 1' });
-  verweis.gesetz = props.gesetz;
-  verweis.bezeichnung = '§ 9999 Abs. 1';
   klicken();
   expect(document.body.textContent).toContain('Art.\u00a01 Abs.\u00a01');
-  expect(document.body.textContent).toContain('Norm nicht gefunden.');
-  expect(props.onAnderesGesetzOeffnen).not.toHaveBeenCalled();
 });
 
-it('erhält beide Aktionen und ihre barrierefreien Namen in der mobilen Seitenleiste', async () => {
+it('erhält alle Aktionen und ihre barrierefreien Namen in der mobilen Seitenleiste', async () => {
   const { MobileSeitenleiste } = await vi.importActual<
     typeof import('@/mobile/components/MobileSeitenleiste')
   >('@/mobile/components/MobileSeitenleiste');
   const suche = vi.fn();
   const einstellungen = vi.fn();
+  const favoriten = vi.fn();
+  const lesezeichen = vi.fn();
+  const ausgewaehlte = vi.fn();
   act(() =>
     root.render(
-      <MobileSeitenleiste onOeffnenOverlayOeffnen={suche} onEinstellungenOeffnen={einstellungen} />,
+      <MobileSeitenleiste
+        verlaufPfeile={GESETZ_TEXT_SCREEN_TESTPROPS.verlaufPfeile}
+        navigiereImVerlauf={GESETZ_TEXT_SCREEN_TESTPROPS.navigiereImVerlauf}
+        groesse={44}
+        onOeffnenOverlayOeffnen={suche}
+        onMenueOeffnen={einstellungen}
+        onFavoritenOeffnen={favoriten}
+        onLesezeichenOeffnen={lesezeichen}
+        onAusgewaehlteGesetzeOeffnen={ausgewaehlte}
+        istFavorit={false}
+        istAusgewaehltesGesetz={false}
+        istLesezeichen={false}
+      />,
     ),
   );
-  act(() => document.querySelector<HTMLButtonElement>('[aria-label="Einstellungen"]')!.click());
+  act(() => document.querySelector<HTMLButtonElement>('[aria-label="Favoriten"]')?.click());
+  act(() => document.querySelector<HTMLButtonElement>('[aria-label="Lesezeichen"]')?.click());
+  act(() =>
+    document.querySelector<HTMLButtonElement>('[aria-label="Ausgewählte Gesetze"]')?.click(),
+  );
+  act(() => document.querySelector<HTMLButtonElement>('[aria-label="Menü"]')!.click());
   act(() =>
     document.querySelector<HTMLButtonElement>('[aria-label="Gesetz oder Norm öffnen"]')!.click(),
   );
   expect(einstellungen).toHaveBeenCalledTimes(1);
   expect(suche).toHaveBeenCalledTimes(1);
-  expect(document.body.textContent).toBe('☰');
+  expect(favoriten).toHaveBeenCalledTimes(1);
+  expect(lesezeichen).toHaveBeenCalledTimes(1);
+  expect(ausgewaehlte).toHaveBeenCalledTimes(1);
+  // Alle Aktionen sind reine Symbolknöpfe; ihr Name kommt aus aria-label.
+  expect(document.body.textContent).toBe('§');
+  const viewport = document.querySelector('.mobile-seitenleiste-scroll');
+  expect(viewport?.firstElementChild?.children).toHaveLength(5);
+  const knoepfe = [...document.querySelectorAll<HTMLButtonElement>('button')];
+  expect(knoepfe.map((knopf) => knopf.getAttribute('aria-label'))).toEqual([
+    'Menü',
+    'Favoriten',
+    'Lesezeichen',
+    'Ausgewählte Gesetze',
+    'Ausklappen',
+    'Einklappen',
+    'Gesetz oder Norm öffnen',
+    'Zurück',
+    'Vorwärts',
+  ]);
+  expect(
+    knoepfe.filter((knopf) => knopf.disabled).map((knopf) => knopf.getAttribute('aria-label')),
+  ).toEqual(['Ausklappen', 'Einklappen', 'Zurück', 'Vorwärts']);
+  expect(document.querySelectorAll('button svg[aria-hidden="true"]')).toHaveLength(8);
+  expect(knoepfe[6]?.querySelector('[aria-hidden="true"]')?.textContent).toBe('§');
+  expect(knoepfe[4]?.querySelector('svg path')?.getAttribute('d')).toBe('M4 5.5l4-3 4 3');
+  expect(knoepfe[5]?.querySelector('svg path')?.getAttribute('d')).toBe('M4 2.5l4 3 4-3');
 });

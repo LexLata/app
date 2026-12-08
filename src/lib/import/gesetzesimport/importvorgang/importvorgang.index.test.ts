@@ -1,116 +1,142 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
 
-const invoke = vi.fn<(command: string, args?: unknown) => Promise<unknown>>();
+const nativ = { vorhanden: true };
+type Argumente = { vorgangskennung: string; vorgang?: { art: string } };
+const invoke = vi.fn<(command: string, args: Argumente) => Promise<unknown>>();
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: (command: string, args?: unknown) => invoke(command, args),
+  isTauri: () => nativ.vorhanden,
+  invoke: (command: string, args: Argumente) => invoke(command, args),
 }));
 
 import {
   mitAutomatischemImportVorgang,
   mitManuellemImportVorgang,
-  versucheGesetzSperreZuErhalten,
-  gibGesetzSperreFrei,
+  mitManuellerAktualisierung,
 } from './importvorgang.index';
 
-beforeEach(() => vi.clearAllMocks());
+const start = 'import_aktualisierung_starten';
+const automatisch = 'import_aktualisierung_automatisch_starten';
+const beenden = 'import_aktualisierung_beenden';
+const arbeit = vi.fn(async () => 'fertig');
+const erfolg = { gestartet: true, ergebnis: 'fertig' };
+const beschaeftigt = { gestartet: false, grund: 'beschaeftigt' };
+const nichtBestaetigt = { gestartet: false, grund: 'nichtBestaetigt' };
 
-describe('Importvorgänge', () => {
-  it('gibt die individuelle manuelle Kennung auch nach einem Fehler frei', async () => {
-    invoke.mockImplementation(async (command) => {
-      if (command === 'import_aktualisierung_starten') return 'vorgang-1';
-    });
-
-    await expect(
-      mitManuellemImportVorgang(async () => {
-        throw new Error('kaputt');
-      }),
-    ).rejects.toThrow('kaputt');
-    expect(invoke).toHaveBeenLastCalledWith('import_aktualisierung_beenden', {
-      vorgangskennung: 'vorgang-1',
-    });
-  });
-
-  it('führt eine zurückgestellte automatische Arbeit nicht aus', async () => {
-    invoke.mockResolvedValue(null);
-    const arbeit = vi.fn(async () => 'fertig');
-
-    await expect(mitAutomatischemImportVorgang(arbeit)).resolves.toEqual({ gestartet: false });
-    expect(arbeit).not.toHaveBeenCalled();
-  });
-});
-
-it('sperrt und entsperrt die normalisierte vollständige Referenz', async () => {
-  invoke.mockResolvedValue(true);
-  await versucheGesetzSperreZuErhalten({ kurztitel: 'BGB', normgeber: 'de-bund' });
-  await gibGesetzSperreFrei({ kurztitel: 'bgb', normgeber: 'de-bund' });
-  expect(invoke).toHaveBeenCalledWith('gesetz_import_sperre_versuchen_zu_erhalten', {
-    kurztitel: '["de-bund","bgb"]',
-  });
-  expect(invoke).toHaveBeenCalledWith('gesetz_import_sperre_freigeben', {
-    kurztitel: '["de-bund","bgb"]',
-  });
-  await versucheGesetzSperreZuErhalten({ kurztitel: 'BGB', normgeber: 'de-bw' });
-  expect(invoke).toHaveBeenLastCalledWith('gesetz_import_sperre_versuchen_zu_erhalten', {
-    kurztitel: '["de-bw","bgb"]',
-  });
-});
-
-it('wartet auf die fremde Sperre und gibt nur die danach erworbene Sperre frei', async () => {
-  vi.useFakeTimers();
-  try {
-    invoke
-      .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(true)
-      .mockResolvedValueOnce(undefined);
-    const { warteAufGesetzImport } = await import('./importvorgang.index');
-    let fertig = false;
-    const warten = warteAufGesetzImport({ kurztitel: 'BGB', normgeber: 'de-bund' }).then(() => {
-      fertig = true;
-    });
-    await vi.advanceTimersByTimeAsync(100);
-    expect(fertig).toBe(false);
-    expect(
-      invoke.mock.calls.every(([command]) => command !== 'gesetz_import_sperre_freigeben'),
-    ).toBe(true);
-    await vi.advanceTimersByTimeAsync(100);
-    await warten;
-    expect(fertig).toBe(true);
-    expect(invoke).toHaveBeenLastCalledWith('gesetz_import_sperre_freigeben', {
-      kurztitel: '["de-bund","bgb"]',
-    });
-  } finally {
-    vi.useRealTimers();
-  }
-});
-it('beendet das Warten nach der Höchstdauer ohne Freigabe der fremden Sperre', async () => {
-  vi.useFakeTimers();
-  try {
-    invoke.mockResolvedValue(false);
-    const { warteAufGesetzImport } = await import('./importvorgang.index');
-    let ergebnis: boolean | undefined;
-    const warten = warteAufGesetzImport({ kurztitel: 'BGB', normgeber: 'de-bund' }, 1_000).then(
-      (frei) => {
-        ergebnis = frei;
-      },
+beforeEach(() => {
+  nativ.vorhanden = true;
+  arbeit.mockClear();
+  invoke
+    .mockReset()
+    .mockImplementation(async (befehl, args) =>
+      befehl === beenden ? undefined : args.vorgangskennung,
     );
-    await vi.advanceTimersByTimeAsync(900);
-    expect(ergebnis).toBeUndefined();
-    await vi.advanceTimersByTimeAsync(200);
-    await warten;
-    expect(ergebnis).toBe(false);
-    expect(
-      invoke.mock.calls.every(([command]) => command !== 'gesetz_import_sperre_freigeben'),
-    ).toBe(true);
-  } finally {
-    vi.useRealTimers();
-  }
 });
-it('wertet einen IPC-Fehler beim Abwarten nicht als freien Importabschluss', async () => {
-  invoke.mockRejectedValueOnce(new Error('IPC'));
-  const { warteAufGesetzImport } = await import('./importvorgang.index');
-  await expect(warteAufGesetzImport({ kurztitel: 'BGB', normgeber: 'de-bund' })).rejects.toThrow(
-    'IPC',
+
+afterEach(() => vi.useRealTimers());
+
+it('gibt die individuelle manuelle Kennung auch nach einem Fehler frei', async () => {
+  await expect(
+    mitManuellemImportVorgang(async () => {
+      throw new Error('kaputt');
+    }),
+  ).rejects.toThrow('kaputt');
+  const args = invoke.mock.calls[0]?.[1];
+  expect(args).toEqual({
+    vorgangskennung: expect.any(String),
+    vorgang: { art: 'importOderReparatur' },
+  });
+  expect(invoke).toHaveBeenLastCalledWith(beenden, args);
+});
+
+it('führt eine zurückgestellte automatische Arbeit nicht aus', async () => {
+  invoke.mockResolvedValue(null);
+  await expect(mitAutomatischemImportVorgang(arbeit)).resolves.toEqual(beschaeftigt);
+  expect(arbeit).not.toHaveBeenCalled();
+  expect(invoke.mock.calls).toEqual([[automatisch, { vorgangskennung: expect.any(String) }]]);
+});
+
+it('registriert Einzel- und Sammelaktualisierungen mit eindeutiger Art und Kennung', async () => {
+  const gesetz = { normgeber: 'de-bw', kurztitel: 'BGB' };
+  await expect(mitManuellerAktualisierung(arbeit, gesetz)).resolves.toEqual(erfolg);
+  await expect(mitManuellerAktualisierung(arbeit)).resolves.toEqual(erfolg);
+  const einzel = invoke.mock.calls[0]?.[1];
+  const sammel = invoke.mock.calls[2]?.[1];
+  expect(einzel).toEqual({
+    vorgangskennung: expect.any(String),
+    vorgang: { art: 'einzelaktualisierung', gesetzesreferenzSchluessel: '["de-bw","bgb"]' },
+  });
+  expect(sammel).toEqual({
+    vorgangskennung: expect.any(String),
+    vorgang: { art: 'sammelaktualisierung' },
+  });
+  expect(einzel?.vorgangskennung).not.toBe(sammel?.vorgangskennung);
+  expect(invoke.mock.calls).toEqual([
+    [start, einzel],
+    [beenden, einzel],
+    [start, sammel],
+    [beenden, sammel],
+  ]);
+});
+
+it('wiederholt einen Start mit verlorener Antwort und führt die Arbeit genau einmal aus', async () => {
+  vi.useFakeTimers();
+  let ersteAntwort!: (antwort: string) => void;
+  invoke.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        ersteAntwort = resolve;
+      }),
   );
-  expect(invoke).toHaveBeenCalledTimes(1);
+  const vorgang = mitManuellerAktualisierung(arbeit);
+  expect(arbeit).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(5000);
+  await expect(vorgang).resolves.toEqual(erfolg);
+  const args = invoke.mock.calls[0]?.[1];
+  assert(args);
+  expect(invoke.mock.calls).toEqual([
+    [start, args],
+    [start, args],
+    [beenden, args],
+  ]);
+  ersteAntwort(args.vorgangskennung);
+  expect(arbeit).toHaveBeenCalledTimes(1);
+});
+
+it('nimmt einen unbestätigten Start gezielt zurück und beginnt keinerlei Arbeit', async () => {
+  vi.useFakeTimers();
+  invoke
+    .mockImplementationOnce(() => new Promise(() => {}))
+    .mockRejectedValueOnce(new Error('IPC nicht verfügbar'));
+  const vorgang = mitAutomatischemImportVorgang(arbeit);
+  await vi.advanceTimersByTimeAsync(5000);
+  await expect(vorgang).resolves.toEqual(nichtBestaetigt);
+  const args = invoke.mock.calls[0]?.[1];
+  expect(args).toEqual({ vorgangskennung: expect.any(String) });
+  expect(invoke.mock.calls).toEqual([
+    [automatisch, args],
+    [automatisch, args],
+    [beenden, { ...args, vorgang: { art: 'automatisch' } }],
+  ]);
+  expect(arbeit).not.toHaveBeenCalled();
+});
+
+it('behandelt nur die Web-Vorschau ohne IPC-Antwort separat', async () => {
+  nativ.vorhanden = false;
+  invoke.mockRejectedValueOnce(new Error('kein IPC')).mockResolvedValueOnce(null);
+  await expect(mitManuellerAktualisierung(arbeit)).resolves.toEqual(erfolg);
+  await expect(mitManuellerAktualisierung(arbeit)).resolves.toEqual(beschaeftigt);
+  expect(arbeit).toHaveBeenCalledTimes(1);
+});
+
+it('wiederholt eine unbestätigte Freigabe mit derselben Kennung', async () => {
+  invoke
+    .mockImplementationOnce(async (_befehl, args) => args.vorgangskennung)
+    .mockRejectedValueOnce(new Error('Antwort verloren'));
+  await expect(mitManuellerAktualisierung(arbeit)).resolves.toEqual(erfolg);
+  const args = invoke.mock.calls[0]?.[1];
+  expect(invoke.mock.calls).toEqual([
+    [start, args],
+    [beenden, args],
+    [beenden, args],
+  ]);
 });

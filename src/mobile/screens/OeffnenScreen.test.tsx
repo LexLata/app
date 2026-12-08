@@ -1,23 +1,21 @@
 import { nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
-import {
-  setzeSuchverzeichnisTestdaten,
-  erfolgreicherSuchTestImport,
-} from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
+import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
 import { suchtrefferKopfangaben } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // OeffnenScreen.test.tsx
 // Mobile Anzeigen schützen; Suchwert, Tastaturwert und Cursor-Messkopie bleiben original.
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { normaleNorm, gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
+import { artikelkontextGesetz } from '@/test/gesetz/artikelkontext';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { OeffnenScreen } from './OeffnenScreen';
-import { suchtrefferOeffnenFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
+import { OeffnenScreenMitSuchverzeichnis as OeffnenScreen } from '@/test/suchverzeichnis/OeffnenScreenFixture';
+import { UiGroesseContext } from '@/hooks/einstellungen/useUiGroesse';
+import { mobileZielwahlFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
 
 const mocks = vi.hoisted(() => ({
   fertigAnzeigen: false,
-  importieren: vi.fn(),
   kandidaten: vi.fn(),
   tastatur: vi.fn(),
   treffer: vi.fn(),
@@ -30,10 +28,6 @@ const mocks = vi.hoisted(() => ({
     gesetzQuery: 'G',
   },
 }));
-vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', async (original) => ({
-  ...(await original<typeof import('@/lib/import/gesetzesimport/gesetzesimport.index')>()),
-  importiereGesetze: mocks.importieren,
-}));
 vi.mock('@/lib/import/importindex/importindex.index', async (original) => ({
   ...(await original<typeof import('@/lib/import/importindex/importindex.index')>()),
   istImportindexSuchbestandAktuell: () => true,
@@ -42,26 +36,35 @@ vi.mock('@/lib/import/importindex/importindex.index', async (original) => ({
 }));
 vi.mock('@/lib/domain/app/oeffnen/oeffnen.index', async (original) => ({
   ...(await original<typeof import('@/lib/domain/app/oeffnen/oeffnen.index')>()),
-  parseSuchanfrage: () => mocks.anfrage,
   // Vorschlagsvertrag über die Attrappen: Indexbedarf je Suchtext, Treffer je Index.
   berechneVorlaeufigeVorschlaege: (
     suchtext: string,
     eintraege: unknown,
     zuletzt: unknown,
     zeitpunkte: unknown,
+    aktivesElementId: unknown,
   ) => ({
     suchtext,
     eintraege,
     zuletzt,
     zeitpunkte,
+    aktivesElementId,
+    anfrage: mocks.anfrage,
     installierteTreffer: [],
     brauchtImportindex: mocks.brauchtIndex(suchtext),
   }),
   vervollstaendigeVorschlaege: (
-    v: { suchtext: string; eintraege: unknown; zuletzt: unknown; zeitpunkte: unknown },
+    v: {
+      suchtext: string;
+      eintraege: unknown;
+      zuletzt: unknown;
+      zeitpunkte: unknown;
+      aktivesElementId: unknown;
+    },
     index: unknown,
     eu: boolean,
-  ) => mocks.treffer(v.suchtext, v.eintraege, v.zuletzt, index, eu, v.zeitpunkte),
+  ) =>
+    mocks.treffer(v.suchtext, v.eintraege, v.zuletzt, index, eu, v.zeitpunkte, v.aktivesElementId),
 }));
 vi.mock('@/components/oeffnen-bausteine/oeffnen-bausteine.index', async (original) => ({
   ...(await original<typeof import('@/components/oeffnen-bausteine/oeffnen-bausteine.index')>()),
@@ -69,9 +72,9 @@ vi.mock('@/components/oeffnen-bausteine/oeffnen-bausteine.index', async (origina
     <button onClick={onClick}>Treffer</button>
   ),
 }));
-vi.mock('@/mobile/useCustomTastatur', () => ({ useCustomTastatur: mocks.tastatur }));
-vi.mock('@/mobile/components/CustomTastatur', () => ({
-  CustomTastatur: ({ onFertig }: { onFertig: () => void }) =>
+vi.mock('@/mobile/useLexLataTastatur', () => ({ useLexLataTastatur: mocks.tastatur }));
+vi.mock('@/mobile/components/tastatur/LexLataTastatur', () => ({
+  LexLataTastatur: ({ onFertig }: { onFertig: () => void }) =>
     mocks.fertigAnzeigen ? <button onClick={onFertig}>Fertig</button> : null,
 }));
 let root: Root;
@@ -103,6 +106,10 @@ beforeEach(() => {
   Object.defineProperty(dom.window.HTMLElement.prototype, 'clientWidth', {
     configurable: true,
     get: () => 200,
+  });
+  // Dargestellte Geometrie des Eingabefelds liefert der Browser (linkedom kennt kein Layout).
+  Object.assign(dom.window, {
+    getComputedStyle: () => ({ paddingLeft: '8px', paddingRight: '44px', borderLeftWidth: '1px' }),
   });
   Object.defineProperty(dom.window.HTMLElement.prototype, 'scrollLeft', {
     configurable: true,
@@ -137,28 +144,13 @@ async function rendern(gesetze = leereGesetze, onGesetzGewaehlt = vi.fn()) {
     root.render(
       <OeffnenScreen
         zuletztGezeigtesGesetz={null}
-        onGesetzGewaehlt={onGesetzGewaehlt}
-        onGesetzImportiert={vi.fn()}
-        customTastaturAktiv
-        onReferenzGewaehlt={(referenz, xmlId) =>
-          suchtrefferOeffnenFuerTest(gesetze, onGesetzGewaehlt, onGesetzGewaehlt)(
-            referenz,
-            xmlId,
-            false,
-          )
-        }
+        {...mobileZielwahlFuerTest(gesetze, onGesetzGewaehlt)}
+        lexlataTastaturAktiv
       />,
     ),
   );
 }
-it('misst den originalen Suchwert und erhält ihn auch beim gesperrten Import', async () => {
-  let abschliessen!: (wert: unknown) => void;
-  mocks.importieren.mockImplementation(
-    () =>
-      new Promise((resolve) => {
-        abschliessen = resolve;
-      }),
-  );
+it('misst den originalen Suchwert und erhält ihn neben der Trefferliste', async () => {
   await rendern();
   const original = '§  9999 Abs. 1\tArt. 2\n';
   act(() => eingeben(original));
@@ -175,33 +167,13 @@ it('misst den originalen Suchwert und erhält ihn auch beim gesperrten Import', 
   input.scrollLeft = 0;
   cursorPosition++;
   await rendern();
-  expect(document.querySelector<HTMLElement>('.custom-cursor')!.style.left).toBe('85px');
-  act(() => document.querySelectorAll('button')[1]!.click());
-  expect(document.body.textContent).toContain('„Art.\u00a01 Abs.\u00a01" wird importiert …');
-  expect(input.disabled).toBe(true);
-  expect(input.value).toBe(original);
-  expect(mocks.importieren).toHaveBeenCalledWith(
-    [{ kurztitel: 'Art. 1 Abs. 1', abrufkennung: 'original-link' }],
-    'de-bund',
-  );
-  await act(async () =>
-    abschliessen({
-      erfolgreiche: [],
-      fehlgeschlagene: [
-        { fehler: { grund: 'beschaeftigt', meldung: '§ 9999 Abs. 1 ist für den Import gesperrt' } },
-      ],
-    }),
-  );
-  expect(document.body.textContent).toContain(
-    '§\u00a09999 Abs.\u00a01 ist für den Import gesperrt',
-  );
+  // Rahmen 1 + Innenabstand 8 + gemessene Textbreite 73.
+  expect(document.querySelector<HTMLElement>('.custom-cursor')!.style.left).toBe('82px');
   expect(input.disabled).toBe(false);
-  expect(mocks.importieren).toHaveBeenCalledOnce();
   expect(input.value).toBe(original);
-  act(() => document.querySelector<HTMLButtonElement>('[aria-label="Eingabe löschen"]')!.click());
-  expect(input.value).toBe('');
-  expect(aktiverWert).toBe('');
-  expect(mirror.textContent).toBe('');
+  expect([...document.querySelectorAll('button')].some((b) => b.textContent === 'Treffer')).toBe(
+    true,
+  );
 });
 
 it('aktualisiert Treffer nach dem Laden des Importindex und berechnet bei gleichem Stand nicht neu', async () => {
@@ -233,7 +205,7 @@ it('aktualisiert Treffer nach dem Laden des Importindex und berechnet bei gleich
   expect(mocks.treffer).toHaveBeenCalledTimes(vorher + 1);
 });
 
-it('übergibt nur Bundangebote mit stabiler Identität über Eingabewechsel hinweg', async () => {
+it('übergibt gemeinsame Importangebote mit stabiler Identität über Eingabewechsel hinweg', async () => {
   mocks.brauchtIndex.mockReturnValue(true);
   const bund = [{ kurztitel: 'GG', abrufkennung: 'gg' }];
   mocks.kandidaten.mockResolvedValue({
@@ -245,48 +217,18 @@ it('übergibt nur Bundangebote mit stabiler Identität über Eingabewechsel hinw
   await rendern();
   await act(async () => vi.dynamicImportSettled());
   const erster = mocks.treffer.mock.lastCall?.[3];
-  expect(erster).toEqual({ 'de-bund': bund, 'de-bw': [], eu: [] });
+  expect(erster).toEqual({
+    'de-bund': bund,
+    'de-bw': [{ kurztitel: 'PolG', abrufkennung: 'polg' }],
+    eu: [{ kurztitel: 'DSGVO', abrufkennung: '32016R0679' }],
+  });
   await act(async () => eingeben('1'));
   await act(async () => eingeben('12'));
   expect(mocks.treffer.mock.lastCall?.[0]).toBe('12');
   expect(mocks.treffer.mock.lastCall?.[3]).toBe(erster);
-  expect(erster['de-bw']).toBe(erster.eu);
 });
 
-it('springt nach mobilem Import anhand des tatsächlichen Gesetzes zur ersten Zahl', async () => {
-  mocks.anfrage.artikelNummer = '10';
-  mocks.anfrage.normNummer = '5';
-  const gesetz = gesetzDarstellung({
-    kurztitel: 'G',
-    langtitel: 'G',
-    hatGliederungsartikel: false,
-    elemente: [
-      {
-        typ: 'norm',
-        data: normaleNorm({ id: '10', xmlId: '10', bezeichnung: '§ 10', absaetze: [] }),
-      },
-    ],
-  });
-  mocks.importieren.mockImplementation(async () => erfolgreicherSuchTestImport(gesetz));
-  const gewaehlt = vi.fn();
-  await act(async () =>
-    root.render(
-      <OeffnenScreen
-        zuletztGezeigtesGesetz={null}
-        onGesetzGewaehlt={gewaehlt}
-        onGesetzImportiert={vi.fn()}
-        customTastaturAktiv
-        onReferenzGewaehlt={suchtrefferOeffnenFuerTest([], gewaehlt, gewaehlt)}
-      />,
-    ),
-  );
-  await act(async () => document.querySelectorAll('button')[0]!.click());
-  expect(gewaehlt).toHaveBeenCalledWith(gesetz, '10');
-  mocks.anfrage.artikelNummer = null;
-  mocks.anfrage.normNummer = null;
-});
-
-it('öffnet nach dem mobilen Import die Norm vor einem exakten Zahlbeginn-Titel', async () => {
+it('übergibt beim exakten Zahlbeginn-Titel die richtige Abrufkennung und die ursprüngliche Anfrage', async () => {
   const { berechneTreffer, parseSuchanfrage } = await vi.importActual<
     typeof import('@/lib/domain/app/oeffnen/oeffnen.index')
   >('@/lib/domain/app/oeffnen/oeffnen.index');
@@ -313,26 +255,28 @@ it('öffnet nach dem mobilen Import die Norm vor einem exakten Zahlbeginn-Titel'
     eu: [],
   });
   mocks.treffer.mockImplementation(berechneTreffer);
-  mocks.importieren.mockImplementation(async () => erfolgreicherSuchTestImport(gesetz));
   const gewaehlt = vi.fn();
   await act(async () =>
     root.render(
       <OeffnenScreen
         zuletztGezeigtesGesetz={null}
-        onGesetzGewaehlt={gewaehlt}
-        onGesetzImportiert={vi.fn().mockResolvedValue([gesetz])}
-        customTastaturAktiv
-        onReferenzGewaehlt={suchtrefferOeffnenFuerTest([], gewaehlt, gewaehlt)}
+        onTrefferGewaehlt={vi.fn()}
+        onImportangebotOeffnen={gewaehlt}
+        lexlataTastaturAktiv
       />,
     ),
   );
   await act(async () => eingeben('1 2. PKHB 2012'));
   await act(async () => document.querySelectorAll('button')[1]!.click());
-  expect(mocks.importieren).toHaveBeenCalledWith(
-    [{ kurztitel: gesetz.kurztitel, abrufkennung: 'richtig' }],
-    'de-bund',
+  expect(gewaehlt).toHaveBeenCalledWith(
+    { kurztitel: gesetz.kurztitel, normgeber: 'de-bund' },
+    expect.objectContaining({
+      suche: expect.objectContaining({
+        abrufkennung: 'richtig',
+        anfrage: parseSuchanfrage('1 2. PKHB 2012'),
+      }),
+    }),
   );
-  expect(gewaehlt).toHaveBeenCalledWith(gesetz, 'ziel-1');
 });
 
 it('hält mobile namensgleiche Treffer verschiedener und fehlender Normgeber getrennt', async () => {
@@ -352,10 +296,8 @@ it('hält mobile namensgleiche Treffer verschiedener und fehlender Normgeber get
     root.render(
       <OeffnenScreen
         zuletztGezeigtesGesetz={null}
-        onGesetzGewaehlt={gewaehlt}
-        onGesetzImportiert={vi.fn()}
-        customTastaturAktiv
-        onReferenzGewaehlt={suchtrefferOeffnenFuerTest(gesetze, gewaehlt, gewaehlt)}
+        {...mobileZielwahlFuerTest(gesetze, gewaehlt)}
+        lexlataTastaturAktiv
       />,
     ),
   );
@@ -434,4 +376,148 @@ it('zeigt mobil alle Nebennormen des exakten Gesetzes und öffnet Anlage oder Ha
   expect(gewaehlt).toHaveBeenLastCalledWith(gesetz, 'paragraph');
   expect(fehler).not.toHaveBeenCalled();
   fehler.mockRestore();
+});
+
+it('richtet die Cursor-Messung bei einem Wechsel der UI-Größe nach der dargestellten Eingabeschrift aus', async () => {
+  // Browserersatz: Geometrie und Textbreite folgen den tatsächlich gesetzten
+  // Inline-Stilen (Schriftgröße, Innenabstand, Rahmen), nicht festen Werten.
+  const px = (wert: string | undefined) => parseFloat(wert ?? '') || 0;
+  Object.assign(window, {
+    getComputedStyle: (el: HTMLElement) => {
+      const [, horizontal] = el.style.padding.split(' ');
+      return {
+        paddingLeft: horizontal,
+        paddingRight: el.style.paddingRight,
+        borderLeftWidth: el.style.border.split(' ')[0],
+      };
+    },
+  });
+  const ZEICHENBREITE_JE_PX = 0.5;
+  Object.defineProperty(window.HTMLElement.prototype, 'offsetWidth', {
+    configurable: true,
+    get(this: HTMLElement) {
+      return (this.textContent ?? '').length * px(this.style.fontSize) * ZEICHENBREITE_JE_PX;
+    },
+  });
+  const lang = 'Bürgerliches Gesetzbuch § 823 Abs. 1 Satz 2';
+  cursorPosition = lang.length;
+  const inGroesse = (faktor: number) =>
+    act(async () =>
+      root.render(
+        <UiGroesseContext.Provider value={{ faktor, plattformart: 'mobile' }}>
+          <OeffnenScreen
+            zuletztGezeigtesGesetz={null}
+            {...mobileZielwahlFuerTest([], vi.fn())}
+            lexlataTastaturAktiv
+          />
+        </UiGroesseContext.Provider>,
+      ),
+    );
+  const messung: number[] = [];
+  for (const [faktor, schrift, innenLinks, rechts] of [
+    [1, 16, 8, 44],
+    // Klein: Eingabeschrift bleibt 16 px (iOS-Fokus-Zoom), nur der Innenabstand schrumpft.
+    [0.9, 16, 7, 44],
+    [1.15, 18, 9, 51],
+  ] as const) {
+    await inGroesse(faktor);
+    if (faktor === 1) act(() => eingeben(lang));
+    const input = document.querySelector('input') ?? fehlt();
+    const mirror = document.querySelector<HTMLSpanElement>('span[aria-hidden]') ?? fehlt();
+    expect(input.style.fontSize).toBe(`${schrift}px`);
+    expect(mirror.style.fontSize).toBe(input.style.fontSize);
+    expect(mirror.style.fontWeight).toBe(input.style.fontWeight);
+    const textbreite = lang.length * schrift * ZEICHENBREITE_JE_PX;
+    const sichtbar = 200 - innenLinks - rechts;
+    // Lange Eingabe: Feld ist gescrollt, Cursor steht sichtbar mindestens 4 px vor dem rechten Rand.
+    expect(input.scrollLeft).toBeGreaterThan(0);
+    expect(textbreite - input.scrollLeft).toBeLessThanOrEqual(sichtbar - 4);
+    expect(textbreite - input.scrollLeft).toBeGreaterThanOrEqual(sichtbar - 4 - 1);
+    const links = 1 + innenLinks + textbreite - input.scrollLeft;
+    expect((document.querySelector<HTMLElement>('.custom-cursor') ?? fehlt()).style.left).toBe(
+      `${links}px`,
+    );
+    messung.push(input.scrollLeft);
+  }
+  expect(messung[2]).toBeGreaterThan(messung[0] ?? 0);
+});
+
+function fehlt(): never {
+  throw new Error('Element fehlt');
+}
+
+it('sperrt Antippen und Fertig, solange der benötigte Importindex lädt, auch für installierte Treffer', async () => {
+  const { berechneTreffer } = await vi.importActual<
+    typeof import('@/lib/domain/app/oeffnen/oeffnen.index')
+  >('@/lib/domain/app/oeffnen/oeffnen.index');
+  mocks.fertigAnzeigen = true;
+  mocks.brauchtIndex.mockReturnValue(true);
+  let indexLiefern!: (wert: unknown) => void;
+  mocks.kandidaten.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        indexLiefern = resolve;
+      }),
+  );
+  mocks.treffer.mockImplementation(berechneTreffer);
+  const gesetz = gesetzDarstellung({
+    kurztitel: 'GVG',
+    elemente: [{ typ: 'norm', data: normaleNorm({ xmlId: 'ziel', bezeichnung: '§ 1' }) }],
+  });
+  const gewaehlt = vi.fn();
+  await rendern([gesetz], gewaehlt);
+  act(() => eingeben('GVG'));
+  expect(document.body.textContent).toContain('Importangebote werden geladen');
+  const treffer = () =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Treffer');
+  const fertig = () =>
+    [...document.querySelectorAll('button')].find((b) => b.textContent === 'Fertig');
+  act(() => treffer()?.click());
+  act(() => fertig()?.click());
+  expect(gewaehlt).not.toHaveBeenCalled();
+  await act(async () => indexLiefern({ 'de-bund': [], 'de-bw': [], eu: [] }));
+  expect(document.body.textContent).not.toContain('Importangebote werden geladen');
+  act(() => treffer()?.click());
+  expect(gewaehlt).toHaveBeenCalledWith(gesetz, undefined);
+});
+
+it('übergibt das beim Öffnen aktive Element als Artikelkontext an die Trefferberechnung', async () => {
+  const gesetz = artikelkontextGesetz();
+  setzeSuchverzeichnisTestdaten([gesetz]);
+  const ansicht = (xmlId: string) => (
+    <OeffnenScreen
+      zuletztGezeigtesGesetz={gesetz}
+      aktivesElement={{ gesetzesreferenz: gesetz, xmlId }}
+      onTrefferGewaehlt={vi.fn()}
+      onImportangebotOeffnen={vi.fn()}
+      lexlataTastaturAktiv
+    />
+  );
+  await act(async () => root.render(ansicht('246a-3')));
+  act(() => eingeben('§ 4'));
+  expect(mocks.treffer.mock.lastCall?.[6]).toBe('246a-3');
+  await act(async () => root.render(ansicht('229')));
+  act(() => eingeben('§ 4 '));
+  expect(mocks.treffer.mock.lastCall?.[6]).toBe('246a-3');
+});
+
+it('nimmt ein aktives Element aus einem anderen Gesetz nicht als Artikelkontext', async () => {
+  const gesetz = artikelkontextGesetz();
+  setzeSuchverzeichnisTestdaten([gesetz]);
+  await act(async () =>
+    root.render(
+      <OeffnenScreen
+        zuletztGezeigtesGesetz={gesetz}
+        aktivesElement={{
+          gesetzesreferenz: { normgeber: gesetz.normgeber, kurztitel: 'BGB' },
+          xmlId: '246a-3',
+        }}
+        onTrefferGewaehlt={vi.fn()}
+        onImportangebotOeffnen={vi.fn()}
+        lexlataTastaturAktiv
+      />,
+    ),
+  );
+  act(() => eingeben('§ 4'));
+  expect(mocks.treffer.mock.lastCall?.[6]).toBeUndefined();
 });

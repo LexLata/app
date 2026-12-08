@@ -1,4 +1,5 @@
 // Prüft das Messwerkzeug über seine Bedienfunktion; nur Tauri und Dateisystem sind ersetzt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { it, expect, vi, afterEach } from 'vitest';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
@@ -6,7 +7,6 @@ import { messeSuchverzeichnis } from './laden-bei-bedarf-browser';
 
 const io = vi.hoisted(() => ({ dateien: new Map<string, string>(), aufrufe: vi.fn() }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/messkonto',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
@@ -24,18 +24,21 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
       })),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: async (befehl: string, args: { relativerPfad: string; inhalt: string }) => {
-    io.aufrufe(befehl, args);
-    if (befehl === 'datei_sperre_erwerben') return 'messtoken';
-    if (befehl === 'gesetz_dateistempel_lesen')
-      return [...io.dateien]
-        .filter(([pfad]) => pfad.startsWith('gesetze/'))
-        .map(([pfad, inhalt]) => ({
-          name: pfad.slice(8),
-          dateistempel: { groesse: String(Buffer.byteLength(inhalt)), aenderungszeit: '1' },
-        }));
-    if (befehl === 'atomar_datei_schreiben') io.dateien.set(args.relativerPfad, args.inhalt);
-  },
+  invoke: mitDatenordner(
+    async (befehl: string, args: { relativerPfad: string; inhalt: string }) => {
+      io.aufrufe(befehl, args);
+      if (befehl === 'datei_sperre_erwerben') return 'messtoken';
+      if (befehl === 'gesetz_dateistempel_lesen')
+        return [...io.dateien]
+          .filter(([pfad]) => pfad.startsWith('gesetze/'))
+          .map(([pfad, inhalt]) => ({
+            name: pfad.slice(8),
+            dateistempel: { groesse: String(Buffer.byteLength(inhalt)), aenderungszeit: '1' },
+          }));
+      if (befehl === 'atomar_datei_schreiben') io.dateien.set(args.relativerPfad, args.inhalt);
+    },
+    '/messkonto/LexLata',
+  ),
 }));
 afterEach(() => {
   io.dateien.clear();

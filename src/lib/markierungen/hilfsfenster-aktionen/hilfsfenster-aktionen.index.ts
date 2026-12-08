@@ -1,11 +1,12 @@
-// Hilfsfenster-Kontext, Speichern und bestätigte Übernahme der Historienaktion.
+// Anfragedaten, Speichern und bestätigte Übernahme der Historienaktion für Kommentar und Verweis.
 
-import type {
-  VerweismarkierungKontext,
+export type {
+  KommentarAnfrage,
   KommentarKontext,
-} from '@/lib/markierungen/hilfsfenster-aktionen/markierungen.hilfsfensterKontext';
-export type { VerweismarkierungKontext, KommentarKontext };
-export type { ZitatFehler } from '@/lib/markierungen/intern/eintragsbearbeitung/eintragsbearbeitung.index';
+  VerweismarkierungAnfrage,
+  VerweismarkierungKontext,
+} from './markierungen.hilfsfensterKontext';
+export type { VerweistextFehler } from '@/lib/markierungen/intern/eintragsbearbeitung/eintragsbearbeitung.index';
 
 export {
   speichereVerweismarkierung,
@@ -24,8 +25,3 @@ export {
   verwerfeMarkierungsUebertragung,
 } from './markierungsUebertragung';
 export type { MarkierungsUebertragung } from './markierungsUebertragung';
-
-export {
-  kommentarKontextAbholen,
-  verweismarkierungKontextAbholen,
-} from './markierungen.hilfsfensterKontext.abholen';

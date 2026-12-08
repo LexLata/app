@@ -1,5 +1,14 @@
 # Änderungsprotokoll
 
+## 0.1.2 – 2026-12-09
+
+- Einfacher Wechsel zwischen „Norm öffnen“ und Volltextsuche.
+- Geschwindigkeit von „Norm öffnen“ wesentlich verbessert.
+- Verknüpfung von Verweisen im Gesetzestext verbessert.
+- Menüleiste und Hamburger-Menü neu geordnet; Schriftaktionen und „Geöffnetes Gesetz aktualisieren“ ergänzt.
+- „Gesetze aktualisieren“ lässt sich nun auch während der Aktualisierung schließen.
+- Weitere kleinere Verbesserungen und Fehlerbehebungen.
+
 ## 0.1.1 – 2026-11-29
 
 - macOS-App signiert und von Apple notarisiert.

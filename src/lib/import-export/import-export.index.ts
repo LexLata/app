@@ -29,6 +29,7 @@ export {
   meldungAlsDateiImportFehler,
   waehleImportDateien,
   starteDateiImport,
+  waehleUndStarteMobilenDateiImport,
   abonniereDateiImportZustand,
   verwerfeDateiImportErgebnis,
   leseDateiImportZustand,
@@ -44,8 +45,6 @@ export {
 
 export type { ExportKategorie } from '@/lib/import-export/exportSpeicher';
 
-export { exportiere } from '@/lib/import-export/exportSpeicher';
-
-export { waehleExportZiel } from '@/lib/import-export/exportZiel';
+export { exportiere, exportiereMobil, istExportkategorieVerfuegbar } from './exportSpeicher';
 
 export { ImportAbschlussFehler } from '@/lib/import-export/datei-import/datei-import.index';

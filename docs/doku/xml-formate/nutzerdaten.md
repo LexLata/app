@@ -1,4 +1,4 @@
-# Nutzerdaten: Favoriten, Lesezeichen, Gesetzeskurzbefehle, Einstellungen
+# Nutzerdaten: Favoriten, Lesezeichen, Ausgewählte Gesetze, Gesetzeskurzbefehle, Einstellungen
 
 Diese Datei hält die XML-Verträge der Nutzerdaten fest; Übersicht: [XML-Formate](../xml-formate.md).
 
@@ -45,6 +45,42 @@ Groß-/Kleinschreibung.
         </eintrag>
     </inhalt>
 </lesezeichen>
+```
+
+## Ausgewählte Gesetze
+
+Bau/Parse: [src/lib/persistenz/nutzerdaten/ausgewaehlteGesetzeSpeicher.ts](../../../src/lib/persistenz/nutzerdaten/ausgewaehlteGesetzeSpeicher.ts).
+AppData-Pfad: `ausgewaehlte-gesetze/ausgewaehlte-gesetze.xml`. Eigenständiger
+Bestand bewusst gespeicherter Gesetzesreferenzen (Mobile), unabhängig von den
+Gesetzeskurzbefehlen. Jede Gesetzesreferenz steht als `gesetz` mit
+Pflicht-Normgeber direkt in `inhalt`; keine Normen, Titel, Zeitpunkte je
+Eintrag oder manuelle Reihenfolge. Geschrieben wird alphabetisch nach
+Kurztitel, Normgeber als Gleichstandsregel. Gleichheit: Normgeber exakt,
+Kurztitel ohne Beachtung der Groß-/Kleinschreibung; doppelte Einträge werden
+beim Laden einmal übernommen. Ungültige Einträge werden nach Vollsicherung
+entfernt; eine leere Liste löscht die Datei.
+
+Der mobile Datei-Import prüft die gesamte XML-Datei vor der Übernahme.
+Er vergleicht die eindeutigen Gesetzesreferenzen unabhängig von Reihenfolge
+und Metadaten. Bei einem abweichenden Bestand vereinigt **Zusammenführen**
+die Referenzen, **Ersetzen** übernimmt den validierten Importbestand. Vor
+einer solchen Änderung sichert die App den vorherigen Dateiinhalt neben
+der Bestandsdatei als `ausgewaehlte-gesetze.xml.bak`. Lesen, Sichern und
+Schreiben erfolgen unter der Bestandssperre. Nach erfolgreicher Übernahme
+lädt die Sammlungsansicht den aktuellen Stand. Der Export gibt die
+vorhandene Bestandsdatei unverändert aus.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<ausgewaehlteGesetze version="1">
+    <infos>
+        <verarbeitungszeit>2026-11-28T10:00:00Z</verarbeitungszeit>
+    </infos>
+    <inhalt>
+        <gesetz normgeber="de-bund">BGB</gesetz>
+        <gesetz normgeber="de-bund">GG</gesetz>
+    </inhalt>
+</ausgewaehlteGesetze>
 ```
 
 ### Speicherregel für Favoriten und Lesezeichen
@@ -94,25 +130,34 @@ Wurzel `kurzbefehle` wird beim Import nicht als Gesetzeskurzbefehlformat erkannt
 
 ## Einstellungen-Export
 
-Bau/Parse: [einstellungenXML.ts](../../../src/lib/einstellungen/einstellungenXML.ts).
+Der Export entsteht in [einstellungenXML.ts](../../../src/lib/einstellungen/einstellungenXML.ts).
+Die gemeinsame Prüfung und das Lesen übernimmt [einstellungenXMLLesen.ts](../../../src/lib/einstellungen/einstellungenXMLLesen.ts).
 Export und automatisches Backup verwenden dasselbe flache Format (kein
 `<infos>`/`<inhalt>`). Wiederherstellung und Grenzen des Backups:
 [Schutz vor Datenverlust](../schutz-vor-datenverlust.md#verlust-der-webview-einstellungen).
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
-<einstellungen version="1">
+<einstellungen version="1" plattform="desktop">
     <verarbeitungszeit>2026-09-20T10:15:30Z</verarbeitungszeit>
     <farbschema>dunkel</farbschema>
 </einstellungen>
 ```
 
-Die feste Zuordnung der XML-Tags zu den internen Speicherschlüsseln verhindert,
-dass eine interne Umbenennung das Austauschformat verändert. **Die 29
-Tag-Namen (einschließlich `verarbeitungszeit`) und die rohen localStorage-Strings sind Bestandteil des Formats und
-eingefroren.** Die 28 Einstellungswerte werden unverändert übernommen (auch JSON-Zeichenketten);
-nicht explizit gesetzte Werte werden ausgelassen, der Export ergänzt keine
-Defaults.
+Das Pflichtattribut `plattform` gibt die Herkunft an. Zulässig sind
+`desktop` und `mobile`. Dieselbe Plattformart gilt für Handy und Tablet.
+Fehlende, leere und unbekannte Angaben führen zur Ablehnung der Datei vor
+der Übernahme. Das gilt auch für alte Exporte ohne Plattformangabe.
+
+Die feste Zuordnung der XML-Tags zu Speicherschlüsseln bestimmt auch ihren
+Übernahmeumfang. Der Export enthält nur explizit gesetzte Einstellungen
+der eigenen Plattformart und lässt Standardwerte aus, die lediglich aus
+dem fehlenden Schlüssel folgen. Bei gleicher Plattformart ersetzt die
+Datei alle auf dem Ziel exportierbaren Einstellungen. Bei verschiedener
+Plattformart ersetzt sie die plattformübergreifenden Werte. Fehlende Tags
+entfernen den gespeicherten Wert im jeweiligen Übernahmeumfang, sodass
+der Zielstandard gilt. Der Vergleich verwendet denselben Umfang und
+ignoriert den Zeitstempel.
 
 Die fünf ersetzten Optionen verwenden ausschließlich die unten genannten
 Tags und `lexlata.<tag>`-Schlüssel. Die früheren Tags
@@ -127,13 +172,22 @@ das Anlegen; gespeicherte Markierungen bleiben erhalten.
 Die Tabelle nennt die vorgesehenen Rohwerte. Der negativ benannte Name
 `markierungenDeaktiviert` bedeutet bei `true` das Abschalten und Ausblenden.
 
-Import und Export übernehmen die
-Strings unverändert, es gibt keine Importvalidierung; die Hooks behandeln
-unbekannte Werte unterschiedlich: Boolesche Werte sind nur bei `true` wahr,
-Zahlen werden mit `Number` gelesen, mehrere Auswahlen werden ohne Prüfung
-übernommen. Farben fallen auf `blau`, ein unbekanntes Aktualisierungsintervall
-auf `woechentlich`, eine unbekannte Linux-Titelleistenpräferenz auf keine
-Entscheidung zurück.
+Für alle Dateiwege prüft die App dieselbe XML-Struktur, Herkunft und
+die in der RelaxNG-Datei festgelegten Wertebereiche. XML mit einer DTD
+wird abgelehnt. Erweiterungselemente bleiben zulässig und werden ignoriert.
+Gültige Werte werden als Rohtext übernommen. Für Felder, bei denen das
+Schema beliebigen Text erlaubt, gelten die Regeln des Laufzeitzugriffs.
+Unbekannte Farben fallen beispielsweise auf `blau`, ein unbekanntes
+Aktualisierungsintervall auf `woechentlich` zurück.
+
+Desktop-exklusiv sind `leistenSchriftgroesse`,
+`seitenleistenTastenkuerzel`, `leistenTauschen`, `minimalistischerModus`,
+`appUpdatesAutomatischSuchen`, `linuxTitelleistenPraeferenz` und
+`plattformfremdeUiAnzeigen`. Mobile-exklusiv sind `seitenleistenGroesse`,
+`seitenleisteLinks` und `tastaturModus`. `schriftgroesse` gilt auf beiden
+Plattformarten, wird aber ausschließlich bei gleicher Plattformart übernommen.
+
+Export und Backup lassen ungültige Schriftgrößen, Randbreiten und mobile Einstellungswerte aus. Die angegebenen Wertebereiche für diese Einstellungen gelten auch beim Einlesen der XML. Fehlende Werte werden beim Export nicht durch Voreinstellungen ergänzt.
 
 | XML-Tag                        | Vorgesehener Rohwert                                                                                                 | Bedeutung von `true`                                                  |
 | ------------------------------ | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -141,8 +195,8 @@ Entscheidung zurück.
 | `farbschema`                   | `system`, `hell`, `dunkel`                                                                                           | Nicht boolesch                                                        |
 | `appAkzentfarbe`               | `blau`, `lila`, `pink`, `rot`, `orange`, `gelb`, `gruen`, `grau`                                                     | Nicht boolesch                                                        |
 | `gesetzestextAkzentfarbe`      | dieselben acht Farbwerte                                                                                             | Nicht boolesch                                                        |
-| `hervorhebungsfarbe`           | dieselben acht Farbwerte                                                                                             | Nicht boolesch                                                        |
-| `schriftgroesse`               | Zahl als String, ohne Wertebereichsprüfung beim Lesen                                                                | Nicht boolesch                                                        |
+| `markierungsfarbe`             | dieselben acht Farbwerte                                                                                             | Nicht boolesch                                                        |
+| `schriftgroesse`               | Ganze Zahl in CSS-px, Desktop 11–24 und Mobile 10–24                                                                 | Nicht boolesch                                                        |
 | `leistenSchriftgroesse`        | Zahl als String, ohne Wertebereichsprüfung beim Lesen                                                                | Nicht boolesch                                                        |
 | `schriftart`                   | `sans`, `serif`                                                                                                      | Nicht boolesch                                                        |
 | `zeilenabstand`                | Zahl als String, ohne Wertebereichsprüfung beim Lesen                                                                | Nicht boolesch                                                        |
@@ -168,9 +222,12 @@ Entscheidung zurück.
 | `zitatRoemischeAbsaetze`       | `true`, `false`                                                                                                      | Absätze im Zitat römisch schreiben                                    |
 | `leistenTauschen`              | `true`, `false`                                                                                                      | Seitenleisten tauschen                                                |
 | `appUpdatesAutomatischSuchen`  | `true` (Standard, auch bei fehlendem Element), `false`                                                               | Automatisch nach Updates suchen                                       |
+| `seitenleistenGroesse`         | `36`, `44`, `56` als Wunschgröße in CSS-px, Standard `44`                                                            | Nicht boolesch                                                        |
+| `seitenleisteLinks`            | `true`, `false`                                                                                                      | Seitenleiste links anzeigen                                           |
+| `tastaturModus`                | `system`, `normeingaben`, `lexlata`                                                                                  | Nicht boolesch                                                        |
 
 Bei der Linux-Titelleistenpräferenz ist der frühere Wert `custom` ungültig und führt wie ein fehlender Wert zur Erstabfrage. Export und Import erhalten rohe Textwerte unverändert; auch nach einem solchen Austausch wird daraus keine Wahl der eigenen Titelleiste. Das Schema lässt weiterhin rohe Textwerte zu.
 
-Quellen: Zuordnung in `einstellungenSpeicher.ts`, Leser in
+Die Zuordnung steht in [einstellungenZuordnung.ts](../../../src/lib/einstellungen/einstellungenZuordnung.ts). Laufzeitzugriffe stehen in
 [src/hooks/einstellungen/](../../../src/hooks/einstellungen), Auswahltypen in [gesetzTextDarstellung.ts](../../../src/lib/stil/gesetzTextDarstellung.ts) und
 [farbpalette.ts](../../../src/lib/einstellungen/farbpalette.ts).

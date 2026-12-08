@@ -49,3 +49,6 @@ export type {
 export type { VerknuepfungsBericht } from '@/lib/markierungen/markierungskonflikte/konfliktaktionen/konfliktaktionen.verknuepfen';
 
 export type { VerknuepfungsZahlen } from './konfliktaktionen/markierungskonflikteAktionen';
+
+/** Meldet neue gespeicherte Befunde nach Speicher- und Prüfruhe an die mobile Hauptansicht. Liefert die Abmeldung. */
+export { beiNeuenMobilenMarkierungskonflikten } from './konfliktspeicher/markierungskonflikteSpeicher.fensterOeffnen';

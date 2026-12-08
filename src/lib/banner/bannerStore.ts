@@ -21,6 +21,7 @@ export type Bannerart =
   | 'vorgangsergebnis'
   | 'vorgangsfortschritt'
   | 'dateibefunde'
+  | 'markierungskonflikte'
   | 'nichtGeladeneGesetze'
   | 'systemfehler';
 
@@ -32,6 +33,8 @@ const KURZE_DAUER_MS = 5000;
 export interface BannerAktion {
   label: string;
   onClick: () => void;
+  /** Mobil kann der Bannertext selbst die Aktion sein. */
+  textIstAktion?: true;
 }
 
 export interface Banner {
@@ -55,6 +58,26 @@ export interface Banner {
 export function bannerDauerMs(banner: Pick<Banner, 'art' | 'aktion'>): number | undefined {
   if (banner.aktion) return undefined;
   return banner.art === 'bedienhinweis' || banner.art === 'erfolg' ? KURZE_DAUER_MS : undefined;
+}
+
+// Zeitstand derselben Anzeige bleibt über Inhaltsaktualisierungen und Hostwechsel erhalten.
+type BannerZeit = { endetUm: number } | { restzeit: number };
+const bannerZeiten = new WeakMap<Banner, BannerZeit>();
+
+/** Startet bzw. pausiert die Anzeigefrist eines Banners und liefert deren Restzeit
+ * in Millisekunden. Bleibende Banner haben keine Frist (undefined). */
+export function stelleBannerZeitEin(b: Banner, pausiert: boolean): number | undefined {
+  const dauer = bannerDauerMs(b);
+  if (dauer === undefined) return undefined;
+  const jetzt = Date.now();
+  const zeit = bannerZeiten.get(b);
+  const restzeit = !zeit
+    ? dauer
+    : 'restzeit' in zeit
+      ? zeit.restzeit
+      : Math.max(0, zeit.endetUm - jetzt);
+  bannerZeiten.set(b, pausiert ? { restzeit } : { endetUm: jetzt + restzeit });
+  return restzeit;
 }
 
 let banner: Banner[] = [];
@@ -172,18 +195,20 @@ export function bannerAktualisieren(
     gliederung?: Meldungsgliederung | null;
   },
 ) {
-  banner = banner.map((b) =>
-    b.id === id
-      ? {
-          ...b,
-          text: params.text ?? b.text,
-          typ: params.typ ?? b.typ,
-          aktion: params.aktion === null ? undefined : (params.aktion ?? b.aktion),
-          laedt: params.laedt ?? b.laedt,
-          gliederung: params.gliederung === null ? undefined : (params.gliederung ?? b.gliederung),
-        }
-      : b,
-  );
+  banner = banner.map((b) => {
+    if (b.id !== id) return b;
+    const neu: Banner = {
+      ...b,
+      text: params.text ?? b.text,
+      typ: params.typ ?? b.typ,
+      aktion: params.aktion === null ? undefined : (params.aktion ?? b.aktion),
+      laedt: params.laedt ?? b.laedt,
+      gliederung: params.gliederung === null ? undefined : (params.gliederung ?? b.gliederung),
+    };
+    const zeit = bannerZeiten.get(b);
+    if (zeit && bannerDauerMs(neu) === bannerDauerMs(b)) bannerZeiten.set(neu, zeit);
+    return neu;
+  });
   benachrichtigen();
 }
 

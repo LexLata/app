@@ -1,9 +1,13 @@
 // Gemeinsame native Grenzen der beiden Markierungs-Zusammenspieltests;
 // Fachmodule und React-Komponenten bleiben echt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
+const { verweigereRessourcenAuflistung } = await vi.hoisted(
+  () => import('@/test/plattform/ressourcenAuflistung'),
+);
 import { act } from 'react';
 import { richteNativeEreignisgrenzeEin } from '@/test/start/nativeEreignisgrenze';
-import type { Root } from 'react-dom/client';
-import { vi } from 'vitest';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, vi } from 'vitest';
 import type { Textstelle } from '@/lib/domain/textpfad/textpfad.index';
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
 const nativeGrenze = vi.hoisted(() => ({
@@ -18,7 +22,10 @@ const nativeGrenze = vi.hoisted(() => ({
 }));
 export const native = nativeGrenze;
 export const basis = '/daten/LexLata/';
-vi.mock('@tauri-apps/api/core', () => ({ invoke: nativeGrenze.invoke, isTauri: () => false }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: mitDatenordner(nativeGrenze.invoke),
+  isTauri: () => false,
+}));
 vi.mock('@tauri-apps/api/event', () => ({
   emitTo: nativeGrenze.emitTo,
   listen: async (name: string, callback: (event: { payload: unknown }) => void) => {
@@ -31,7 +38,6 @@ vi.mock('@tauri-apps/api/event', () => ({
 }));
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   downloadDir: async () => '/export',
   resolveResource: async (pfad: string) => `/ressourcen/${pfad}`,
   join: async (...teile: string[]) => teile.join('/'),
@@ -50,10 +56,12 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   writeTextFile: async (pfad: string, inhalt: string) => nativeGrenze.texte.set(pfad, inhalt),
   writeFile: async (pfad: string, inhalt: Uint8Array) => nativeGrenze.binaer.set(pfad, inhalt),
   readFile: async (pfad: string) => nativeGrenze.binaer.get(pfad)!.slice(),
-  readDir: async (ordner: string) =>
-    [...nativeGrenze.texte.keys()]
+  readDir: async (ordner: string) => {
+    verweigereRessourcenAuflistung(ordner.replace('/ressourcen/', ''));
+    return [...nativeGrenze.texte.keys()]
       .filter((pfad) => pfad.startsWith(`${ordner}/`))
-      .map((pfad) => ({ name: pfad.slice(ordner.length + 1), isFile: true })),
+      .map((pfad) => ({ name: pfad.slice(ordner.length + 1), isFile: true }));
+  },
 }));
 
 vi.mock('@tauri-apps/api/window', () => ({
@@ -119,11 +127,12 @@ export function bereiteNativeAttrappeVor() {
             name: pfad.slice((basis + 'gesetze/').length),
             dateistempel: { groesse: String(xml.length), aenderungszeit: '1' },
           }));
-      case 'datei_sperre_erwerben':
       case 'import_aktualisierung_starten':
+        return args?.vorgangskennung;
+      case 'datei_sperre_erwerben':
       case 'pruefvorgang_registrieren':
         return `token-${++kennung}`;
-      case 'gesetz_import_sperre_versuchen_zu_erhalten':
+      case 'gesetz_vorgangs_sperre_versuchen_zu_erhalten':
       case 'datei_sperre_fortsetzen':
         return true;
       case 'datei_sperre_unterbrechen':
@@ -151,7 +160,7 @@ export function bereiteNativeAttrappeVor() {
       case 'fenster_menu_status_aktualisieren':
       case 'datei_sperre_freigeben':
       case 'import_aktualisierung_beenden':
-      case 'gesetz_import_sperre_freigeben':
+      case 'gesetz_vorgangs_sperre_freigeben':
       case 'pruefvorgang_quelle_abschliessen':
       case 'menu_item_aktivieren':
       case 'markierungskonflikte_fenster_oeffnen':
@@ -166,7 +175,7 @@ export function bereiteNativeAttrappeVor() {
     }
   });
   richteNativeEreignisgrenzeEin(
-    native.invoke,
+    mitDatenordner(native.invoke),
     async (
       name: string,
       callback: (event: { event: string; id: number; payload: unknown }) => void,
@@ -198,6 +207,40 @@ export async function raeumeTestFensterAuf(wurzeln: Root[]) {
   });
   window.getSelection()?.removeAllRanges();
   document.body.replaceChildren();
+}
+
+/**
+ * Richtet je Test Browsergrenzen (ResizeObserver, requestAnimationFrame) und die native
+ * Attrappe ein und räumt danach auf; liefert neue React-Wurzeln im Dokument.
+ */
+export function zusammenspielTestfenster() {
+  const wurzeln: Root[] = [];
+  beforeEach(() => {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
+      setTimeout(callback, 0),
+    );
+    bereiteNativeAttrappeVor();
+  });
+  afterEach(async () => {
+    await raeumeTestFensterAuf(wurzeln);
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  return function neueWurzel() {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const root = createRoot(host);
+    wurzeln.push(root);
+    return { host, root };
+  };
 }
 
 export function waehleTextImBlatt(blatt: Element, text: string) {

@@ -250,7 +250,7 @@ export function VerweisSegment({
             : 'var(--markierungsfarbe-aktuell, var(--markierungsfarbe))',
         textUnderlineOffset: 2,
       })}
-      {/* eslint-disable-next-line lexlata/textanzeige-verbindlich -- Bereits geschützt: VerweisSegment hängt einmalig VerweisAnzeige mit geschuetzterZitattext an; textBlatt.test.tsx prüft Anhänge. */}
+      {/* eslint-disable-next-line lexlata/textanzeige-verbindlich -- Bereits geschützt: VerweisSegment hängt einmalig VerweisAnzeige mit geschuetzterVerweistext an; textBlatt.test.tsx prüft Anhänge. */}
       {zeigeAnhang && seg.verweisinhalt && seg.typ !== 'getaggterVerweis' && (
         <VerweisAnzeige verweisinhalt={seg.verweisinhalt} ausgangsXmlId={ausgangsXmlId} />
       )}

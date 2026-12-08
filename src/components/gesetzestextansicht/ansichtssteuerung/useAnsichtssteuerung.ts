@@ -37,6 +37,7 @@ import { schaetzeKontextHoehe } from './useStrukturKontext.helpers';
 import {
   SCROLL_MARGIN,
   TEXT_SPALTE_BREITE,
+  berechneMaxTextBreite,
   STANDARD_RAND_INLINE,
 } from '@/components/gesetzestextansicht/Gesetzestextansicht.layout';
 import {
@@ -73,7 +74,7 @@ export function useAnsichtssteuerung(optionen: AnsichtssteuerungOptionen): Ansic
     sperren: optionen.einfuehrungSperren,
   });
   const basisBreite = optionen.maxTextSpalteBreite ?? TEXT_SPALTE_BREITE;
-  const maxBreite = basisBreite * (schriftgroesse / SCHRIFTGROESSE_DEFAULT);
+  const maxBreite = berechneMaxTextBreite(basisBreite, schriftgroesse);
   const randInline = optionen.randInline ?? STANDARD_RAND_INLINE;
   const [kontextPfad, setKontextPfad] = useKontextPfadZustand();
   const [zielmessung, setZielmessung] = useState<KontextLeistenModell['messung']>();
@@ -384,7 +385,14 @@ export function useAnsichtssteuerung(optionen: AnsichtssteuerungOptionen): Ansic
   useLayoutEffect(() => {
     aktuellRef.current.onKlappstufenStatusAendern?.(klappstufen);
   }, [klappstufen]);
-  usePfeilbedienung({ aktuellRef, bedienungRef, containerRef, aktivierungsartRef, setZielauftrag });
+  usePfeilbedienung({
+    aktuellRef,
+    bedienungRef,
+    containerRef,
+    aktivierungsartRef,
+    setZielauftrag,
+    klappstufen,
+  });
   const onUeberschriftKlick = useCallback((id: string) => {
     aktuellRef.current.onBedienung?.();
     bedienungRef.current.scrollen.entwerteNachfuehrung();

@@ -1,5 +1,35 @@
 [
   {
+    "id": "gesetzesschrift-vergroessern",
+    "bezeichnung": "Gesetzesschrift vergrößern",
+    "bereich": "global",
+    "thema": "Gesetze & Suche",
+    "accelerator": "CmdOrCtrl+Plus",
+    "menue": true,
+    "physisch": false,
+    "behandlung": "J"
+  },
+  {
+    "id": "gesetzesschrift-verkleinern",
+    "bezeichnung": "Gesetzesschrift verkleinern",
+    "bereich": "global",
+    "thema": "Gesetze & Suche",
+    "accelerator": "CmdOrCtrl+Minus",
+    "menue": true,
+    "physisch": false,
+    "behandlung": "J"
+  },
+  {
+    "id": "gesetzesschrift-zuruecksetzen",
+    "bezeichnung": "Gesetzesschrift zurücksetzen",
+    "bereich": "global",
+    "thema": "Gesetze & Suche",
+    "accelerator": "CmdOrCtrl+0",
+    "menue": true,
+    "physisch": false,
+    "behandlung": "J"
+  },
+  {
     "id": "gesetzesuebersicht",
     "bezeichnung": "Gesetze verwalten",
     "bereich": "global",
@@ -101,7 +131,7 @@
   },
   {
     "id": "export",
-    "bezeichnung": "Export",
+    "bezeichnung": "Dateien exportieren…",
     "bereich": "global",
     "thema": "Gesetze & Suche",
     "accelerator": "CmdOrCtrl+E",
@@ -121,7 +151,7 @@
   },
   {
     "id": "volltext-suche",
-    "bezeichnung": "Suche im geöffneten Gesetz",
+    "bezeichnung": "Volltextsuche",
     "bereich": "global",
     "thema": "Gesetze & Suche",
     "accelerator": "CmdOrCtrl+F",
@@ -171,7 +201,7 @@
   },
   {
     "id": "alle-lesezeichen-entfernen",
-    "bezeichnung": "Alle Lesezeichen löschen",
+    "bezeichnung": "Alle Lesezeichen löschen…",
     "bereich": "global",
     "thema": "Lesezeichen & Favoriten",
     "accelerator": "CmdOrCtrl+Shift+Alt+D",
@@ -613,7 +643,7 @@
     "id": "volltextsuche-vorherige",
     "bezeichnung": "Vorherigen Eintrag auswählen",
     "bereich": "overlay",
-    "thema": "Suche im geöffneten Gesetz / in allen Gesetzen",
+    "thema": "Volltextsuche",
     "accelerator": "ArrowUp",
     "menue": false,
     "physisch": false,
@@ -623,7 +653,7 @@
     "id": "volltextsuche-naechste",
     "bezeichnung": "Nächsten Eintrag auswählen",
     "bereich": "overlay",
-    "thema": "Suche im geöffneten Gesetz / in allen Gesetzen",
+    "thema": "Volltextsuche",
     "accelerator": "ArrowDown",
     "menue": false,
     "physisch": false,
@@ -633,7 +663,7 @@
     "id": "volltextsuche-oeffnen",
     "bezeichnung": "Ausgewählten Eintrag öffnen",
     "bereich": "overlay",
-    "thema": "Suche im geöffneten Gesetz / in allen Gesetzen",
+    "thema": "Volltextsuche",
     "accelerator": "Enter",
     "menue": false,
     "physisch": false,
@@ -691,7 +721,7 @@
   },
   {
     "id": "export-kategorie",
-    "bezeichnung": "Kategorie nach Anfangsbuchstabe auswählen",
+    "bezeichnung": "Kategorie über den unterstrichenen Buchstaben auswählen",
     "bereich": "overlay",
     "thema": "Export",
     "accelerator": "A..Z",
@@ -721,7 +751,7 @@
   },
   {
     "id": "aktualisieren-alle",
-    "bezeichnung": "Alle Gesetze aktualisieren",
+    "bezeichnung": "Angezeigte Gesetze aktualisieren",
     "bereich": "overlay",
     "thema": "Gesetze aktualisieren",
     "accelerator": "Enter",

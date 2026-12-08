@@ -1,5 +1,6 @@
 // Integration des Markierungsschreibers mit dem echten geschützten Lader und
 // Versionshinweis. Nur native Dateioperationen und Fensternachrichten sind ersetzt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 
@@ -38,14 +39,13 @@ const { dateien, invoke, zeigeBanner, emitTo } = vi.hoisted(() => ({
   zeigeBanner: vi.fn(),
   emitTo: vi.fn(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(invoke) }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   zeigeBanner,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({

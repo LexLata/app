@@ -17,7 +17,7 @@ it('importiert das erste Gesetz bei leerem Bestand und macht es anschließend au
   const vorher = suchverzeichnisNativ.invoke.getMockImplementation();
   if (!vorher) throw new Error('Native Ausgangsattrappe fehlt');
   suchverzeichnisNativ.invoke.mockImplementation(async (name, args) =>
-    name === 'gesetz_import_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
+    name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
   );
 
   expect(
@@ -48,7 +48,7 @@ it('wartet beim Dateiimport auf den Abgleich und erkennt anschließend installie
     begonnen = resolve;
   });
   suchverzeichnisNativ.invoke.mockImplementation(async (name, args) => {
-    if (name === 'gesetz_import_sperre_versuchen_zu_erhalten') return true;
+    if (name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
     if (name === 'gesetz_dateistempel_lesen') {
       begonnen();
       await wartet;
@@ -90,7 +90,7 @@ it.each(['fehlend', 'veraltet'] as const)(
     const vorher = suchverzeichnisNativ.invoke.getMockImplementation();
     if (!vorher) throw new Error('Native Ausgangsattrappe fehlt');
     suchverzeichnisNativ.invoke.mockImplementation(async (name, args) =>
-      name === 'gesetz_import_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
+      name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
     );
     expect(
       await mitGesetzDateiImport((importiereDatei) =>
@@ -137,7 +137,7 @@ it.each(['de-bund', 'de-bw', 'eu'])(
     const vorher = suchverzeichnisNativ.invoke.getMockImplementation();
     if (!vorher) throw new Error('Native Ausgangsattrappe fehlt');
     suchverzeichnisNativ.invoke.mockImplementation(async (name, args) =>
-      name === 'gesetz_import_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
+      name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
     );
     const result = await importiereGesetze(
       [normgeber === 'eu' ? { kurztitel: 'Probe', abrufkennung: 'Probe.xml' } : 'Probe'],
@@ -166,7 +166,7 @@ it.each(['aus', 'saetze-und-verweise'] as const)(
     const vorher = suchverzeichnisNativ.invoke.getMockImplementation();
     if (!vorher) throw new Error('Native Ausgangsattrappe fehlt');
     suchverzeichnisNativ.invoke.mockImplementation(async (name, args) =>
-      name === 'gesetz_import_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
+      name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
     );
     const anfang = performance.now();
     await mitGesetzDateiImport(async (importiereDatei) => {
@@ -252,7 +252,7 @@ it.each(['unlesbar', 'archiviert', 'sicherung_fehlgeschlagen', 'reparierbar'] as
     expect(meldungen.length).toBeGreaterThan(0);
     expect(
       suchverzeichnisNativ.invoke.mock.calls.some(
-        ([name]) => name === 'gesetz_import_sperre_versuchen_zu_erhalten',
+        ([name]) => name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten',
       ),
     ).toBe(false);
     if (fall === 'archiviert')
@@ -288,7 +288,7 @@ it('ergänzt bestätigte eigene Kurztitel im offenen Importbatch und liest das V
   const vorher = suchverzeichnisNativ.invoke.getMockImplementation();
   if (!vorher) throw Error('Native Ausgangsattrappe fehlt');
   suchverzeichnisNativ.invoke.mockImplementation(async (name, args) =>
-    name === 'gesetz_import_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
+    name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
   );
   await mitGesetzDateiImport(async (importieren) => {
     expect(
@@ -333,7 +333,7 @@ it.each([false, true])(
     const vorher = suchverzeichnisNativ.invoke.getMockImplementation();
     if (!vorher) throw Error('Native Ausgangsattrappe fehlt');
     suchverzeichnisNativ.invoke.mockImplementation(async (name, args) =>
-      name === 'gesetz_import_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
+      name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
     );
     let eigeneDatei: string | undefined;
     await mitGesetzDateiImport(async (importieren) => {

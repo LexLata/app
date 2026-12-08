@@ -3,7 +3,7 @@
 import { beforeEach, expect, it, vi } from 'vitest';
 const nativ = vi.hoisted(() => ({ invoke: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: nativ.invoke }));
-import { fuehreEntwicklerlaufAuftragAus } from './entwicklerlaufStart';
+import { starteEntwicklerlauf } from './entwicklerlauf.index';
 
 beforeEach(() => {
   nativ.invoke.mockReset();
@@ -12,9 +12,7 @@ beforeEach(() => {
 it.each(['praefix'] as const)(
   'weist EU im Modus %s mit verständlicher Meldung ab',
   async (modus) => {
-    await Reflect.apply(fuehreEntwicklerlaufAuftragAus, undefined, [
-      { modus, normgeber: 'eu', anzahl: 1 },
-    ]);
+    await Reflect.apply(starteEntwicklerlauf, undefined, [{ modus, normgeber: 'eu', anzahl: 1 }]);
     expect(nativ.invoke).toHaveBeenCalledWith('entwicklerlauf_ausgabe', {
       art: 'ergebnis',
       zeile: expect.stringContaining('EU wird in diesem Entwicklerlauf noch nicht unterstützt'),

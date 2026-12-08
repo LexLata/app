@@ -1,7 +1,18 @@
 // referenzNachbereitung.integration.test.ts
 // Echte Referenzverzeichnisse, Tagger und Persistenzlesen; nur Tauri-I/O simuliert.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
+import { readFileSync } from 'node:fs';
+import {
+  importiereGesetze,
+  ladeGesetzeskandidaten,
+} from '@/lib/import/gesetzesimport/gesetzesimport.index';
+import {
+  analysiereVerweistext,
+  bereiteMitgelieferteGesetzesbezeichnungenVor,
+} from '@/lib/domain/verweiserkennung/verweiserkennung.index';
 import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
+import { emrkFixture } from '@/test/import/europaImportFixtures';
 import { assert, beforeEach, expect, it, vi } from 'vitest';
 const io = vi.hoisted(() => ({
   dateien: new Map<string, string>(),
@@ -14,7 +25,6 @@ const io = vi.hoisted(() => ({
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: io.fetch }));
 vi.mock('@tauri-apps/api/path', () => ({
   resolveResource: async (pfad: string) => pfad,
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
@@ -24,17 +34,22 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   exists: async () => false,
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: async (befehl: string, args: { relativerPfad: string; inhalt: string }) => {
-    if (befehl === 'gesetz_dateistempel_lesen')
-      return [...io.dateien]
-        .filter(([p]) => p.startsWith('/daten/LexLata/gesetze/') && p.endsWith('.xml'))
-        .map(([p, t]) => ({
-          name: p.slice('/daten/LexLata/gesetze/'.length),
-          dateistempel: { groesse: String(t.length), aenderungszeit: '1' },
-        }));
-    if (befehl !== 'atomar_datei_schreiben') throw new Error(`Unerwarteter Befehl ${befehl}`);
-    io.dateien.set(`/daten/LexLata/${args.relativerPfad}`, args.inhalt);
-  },
+  isTauri: () => false,
+  invoke: mitDatenordner(
+    async (befehl: string, args: { relativerPfad: string; inhalt: string }) => {
+      if (befehl === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
+      if (befehl === 'gesetz_vorgangs_sperre_freigeben') return undefined;
+      if (befehl === 'gesetz_dateistempel_lesen')
+        return [...io.dateien]
+          .filter(([p]) => p.startsWith('/daten/LexLata/gesetze/') && p.endsWith('.xml'))
+          .map(([p, t]) => ({
+            name: p.slice('/daten/LexLata/gesetze/'.length),
+            dateistempel: { groesse: String(t.length), aenderungszeit: '1' },
+          }));
+      if (befehl !== 'atomar_datei_schreiben') throw new Error(`Unerwarteter Befehl ${befehl}`);
+      io.dateien.set(`/daten/LexLata/${args.relativerPfad}`, args.inhalt);
+    },
+  ),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: (...args: unknown[]) => io.ereignis(...args) }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
@@ -70,7 +85,11 @@ beforeEach(() => {
     '/daten/LexLata/cache/suchverzeichnis.json',
     JSON.stringify({ version: 1, abgeglichen: true, eintraege: [] }),
   );
-  io.dateien.set('resources/europa/europaKuratiert.json', '[]');
+  io.dateien.set(
+    'resources/europa/europaKuratiert.json',
+    readFileSync('src-tauri/resources/europa/europaKuratiert.json', 'utf8'),
+  );
+  io.dateien.set('resources/europa/EMRK_europarat.xml', emrkFixture);
   io.ordner.mockResolvedValue([]);
   io.speichern.mockImplementation(async (gesetz) => referenzVon(gesetz));
   io.ereignis.mockResolvedValue(undefined);
@@ -126,13 +145,10 @@ it.each(['', 'A_B'])(
     expect(leseBannerStand()).toHaveLength(0);
   },
 );
-it('taggt mit Europarestliste trotz endgültigem Bundesindexfehler und EU-Dateiteilfehler', async () => {
-  io.ordner.mockResolvedValue([
-    { name: 'bgb.xml', isFile: true },
-    { name: 'defekt.xml', isFile: true },
-  ]);
+it('taggt mit Europaliste trotz endgültigem Bundesindexfehler', async () => {
+  // Die mitgelieferte Europa-Datei liefert BGB.
   io.dateien.set(
-    'resources/europa/bgb.xml',
+    'resources/europa/EMRK_europarat.xml',
     '<gesetz><infos><normgeber>eu</normgeber><kurztitel>BGB</kurztitel><titel>Bürgerliches Gesetzbuch</titel></infos></gesetz>',
   );
   const ergebnis = await taggeUndSpeichereGesetzesXML(gesetz(), 'TestG');
@@ -142,7 +158,6 @@ it('taggt mit Europarestliste trotz endgültigem Bundesindexfehler und EU-Dateit
   );
   expect(leseBannerStand()).toHaveLength(1);
   expect(leseBannerStand()[0]!.text).toContain('bund:');
-  expect(leseBannerStand()[0]!.text).toContain('eu:');
 });
 it('standalone Nachbereitung mit Normgeber unbekannt taggt Sätze und interne Verweise ohne Quellenlesen', async () => {
   const xml = gesetz()
@@ -178,7 +193,7 @@ function canonGesetz(mitProfil = true) {
 it('importiert Canon-Eigenverweise mit echtem Profil und ohne zusätzliche Referenzquellen', async () => {
   const ergebnis = await taggeUndSpeichereGesetzesXML(canonGesetz(), 'CIC');
   expect(ergebnis.art).toBe('erfolg');
-  expect(io.speichern.mock.calls[0]![1]).toContain('<verweis norm="Can. 9">can. 9 § 2</verweis>');
+  expect(io.speichern.mock.calls[0]![1]).toContain('can. <verweis norm="Can. 9">9</verweis> § 2');
   expect(io.speichern.mock.calls[0]![1]).not.toContain('norm="§ 3"');
   expect(io.lesen).not.toHaveBeenCalled();
 });
@@ -188,7 +203,7 @@ it('nachvertaggt frühere falsche Paragraphenverweise im Canon-Profil idempotent
     'can. 9 <verweis gesetz="CIC" normgeber="unbekannt" norm="§ 2">§ 2</verweis>',
   );
   const xml = await nachbereiteGesetzesXML(original);
-  expect(xml).toContain('<verweis norm="Can. 9">can. 9 § 2</verweis>');
+  expect(xml).toContain('can. <verweis norm="Can. 9">9</verweis> § 2');
   expect(xml).not.toContain('norm="§ 2"');
   expect(xml).not.toContain('norm="§ 3"');
   const gesetz = parseGesetzesXML(xml);
@@ -250,7 +265,7 @@ it('kombinierter Modus baut trotz altem Verweis über einer Satzgrenze sofort un
     );
   const xml = await nachbereiteGesetzesXML(original, undefined, 'saetze-und-verweise');
   expect(xml).toContain('<satz zahl="1">Siehe diese Regel.</satz>');
-  expect(xml).toContain('<satz zahl="2">Eine weitere Regel gilt nach <verweis norm="§ 5">');
+  expect(xml).toContain('<satz zahl="2">Eine weitere Regel gilt nach § <verweis norm="§ 5">');
   expect(xml).not.toContain('gesetz="AltesZiel"');
   expect(await nachbereiteGesetzesXML(xml, undefined, 'saetze-und-verweise')).toBe(xml);
 });
@@ -512,8 +527,8 @@ it('schreibt Eigen- und Fremdverweis gemeinsam und liest beide Ziele aus der nac
   io.dateien.set('resources/importindizes/de-bund.xml', index());
   const original = gesetz().replace('Siehe § 5 BGB. Weiterer Satz.', 'Siehe § 2 und § 5 BGB.');
   const xml = await nachbereiteGesetzesXML(original);
-  expect(xml).toContain('<verweis norm="§ 2">§ 2</verweis>');
-  expect(xml).toContain('<verweis gesetz="BGB" normgeber="de-bund" norm="§ 5">§ 5</verweis>');
+  expect(xml).toContain('§ <verweis norm="§ 2">2</verweis>');
+  expect(xml).toContain('§ <verweis gesetz="BGB" normgeber="de-bund" norm="§ 5">5</verweis>');
   const gelesen = parseGesetzesXML(xml);
   assert(gelesen);
   const norm = gelesen.elemente[0];
@@ -531,3 +546,264 @@ it('schreibt Eigen- und Fremdverweis gemeinsam und liest beide Ziele aus der nac
     zielgesetz: { kurztitel: 'BGB', normgeber: 'de-bund' },
   });
 });
+
+it('erkennt die vereinbarten Bezeichnungen über die tatsächlichen Bundes- und Europareferenzen', async () => {
+  for (const datei of ['importindizes/de-bund.xml', 'importindizes/de-bw.xml']) {
+    io.dateien.set(`resources/${datei}`, readFileSync(`src-tauri/resources/${datei}`, 'utf8'));
+  }
+  const bgb = { kurztitel: 'BGB', normgeber: 'de-bund' };
+  const meldungen = vi.fn();
+  const kandidaten = await ladeGesetzeskandidaten(meldungen, bgb);
+  expect(kandidaten).toContainEqual(
+    expect.objectContaining({ kurztitel: 'GModG', normgeber: 'de-bund', abrufkennung: 'geg' }),
+  );
+  const bezeichnungen = bereiteMitgelieferteGesetzesbezeichnungenVor(kandidaten, meldungen);
+  const faelle = [
+    ['§ 1 des Kreditwesengesetzes', 'KWG', 'de-bund', '§ 1'],
+    ['§ 1 des Achten Buches Sozialgesetzbuch', 'SGB 8', 'de-bund', '§ 1'],
+    ['§ 1 SGB VIII', 'SGB 8', 'de-bund', '§ 1'],
+    ['Artikel 1 des Grundgesetzes', 'GG', 'de-bund', 'Art. 1'],
+    ['Artikel 5 der Verordnung (EU) 2016/679', 'DSGVO', 'eu', 'Art. 5'],
+    ['Artikel 5 VO 2016/679', 'DSGVO', 'eu', 'Art. 5'],
+    ['Artikel 5 der Datenschutz-Grundverordnung', 'DSGVO', 'eu', 'Art. 5'],
+    ['§ 1 der Strafprozessordnung', 'StPO', 'de-bund', '§ 1'],
+    ['Artikel 1 des Einführungsgesetzes zum Bürgerlichen Gesetzbuch', 'EGBGB', 'de-bund', 'Art. 1'],
+  ] as const;
+  const text = faelle
+    .map(([angabe]) => `Siehe ${angabe} in der jeweils geltenden Fassung.`)
+    .join(' ');
+  const original = gesetz().replace('TestG', 'BGB').replace('Siehe § 5 BGB. Weiterer Satz.', text);
+  const aktualisiert = await taggeGesetzesXML(original, 'BGB', 'de-bund', undefined, meldungen);
+  for (const [angabe, kurztitel, normgeber, norm] of faelle) {
+    expect(
+      analysiereVerweistext(angabe, undefined, bezeichnungen, bgb.normgeber).abschnitte,
+    ).toMatchObject([{ gesetzesauswahl: { referenz: { kurztitel, normgeber } } }]);
+    expect(aktualisiert).toContain(`gesetz="${kurztitel}" normgeber="${normgeber}" norm="${norm}"`);
+  }
+  expect(aktualisiert.replace(/<\/?verweis\b[^>]*>/g, '')).toBe(original);
+  expect(meldungen).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['de-bw', ['BGB:de-bund', 'PolG:de-bw', 'AEUV:eu', 'EMRK:europarat']],
+  ['de-bund', ['BGB:de-bund', 'AEUV:eu', 'EMRK:europarat']],
+  ['eu', ['AEUV:eu', 'EMRK:europarat']],
+  ['europarat', []],
+  ['de-by', []],
+])(
+  'erkennt in Gesetzen des Normgebers %s genau die Fremdgesetze seiner Referenzquellen',
+  async (normgeber, erwartet) => {
+    for (const datei of ['importindizes/de-bund.xml', 'importindizes/de-bw.xml']) {
+      io.dateien.set(`resources/${datei}`, readFileSync(`src-tauri/resources/${datei}`, 'utf8'));
+    }
+    const text = 'Siehe § 5 BGB. Siehe § 6 PolG. Siehe Artikel 7 AEUV. Siehe Artikel 8 EMRK.';
+    const original = gesetz(normgeber).replace('Siehe § 5 BGB. Weiterer Satz.', text);
+    const empfangen = vi.fn();
+    const getaggt = await taggeGesetzesXML(original, 'TestG', normgeber, undefined, empfangen);
+    const fremdgesetze = [
+      ...getaggt.matchAll(/<verweis gesetz="([^"]+)" normgeber="([^"]+)"/g),
+    ].map(([, kurztitel, ziel]) => `${kurztitel}:${ziel}`);
+    expect(fremdgesetze).toEqual(erwartet);
+    expect(empfangen).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  ['de-bund', 1],
+  ['eu', 0],
+  ['europarat', 0],
+])(
+  'meldet ein fehlendes Bundesaliasziel im Gesetz des Normgebers %s nur bei maßgeblicher Quelle',
+  async (normgeber, anzahl) => {
+    io.dateien.set('resources/importindizes/de-bund.xml', index());
+    const original = gesetz(normgeber).replace('§ 5 BGB', '§ 5 des Kreditwesengesetzes');
+    const empfangen = vi.fn();
+    await taggeGesetzesXML(original, 'TestG', normgeber, undefined, empfangen);
+    expect(empfangen).toHaveBeenCalledTimes(anzahl);
+    if (anzahl) {
+      expect(empfangen).toHaveBeenCalledWith(
+        expect.objectContaining({ detail: expect.stringContaining('verweisaliase.xml: Alias') }),
+      );
+    }
+  },
+);
+
+it('meldet das fehlende Aliasziel eines verwendeten Alias im Nachbereitungsvorgang', async () => {
+  io.dateien.set('resources/importindizes/de-bund.xml', index());
+  const original = gesetz().replace('§ 5 BGB', '§ 5 des Kreditwesengesetzes');
+  const empfangen = vi.fn();
+  const aktualisiert = await taggeGesetzesXML(original, 'TestG', 'de-bund', undefined, empfangen);
+  expect(aktualisiert).toContain('§ <verweis norm="§ 5">5</verweis>');
+  expect(empfangen).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      grund: 'verweiserkennungEingeschraenkt',
+      detail: expect.stringContaining('KWG (de-bund)'),
+    }),
+  );
+});
+
+it('taggt im GesetzesXML den Wortlaut aus § 437 Nr. 2 BGB nur an den Normzahlen', async () => {
+  const xml = gesetz()
+    .replace('<kurztitel>TestG</kurztitel>', '<kurztitel>BGB</kurztitel>')
+    .replace('<bezeichnung>§ 1</bezeichnung>', '<bezeichnung>§ 437</bezeichnung>')
+    .replace('Siehe § 5 BGB. Weiterer Satz.', 'den §§ 440, 323 und 326 Abs. 5');
+  const getaggt = await nachbereiteGesetzesXML(xml, undefined, 'verweise');
+  expect(getaggt).toContain(
+    'den §§ <verweis norm="§ 440">440</verweis>, <verweis norm="§ 323">323</verweis> und <verweis norm="§ 326">326</verweis> Abs. 5',
+  );
+});
+
+function normMitAbsaetzen(zahl: number, ...absaetze: number[]): string {
+  const text = absaetze.map((absatz) => `<absatz zahl="(${absatz})">Normtext.</absatz>`).join('');
+  return `<norm id="n${zahl}"><bezeichnung>§ ${zahl}</bezeichnung><text>${text}</text></norm>`;
+}
+
+function normMitNummern(zahl: number, ...nummern: number[]): string {
+  const eintraege = nummern.map((nummer) => `<nummer zahl="${nummer}.">Eintrag.</nummer>`).join('');
+  return `<norm id="n${zahl}"><bezeichnung>§ ${zahl}</bezeichnung><text><absatz zahl="(1)"><satz zahl="1">Einleitung:${eintraege}</satz></absatz></text></norm>`;
+}
+
+function normMitBuchstaben(zahl: number, ...buchstaben: string[]): string {
+  const eintraege = buchstaben
+    .map((buchstabe) => `<litera buchstabe="${buchstabe})">Eintrag.</litera>`)
+    .join('');
+  return `<norm id="n${zahl}"><bezeichnung>§ ${zahl}</bezeichnung><text><absatz zahl="(1)"><satz zahl="1">Einleitung:${eintraege}</satz></absatz></text></norm>`;
+}
+
+function normMitUnterabsaetzen(zahl: number, ...unterabsaetze: number[]): string {
+  const text = unterabsaetze
+    .map((unterabsatz) => `<unterabsatz zahl="[${unterabsatz}]">Normtext.</unterabsatz>`)
+    .join('');
+  return `<norm id="n${zahl}"><bezeichnung>§ ${zahl}</bezeichnung><text><absatz zahl="(1)">${text}</absatz></text></norm>`;
+}
+
+function normMitFliesstext(zahl: number, text: string): string {
+  return `<norm id="n${zahl}"><bezeichnung>§ ${zahl}</bezeichnung><text><absatz zahl="(1)">${text}</absatz></text></norm>`;
+}
+
+const paragraph2 = normMitAbsaetzen(2, 1);
+
+it.each([
+  [
+    'vorhandene Zusatzangabe und § 2',
+    '§ 5 Abs. 1, 2',
+    normMitAbsaetzen(5, 1, 2) + paragraph2,
+    false,
+  ],
+  [
+    'nachweislich fehlende Zusatzangabe und vorhandener § 2',
+    '§ 5 Abs. 1, 2',
+    normMitAbsaetzen(5, 1) + paragraph2,
+    true,
+  ],
+  ['beide Varianten unbelegt', '§ 5 Abs. 1, 2', normMitAbsaetzen(5, 1), false],
+  ['fehlender § 5 bei vorhandenem § 2', '§ 5 Abs. 1, 2', paragraph2, false],
+  ['nicht prüfbarer Satz', '§ 5 Abs. 1 Satz 1, 2', normMitAbsaetzen(5, 1) + paragraph2, false],
+  ['nicht prüfbare Zusatzart', '§ 5 Alternative 1, 2', normMitAbsaetzen(5, 1) + paragraph2, false],
+  ['vorhandene Nummer', '§ 5 Nr. 1, 2', normMitNummern(5, 1, 2) + paragraph2, false],
+  ['nachweislich fehlende Nummer', '§ 5 Nr. 1, 2', normMitNummern(5, 1) + paragraph2, true],
+  [
+    'nur im Fließtext stehende Nummern',
+    '§ 5 Nr. 1, 2',
+    normMitFliesstext(5, '1. erstens, 2. zweitens') + paragraph2,
+    false,
+  ],
+  [
+    'Nummern nur außerhalb des genannten Absatzes',
+    '§ 5 Abs. 2 Nr. 1, 2',
+    normMitNummern(5, 1).replace('</text>', '<absatz zahl="(2)">Normtext.</absatz></text>') +
+      paragraph2,
+    false,
+  ],
+  [
+    'nachweislich fehlender Buchstabe',
+    '§ 5 Buchst. a, 2',
+    normMitBuchstaben(5, 'a') + paragraph2,
+    true,
+  ],
+  [
+    'nur im Fließtext stehende Buchstaben',
+    '§ 5 Buchst. a, 2',
+    normMitFliesstext(5, 'a) erstens, b) zweitens') + paragraph2,
+    false,
+  ],
+  [
+    'nachweislich fehlender Unterabsatz',
+    '§ 5 Abs. 1 UAbs. 1, 2',
+    normMitUnterabsaetzen(5, 1, 3) + paragraph2,
+    true,
+  ],
+  [
+    'nicht gegliederte Unterabsätze',
+    '§ 5 Abs. 1 UAbs. 1, 2',
+    normMitAbsaetzen(5, 1) + paragraph2,
+    false,
+  ],
+  [
+    '§§ mit vorhandener Zusatzangabe',
+    '§§ 5 Abs. 1, 2',
+    normMitAbsaetzen(5, 1, 2) + paragraph2,
+    true,
+  ],
+  ['§§ ohne Struktur', '§§ 5 Abs. 1, 2', '', true],
+  [
+    '§§ mit nur im Fließtext stehenden Nummern',
+    '§§ 5 Nr. 1, 2',
+    normMitFliesstext(5, '1. erstens, 2. zweitens') + paragraph2,
+    true,
+  ],
+  ['eindeutige Kette mit neuer Zusatzangabe', '§ 5 Abs. 1, 2 Abs. 1', '', true],
+])(
+  'entscheidet bei %s im echten Nachbereitungsablauf',
+  async (_fall, angabe, zielnormen, taggtZwei) => {
+    const xml = gesetz('unbekannt')
+      .replace('Siehe § 5 BGB. Weiterer Satz.', angabe)
+      .replace('</inhalt>', zielnormen + '</inhalt>');
+    const getaggt = await nachbereiteGesetzesXML(xml, undefined, 'verweise');
+    expect(getaggt).toContain('<verweis norm="§ 5">5</verweis>');
+    expect(getaggt.includes('<verweis norm="§ 2">2</verweis>')).toBe(taggtZwei);
+    expect(io.lesen).not.toHaveBeenCalled();
+    expect(leseBannerStand()).toEqual([]);
+  },
+);
+
+it.each([false, true])(
+  'bevorzugt die Zusatzfortsetzung im Fremdverweis bei gespeichertem Zielgesetz %s',
+  async (installiert) => {
+    io.dateien.set('resources/importindizes/de-bund.xml', index());
+    const zielpfad = '/daten/LexLata/gesetze/BGB_de-bund.xml';
+    if (installiert) {
+      io.dateien.set(
+        zielpfad,
+        gesetz()
+          .replace('<kurztitel>TestG</kurztitel>', '<kurztitel>BGB</kurztitel>')
+          .replace('</inhalt>', normMitAbsaetzen(5, 1) + normMitAbsaetzen(2, 1) + '</inhalt>'),
+      );
+    }
+    const xml = gesetz()
+      .replace('Siehe § 5 BGB. Weiterer Satz.', '§ 5 Abs. 1, 2 BGB')
+      .replace('</inhalt>', normMitAbsaetzen(5, 1) + normMitAbsaetzen(2, 1) + '</inhalt>');
+    const getaggt = await nachbereiteGesetzesXML(xml, undefined, 'verweise');
+    expect(getaggt).toContain(
+      '§ <verweis gesetz="BGB" normgeber="de-bund" norm="§ 5">5</verweis> Abs. 1, 2 BGB',
+    );
+    expect(io.lesen).not.toHaveBeenCalledWith(zielpfad);
+  },
+);
+
+it.each(['EMRK_europarat.xml', 'TestG_europarat.xml'])(
+  'speichert das bereits aufbereitete Ressourcen-XML %s im Import unverändert',
+  async (datei) => {
+    const original = readFileSync('src-tauri/resources/europa/EMRK_europarat.xml', 'utf8');
+    const kurztitel = datei.startsWith('EMRK') ? 'EMRK' : 'TestG';
+    const xml = original.replace(
+      '<kurztitel>EMRK</kurztitel>',
+      `<kurztitel>${kurztitel}</kurztitel>`,
+    );
+    io.dateien.set(`resources/europa/${datei}`, xml);
+    expect(xml).toContain('<verweis ');
+    const ergebnis = await importiereGesetze([{ kurztitel, abrufkennung: datei }], 'europarat');
+    expect(ergebnis.erfolgreiche).toMatchObject([{ kurztitel, normgeber: 'europarat' }]);
+    expect(io.speichern.mock.calls[0]?.[1]).toBe(xml);
+  },
+);

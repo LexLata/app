@@ -1,3 +1,4 @@
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { normaleNorm, gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 // useMarkierungenAnzeige.test.ts
@@ -14,18 +15,32 @@ import {
   ueberschriftAusgangsstelle,
 } from '@/test/markierungen/ausgangsstelleFabrik';
 
+type Anzeigestand =
+  (ReturnType<typeof useMarkierungenAnzeige> & { gesetzSchluessel: string }) | null;
+
 const { effekte, setMarkierungen, leseDatei } = vi.hoisted(() => ({
   effekte: [] as Array<() => void | (() => void)>,
-  setMarkierungen: vi.fn(),
+  setMarkierungen: vi.fn<(stand: Anzeigestand) => void>(),
   leseDatei: vi.fn(),
 }));
 vi.mock('react', () => ({
   useEffectEvent: (handler: unknown) => handler,
   useEffect: (effekt: () => void | (() => void)) => effekte.push(effekt),
-  useState: (wert: unknown) => [wert, wert instanceof Map ? setMarkierungen : vi.fn()],
+  useState: (wert: unknown) => {
+    if (wert !== null) return [wert, vi.fn()];
+    let stand: Anzeigestand = null;
+    const setzeStand = (neu: Anzeigestand | ((vorher: Anzeigestand) => Anzeigestand)) => {
+      stand = typeof neu === 'function' ? neu(stand) : neu;
+      setMarkierungen(stand);
+    };
+    return [stand, setzeStand];
+  },
 }));
+vi.mock('@tauri-apps/api/core', async (original) => {
+  const kern = await original<typeof import('@tauri-apps/api/core')>();
+  return { ...kern, invoke: mitDatenordner(kern.invoke, '/test/LexLata') };
+});
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/test',
   join: async (...segmente: string[]) => segmente.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
@@ -89,7 +104,9 @@ async function ladeZuordnung(g: GesetzDarstellung, normsymbole?: string[], ueber
   TestMarkierungenAnzeige(g);
   effekte[0]!();
   await vi.waitFor(() => expect(setMarkierungen).toHaveBeenCalledOnce());
-  return { map: setMarkierungen.mock.calls[0]![0] as Map<string, MarkierungsEintrag[]>, eintrag };
+  const stand = setMarkierungen.mock.calls[0]?.[0];
+  if (!stand) throw new Error('Anzeigezuordnung wurde nicht gesetzt');
+  return { map: stand.markierungenNachXmlId, eintrag };
 }
 
 beforeEach(() => {
@@ -139,13 +156,17 @@ it('blendet Markierungen bei true aus und zeigt denselben erhaltenen Bestand bei
   leseDatei.mockResolvedValue(kommentarXml('<gliederungskennzahl>010</gliederungskennzahl>'));
   useMarkierungenAnzeige(gesetz(false), true);
   effekte[0]!();
-  expect(setMarkierungen).toHaveBeenCalledWith(new Map());
+  expect(setMarkierungen).toHaveBeenCalledWith(null);
   expect(leseDatei).not.toHaveBeenCalled();
   effekte.length = 0;
   setMarkierungen.mockClear();
   useMarkierungenAnzeige(gesetz(false), false);
   effekte[0]!();
-  await vi.waitFor(() => expect(setMarkierungen).toHaveBeenCalledWith(new Map([['u', [eintrag]]])));
+  await vi.waitFor(() =>
+    expect(setMarkierungen).toHaveBeenCalledWith(
+      expect.objectContaining({ markierungenNachXmlId: new Map([['u', [eintrag]]]) }),
+    ),
+  );
 });
 
 it('verteilt eine fachlich eindeutige Kennung bei doppelter XML-ID nicht auf mehrere Blöcke', async () => {

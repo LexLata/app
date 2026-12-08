@@ -238,10 +238,19 @@ describe('Laufzeitgrenze des Entwicklerlaufs', () => {
   const pfad = './lib/import/entwicklerlauf/entwicklerlauf.index';
   const dynamisch = `export const lade = () => import('${pfad}');`;
   const statisch = `export { starteEntwicklerlauf } from '${pfad}';`;
+  const appPfad = `.${pfad}`;
 
   it.each([
-    ['src/App.tsx', dynamisch, 'app-ohne-entwicklerlaufsteuerung'],
-    ['src/App.tsx', statisch, 'app-ohne-entwicklerlaufsteuerung'],
+    [
+      'src/desktop/App.tsx',
+      `export const lade = () => import('${appPfad}');`,
+      'app-ohne-entwicklerlaufsteuerung',
+    ],
+    [
+      'src/desktop/App.tsx',
+      `export { starteEntwicklerlauf } from '${appPfad}';`,
+      'app-ohne-entwicklerlaufsteuerung',
+    ],
     ['src/main.tsx', statisch, 'entwicklerlauf-einstieg-nur-dynamisch'],
   ])('verwirft den Laufzeitimport aus %s', (quelle, inhalt, regel) => {
     const lauf = pruefe(

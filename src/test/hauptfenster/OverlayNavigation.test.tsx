@@ -2,7 +2,7 @@
 import { nativeAttrappeZuruecksetzen, io } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
-import { useTabGesetzBestand } from '@/hooks/tabs/useTabGesetzBestand';
+import { useTabGesetzBestand } from '@/desktop/hooks/tabs/useTabGesetzBestand';
 import { tabFuerTest } from '@/test/tabs/tabFabriken';
 import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
 // OverlayNavigation.test.tsx
@@ -10,10 +10,11 @@ import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzei
 import { normaleNorm, gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
 import { useRef, act, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { VerlaufOverlay } from '@/components/hauptfenster/verlauf/verlauf.index';
-import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
-import { useGesetzVerwaltung } from '@/hooks/tabs/useGesetzVerwaltung';
+import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
+import { VerlaufOverlay } from '@/desktop/components/hauptfenster/verlauf-overlay/verlauf-overlay.index';
+import { ungenutzteAktualisierungssteuerung } from '@/test/hauptfenster/appOverlayHostFixture';
+import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+import { useGesetzVerwaltung } from '@/desktop/hooks/tabs/useGesetzVerwaltung';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 const { laden, importieren } = vi.hoisted(() => ({
@@ -27,10 +28,10 @@ vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
 vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', () => ({
   ladeAlleGesetzeskurzbefehle: async () => ({}),
 }));
-vi.mock('@/lib/plattform/menu/menu.index', () => ({ setzeAktiv: vi.fn() }));
+vi.mock('@/desktop/lib/plattform/menu/menu.index', () => ({ setzeAktiv: vi.fn() }));
 vi.mock(import('@/lib/import/gesetzesimport/gesetzesimport.index'), async (original) => ({
   ...(await original()),
-  importiereGesetze: importieren,
+  importiereGesetzesreferenz: importieren,
 }));
 vi.mock('@/lib/import/importindex/importindex.index', async (original) => ({
   ...(await original<typeof import('@/lib/import/importindex/importindex.index')>()),
@@ -47,7 +48,10 @@ vi.mock('@/lib/import/importindex/importindex.index', async (original) => ({
     eu: [],
   }),
 }));
-vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({ useUiSkalierungsFaktor: () => 1 }));
+vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({
+  useUiSkalierungsFaktor: () => 1,
+  useStilPlattformart: () => 'desktop',
+}));
 
 const gesetz: GesetzDarstellung = gesetzDarstellung({
   kurztitel: 'BGB',
@@ -60,6 +64,7 @@ const gesetz: GesetzDarstellung = gesetzDarstellung({
 let root: Root;
 let verlaufBestand: ReturnType<typeof erzeugeGeladeneGesetze>;
 let ablauf: string[];
+const wiederholungBeginnen = () => true;
 let props: ComponentProps<typeof AppOverlayHost> & { gesetze: GesetzDarstellung[] };
 beforeEach(() => {
   vi.clearAllMocks();
@@ -86,7 +91,13 @@ beforeEach(() => {
     aktivesOverlay: 'oeffnen',
     onSchliessen: vi.fn(() => ablauf.push('schliessen')),
     gesetze: [gesetz],
-    suchverzeichniseintraege: alsSuchverzeichniseintraege([gesetz]),
+    suchverzeichnis: {
+      eintraege: alsSuchverzeichniseintraege([gesetz]),
+      gelesen: true,
+      wirdVorbereitet: false,
+      wirdAktualisiert: false,
+      vorbereitungsText: '',
+    },
     aktiverTab: tabFuerTest({ id: 'tab', gesetz }),
     aktivesGesetz: gesetz,
     einklappZustandRef: { current: {} },
@@ -101,16 +112,15 @@ beforeEach(() => {
       ],
       position: 0,
     },
-    elementOeffnen: vi.fn(() => ablauf.push('oeffnen')),
     gesetzesreferenzOeffnen: vi.fn(() => {
       ablauf.push('sofort-oeffnen');
       return () => {};
     }),
     verlaufNavigieren: vi.fn((_tabId, befehl, oeffnen) => {
-      if (typeof befehl !== 'string') oeffnen(befehl, vi.fn());
+      if (typeof befehl !== 'string') oeffnen(befehl, vi.fn(), wiederholungBeginnen);
     }),
     minimalistischerModus: false,
-    onVolltextModusWechseln: vi.fn(),
+    onSuchmodusWechseln: vi.fn(),
     onLoeschen: vi.fn(),
     onUebersichtExportAktionAnmelden: () => {},
     onExportieren: vi.fn(),
@@ -119,7 +129,7 @@ beforeEach(() => {
     onNeuLadenNachImport: vi.fn(async () => {
       ablauf.push('neuladen');
     }),
-    onInfoAktualisiert: vi.fn(),
+    aktualisierungssteuerung: ungenutzteAktualisierungssteuerung,
     onDateiImportSchliessen: vi.fn(),
     onOeffnenNavigation: vi.fn(() => ablauf.push('einfuehrung')),
   };
@@ -134,6 +144,7 @@ afterEach(async () => {
 });
 async function rendern() {
   setzeSuchverzeichnisTestdaten(props.gesetze);
+  props.suchverzeichnis.eintraege = alsSuchverzeichniseintraege(props.gesetze);
   await act(async () => root.render(<AppOverlayHost {...props} />));
   if (props.aktivesOverlay === 'oeffnen')
     await vi.waitFor(async () => {
@@ -162,38 +173,69 @@ it.each([false, true])('Gesetz installiert, neuer Tab=%s', async (neu) => {
   );
   expect(importieren).not.toHaveBeenCalled();
 });
-it.each([false, true])('Gesetz importiert, neuer Tab=%s', async (neu) => {
-  props.gesetze = [];
-  importieren.mockResolvedValue({ erfolgreiche: [gesetz], fehlgeschlagene: [] });
-  await rendern();
-  await ereignis(window, 'keydown', { key: 'Enter', metaKey: neu });
-  expect(importieren).toHaveBeenCalledOnce();
-  expect(ablauf).toEqual(['schliessen', 'einfuehrung', 'oeffnen']);
-  expect(props.elementOeffnen).toHaveBeenCalledWith({
-    gesetz,
-    xmlId: undefined,
-    modus: neu ? 'immer-neu' : 'aktiver-tab',
-  });
-});
-it.each(['Fehlerergebnis', 'Ausnahme', 'Abbruch'])(
-  'Öffnen-Overlay ohne Erfolgsnavigation: %s',
-  async (ende) => {
+function letzterOeffnungsaufruf() {
+  const aufruf = vi.mocked(props.gesetzesreferenzOeffnen).mock.lastCall;
+  assert(aufruf, 'Öffnung nicht gestartet');
+  return aufruf;
+}
+function abschlussmeldung() {
+  const melden = letzterOeffnungsaufruf()[3];
+  assert(melden, 'Abschlussmeldung fehlt');
+  return melden;
+}
+it.each([false, true])(
+  'Importangebot: Öffnungssteuerung mit Zeilenanzeige, Schließen erst nach Anzeige (neuer Tab=%s)',
+  async (neu) => {
     props.gesetze = [];
-    if (ende === 'Ausnahme') importieren.mockRejectedValue(new Error('Netzwerkfehler'));
-    else
-      importieren.mockResolvedValue({
-        erfolgreiche: [],
-        fehlgeschlagene: [{ fehler: { meldung: 'Importfehler' } }],
-      });
     await rendern();
-    await ereignis(window, 'keydown', {
-      key: ende === 'Abbruch' ? 'Escape' : 'Enter',
+    await ereignis(window, 'keydown', { key: 'Enter', metaKey: neu });
+    expect(ablauf).toEqual(['sofort-oeffnen']);
+    const aufruf = letzterOeffnungsaufruf();
+    expect(aufruf.slice(0, 3)).toEqual([
+      { gesetzesreferenz: { kurztitel: 'BGB', normgeber: 'de-bund' } },
+      neu ? 'immer-neu' : 'aktiver-tab',
+      undefined,
+    ]);
+    expect(aufruf[5]).toMatchObject({
+      ohneFortschrittsbanner: true,
+      suche: { abrufkennung: 'BGB.xml', anfrage: { suchtext: 'BGB' } },
     });
-    expect(props.elementOeffnen).not.toHaveBeenCalled();
-    expect(props.onOeffnenNavigation).not.toHaveBeenCalled();
-    expect(ablauf).toEqual(ende === 'Abbruch' ? ['schliessen'] : []);
+    await act(async () => abschlussmeldung()(true));
+    expect(ablauf).toEqual(['sofort-oeffnen', 'einfuehrung', 'schliessen']);
+    expect(importieren).not.toHaveBeenCalled();
   },
 );
+it.each([
+  [false, 'nicht-lesbar'],
+  [false, 'fehlt'],
+  [false, 'abgebrochen'],
+] as const)('Importangebot ohne Anzeige (%s, %s) lässt die Suche offen', async (erfolg, grund) => {
+  props.gesetze = [];
+  await rendern();
+  await ereignis(window, 'keydown', { key: 'Enter' });
+  await act(async () => abschlussmeldung()(erfolg, grund));
+  expect(props.onOeffnenNavigation).not.toHaveBeenCalled();
+  expect(ablauf).toEqual(['sofort-oeffnen']);
+});
+it('Importangebot mit fehlendem Normziel schließt nach der Anzeige', async () => {
+  props.gesetze = [];
+  await rendern();
+  await ereignis(window, 'keydown', { key: 'Enter' });
+  await act(async () => abschlussmeldung()(false, 'normziel'));
+  expect(ablauf).toEqual(['sofort-oeffnen', 'einfuehrung', 'schliessen']);
+});
+it('Schließen während eines Imports bricht die Öffnung ab', async () => {
+  props.gesetze = [];
+  const abbrechen = vi.fn();
+  props.gesetzesreferenzOeffnen = vi.fn(() => abbrechen);
+  await rendern();
+  await ereignis(window, 'keydown', { key: 'Enter' });
+  await ereignis(window, 'keydown', { key: 'Escape' });
+  props.aktivesOverlay = null;
+  await act(async () => root.render(<AppOverlayHost {...props} />));
+  expect(abbrechen).toHaveBeenCalledOnce();
+  expect(props.onOeffnenNavigation).not.toHaveBeenCalled();
+});
 it.each(['dblclick', 'ctrl', 'meta', 'fehlend-dblclick', 'fehlend-ctrl'])(
   'Verlauf schließt vor Navigation: %s',
   async (weg) => {
@@ -218,7 +260,6 @@ it.each(['dblclick', 'ctrl', 'meta', 'fehlend-dblclick', 'fehlend-ctrl'])(
       metaKey: weg === 'meta',
     });
     expect(ablauf).toEqual(['schliessen', 'sofort-oeffnen']);
-    expect(props.elementOeffnen).not.toHaveBeenCalled();
     expect(props.gesetzesreferenzOeffnen).toHaveBeenCalledWith(
       {
         gesetzesreferenz: { kurztitel: gesetz.kurztitel, normgeber: gesetz.normgeber },
@@ -226,7 +267,7 @@ it.each(['dblclick', 'ctrl', 'meta', 'fehlend-dblclick', 'fehlend-ctrl'])(
         ...(weg.endsWith('dblclick') ? { ohneVerlauf: true } : {}),
       },
       weg.endsWith('dblclick') ? 'immer-aktiver-tab' : 'immer-neu',
-      ...(weg.endsWith('dblclick') ? ['tab', expect.any(Function)] : []),
+      ...(weg.endsWith('dblclick') ? ['tab', expect.any(Function), wiederholungBeginnen] : []),
     );
   },
 );

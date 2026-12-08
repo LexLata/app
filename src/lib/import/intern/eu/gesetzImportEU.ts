@@ -22,6 +22,7 @@ import type {
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import type { ImportindexSucheEintrag } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
 import { type Konsolidierung } from './cellar';
+import { pruefeAktualisierungsabbruch } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 import { ladeEuQuelle } from './euDownload';
 import { konvertiereEuQuelle } from './euKonvertierung';
 import type { GesetzInfos } from '@/lib/domain/gesetz/gesetzInfos';
@@ -97,6 +98,7 @@ export async function aktualisierungVomInternetEU(
   fortschritt?: (f: ImportFortschritt) => void,
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<AktualisierungsErgebnis> {
   const eintrag = await sucheImImportindex(NORMGEBER_EU, gesetz.kurztitel);
   if (!eintrag)
@@ -115,6 +117,7 @@ export async function aktualisierungVomInternetEU(
     kontext,
     meldungEmpfangen,
     leseEuFassung(),
+    signal,
   );
 }
 
@@ -149,6 +152,7 @@ function verarbeiteUndSpeichere(
   kontext: ReferenzKontext | undefined,
   meldungEmpfangen: AktionsMeldungEmpfaenger | undefined,
   fassung: EuFassung,
+  signal?: AbortSignal,
 ): Promise<AktualisierungsErgebnis>;
 async function verarbeiteUndSpeichere(
   eintrag: ImportindexSucheEintrag,
@@ -158,13 +162,18 @@ async function verarbeiteUndSpeichere(
   kontext: ReferenzKontext | undefined,
   meldungEmpfangen: AktionsMeldungEmpfaenger | undefined,
   fassung: EuFassung,
+  signal?: AbortSignal,
 ) {
   fortschritt?.({ phase: 'download', meldung: 'Lade deutsche Fassung von EUR-Lex …' });
   const grundfassung = fassung === 'original' ? 'original' : 'konsolidiert';
-  const quelle = await ladeEuQuelle(eintrag, fassung, () =>
-    fortschritt?.({ phase: 'entpacken', meldung: 'Entpacke Formex-Archiv …' }),
+  const quelle = await ladeEuQuelle(
+    eintrag,
+    fassung,
+    () => fortschritt?.({ phase: 'entpacken', meldung: 'Entpacke Formex-Archiv …' }),
+    signal,
   );
   if ('fehler' in quelle) return { art: 'fehler', fehler: quelle.fehler };
+  pruefeAktualisierungsabbruch(signal);
   const aktuellerBestand = await ladeAktuelleBestandsinfos(bestehendesGesetz);
   const bestand = beschreibeBestand(aktuellerBestand);
   const { herkunft, ergaenzungsfehler, konsolidierung } = quelle;
@@ -181,6 +190,7 @@ async function verarbeiteUndSpeichere(
     fehlgeschlagen && ergaenzungsfehler
       ? `Erwägungsgründe konnten nicht geladen werden: ${ergaenzungsfehler.meldung}`
       : undefined;
+  pruefeAktualisierungsabbruch(signal);
   const konvertiert = konvertiereEuQuelle(eintrag, quelle, new Date());
   if ('fehler' in konvertiert) return { art: 'fehler', fehler: konvertiert.fehler };
   const { xml, fassungsangabe } = konvertiert;
@@ -194,6 +204,7 @@ async function verarbeiteUndSpeichere(
         'Formex konnte nicht gelesen werden.',
         true,
         ...abschlussArgumente,
+        signal,
       )
     : await taggeUndSpeichereGesetzesXML(
         xml,

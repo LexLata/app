@@ -1,6 +1,15 @@
 // importindexZugriff.ts
-// Geprüfter Inhaltzugriff mit genau einem Reparaturversuch; Vorbereitung schreibt nie.
-import { NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
+// Geprüfter Inhaltzugriff; Vorbereitung schreibt nie. Unlesbarer Bestand wird je Kategorie
+// höchstens einmal automatisch wiederhergestellt: Bleibt er danach unlesbar, liefert jeder
+// weitere Zugriff den Fehler ohne erneutes Schreiben, bis eine andere Schreibung dieses
+// Fensters (Import, Standard, Aktualisierung) erfolgt oder die App neu startet.
+import type { Normgeber } from '@/lib/domain/gesetz/gesetzTypes';
+import {
+  NORMGEBER_DE_BUND,
+  NORMGEBER_DE_BW,
+  NORMGEBER_EU,
+  NORMGEBER_EUROPARAT,
+} from '@/lib/domain/gesetz/normgeber';
 import { appDatenLesen } from '@/lib/persistenz/kern/kern.index';
 import { importindexAppDataPfad } from './importindexErstellung.persistenz';
 import {
@@ -10,6 +19,7 @@ import {
   eintraegeAusImportindex,
 } from './importindexValidierung';
 import { leseBundleImportindex, synchronisiereEineDatei } from './importindexVorinstallation';
+import { importindexSchreibstand } from './importindexAenderung';
 import { leseKuratierteListe, legeKuratierteListeUeber } from './europaKuratiert';
 import { leseEuropaVerzeichnisMitDiagnosen } from './europaVerzeichnis';
 import type {
@@ -18,6 +28,26 @@ import type {
   ImportindexKategorie,
   ImportindexSucheEintrag,
 } from './importindexVertrag.types';
+
+/**
+ * Alle unterstützten Quellen sind auf jeder Plattform verfügbar; Landesrecht BW
+ * beschafft Desktop wie Mobile über eine unsichtbare native Browseransicht.
+ * Kann ein Gerät sie nicht bereitstellen, scheitert erst der Import mit Meldung.
+ */
+export function istImportquelleVerfuegbar(normgeber: Normgeber): Promise<boolean> {
+  switch (normgeber) {
+    case NORMGEBER_DE_BUND:
+    case NORMGEBER_EU:
+    case NORMGEBER_EUROPARAT:
+    case NORMGEBER_DE_BW:
+      return Promise.resolve(true);
+    default:
+      return Promise.resolve(false);
+  }
+}
+
+/** Schreibstand je Kategorie, bei dem eine automatische Wiederherstellung erfolglos blieb. */
+const gescheiterteWiederherstellung = new Map<ImportindexKategorie, number>();
 
 type GepruefterImportindex = ReturnType<typeof validiereImportindex> & { xml: string };
 
@@ -65,10 +95,20 @@ async function leseGeprueftenImportindex(
   let lokal: GepruefterImportindex;
   try {
     lokal = await leseLokal(kategorie);
-  } catch {
+  } catch (lesefehler) {
     try {
+      // Ohne eigene Schreibung dieses Fensters seit dem Fehlschlag kein erneutes Schreiben:
+      // verhindert Endlosschleifen aus Schreibmeldung, Invalidierung und erneutem Laden.
+      // Schreibungen anderer Fenster heben die Sperre nicht auf.
+      if (gescheiterteWiederherstellung.get(kategorie) === importindexSchreibstand(kategorie))
+        throw lesefehler;
       await synchronisiereEineDatei(dateinameFuerKategorie(kategorie));
-      return await leseLokal(kategorie);
+      try {
+        return await leseLokal(kategorie);
+      } catch (e) {
+        gescheiterteWiederherstellung.set(kategorie, importindexSchreibstand(kategorie));
+        throw e;
+      }
     } catch (e) {
       throw new ImportindexFormatFehler(
         `Importindex ${kategorie} ist auch nach Wiederherstellung nicht lesbar: ${e instanceof Error ? e.message : String(e)}`,
@@ -110,10 +150,19 @@ export async function leseImportindexAbgleichsSnapshot(
 /** Liefert Quellenfehler als Diagnosen, ohne Nachbereitungsbanner anzuzeigen. */
 export async function leseReferenzVerzeichnis(
   quelle: ReferenzQuelle,
+  leseRessource?: (pfad: string) => Promise<string>,
 ): Promise<VerzeichnisErgebnis> {
-  if (quelle === NORMGEBER_EU) return leseEuropaVerzeichnisMitDiagnosen();
+  if (quelle === NORMGEBER_EU) return leseEuropaVerzeichnisMitDiagnosen(leseRessource);
   try {
-    return { eintraege: await leseImportindexEintraege(quelle), fehler: [] };
+    const eintraege = leseRessource
+      ? eintraegeAusImportindex(
+          validiereImportindex(
+            await leseRessource(`resources/importindizes/${quelle}.xml`),
+            quelle,
+          ),
+        )
+      : await leseImportindexEintraege(quelle);
+    return { eintraege, fehler: [] };
   } catch (e) {
     return {
       eintraege: [],

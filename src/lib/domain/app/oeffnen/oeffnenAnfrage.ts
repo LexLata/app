@@ -6,6 +6,8 @@ import { kurztitelVergleichsform } from '@/lib/domain/gesetz/kurztitelVergleich'
 export interface Suchanfrage {
   /** Vollständige Eingabe für die Abgrenzung eines exakten Kurztitels von Normangaben. */
   suchtext?: string;
+  /** Zugeordneter Suchname bei einer exakten EG-Präfix-/Suffixvariante. */
+  egSuchname?: string;
   normPraefix?: 'paragraph' | 'artikel';
   /**
    * Erster Zahlenteil bei „229 3"-Eingabe (ohne §-Präfix, zwei Zahlen):
@@ -35,7 +37,11 @@ function zerlegeSuchanfrage(suchtext: string): Suchanfrage {
   const q = suchtext.trim().replace(/^(?:Art\.?|Artikel)\s+(?=\d)/i, '');
   const hatParagraphzeichen = q.startsWith('§');
   const ohneParzeichen = hatParagraphzeichen ? q.slice(1).trim() : q;
-  const teile = ohneParzeichen
+  // Ein inneres § trennt nur zwei Normzahlen; ein führendes § behält seine Bedeutung.
+  const normeingabe = hatParagraphzeichen
+    ? ohneParzeichen
+    : ohneParzeichen.replace(/^(\d+[a-z]?)\s*§\s*(?=\d+[a-z]?(?:\s|$))/i, '$1 ');
+  const teile = normeingabe
     .replace(
       /^(\d+)([A-Z])(?=\.?(?:\s|$))/u,
       (_, zahl: string, zusatz: string) => zahl + zusatz.toLowerCase(),
@@ -105,6 +111,10 @@ function zerlegeSuchanfrage(suchtext: string): Suchanfrage {
 export function anfrageFuerKurztitel(anfrage: Suchanfrage, kurztitel: string): Suchanfrage | null {
   if (anfrage.suchtext === undefined) return null;
   const text = anfrage.suchtext.trim();
+  if (anfrage.egSuchname) {
+    const egAnfrage = egSuchanfragen(text).get(kurztitelVergleichsform(anfrage.egSuchname.trim()));
+    if (egAnfrage) return { ...egAnfrage, gesetzQuery: anfrage.egSuchname };
+  }
   const titel = kurztitel.trim();
   if (!titel) return null;
   // Die Grenze im Original suchen: NFC und NFD können verschieden lang sein.
@@ -116,10 +126,42 @@ export function anfrageFuerKurztitel(anfrage: Suchanfrage, kurztitel: string): S
       break;
     }
   }
-  if (titelbeginn < 0) return null;
+  return titelbeginn < 0 ? null : anfrageFuerKurztitelAbPosition(text, titel, titelbeginn);
+}
+
+/** Prüft die Originalgrenze und die Normeingabe vor einem bereits verglichenen Suffix. */
+export function anfrageFuerKurztitelAbPosition(
+  text: string,
+  titel: string,
+  titelbeginn: number,
+): Suchanfrage | null {
   const rest = text.slice(0, titelbeginn);
   if (rest && !/\s$/.test(rest) && !(/^[\p{L}]/u.test(titel) && /\d$/.test(rest))) return null;
   const normanfrage = parseSuchanfrage(rest);
   if (normanfrage.gesetzQuery) return null;
   return { ...normanfrage, suchtext: text, gesetzQuery: titel };
+}
+
+/** Wechselt wie bei der Titel-Teilsuche zwischen EG-Präfix und EG-Suffix. */
+export function egNamensvariante(name: string): string | null {
+  if (name.length <= 2) return null;
+  if (name.startsWith('eg')) return name.slice(2) + 'eg';
+  if (name.endsWith('eg')) return 'eg' + name.slice(0, -2);
+  return null;
+}
+
+/** Zulässige EG-Varianten der Suffixe im Originaltext, mit ihrer abgegrenzten Normeingabe. */
+export function egSuchanfragen(text: string): ReadonlyMap<string, Suchanfrage> {
+  const varianten = new Map<string, Suchanfrage>();
+  // Ohne EG an einer möglichen Namensgrenze gibt es keine Variante.
+  const normalisiert = kurztitelVergleichsform(text);
+  if (!normalisiert.includes('eg')) return varianten;
+  for (let beginn = 0; beginn < text.length; beginn++) {
+    const suffix = text.slice(beginn);
+    const variante = egNamensvariante(kurztitelVergleichsform(suffix));
+    if (!variante || varianten.has(variante)) continue;
+    const anfrage = anfrageFuerKurztitelAbPosition(text, suffix, beginn);
+    if (anfrage) varianten.set(variante, anfrage);
+  }
+  return varianten;
 }

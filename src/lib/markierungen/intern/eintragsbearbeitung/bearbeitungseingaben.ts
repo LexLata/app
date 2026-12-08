@@ -25,7 +25,7 @@ export interface KommentarEingabe extends MarkierungsEingabe {
 
 export interface VerweismarkierungEingabe extends MarkierungsEingabe {
   bearbeiten?: Bearbeitungsstand & {
-    zitatText: string;
+    verweistext: string;
     vorher: { verweisinhalt: VerweisInhalt; elementstand?: Elementstand };
   };
 }

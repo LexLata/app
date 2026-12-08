@@ -15,7 +15,7 @@ export type { Schriftstil, TextMessung, Trennsprache } from './textMessung';
 export { GeschuetzterBlattinhalt } from './geschuetzterBlattinhalt';
 
 /** Schützt ein vollständiges Zitat vor jeder Aufteilung. */
-export { geschuetzterZitattext, teileDarstellungstext } from './darstellungstext';
+export { geschuetzterVerweistext, teileDarstellungstext } from './darstellungstext';
 export type {
   GeschuetzterDarstellungstext,
   GeschuetztesDarstellungssegment,

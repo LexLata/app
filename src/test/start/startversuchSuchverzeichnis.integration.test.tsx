@@ -14,7 +14,8 @@ async function grenzeMitGesetz() {
   );
   const a = await n.kontext('main');
   await a.persistenz.gleicheSuchverzeichnisAb();
-  const { speichereFensterZustand } = await import('@/lib/persistenz/fenster/fenster.index');
+  const { speichereFensterZustand } =
+    await import('@/desktop/lib/persistenz/fenster/fenster.index');
   return { n, a, speichereFensterZustand };
 }
 
@@ -27,12 +28,14 @@ async function erzeugeFenster(
   beobachte: (start: { startAbgeschlossen: boolean; startaufgabenBereit: boolean }) => void,
 ) {
   const { createElement, useEffect, useRef } = await import('react');
-  const { useAppTabs } = await import('@/hooks/tabs/useAppTabs');
-  const { useFensterRestore } = await import('@/hooks/fenster/useFensterRestore');
-  const { useFensterstartInitialisierung } = await import('@/hooks/useFensterstartInitialisierung');
+  const { useAppTabs } = await import('@/desktop/hooks/tabs/useAppTabs');
+  const { useFensterRestore } = await import('@/desktop/hooks/fenster/useFensterRestore');
+  const { useFensterstartInitialisierung } =
+    await import('@/desktop/hooks/useFensterstartInitialisierung');
   const { useSuchverzeichnis } = await import('@/hooks/useSuchverzeichnis');
-  const { useImportindizesBereithalten } = await import('@/hooks/useImportindizesBereithalten');
-  const { useFensterVorladen } = await import('@/hooks/useFensterVorladen');
+  const { useImportindizesBereithalten } =
+    await import('@/desktop/hooks/useImportindizesBereithalten');
+  const { useFensterVorladen } = await import('@/desktop/hooks/useFensterVorladen');
   return function Fenster() {
     const tabs = useAppTabs();
     const restore = useFensterRestore(
@@ -51,8 +54,11 @@ async function erzeugeFenster(
       tabWiederherstellen: () => {},
       fensterRestore: restore,
       importindexVorbereitungRef: vorbereitung,
-      leseAppStartZiel: async () => null,
-      oeffneTiefenLinkZiel: () => {},
+      tiefenLinks: {
+        leseAppStartZiel: async () => null,
+        oeffneTiefenLinkZiel: () => {},
+        appStartAbschliessen: () => {},
+      },
     });
     const { eintraege } = useSuchverzeichnis(ausloeser(start, restore));
     const indizes = useImportindizesBereithalten(start.startAbgeschlossen, vorbereitung);

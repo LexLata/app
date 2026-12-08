@@ -60,7 +60,7 @@ function NormBlockKurzzeile({
   gemeinsam,
   kurzzeilenTitel,
   istFaltbar,
-  minimalistischerModus,
+  klappChevronsSichtbar,
   farbe,
   zeigerHoehe,
   zeileRef,
@@ -68,7 +68,7 @@ function NormBlockKurzzeile({
   gemeinsam: NormZeileGemeinsam;
   kurzzeilenTitel: string;
   istFaltbar: boolean;
-  minimalistischerModus: boolean;
+  klappChevronsSichtbar: boolean;
   farbe: string;
   zeigerHoehe: number;
   zeileRef: RefObject<HTMLDivElement | null>;
@@ -118,7 +118,7 @@ function NormBlockKurzzeile({
           schriftgroesse={schrift}
         />
       )}
-      {!minimalistischerModus && istFaltbar && <KlappChevron eingeklappt={istEingeklappt} />}
+      {klappChevronsSichtbar && istFaltbar && <KlappChevron eingeklappt={istEingeklappt} />}
       <TextBlatt
         text={norm.bezeichnung}
         pfad={{ typ: 'bereich', bereich: 'bezeichnung' }}
@@ -153,7 +153,7 @@ function NormBlockKurzzeile({
 
 function NormBlockNormaleZeile({
   gemeinsam,
-  minimalistischerModus,
+  klappChevronsSichtbar,
   farbe,
   zeigerHoehe,
   zeileRef,
@@ -162,7 +162,7 @@ function NormBlockNormaleZeile({
   absaetze,
 }: {
   gemeinsam: NormZeileGemeinsam;
-  minimalistischerModus: boolean;
+  klappChevronsSichtbar: boolean;
   farbe: string | undefined;
   zeigerHoehe: number;
   zeileRef: RefObject<HTMLDivElement | null>;
@@ -220,7 +220,7 @@ function NormBlockNormaleZeile({
             schriftgroesse={schrift}
           />
         )}
-        {!minimalistischerModus && <KlappChevron eingeklappt={istEingeklappt} />}
+        {klappChevronsSichtbar && <KlappChevron eingeklappt={istEingeklappt} />}
         {/* whiteSpace:nowrap: Die Normzahl (bezeichnung) darf niemals
             umbrechen – sie bleibt immer einzeilig. Der Titel bricht
             dahinter um und beginnt jede Folgezeile bündig mit dem Anfang
@@ -300,7 +300,7 @@ export function NormBlock({
     onNormKlick,
     onNormTextKlick,
     trennerVorIds,
-    minimalistischerModus,
+    klappChevronsSichtbar,
   } = useContext(EinklappCtx);
   const { markierungenNachXmlId } = useContext(MarkierungCtx);
   const istEingeklappt = eingeklappteNormen.has(norm.id);
@@ -355,7 +355,7 @@ export function NormBlock({
     1.3,
   );
 
-  const titelEinzug = berechneTitelEinzug(minimalistischerModus, schrift);
+  const titelEinzug = berechneTitelEinzug(klappChevronsSichtbar, schrift);
 
   const gemeinsam: NormZeileGemeinsam = {
     norm,
@@ -391,7 +391,7 @@ export function NormBlock({
           gemeinsam={gemeinsam}
           kurzzeilenTitel={kurzzeilenTitel}
           istFaltbar={istFaltbar}
-          minimalistischerModus={minimalistischerModus}
+          klappChevronsSichtbar={klappChevronsSichtbar}
           farbe={farbeWeggefallen}
           zeigerHoehe={kurzzeileZeigerHoehe}
           zeileRef={kurzzeileRef}
@@ -399,7 +399,7 @@ export function NormBlock({
       ) : (
         <NormBlockNormaleZeile
           gemeinsam={gemeinsam}
-          minimalistischerModus={minimalistischerModus}
+          klappChevronsSichtbar={klappChevronsSichtbar}
           farbe={farbe}
           zeigerHoehe={normalZeigerHoehe}
           zeileRef={normalZeileRef}

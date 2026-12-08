@@ -102,7 +102,7 @@ describe('Startaufgaben-Anzahl', () => {
     expect(
       startaufgabenAbweichung(
         lesen('src-tauri/src/commands/startaufgaben.rs'),
-        lesen('src/hooks/app-start/startaufgaben.ts'),
+        lesen('src/desktop/hooks/app-start/startaufgaben.ts'),
       ),
     ).toBeNull();
   });

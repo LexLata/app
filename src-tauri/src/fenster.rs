@@ -45,7 +45,7 @@ pub(crate) use menu_sync::{
 #[cfg(target_os = "macos")]
 pub use menu_sync::{
     menue_fenster, menue_hauptfenster, AktuellesTheme, FensterMenueZustaende, MenuItemRegistry,
-    MenueLeisteSubmenus,
+    MenueKategorie, MenueLeisteSubmenus,
 };
 pub use tiefenlink::tiefenlink_zielfenster_vordergrund;
 

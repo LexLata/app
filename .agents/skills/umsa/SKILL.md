@@ -17,7 +17,7 @@ Lege neben dem Plan eine Umsetzungsdatei `<planname>-umsetzung.md` an:
    - Beauftrage einen Subagenten ohne Gesprächshistorie mit Planpfad und Phasenkennung. Er muss nach .agents/skills/umsu/SKILL.md arbeiten.
    - Sofern der Nutzer kein Modell vorgibt, verwende `gpt6.2-sol` low bzw. Opus low.
    - Insgesamt läuft höchstens ein Subagent gleichzeitig.
-2. Während der Umsetzung nur dann an den Nutzer schreiben, wenn eine offene Frage vor den nächsten Phasen geklärt werden muss.
+2. Bis zur Übergabe ausschließlich Rückfragen des Subagenten bearbeiten. Keine Statusupdates für den Nutzer.
 3. Prüfe anhand der Abnahmekriterien der Phase gezielt den fertigen Diff, betroffene Interfaces und Modulgrenzen einschließlich ihrer Importe. Lies zusätzlichen Code oder Protokolle nur, soweit konkrete Fragen oder Befunde dies erfordern.
 4. Korrekturen
    - Erledige kleine, eindeutig mechanische Detailkorrekturen selbst.

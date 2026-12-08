@@ -5,7 +5,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { pruefeAttrappen } from './modulgrenzen-attrappen.mjs';
+import {
+  formatiereAppFund,
+  pruefeAppRichtung,
+  pruefeAttrappen,
+} from './modulgrenzen-attrappen.mjs';
 
 const skript = resolve(import.meta.dirname, 'modulgrenzen-attrappen.mjs');
 
@@ -308,5 +312,124 @@ describe('Modulgrenzen für Attrappen', () => {
     const lauf = spawnSync(process.execPath, [skript], { cwd: ort, encoding: 'utf8' });
     expect(lauf.status).toBe(0);
     expect(lauf.stdout).toContain('keine Funde');
+  });
+});
+
+describe('Richtung gemeinsamer Code → App in Tests', () => {
+  const APP_DATEIEN = {
+    'src/desktop/fenster.ts': 'export {};',
+    'src/mobile/screen.ts': 'export {};',
+    'src/lib/kern.ts': 'export {};',
+  };
+  const AUSNAHMEN = {
+    MOBILE_TESTQUELLE: '^src/components/erlaubt\\.test\\.tsx$',
+    MOBILE_TESTZIEL: '^src/mobile/screen\\.ts$',
+  };
+  function appFunde(dateien: Record<string, string>) {
+    return pruefeAppRichtung(projekt({ ...APP_DATEIEN, ...dateien }), AUSNAHMEN).map(
+      ({ datei, zeile, art, kette }) => ({ datei, zeile, art, kette }),
+    );
+  }
+
+  it('meldet vi.mock auf desktop/ und importActual auf mobile/ in Tests aller gemeinsamen Bereiche', () => {
+    expect(
+      appFunde({
+        'src/components/a.test.tsx': `vi.mock('@/desktop/fenster', () => ({}));`,
+        'src/hooks/b.test.ts': `\nconst x = await vi.importActual('@/mobile/screen');`,
+        'src/lib/c.test.ts': `vi.doMock('../desktop/fenster');`,
+      }),
+    ).toEqual([
+      {
+        datei: 'src/components/a.test.tsx',
+        zeile: 1,
+        art: 'vi.mock',
+        kette: ['src/desktop/fenster.ts'],
+      },
+      {
+        datei: 'src/hooks/b.test.ts',
+        zeile: 2,
+        art: 'vi.importActual',
+        kette: ['src/mobile/screen.ts'],
+      },
+      { datei: 'src/lib/c.test.ts', zeile: 1, art: 'vi.doMock', kette: ['src/desktop/fenster.ts'] },
+    ]);
+  });
+
+  it('meldet den mittelbaren Weg über Testhilfen in src/test, statisch und per Attrappe', () => {
+    expect(
+      appFunde({
+        'src/test/statisch.ts': `import { x } from '@/test/weiter';`,
+        'src/test/weiter.ts': `import { y } from '@/desktop/fenster';`,
+        'src/test/attrappe.ts': `vi.mock('@/mobile/screen', () => ({}));`,
+        'src/lib/d.test.ts': `import '@/test/statisch';\nimport '@/test/attrappe';`,
+      }),
+    ).toEqual([
+      {
+        datei: 'src/lib/d.test.ts',
+        zeile: 1,
+        art: 'import',
+        kette: ['src/test/statisch.ts', 'src/test/weiter.ts', 'src/desktop/fenster.ts'],
+      },
+      {
+        datei: 'src/lib/d.test.ts',
+        zeile: 2,
+        art: 'import',
+        kette: ['src/test/attrappe.ts', 'src/mobile/screen.ts'],
+      },
+    ]);
+  });
+
+  it('lässt statische Direktimporte der Importprüfung, Tests in den Apps und Testhilfen ohne App-Bezug zu', () => {
+    expect(
+      appFunde({
+        'src/lib/e.test.ts': `import '@/desktop/fenster';`,
+        'src/desktop/f.test.ts': `vi.mock('@/mobile/screen'); import '@/test/app';`,
+        'src/test/app.ts': `import '@/desktop/fenster';`,
+        'src/test/neutral.ts': `import '@/lib/kern';`,
+        'src/lib/g.test.ts': `import '@/test/neutral'; vi.mock('@/lib/kern');`,
+      }),
+    ).toEqual([]);
+  });
+
+  it('erlaubt die benannte Ausnahme nur mit ihrem Ziel', () => {
+    expect(
+      appFunde({
+        'src/components/erlaubt.test.tsx': `vi.mock('@/mobile/screen');\nvi.mock('@/desktop/fenster');`,
+        'src/lib/verweis.test.ts': `vi.importActual('@/desktop/fenster');`,
+      }),
+    ).toEqual([
+      {
+        datei: 'src/components/erlaubt.test.tsx',
+        zeile: 2,
+        art: 'vi.mock',
+        kette: ['src/desktop/fenster.ts'],
+      },
+      {
+        datei: 'src/lib/verweis.test.ts',
+        zeile: 1,
+        art: 'vi.importActual',
+        kette: ['src/desktop/fenster.ts'],
+      },
+    ]);
+  });
+
+  it('nennt Ort, Zugriff und Weg und scheitert im Gesamtlauf mit Regel und Lösungen', () => {
+    expect(
+      formatiereAppFund({
+        datei: 'src/lib/d.test.ts',
+        zeile: 3,
+        art: 'import',
+        ziel: '@/test/statisch',
+        kette: ['src/test/statisch.ts', 'src/desktop/fenster.ts'],
+      }),
+    ).toContain(
+      "src/lib/d.test.ts:3  import '@/test/statisch' erreicht über src/test/statisch.ts die App-Datei src/desktop/fenster.ts",
+    );
+    const ort = projekt({ ...APP_DATEIEN, 'src/lib/h.test.ts': `vi.mock('@/desktop/fenster');` });
+    const lauf = spawnSync(process.execPath, [skript], { cwd: ort, encoding: 'utf8' });
+    expect(lauf.status).toBe(1);
+    expect(lauf.stderr).toContain("src/lib/h.test.ts:1  vi.mock('@/desktop/fenster')");
+    expect(lauf.stderr).toContain('APP_TESTAUSNAHMEN');
+    expect(lauf.stderr).toContain('Testhilfe ohne App-Bezug abspalten');
   });
 });

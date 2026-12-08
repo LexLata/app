@@ -27,8 +27,22 @@ vi.mock('@/lib/persistenz/nutzerdaten/favoritenSpeicher', () => ({
 }));
 
 const ersetzeNichtamtlicheTitelDatei = vi.fn<(...args: unknown[]) => Promise<void>>();
+const erwerbeGesetzessperre = vi.fn<() => Promise<boolean>>();
+const pruefeGesetzExistenz = vi.fn<() => Promise<'vorhanden' | 'fehlt' | 'unbekannt'>>();
+vi.mock('@tauri-apps/api/core', async (original) => {
+  const core = await original<typeof import('@tauri-apps/api/core')>();
+  return {
+    ...core,
+    invoke: (befehl: string, args?: Parameters<typeof core.invoke>[1]) => {
+      if (befehl === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return erwerbeGesetzessperre();
+      if (befehl === 'gesetz_vorgangs_sperre_freigeben') return Promise.resolve();
+      return core.invoke(befehl, args);
+    },
+  };
+});
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
   ...(await original<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
+  pruefeGesetzExistenz: () => pruefeGesetzExistenz(),
   speichereGesetz: (...args: unknown[]) => speichereGesetz(...args),
   ersetzeNichtamtlicheTitelDatei: (...args: unknown[]) => ersetzeNichtamtlicheTitelDatei(...args),
 }));
@@ -77,7 +91,9 @@ vi.mock('@/lib/import-export/datei-import/dateiImport.einfach', async (importOri
 
 beforeEach(() => {
   vi.clearAllMocks();
-  wendeEinstellungenXMLAn.mockReturnValue({ aenderungsstand: 'vollstaendig', fehler: [] });
+  erwerbeGesetzessperre.mockReset().mockResolvedValue(true);
+  pruefeGesetzExistenz.mockReset().mockResolvedValue('vorhanden');
+  wendeEinstellungenXMLAn.mockResolvedValue({ aenderungsstand: 'vollstaendig', fehler: [] });
   zusammenfuehrenFavoriten.mockResolvedValue(new Set(['neu']));
   zusammenfuehrenLesezeichen.mockResolvedValue(true);
   zusammenfuehrenGesetzeskurzbefehle.mockResolvedValue(true);
@@ -104,6 +120,25 @@ function dateiKonflikt(overrides: Partial<DateiKonflikt> = {}): DateiKonflikt {
 }
 
 describe('loeseImportKonflikt: gesetz', () => {
+  it.each(['belegt', 'bereits gelöscht'])(
+    'erzeugt die bereits zur Ersetzung angebotene Datei nicht neu (%s)',
+    async (fall) => {
+      if (fall === 'belegt') erwerbeGesetzessperre.mockResolvedValueOnce(false);
+      else pruefeGesetzExistenz.mockResolvedValueOnce('fehlt');
+      const konflikt: GesetzKonflikt = {
+        art: 'gesetz',
+        kurztitel: 'BGB',
+        neuesGesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
+        neuesXML: '<gesetz/>',
+      };
+      await expect(loeseImportKonflikt(konflikt, 'ersetzen')).rejects.toThrow(
+        fall === 'belegt' ? 'an anderer Stelle bearbeitet' : 'nicht mehr installiert',
+      );
+      expect(speichereGesetz).not.toHaveBeenCalled();
+      expect(pruefeGesetzExistenz).toHaveBeenCalledTimes(fall === 'belegt' ? 0 : 1);
+    },
+  );
+
   it('schreibt neuesXML unverändert über speichereGesetz', async () => {
     const konflikt: GesetzKonflikt = {
       art: 'gesetz',
@@ -237,7 +272,7 @@ describe('loeseImportKonflikt: nichtamtlicheTitel', () => {
 });
 
 describe('loeseImportKonflikt: einstellungen', () => {
-  it('Ersetzen ruft wendeEinstellungenXMLAn synchron ohne meldeAenderung auf', async () => {
+  it('Ersetzen wendet die Einstellungen-XML ohne meldeAenderung an', async () => {
     const konflikt = dateiKonflikt({
       art: 'einstellungen',
       kurztitel: undefined,

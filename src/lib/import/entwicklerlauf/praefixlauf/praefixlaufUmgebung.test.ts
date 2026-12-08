@@ -1,12 +1,12 @@
 // praefixlaufUmgebung.test.ts
 // Standardlauf mit echten Importern und gefaktem Netz und Dateisystem.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
 const extern = vi.hoisted(() => ({ invoke: vi.fn(), fetch: vi.fn() }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: extern.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(extern.invoke) }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: extern.fetch }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
@@ -57,7 +57,7 @@ it.each(['de-bund', 'de-bw'] as const)(
       mitMeldungsempfaenger: async () => {
         throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
       },
-      referenzenFuer: async () => [],
+      gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
       meldeEinschraenkung: () => {},
     });
     u.pause = vi.fn(async () => {});
@@ -98,7 +98,7 @@ it('Standardlauf gescheitert lädt vorhandene Quelle neu und ersetzt sie vor dem
     mitMeldungsempfaenger: async () => {
       throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
     },
-    referenzenFuer: async () => [],
+    gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
     meldeEinschraenkung: () => {},
   });
   u.pause = vi.fn(async () => {});
@@ -132,7 +132,7 @@ it('Standardlauf kennzeichnet eine nicht konvertierbare vorhandene Quelle als ge
     mitMeldungsempfaenger: async () => {
       throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
     },
-    referenzenFuer: async () => [],
+    gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
     meldeEinschraenkung: () => {},
   });
   u.pause = vi.fn(async () => {});
@@ -204,7 +204,7 @@ it.each(['de-bund', 'de-bw'] as const)(
       mitMeldungsempfaenger: async () => {
         throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
       },
-      referenzenFuer: async () => [],
+      gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
       meldeEinschraenkung: () => {},
     });
     await expect(
@@ -229,7 +229,7 @@ it('meldet beim Wiederverwenden die Offline-Verarbeitung ohne Abruf', async () =
     mitMeldungsempfaenger: async () => {
       throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
     },
-    referenzenFuer: async () => [],
+    gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
     meldeEinschraenkung: () => {},
   });
   const schritte = vi.fn(async () => {});

@@ -5,8 +5,10 @@
 // Einstiegspunkte (Menü/Kurzbefehl, Ablegen von Dateien) lesen deshalb denselben Stand: das Overlay
 // zeigt Fortschritt bzw. Bericht, die Einstiege verhindern einen zweiten Start.
 
+import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
 import type {
   DateiImportFortschritt,
+  DateiImportFortschrittEmpfaenger,
   DateiImportErgebnis,
 } from '@/lib/import-export/datei-import/dateiImport.types';
 
@@ -21,11 +23,15 @@ export type DateiImportZustand =
     }
   | { art: 'fertig'; ergebnis: DateiImportErgebnis };
 
-const KEIN: DateiImportZustand = { art: 'kein' };
-let zustand: DateiImportZustand = KEIN;
+type AktuellerDateiImportZustand =
+  | Extract<DateiImportZustand, { art: 'kein' }>
+  | (Exclude<DateiImportZustand, { art: 'kein' }> & { vorgang: symbol });
+
+const KEIN = { art: 'kein' } as const;
+let zustand: AktuellerDateiImportZustand = KEIN;
 const listener = new Set<() => void>();
 
-function setze(neu: DateiImportZustand) {
+function setze(neu: AktuellerDateiImportZustand) {
   zustand = neu;
   listener.forEach((fn) => fn());
 }
@@ -35,16 +41,74 @@ function setze(neu: DateiImportZustand) {
  *  Ergebnis wird durch den neuen Import ersetzt. Ein geworfener Fehler endet
  *  als Ergebnis mit dem Fehler `importAbgebrochen`. */
 export function starteDateiImport(pfade: string[]): boolean {
+  return starteImport(pfade.length, async (fortschritt) => {
+    const { importierePfade } = await import('./gesetzDateiImport');
+    return importierePfade(pfade, fortschritt);
+  });
+}
+
+let auswahlLaeuft = false;
+
+/** Öffnet den mobilen Systemdialog, sofern kein Import oder Dialog läuft.
+ * Meldet native Fehler; ein Abbruch liefert
+ * false. Nach einem Start gibt der Import seine Arbeitsdateien selbst frei. */
+export async function waehleUndStarteMobilenDateiImport(beimStart: () => void): Promise<boolean> {
+  if (auswahlLaeuft || zustand.art === 'laeuft') return false;
+  auswahlLaeuft = true;
+  try {
+    const auswahl = await rufeBefehl('mobile_importdateien_auswaehlen');
+    if (auswahl.status === 'abgebrochen') return false;
+    if (auswahl.status === 'fehlgeschlagen') throw new Error(auswahl.fehler);
+    const { kennung, dateien } = auswahl;
+    let gestartet = false;
+    try {
+      if (dateien.length === 0) return false;
+      const { importiereMobileDateien } = await import('./gesetzDateiImport');
+      gestartet = starteImport(dateien.length, async (fortschritt) => {
+        let ergebnis: DateiImportErgebnis | undefined;
+        try {
+          ergebnis = await importiereMobileDateien(kennung, dateien, fortschritt);
+          return ergebnis;
+        } finally {
+          await gibAuswahlFrei(kennung, ergebnis);
+        }
+      });
+      if (gestartet) beimStart();
+      return gestartet;
+    } finally {
+      if (!gestartet) await gibAuswahlFrei(kennung);
+    }
+  } finally {
+    auswahlLaeuft = false;
+  }
+}
+
+async function gibAuswahlFrei(kennung: string, ergebnis?: DateiImportErgebnis) {
+  try {
+    await rufeBefehl('mobile_importdateien_freigeben', { kennung });
+  } catch (fehler) {
+    console.error('Die Arbeitsdateien konnten nicht freigegeben werden:', fehler);
+    ergebnis?.fehler.push({
+      grund: 'meldung',
+      detail: `Die Arbeitsdateien konnten nicht freigegeben werden: ${String(fehler)}`,
+    });
+  }
+}
+
+function starteImport(
+  gesamt: number,
+  importiere: (fortschritt: DateiImportFortschrittEmpfaenger) => Promise<DateiImportErgebnis>,
+): boolean {
   if (zustand.art === 'laeuft') return false;
-  setze({ art: 'laeuft', phase: 'lesen', erledigt: 0, gesamt: pfade.length });
+  const vorgang = Symbol();
+  setze({ art: 'laeuft', vorgang, phase: 'lesen', erledigt: 0, gesamt });
   void (async () => {
     let ergebnis: DateiImportErgebnis;
     try {
-      const { importierePfade } =
-        await import('@/lib/import-export/datei-import/gesetzDateiImport');
-      ergebnis = await importierePfade(pfade, (f) =>
+      ergebnis = await importiere((f) =>
         setze({
           art: 'laeuft',
+          vorgang,
           phase: f.phase,
           erledigt: f.erledigt,
           gesamt: f.gesamt,
@@ -64,7 +128,7 @@ export function starteDateiImport(pfade: string[]): boolean {
         ],
       };
     }
-    setze({ art: 'fertig', ergebnis });
+    setze({ art: 'fertig', vorgang, ergebnis });
   })();
   return true;
 }
@@ -74,8 +138,8 @@ export function verwerfeDateiImportErgebnis() {
   if (zustand.art === 'fertig') setze(KEIN);
 }
 
-/** Aktueller Zustand des fensterweiten Datei-Imports. */
-export function leseDateiImportZustand(): DateiImportZustand {
+/** Zustand des fensterweiten Datei-Imports. Die Vorgangskennung bleibt bis zum Bericht erhalten. */
+export function leseDateiImportZustand(): AktuellerDateiImportZustand {
   return zustand;
 }
 

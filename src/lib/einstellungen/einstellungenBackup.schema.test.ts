@@ -35,7 +35,7 @@ it('schreibt Einstellungen mit Zeitstempel und Sonderzeichen im unveränderten S
 it.each(['true', 'false', 'anderer-wert'])(
   'beschränkt Seitenleisten-Tastenkürzel im Schema auf Ja/Nein: %s',
   async (wert) => {
-    const xml = `<einstellungen version="1"><verarbeitungszeit>2026-11-15T00:00:00Z</verarbeitungszeit><seitenleistenTastenkuerzel>${wert}</seitenleistenTastenkuerzel></einstellungen>`;
+    const xml = `<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-11-15T00:00:00Z</verarbeitungszeit><seitenleistenTastenkuerzel>${wert}</seitenleistenTastenkuerzel></einstellungen>`;
     expect((await pruefeSchema('einstellungen', xml)).valid).toBe(wert !== 'anderer-wert');
   },
 );
@@ -43,13 +43,13 @@ it.each(['true', 'false', 'anderer-wert'])(
 it.each(['true', 'false', 'anderer-wert'])(
   'beschränkt „Automatisch nach Updates suchen“ im Schema auf Ja/Nein: %s',
   async (wert) => {
-    const xml = `<einstellungen version="1"><verarbeitungszeit>2026-11-22T00:00:00Z</verarbeitungszeit><appUpdatesAutomatischSuchen>${wert}</appUpdatesAutomatischSuchen></einstellungen>`;
+    const xml = `<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-11-22T00:00:00Z</verarbeitungszeit><appUpdatesAutomatischSuchen>${wert}</appUpdatesAutomatischSuchen></einstellungen>`;
     expect((await pruefeSchema('einstellungen', xml)).valid).toBe(wert !== 'anderer-wert');
   },
 );
 
 it('erlaubt den alten Seitenleisten-Tag nur noch als Erweiterung', async () => {
   const xml =
-    '<einstellungen version="1"><verarbeitungszeit>2026-11-15T00:00:00Z</verarbeitungszeit><tastaturHinweiseAusblenden>alt</tastaturHinweiseAusblenden></einstellungen>';
+    '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-11-15T00:00:00Z</verarbeitungszeit><tastaturHinweiseAusblenden>alt</tastaturHinweiseAusblenden></einstellungen>';
   expect((await pruefeSchema('einstellungen', xml)).valid).toBe(true);
 });

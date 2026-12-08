@@ -19,7 +19,7 @@ vi.mock('@/lib/import/intern/importabschluss/importabschluss.index', () => ({
     }
   },
 }));
-import { fuehreEntwicklerlaufAuftragAus } from './entwicklerlaufStart';
+import { starteEntwicklerlauf } from './entwicklerlauf.index';
 beforeEach(() => {
   vi.clearAllMocks();
   f.invoke.mockResolvedValue(undefined);
@@ -31,7 +31,7 @@ beforeEach(() => {
   });
 });
 it('beendet ordnungsgemäßen Lauf trotz Gesetzfehler mit Zusammenfassung und Code 0', async () => {
-  await fuehreEntwicklerlaufAuftragAus({ modus: 'praefix', normgeber: 'de-bund', anzahl: 2 });
+  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bund', anzahl: 2 });
   expect(f.erzeugen).toHaveBeenCalledWith(f.kontext);
   expect(f.invoke).toHaveBeenCalledWith('entwicklerlauf_ausgabe', {
     art: 'ergebnis',
@@ -48,7 +48,7 @@ it('beendet ordnungsgemäßen Lauf trotz Gesetzfehler mit Zusammenfassung und Co
 });
 it('meldet schwere Fehler und beendet genau einmal mit Code 1', async () => {
   f.lauf.mockRejectedValueOnce(new Error('Schreibfehler'));
-  await fuehreEntwicklerlaufAuftragAus({ modus: 'praefix', normgeber: 'de-bw', anzahl: 2 });
+  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bw', anzahl: 2 });
   expect(f.invoke).toHaveBeenCalledWith('entwicklerlauf_ausgabe', {
     art: 'ergebnis',
     zeile: expect.stringContaining('Schreibfehler'),
@@ -64,7 +64,7 @@ it('schreibt einen lesbaren Fehlerbericht vor dem Beenden und nennt dessen Pfad'
       ? '/arbeitsdaten/berichte/fehler-bund-test.txt'
       : undefined,
   );
-  await fuehreEntwicklerlaufAuftragAus({ modus: 'praefix', normgeber: 'de-bund', anzahl: 2 });
+  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bund', anzahl: 2 });
   const schreiben = f.invoke.mock.calls.findIndex(
     ([command]) => command === 'entwicklerlauf_bericht_schreiben',
   );
@@ -83,7 +83,7 @@ it('meldet einen Berichtsfehler und beendet mit Code 1', async () => {
   f.invoke.mockImplementation(async (command: string) => {
     if (command === 'entwicklerlauf_bericht_schreiben') throw new Error('Bericht nicht schreibbar');
   });
-  await fuehreEntwicklerlaufAuftragAus({ modus: 'praefix', normgeber: 'de-bw', anzahl: 2 });
+  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bw', anzahl: 2 });
   expect(f.invoke).toHaveBeenCalledWith('entwicklerlauf_ausgabe', {
     art: 'ergebnis',
     zeile: expect.stringContaining('Bericht nicht schreibbar'),
@@ -100,7 +100,7 @@ it('erhält gespeicherte Erfolge und Gesetzfehler bei schwerem Abbruch', async (
     });
     throw new Error('Liste nicht schreibbar');
   });
-  await fuehreEntwicklerlaufAuftragAus({ modus: 'praefix', normgeber: 'de-bw', anzahl: 3 });
+  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bw', anzahl: 3 });
   const bericht = f.invoke.mock.calls.find(
     ([command]) => command === 'entwicklerlauf_bericht_schreiben',
   )?.[1].inhalt;
@@ -110,7 +110,7 @@ it('erhält gespeicherte Erfolge und Gesetzfehler bei schwerem Abbruch', async (
 });
 
 it('beginnt den Fehlerbericht mit derselben Zusammenfassung wie die Terminalausgabe', async () => {
-  await fuehreEntwicklerlaufAuftragAus({ modus: 'praefix', normgeber: 'de-bund', anzahl: 2 });
+  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bund', anzahl: 2 });
   const zusammenfassung = 'Erfolgreich gespeichert: 2 / Teilerfolge: 0 / Fehlgeschlagen: 1';
   const bericht = f.invoke.mock.calls.find(
     ([command]) => command === 'entwicklerlauf_bericht_schreiben',

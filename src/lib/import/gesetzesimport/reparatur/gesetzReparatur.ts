@@ -1,5 +1,6 @@
 // Repariert konkrete Gesetzdateien ausschließlich aus ihrer erkannten Quelle.
 // Bestehende Vorgänge, Gesetzsperren und der normale Speicherabschluss bleiben maßgeblich.
+import { versucheGesetzSperreZuErhalten } from '@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index';
 import { NORMGEBER_DE_BUND } from '@/lib/domain/gesetz/normgeber';
 import {
   pruefeReparaturreferenz,
@@ -10,11 +11,7 @@ import {
   pruefeGesetzDatei,
   sichereUngueltigeGesetzDatei,
 } from '@/lib/persistenz/gesetz/gesetz.index';
-import {
-  mitManuellemImportVorgang,
-  versucheGesetzSperreZuErhalten,
-  gibGesetzSperreFrei,
-} from '@/lib/import/gesetzesimport/importvorgang/importvorgang.index';
+import { mitManuellemImportVorgang } from '@/lib/import/gesetzesimport/importvorgang/importvorgang.index';
 import type {
   GesetzReparaturZiel,
   ImportFehler,
@@ -89,7 +86,8 @@ async function repariereEinzelnesGesetz(
   kontext: ReferenzKontext,
 ): Promise<GesetzReparaturErgebnis> {
   const gesetz = { kurztitel: ziel.kurztitel, normgeber: ziel.quelle };
-  if (!(await versucheGesetzSperreZuErhalten(gesetz))) {
+  const freigeben = await versucheGesetzSperreZuErhalten(gesetz);
+  if (!freigeben) {
     return {
       status: 'beschaeftigt',
       ziel,
@@ -140,7 +138,7 @@ async function repariereEinzelnesGesetz(
   } catch (ursache) {
     return { status: 'fehler', ziel, fehler: alsFehler(ursache) };
   } finally {
-    await gibGesetzSperreFrei(gesetz);
+    await freigeben();
   }
 }
 /** Repariert jedes konkrete Ziel ohne Bestandsprüfung allein nach Kurztitel. */

@@ -2,7 +2,7 @@
 // Klappen meldet die vorab nachgeführte Stelle an den echten Verlaufsbesitzer.
 import { act, useLayoutEffect, useRef } from 'react';
 import { expect, it, vi } from 'vitest';
-import { useVerlaufSteuerung } from '@/hooks/tabs/useVerlaufSteuerung';
+import { useVerlaufSteuerung } from '@/hooks/verlauf/verlauf.index';
 import { tabFuerTest } from '@/test/tabs/tabFabriken';
 import {
   richteNavigationAnsichtEin,
@@ -15,7 +15,7 @@ let meldungen: { xmlId: string; art: string }[];
 const fixture = richteNavigationAnsichtEin(
   (optionen) => {
     const tabs = useRef([tabFuerTest({ id: 'tab', gesetz: optionen.gesetz })]);
-    verlauf = useVerlaufSteuerung(tabs);
+    verlauf = useVerlaufSteuerung((id) => tabs.current.some((tab) => tab.id === id));
     useLayoutEffect(() => {
       verlauf.verlaufSichtbarkeit('tab');
     }, []);

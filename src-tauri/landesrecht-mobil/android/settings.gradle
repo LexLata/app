@@ -1,0 +1,4 @@
+// Nur für den eigenständigen Build des Moduls; in der App setzt die Tauri-CLI
+// :tauri-android selbst.
+include ':tauri-android'
+project(':tauri-android').projectDir = new File('./.tauri/tauri-api')

@@ -9,14 +9,18 @@ const mocks = vi.hoisted(() => ({
   gesetze: vi.fn(),
   warten: vi.fn(),
 }));
-vi.mock('@/lib/import/gesetzesimport/importvorgang/importvorgang.index', () => ({
-  warteAufGesetzImport: mocks.warten,
+vi.mock('@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index', () => ({
+  warteAufGesetzVorgang: mocks.warten,
 }));
 vi.mock('./quellenimport', () => ({ importiereGesetze: mocks.importieren }));
-vi.mock('@/lib/import/intern/importindexbestand/importindexbestand.index', () => ({
-  alleImportindexEintraege: mocks.index,
-  leseEuropaVerzeichnis: mocks.europa,
-}));
+vi.mock(
+  import('@/lib/import/intern/importindexbestand/importindexbestand.index'),
+  async (original) => ({
+    ...(await original()),
+    alleImportindexEintraege: mocks.index,
+    leseEuropaVerzeichnis: mocks.europa,
+  }),
+);
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
   leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
@@ -44,6 +48,7 @@ import {
   importiereGesetzesreferenzen,
   ladeGesetzeskandidaten,
 } from './gesetzesreferenzImport';
+import { importiereImportangebot } from './importangebotImport';
 const gesetz = (normgeber = 'de-bund') => ({ kurztitel: 'TestG', normgeber }) as GesetzDarstellung;
 beforeEach(() => {
   vi.clearAllMocks();
@@ -218,10 +223,10 @@ it('wartet bei fremdem Import und liest danach neu ohne konkurrierenden Import',
   expect(
     await importiereGesetzesreferenz({ kurztitel: 'TestG', normgeber: 'de-bund' }),
   ).toMatchObject({ art: 'erfolg' });
-  expect(mocks.warten).toHaveBeenCalledExactlyOnceWith({
-    kurztitel: 'TestG',
-    normgeber: 'de-bund',
-  });
+  expect(mocks.warten).toHaveBeenCalledExactlyOnceWith(
+    { kurztitel: 'TestG', normgeber: 'de-bund' },
+    30_000,
+  );
   expect(mocks.importieren).toHaveBeenCalledTimes(1);
   expect(mocks.gesetze).toHaveBeenCalledTimes(2);
 });
@@ -371,6 +376,91 @@ it('bietet Fassungen mit gemeinsamer Abrufkennung nicht als Importziel an', asyn
       : [],
   );
   expect(await ladeGesetzeskandidaten()).toEqual([
-    { kurztitel: 'LVG', normgeber: 'de-bw', abrufkennung: 'VwG' },
+    {
+      kurztitel: 'LVG',
+      normgeber: 'de-bw',
+      abrufkennung: 'VwG',
+      langtitel: 'Landesverwaltungsgesetz',
+    },
   ]);
+});
+
+it.each([
+  ['Freigabe', true, 'fehlt', 'erfolg', undefined, 2],
+  ['unlesbarer Bestand', true, 'nicht-lesbar', 'fehler', 'laden', 1],
+  ['Wartefrist', false, 'fehlt', 'fehler', 'beschaeftigt', 1],
+  ['lesbarer Bestand bei Wartefrist', false, 'geladen', 'erfolg', undefined, 1],
+  ['erneute Sperrkonkurrenz', true, 'fehlt', 'fehler', 'beschaeftigt', 2],
+  ['IPC-Fehler', 'ipc', 'fehlt', 'fehler', 'beschaeftigt', 1],
+] as const)(
+  'behandelt %s bei einem konkurrierenden Quellenimport',
+  async (fall, freigegeben, bestand, art, grund, importzahl) => {
+    const referenz = { kurztitel: 'TestG', normgeber: 'de-bund' };
+    const sperre = {
+      erfolgreiche: [],
+      fehlgeschlagene: [
+        { kurztitel: 'TestG', fehler: { grund: 'beschaeftigt', meldung: 'läuft' } },
+      ],
+    };
+    mocks.importieren.mockResolvedValueOnce(sperre);
+    if (fall === 'erneute Sperrkonkurrenz') mocks.importieren.mockResolvedValueOnce(sperre);
+    mocks.warten.mockImplementation(async () => {
+      if (bestand === 'geladen') mocks.gesetze.mockResolvedValue([gesetz()]);
+      if (bestand === 'nicht-lesbar') mocks.gesetze.mockRejectedValueOnce(new Error('Datei'));
+      if (freigegeben === 'ipc') throw new Error('IPC');
+      return freigegeben;
+    });
+    const beiWartenAufSperre = vi.fn();
+    const ergebnis = await importiereGesetzesreferenz(referenz, undefined, undefined, {
+      abrufkennung: 'kennung',
+      beiWartenAufSperre,
+    });
+    expect(beiWartenAufSperre).toHaveBeenCalledOnce();
+    expect(ergebnis.art).toBe(art);
+    if (ergebnis.art === 'fehler') expect(ergebnis.fehler.grund).toBe(grund);
+    expect(mocks.warten).toHaveBeenCalledExactlyOnceWith(referenz, 30_000);
+    expect(mocks.importieren).toHaveBeenCalledTimes(importzahl);
+    for (const [eingabe, quelle] of mocks.importieren.mock.calls) {
+      expect(eingabe).toEqual([{ kurztitel: 'TestG', abrufkennung: 'kennung' }]);
+      expect(quelle).toBe(referenz.normgeber);
+    }
+  },
+);
+
+it('öffnet bei bereitsVorhanden den inzwischen installierten lesbaren Bestand', async () => {
+  const referenz = { kurztitel: 'TestG', normgeber: 'de-bund' };
+  mocks.importieren.mockImplementation(async () => {
+    mocks.gesetze.mockResolvedValue([gesetz()]);
+    return {
+      erfolgreiche: [],
+      fehlgeschlagene: [
+        { kurztitel: 'TestG', fehler: { grund: 'bereitsVorhanden', meldung: 'installiert' } },
+      ],
+    };
+  });
+  const ergebnis = await importiereGesetzesreferenz(referenz);
+  expect(ergebnis).toMatchObject({ art: 'erfolg', gesetz: referenz });
+  expect(ergebnis.unveraendert).toBeUndefined();
+  expect(mocks.warten).not.toHaveBeenCalled();
+});
+
+it('meldet bereitsVorhanden nicht, wenn das Gesetz beim frischen Lesen fehlt', async () => {
+  const referenz = { kurztitel: 'TestG', normgeber: 'de-bund' };
+  mocks.importieren.mockResolvedValue({
+    erfolgreiche: [],
+    fehlgeschlagene: [
+      { kurztitel: 'TestG', fehler: { grund: 'bereitsVorhanden', meldung: 'installiert' } },
+    ],
+  });
+  const ergebnis = await importiereGesetzesreferenz(referenz);
+  expect(ergebnis).toMatchObject({
+    art: 'fehler',
+    fehler: { grund: 'format', meldung: 'Das angeforderte Gesetz konnte nicht importiert werden.' },
+    ladeabschluss: { status: 'fehlt' },
+  });
+  expect(mocks.importieren).toHaveBeenCalledTimes(1);
+
+  const angebot = await importiereImportangebot({ referenz, eingabe: 'TestG' });
+  expect(angebot).toMatchObject({ erfolgreiche: [], bestand: { status: 'fehlt' } });
+  expect(angebot.fehlgeschlagene).toEqual([]);
 });

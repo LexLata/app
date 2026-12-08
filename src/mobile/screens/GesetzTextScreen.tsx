@@ -1,181 +1,318 @@
 // GesetzTextScreen.tsx
 //
-// Hülle um Gesetzestextansicht (unverändert wiederverwendet, siehe Mobile-Plan
-// Punkt 6 – Gesetzestextansicht ist bereits sauber in reines Rendering + optionale
-// Interaktions-Props getrennt, keine Markierungs-/Rechtsklick-Logik greift
-// ohne die entsprechenden Callback-Props, daher KEINE eigene
-// Mobile-Rendering-Komponente nötig, kein Duplicate-before-abstract-Konflikt).
-//
-// v1: nur Anzeigen + Verweismarkierung-Klicks innerhalb der Gesetze auf dem Gerät navigieren
-// (Ziel-Gesetz fehlt → einfacher Hinweis statt Banner-System, siehe unten).
-// Keine Markierungen (markierungenDeaktiviert=true), keine Favoriten-Aktionen,
-// kein Kontextmenü (kommt aus den bewusst nicht gesetzten Props on
-// VerweisBearbeiten/onMarkierungLoeschen).
+// Gesetzeskopf, gemeinsame Gesetzestextansicht und mobile Seitenleiste.
+// Beim Wechsel des Gesetzes beginnt nur die Textspalte neu. Overlays lassen
+// den Text und die Leiste eingehängt. Verweise nutzen die Zielnavigation.
 
-import type { VerweisKlickziel } from '@/lib/darstellung/darstellung.index';
-import { TextAnzeige, TextAttributElement } from '@/components/textanzeige/textanzeige.index';
+import { verweisOeffnungsziel } from '@/hooks/oeffnungssteuerung/oeffnungssteuerung.index';
+import type { Navigationsziel } from '@/lib/domain/app/appTypes';
+import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import {
-  SCHRIFTART_DEFAULT,
-  ZEILENABSTAND_DEFAULT,
-  BLOCKSATZ_DEFAULT,
-  SILBENTRENNUNG_DEFAULT,
+  abonniereSpeicherbareNorm,
+  liesSpeicherbareNorm,
+  schreibeSpeicherbareNorm,
+} from '@/lib/domain/aktives-element/aktives-element.index';
+import type { Lesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
+import { istLesezeichen } from '@/hooks/lesezeichen/lesezeichenAktionen';
+import { speichereAktivierung } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
+import { useState, useSyncExternalStore, type Ref } from 'react';
+import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import {
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
+import {
+  gesetzestextDarstellung,
+  type GesetzestextPraeferenzen,
 } from '@/lib/stil/gesetzTextDarstellung';
-import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
-import { useState } from 'react';
-import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
-import { Gesetzestextansicht } from '@/components/gesetzestextansicht/gesetzestextansicht.index';
-import { verweisZuXmlId } from '@/lib/domain/norm/norm.index';
+import type { SeitenleistenGroesse } from '@/lib/einstellungen/einstellungen.index';
+import {
+  Gesetzestextansicht,
+  type GesetzestextansichtProps,
+} from '@/components/gesetzestextansicht/gesetzestextansicht.index';
+import {
+  erkenneMobilePfeilbedienung,
+  erkenneMobilesMarkierungskuerzel,
+} from '@/mobile/tastenkuerzel/mobileTastenkuerzel';
+import { eingabeFokussiert } from '@/mobile/tastenkuerzel/useMobileTastenkuerzel';
 import { MobileSeitenleiste } from '@/mobile/components/MobileSeitenleiste';
+import { useAbstandRollen } from '@/hooks/stil/useAbstandRollen';
+import { Info } from '@phosphor-icons/react';
+import { Bedienknopf } from '@/components/bedienbausteine/bedienknopf/bedienknopf.index';
+import { useButtonRollen } from '@/hooks/stil/useButtonRollen';
+import { useIconGroessen, useTextRollen } from '@/hooks/stil/useTextRollen';
+import type { Markierungsaktionen } from '@/hooks/markierungen/aktionskern/aktionskern.index';
 
 interface GesetzTextScreenProps {
   gesetz: GesetzDarstellung;
+  textspalteRef?: Ref<HTMLDivElement>;
+  /** Die Textansicht ist sichtbar und ohne überdeckendes Overlay. */
+  bedienbar?: boolean;
   initialNorm?: string;
-  onZurueckZuOeffnen: () => void;
-  onEinstellungenOeffnen: () => void;
-  schriftgroesse: number;
-  randInline: number;
-  seitenleistenGroesse: number;
-  /** Verweisziel liegt in einem anderen, bereits auf dem Gerät vorhandenen Gesetz –
-   *  wechselt den angezeigten Screen-Zustand in MobileApp. */
-  onAnderesGesetzOeffnen: (referenz: Gesetzesreferenz, bezeichnung: string) => void;
+  /** Wechselt bei jedem neuen Zielwechsel in dieses Gesetz; die Textansicht
+   *  bleibt eingehängt und springt erneut zu initialNorm. */
+  zielKennung?: number;
+  /** Baut die Textansicht nach einer fachlichen Änderung des Gesetzes neu auf. */
+  reloadVersion?: number;
+  /** Öffnet „Gesetz oder Norm öffnen“ als Overlay; die Textansicht bleibt eingehängt. */
+  onOeffnenAnzeigen: () => void;
+  onMenueOeffnen: () => void;
+  onGesetzesinformationOeffnen: () => void;
+  /** Öffnet das Teiloverlay „Favoriten“. */
+  onFavoritenOeffnen: () => void;
+  /** Aktualisierungszähler der Favoriten (Favoritenstatus der speicherbaren Norm). */
+  favoritenVersion: number;
+  /** Öffnet das Teiloverlay „Lesezeichen“. */
+  onLesezeichenOeffnen: () => void;
+  /** Gemeinsamer Lesezeichenbestand (Lesezeichenstatus der speicherbaren Norm). */
+  lesezeichen: Lesezeichen[];
+  /** Öffnet das Teiloverlay „Ausgewählte Gesetze“. */
+  onAusgewaehlteGesetzeOeffnen: () => void;
+  /** Das angezeigte Gesetz ist ein Ausgewähltes Gesetz (gefülltes Icon). */
+  istAusgewaehltesGesetz: boolean;
+  /** Bestätigte gemeinsame Textpräferenzen; die Randstufen gelten für Mobile. */
+  textDarstellung: GesetzestextPraeferenzen;
+  seitenleistenGroesse: SeitenleistenGroesse;
+  seitenleisteLinks: boolean;
+  /** Gemeinsame Einstellung „Markierungen deaktivieren“ (eine Instanz in MobileApp). */
+  markierungenDeaktiviert: boolean;
+  /** Verweisziel (eigenes oder fremdes Gesetz) für die gemeinsame Zielnavigation. */
+  onVerweisZiel: (ziel: Navigationsziel) => void;
+  onAktivierung: NonNullable<GesetzestextansichtProps['onAktivierung']>;
+  onBedienung: NonNullable<GesetzestextansichtProps['onBedienung']>;
+  verlaufPfeile: { kannZurueck: boolean; kannVorwaerts: boolean };
+  navigiereImVerlauf: (richtung: 'zurueck' | 'vorwaerts') => void;
+  /** Abbruch der aktiven App-Auswahl (Auswahlleiste) für System-Zurück. */
+  onAuswahlAbbruchAendern?: GesetzestextansichtProps['onAuswahlAbbruchAendern'];
+  /** Gemeinsamer Markierungskern der App (eine Instanz in MobileApp). */
+  markierungsaktionen: Markierungsaktionen;
+  onMobilerVerweisAnfrage?: GesetzestextansichtProps['onMobilerVerweisAnfrage'];
+  onVerweisBearbeiten?: GesetzestextansichtProps['onVerweisBearbeiten'];
+  onMobilerKommentarAnfrage?: GesetzestextansichtProps['onMobilerKommentarAnfrage'];
+  onKommentarKlick?: GesetzestextansichtProps['onKommentarKlick'];
 }
+
+type KlappstufenMeldung = NonNullable<GesetzestextansichtProps['onKlappstufenStatusAendern']>;
+type KlappstufenStatus = Parameters<KlappstufenMeldung>[0];
 
 export function GesetzTextScreen({
   gesetz,
+  textspalteRef,
+  bedienbar = true,
   initialNorm,
-  onZurueckZuOeffnen,
-  onEinstellungenOeffnen,
-  schriftgroesse,
-  randInline,
+  zielKennung,
+  reloadVersion = 0,
+  onOeffnenAnzeigen,
+  onMenueOeffnen,
+  onGesetzesinformationOeffnen,
+  onFavoritenOeffnen,
+  favoritenVersion,
+  onLesezeichenOeffnen,
+  lesezeichen,
+  onAusgewaehlteGesetzeOeffnen,
+  istAusgewaehltesGesetz,
+  textDarstellung,
   seitenleistenGroesse,
-  onAnderesGesetzOeffnen,
+  seitenleisteLinks,
+  markierungenDeaktiviert,
+  onVerweisZiel,
+  onAktivierung,
+  onBedienung,
+  verlaufPfeile,
+  navigiereImVerlauf,
+  onAuswahlAbbruchAendern,
+  markierungsaktionen,
+  onMobilerVerweisAnfrage,
+  onVerweisBearbeiten,
+  onMobilerKommentarAnfrage,
+  onKommentarKlick,
 }: GesetzTextScreenProps) {
-  const [aktuellerInitialNorm, setAktuellerInitialNorm] = useState(initialNorm);
-  const [hinweis, setHinweis] = useState<string | null>(null);
+  const speicherbareNorm = useSyncExternalStore(
+    abonniereSpeicherbareNorm,
+    liesSpeicherbareNorm,
+    liesSpeicherbareNorm,
+  );
+  const norm =
+    speicherbareNorm && istGleichesGesetz(speicherbareNorm.gesetz, gesetz)
+      ? speicherbareNorm
+      : null;
+  const gesetzSchluessel = `${gesetzesreferenzSchluessel(gesetz)}:${reloadVersion}`;
+  const [klappstufen, setKlappstufen] = useState<{
+    gesetzSchluessel: string;
+    status: KlappstufenStatus;
+  }>();
+  return (
+    <div className="mobiler-gesetzestext" data-seitenleiste-links={seitenleisteLinks || undefined}>
+      <GesetzTextSpalte
+        key={gesetzSchluessel}
+        textspalteRef={textspalteRef}
+        bedienbar={bedienbar}
+        onGesetzesinformationOeffnen={onGesetzesinformationOeffnen}
+        onKlappstufenStatusAendern={(status) => setKlappstufen({ gesetzSchluessel, status })}
+        gesetz={gesetz}
+        initialNorm={initialNorm}
+        zielKennung={zielKennung}
+        favoritenVersion={favoritenVersion}
+        textDarstellung={textDarstellung}
+        markierungenDeaktiviert={markierungenDeaktiviert}
+        onVerweisZiel={onVerweisZiel}
+        onAktivierung={onAktivierung}
+        onBedienung={onBedienung}
+        onAuswahlAbbruchAendern={onAuswahlAbbruchAendern}
+        markierungsaktionen={markierungsaktionen}
+        onMobilerVerweisAnfrage={onMobilerVerweisAnfrage}
+        onVerweisBearbeiten={onVerweisBearbeiten}
+        onMobilerKommentarAnfrage={onMobilerKommentarAnfrage}
+        onKommentarKlick={onKommentarKlick}
+      />
+      <MobileSeitenleiste
+        onOeffnenOverlayOeffnen={onOeffnenAnzeigen}
+        onMenueOeffnen={onMenueOeffnen}
+        onFavoritenOeffnen={onFavoritenOeffnen}
+        istFavorit={norm?.istFavorit ?? false}
+        klappstufen={
+          klappstufen?.gesetzSchluessel === gesetzSchluessel ? klappstufen.status : undefined
+        }
+        onLesezeichenOeffnen={onLesezeichenOeffnen}
+        istLesezeichen={istLesezeichen(lesezeichen, norm)}
+        onAusgewaehlteGesetzeOeffnen={onAusgewaehlteGesetzeOeffnen}
+        istAusgewaehltesGesetz={istAusgewaehltesGesetz}
+        groesse={seitenleistenGroesse}
+        verlaufPfeile={verlaufPfeile}
+        navigiereImVerlauf={navigiereImVerlauf}
+      />
+    </div>
+  );
+}
 
-  // Eigene Ziele werden unmittelbar aufgelöst; fremde Referenzen gehen an
-  // den fensterlokalen Zugriff der mobilen Wurzel.
-  function handleVerweisKlick(_ausgangsXmlId: string, zielnorm: VerweisKlickziel) {
-    const zielReferenz =
-      (zielnorm.typ === 'getaggterVerweis' ? zielnorm.zielgesetz : zielnorm.gesetz) ?? gesetz;
-    const bezeichnung =
-      zielnorm.typ === 'getaggterVerweis' ? zielnorm.zielBezeichnung : (zielnorm.bezeichnung ?? '');
-    if (!istGleichesGesetz(gesetz, zielReferenz)) {
-      onAnderesGesetzOeffnen(zielReferenz, bezeichnung);
-      return;
-    }
-    const zielgesetz = gesetz;
-    const zielXmlId = verweisZuXmlId(
-      zielgesetz,
-      zielnorm.typ === 'getaggterVerweis' ? zielnorm.zielBezeichnung : (zielnorm.bezeichnung ?? ''),
-    );
-    if (!zielXmlId) {
-      zeigeHinweis('Norm nicht gefunden.');
-      return;
-    }
-    setAktuellerInitialNorm(zielXmlId);
-  }
-
-  function zeigeHinweis(text: string) {
-    setHinweis(text);
-    setTimeout(() => setHinweis(null), 4000);
-  }
-
+function GesetzTextSpalte({
+  gesetz,
+  textspalteRef,
+  bedienbar,
+  onGesetzesinformationOeffnen,
+  onKlappstufenStatusAendern,
+  initialNorm,
+  zielKennung,
+  favoritenVersion,
+  textDarstellung,
+  markierungenDeaktiviert,
+  onVerweisZiel,
+  onAktivierung,
+  onBedienung,
+  onAuswahlAbbruchAendern,
+  markierungsaktionen,
+  onMobilerVerweisAnfrage,
+  onVerweisBearbeiten,
+  onMobilerKommentarAnfrage,
+  onKommentarKlick,
+}: Pick<
+  GesetzTextScreenProps,
+  | 'onAuswahlAbbruchAendern'
+  | 'markierungsaktionen'
+  | 'onMobilerVerweisAnfrage'
+  | 'onVerweisBearbeiten'
+  | 'onMobilerKommentarAnfrage'
+  | 'onKommentarKlick'
+  | 'gesetz'
+  | 'textspalteRef'
+  | 'bedienbar'
+  | 'onGesetzesinformationOeffnen'
+  | 'initialNorm'
+  | 'zielKennung'
+  | 'favoritenVersion'
+  | 'textDarstellung'
+  | 'markierungenDeaktiviert'
+  | 'onVerweisZiel'
+  | 'onAktivierung'
+  | 'onBedienung'
+> & { onKlappstufenStatusAendern: KlappstufenMeldung }) {
+  const abstandRollen = useAbstandRollen();
+  const textRollen = useTextRollen();
+  const buttonRollen = useButtonRollen();
+  const iconGroessen = useIconGroessen();
+  const darstellung = gesetzestextDarstellung(textDarstellung, 'mobile');
   return (
     <div
-      style={{
-        display: 'flex',
-        height: '100%',
-        paddingTop: 'env(safe-area-inset-top, 0px)',
-        background: 'var(--bg-haupt)',
-      }}
+      ref={textspalteRef}
+      style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}
     >
-      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minWidth: 0 }}>
-        <div
+      <Bedienknopf
+        onClick={() => {
+          if (bedienbar) onGesetzesinformationOeffnen();
+        }}
+        beschriftung={`${gesetz.kurztitel} – Gesetzesinformation öffnen`}
+        stil={{
+          ...buttonRollen.textbutton(),
+          ...textRollen.abschnittsUeberschrift,
+          display: 'flex',
+          alignItems: 'center',
+          textAlign: 'left',
+          gap: abstandRollen.kompakt,
+          flexShrink: 0,
+          borderRadius: 0,
+          borderBottom: '1px solid var(--rahmen)',
+        }}
+      >
+        <TextAnzeige
+          text={gesetz.kurztitel}
           style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            padding: '6px 8px',
-            flexShrink: 0,
-            borderBottom: '1px solid var(--rahmen)',
+            minWidth: 0,
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            whiteSpace: 'nowrap',
           }}
-        >
-          <TextAttributElement
-            element="button"
-            onClick={onZurueckZuOeffnen}
-            aria-label="Zurück"
-            style={{
-              width: 44,
-              height: 44,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'none',
-              border: 'none',
-              color: 'var(--text-primaer)',
-            }}
-          >
-            <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-              <path
-                d="M12.5 4 6 10l6.5 6"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </TextAttributElement>
-          <div
-            style={{
-              fontSize: 15,
-              fontWeight: 600,
-              color: 'var(--text-primaer)',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            <TextAnzeige text={gesetz.kurztitel} />
-          </div>
-        </div>
+        />
+        <Info aria-hidden size={iconGroessen.standard} style={{ flexShrink: 0 }} />
+      </Bedienknopf>
 
-        {hinweis !== null && (
-          <div
-            style={{
-              padding: '8px 16px',
-              fontSize: 13,
-              color: 'var(--text-sekundaer)',
-              background: 'var(--bg-leiste)',
-            }}
-          >
-            <TextAnzeige text={hinweis} />
-          </div>
-        )}
-
-        <div style={{ flex: 1, minHeight: 0 }}>
-          <Gesetzestextansicht
-            gesetz={gesetz}
-            initialNorm={aktuellerInitialNorm}
-            onInitialNormScrolled={() => setAktuellerInitialNorm(undefined)}
-            markierungenDeaktiviert={true}
-            schriftgroesse={schriftgroesse}
-            schriftart={SCHRIFTART_DEFAULT}
-            zeilenabstand={ZEILENABSTAND_DEFAULT}
-            blocksatz={BLOCKSATZ_DEFAULT}
-            silbentrennungAktiviert={SILBENTRENNUNG_DEFAULT}
-            randInline={randInline}
-            onVerweisKlick={(ausgangsXmlId, zielnorm) =>
-              handleVerweisKlick(ausgangsXmlId, zielnorm)
-            }
-          />
-        </div>
+      <div style={{ flex: 1, minHeight: 0 }}>
+        <Gesetzestextansicht
+          gesetz={gesetz}
+          initialNorm={initialNorm}
+          initialNormKennung={zielKennung}
+          markierungenDeaktiviert={markierungenDeaktiviert}
+          // Direkte Aktionen über den gemeinsamen Kern mit dem beim Anzeigen
+          // der Leiste erfassten Auswahlkontext.
+          onUnterstreichen={(auswahl) =>
+            void markierungsaktionen.markieren(gesetz, auswahl, 'unterstreichung')
+          }
+          onHervorheben={(auswahl) =>
+            void markierungsaktionen.markieren(gesetz, auswahl, 'hervorhebung')
+          }
+          onMarkierungLoeschen={(_ausgangsXmlId, eintrag) =>
+            void markierungsaktionen.loeschen(gesetz, eintrag)
+          }
+          onMobilerVerweisAnfrage={onMobilerVerweisAnfrage}
+          onVerweisBearbeiten={onVerweisBearbeiten}
+          onMobilerKommentarAnfrage={onMobilerKommentarAnfrage}
+          onKommentarKlick={onKommentarKlick}
+          auswahlBedienbar={bedienbar}
+          onAuswahlAbbruchAendern={onAuswahlAbbruchAendern}
+          favoritenVersion={favoritenVersion}
+          darstellung={darstellung}
+          onEinklappZustandChange={(_ueberschriften, _normen, aktivesElementId) => {
+            const el = gesetz.elemente.find((e) => e.data.id === aktivesElementId);
+            if (el) speichereAktivierung(gesetz, el);
+          }}
+          onSpeicherbareNormAendern={schreibeSpeicherbareNorm}
+          onKlappstufenStatusAendern={onKlappstufenStatusAendern}
+          mobilePfeilbedienung={(ereignis) =>
+            bedienbar && !ereignis.defaultPrevented && !ereignis.isComposing
+              ? erkenneMobilePfeilbedienung(ereignis)
+              : null
+          }
+          mobileMarkierungskuerzel={(ereignis) =>
+            bedienbar && !ereignis.defaultPrevented && !ereignis.isComposing && !eingabeFokussiert()
+              ? erkenneMobilesMarkierungskuerzel(ereignis)
+              : null
+          }
+          onVerweisKlick={(ausgangsXmlId, verweisziel) =>
+            onVerweisZiel(verweisOeffnungsziel(gesetz, ausgangsXmlId, verweisziel))
+          }
+          onAktivierung={onAktivierung}
+          onBedienung={onBedienung}
+        />
       </div>
-      <MobileSeitenleiste
-        onOeffnenOverlayOeffnen={onZurueckZuOeffnen}
-        onEinstellungenOeffnen={onEinstellungenOeffnen}
-        groesse={seitenleistenGroesse}
-      />
     </div>
   );
 }

@@ -17,38 +17,50 @@ export function useMarkierungCtxValue({
   onVerweisBearbeiten,
   onKommentarKlick,
   onMarkierungLoeschen,
+  kontextmenue = true,
+  nurVerlinkteVerweisziele,
 }: Pick<
   GesetzestextansichtProps,
   'onVerweisKlick' | 'onVerweisBearbeiten' | 'onKommentarKlick' | 'onMarkierungLoeschen'
 > & {
   markierungenNachXmlId: Map<string, MarkierungsEintrag[]>;
+  /** false = kein natives Kontextmenü (Mobile): Rechtsklick/Langdruck bleibt
+   *  unbehandelt und damit native Textauswahl; Tap-, Bearbeitungs- und
+   *  Löschcallbacks bleiben davon getrennt. Standard true. */
+  kontextmenue?: boolean;
+  nurVerlinkteVerweisziele?: boolean;
 }): MarkierungState {
   return useMemo(
     () => ({
       markierungenNachXmlId,
+      nurVerlinkteVerweisziele,
       onVerweisKlick,
-      onMarkierungRechtsklick: (ausgangsXmlId: string, eintrag: MarkierungsEintrag) => {
-        const items = [];
-        if (eintrag.typ === 'verweismarkierung' && onVerweisBearbeiten) {
-          items.push({
-            text: 'Verweis bearbeiten',
-            action: () => onVerweisBearbeiten(ausgangsXmlId, eintrag),
-          });
-        }
-        if (onMarkierungLoeschen) {
-          items.push({
-            text: 'Markierung löschen',
-            action: () => onMarkierungLoeschen(ausgangsXmlId, eintrag),
-          });
-        }
-        void zeigeMarkierungKontextMenu(items).catch((fehler: unknown) => {
-          console.error('Markierungs-Kontextmenü konnte nicht geöffnet werden:', fehler);
-        });
-      },
+      onMarkierungRechtsklick: !kontextmenue
+        ? undefined
+        : (ausgangsXmlId: string, eintrag: MarkierungsEintrag) => {
+            const items = [];
+            if (eintrag.typ === 'verweismarkierung' && onVerweisBearbeiten) {
+              items.push({
+                text: 'Verweis bearbeiten',
+                action: () => onVerweisBearbeiten(ausgangsXmlId, eintrag),
+              });
+            }
+            if (onMarkierungLoeschen) {
+              items.push({
+                text: 'Markierung löschen',
+                action: () => onMarkierungLoeschen(ausgangsXmlId, eintrag),
+              });
+            }
+            void zeigeMarkierungKontextMenu(items).catch((fehler: unknown) => {
+              console.error('Markierungs-Kontextmenü konnte nicht geöffnet werden:', fehler);
+            });
+          },
       onKommentarKlick,
     }),
     [
+      kontextmenue,
       markierungenNachXmlId,
+      nurVerlinkteVerweisziele,
       onVerweisKlick,
       onVerweisBearbeiten,
       onKommentarKlick,

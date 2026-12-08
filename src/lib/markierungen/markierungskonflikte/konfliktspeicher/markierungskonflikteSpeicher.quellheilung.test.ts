@@ -1,5 +1,6 @@
 // Integriert die begrenzte Quellheilung mit echten Gesetz-, Titel- und Markierungsladern,
 // Vorabpflicht und Inhaltsvergleich; nur native Dateioperationen sind ersetzt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -10,14 +11,13 @@ const { dateien, unlesbar, unlesbarEinmal, invoke } = vi.hoisted(() => ({
   unlesbarEinmal: new Set<string>(),
   invoke: vi.fn(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(invoke) }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn(async () => {}) }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   zeigeBanner: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({

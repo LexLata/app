@@ -8,7 +8,7 @@
 import { normalisiereWS } from '@/lib/utils/leerraum';
 import { type ImportindexEintrag } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
 
-import { istObjekt, istText, liesJSON } from '@/lib/domain/uebergabe/uebergabePruefung';
+import { istObjekt, istText, liesJSON } from '@/lib/utils/jsonPruefung';
 
 export const LANDESRECHT_BW_URL = 'https://www.landesrecht-bw.de/';
 

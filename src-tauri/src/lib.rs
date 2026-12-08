@@ -3,12 +3,17 @@
 // sowie den nativen Commands für Desktop und Mobile ein.
 
 mod commands;
+#[cfg(any(mobile, test))]
+mod dateiaustausch;
 #[cfg(desktop)]
 mod fenster;
-#[cfg(desktop)]
+#[cfg(target_os = "ios")]
+mod ios_markierungsfokus;
 mod landesrecht_import;
 #[cfg(target_os = "macos")]
 mod menu;
+#[cfg(mobile)]
+mod mobile_geraeteklasse;
 mod sperren;
 #[cfg(any(target_os = "macos", test))]
 mod tastenkuerzel;
@@ -42,13 +47,18 @@ use tauri_plugin_deep_link::DeepLinkExt;
 /// `app_data_dir()`, das nach dem Identifier ("org.lexlata") benannt wäre
 /// statt sprechend "LexLata" – siehe Umbenennung Gesetze -> LexLata.
 /// `local_data_dir()` liefert das Basisverzeichnis OHNE Identifier-Suffix
-/// (macOS: ~/Library/Application Support). Gegenstück in TypeScript:
-/// appDatenPfad()/appDatenBasisPfad() in appDatenZugriff.ts – beide Seiten
-/// müssen bei einer künftigen Umbenennung synchron bleiben.
+/// (macOS: ~/Library/Application Support). iOS verwendet direkt `Documents`.
+/// Einzige maßgebliche
+/// Auflösung auf allen Plattformen: Die Oberfläche bezieht den Pfad über den
+/// Befehl `datenordner_pfad` (commands/datenordner.rs) und hat keine eigene Regel.
 pub(crate) fn app_daten_basis_pfad<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> Result<std::path::PathBuf, tauri::Error> {
-    #[cfg(not(test))]
+    // iOS: im öffentlich sichtbaren Documents-Bereich der App (in „Dateien"
+    // als Ordner LexLata), freigegeben über src-tauri/Info.ios.plist.
+    #[cfg(all(not(test), target_os = "ios"))]
+    return app.path().document_dir();
+    #[cfg(all(not(test), not(target_os = "ios")))]
     return Ok(app.path().local_data_dir()?.join("LexLata"));
     // Testbetrieb: niemals den echten Datenordner des Nutzers berühren, sondern
     // einen je Testlauf eindeutigen Wegwerfordner. Parallele Tests im selben
@@ -90,7 +100,7 @@ pub fn run() {
         .manage(commands::VerweismarkierungKontexte::default())
         .manage(commands::KommentarKontexte::default())
         .manage(commands::ImportAktualisierungVorgaenge::default())
-        .manage(commands::GesetzImportSperre::default())
+        .manage(commands::GesetzVorgangsSperre::default())
         .manage(commands::DateiSperren::default())
         .manage(commands::startaufgaben::Startaufgaben::default())
         .on_window_event(|window, event| {
@@ -110,7 +120,22 @@ pub fn run() {
             .manage(HauptfensterHinweise::default());
     }
 
-    // Nur Desktop: Mehrfenster, Menü, Updater und Landesrecht-BW-Importer fehlen auf iOS/Android.
+    // Unsichtbare native Browseransicht für den Landesrecht-BW-Import.
+    #[cfg(mobile)]
+    {
+        builder = builder
+            .plugin(landesrecht_import::mobil::einrichten())
+            .manage(dateiaustausch::dateiaustausch_befehle::Dateiaustausch::default());
+    }
+
+    #[cfg(target_os = "android")]
+    {
+        builder = builder
+            .plugin(mobile_geraeteklasse::einrichten())
+            .plugin(dateiaustausch::einrichten());
+    }
+
+    // Mehrfenster, Menü und Updater gibt es nur auf Desktop.
     #[cfg(desktop)]
     {
         builder = builder.invoke_handler(tauri::generate_handler![
@@ -173,6 +198,8 @@ pub fn run() {
             commands::datei_sperre::pruefvorgang_quellen_abwarten,
             commands::datei_io::archiviere_beschaedigte_datei,
             commands::datei_io::sichere_abweichende_version,
+            commands::datenordner::datenordner_pfad,
+            commands::ueber::ueber_link_oeffnen,
             commands::datenordner::datenordner_oeffnen,
             commands::fensteranfragen::letzter_tab_anfrage_lesen,
             commands::fensteranfragen::tab_uebertragung_ablegen,
@@ -185,8 +212,8 @@ pub fn run() {
             commands::import::import_aktualisierung_starten,
             commands::import::import_aktualisierung_automatisch_starten,
             commands::import::import_aktualisierung_beenden,
-            commands::import::gesetz_import_sperre_versuchen_zu_erhalten,
-            commands::import::gesetz_import_sperre_freigeben,
+            commands::import::gesetz_vorgangs_sperre_versuchen_zu_erhalten,
+            commands::import::gesetz_vorgangs_sperre_freigeben,
             fenster_oeffnen_mit_label,
             fenster_alle_positionen,
             fenster::ziehvorschau::ziehvorschau_oeffnen,
@@ -225,6 +252,19 @@ pub fn run() {
     #[cfg(not(desktop))]
     {
         builder = builder.invoke_handler(tauri::generate_handler![
+            #[cfg(target_os = "ios")]
+            ios_markierungsfokus::ios_markierungsfeld_fokussieren,
+            mobile_geraeteklasse::mobile_geraeteklasse_lesen,
+            dateiaustausch::dateiaustausch_befehle::mobile_importdateien_auswaehlen,
+            dateiaustausch::dateiaustausch_befehle::mobile_importdatei_lesen,
+            dateiaustausch::dateiaustausch_befehle::mobile_importdateien_freigeben,
+            dateiaustausch::dateiaustausch_befehle::mobiler_export_beginnen,
+            dateiaustausch::dateiaustausch_befehle::mobiler_export_schreiben,
+            dateiaustausch::dateiaustausch_befehle::mobiler_export_verwerfen,
+            dateiaustausch::dateiaustausch_befehle::mobiler_export_ausgeben,
+            // Mobil nur das einzelne Gesetz; die Importindex-Aktualisierung
+            // (Übersichts-/Dokumentseiten) gibt es nur auf Desktop.
+            landesrecht_import::lade_gesetz_html_bw,
             commands::startaufgaben::startaufgaben_anmelden,
             commands::startaufgaben::startaufgaben_lesen,
             commands::startaufgaben::startaufgaben_fortschritt,
@@ -249,6 +289,8 @@ pub fn run() {
             commands::datei_sperre::pruefvorgang_quellen_abwarten,
             commands::datei_io::archiviere_beschaedigte_datei,
             commands::datei_io::sichere_abweichende_version,
+            commands::datenordner::datenordner_pfad,
+            commands::ueber::ueber_link_oeffnen,
             commands::fensteranfragen::letzter_tab_anfrage_lesen,
             commands::fensteranfragen::tab_uebertragung_ablegen,
             commands::fensteranfragen::tab_uebertragung_abholen,
@@ -260,8 +302,8 @@ pub fn run() {
             commands::import::import_aktualisierung_starten,
             commands::import::import_aktualisierung_automatisch_starten,
             commands::import::import_aktualisierung_beenden,
-            commands::import::gesetz_import_sperre_versuchen_zu_erhalten,
-            commands::import::gesetz_import_sperre_freigeben
+            commands::import::gesetz_vorgangs_sperre_versuchen_zu_erhalten,
+            commands::import::gesetz_vorgangs_sperre_freigeben
         ]);
     }
 

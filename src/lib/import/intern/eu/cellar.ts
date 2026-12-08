@@ -6,6 +6,7 @@ import {
   istVerbindungsFehler,
   formuliereVerbindungsFehler,
   timeoutSignal,
+  pruefeHttpAbbruch,
 } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 
 export const EUR_LEX_QUELLE = 'EUR-Lex';
@@ -36,6 +37,7 @@ function netzfehler(e: unknown, url: string): ImportFehler {
 /** Liest JSON-SPARQL; ein Abfragefehler ist keine leere Trefferliste. */
 export async function ladeKonsolidierungen(
   celex: string,
+  benutzersignal?: AbortSignal,
 ): Promise<Konsolidierung[] | { fehler: ImportFehler }> {
   if (!/^[13]\d{4}[A-Z]\d*(?:\/TXT)?$/.test(celex))
     return { fehler: { grund: 'format', meldung: 'Ungültige Basis-CELEX.' } };
@@ -47,10 +49,11 @@ SELECT ?kons ?datum WHERE {
 OPTIONAL { ?k cdm:act_consolidated_date ?datum }
 }`;
   const url = `${CELLAR}/webapi/rdf/sparql?query=${encodeURIComponent(query)}`;
+  const signal = timeoutSignal(60_000, benutzersignal);
   try {
     const antwort = await fetch(url, {
       headers: { Accept: 'application/sparql-results+json' },
-      signal: timeoutSignal(60_000),
+      signal,
     });
     if (!antwort.ok)
       return { fehler: { grund: 'download', meldung: `Cellar-Abfrage: HTTP ${antwort.status}.` } };
@@ -69,6 +72,7 @@ OPTIONAL { ?k cdm:act_consolidated_date ?datum }
       return celex && datum ? [{ celex, datum }] : [];
     });
   } catch (e) {
+    pruefeHttpAbbruch(signal, e);
     return { fehler: netzfehler(e, url) };
   }
 }
@@ -76,10 +80,12 @@ OPTIONAL { ?k cdm:act_consolidated_date ?datum }
 /** 404 und 406 bedeuten fehlende Verfügbarkeit der angefragten Fassung oder des Formats. */
 export async function ladeFormex(
   celex: string,
+  benutzersignal?: AbortSignal,
 ): Promise<{ zip: Uint8Array } | { fehlt: true } | { fehler: ImportFehler }> {
   const url = `${CELLAR}/resource/celex/${encodeURIComponent(celex)}`;
+  const signal = timeoutSignal(undefined, benutzersignal);
   try {
-    const antwort = await ladeMitHttpsWeiterleitungen(url);
+    const antwort = await ladeMitHttpsWeiterleitungen(url, signal);
     if (antwort.status === 404 || antwort.status === 406) return { fehlt: true };
     if (
       !antwort.ok ||
@@ -93,6 +99,7 @@ export async function ladeFormex(
       };
     return { zip: new Uint8Array(await antwort.arrayBuffer()) };
   } catch (e) {
+    pruefeHttpAbbruch(signal, e);
     return { fehler: netzfehler(e, url) };
   }
 }
@@ -100,9 +107,8 @@ export async function ladeFormex(
 /** Cellar liefert teilweise HTTP-Locations: vor jedem Abruf auf HTTPS normalisieren.
  * Automatische Weiterleitungen bleiben ausgeschaltet; fremde Hosts werden abgewiesen.
  */
-async function ladeMitHttpsWeiterleitungen(start: string): Promise<Response> {
+async function ladeMitHttpsWeiterleitungen(start: string, signal: AbortSignal): Promise<Response> {
   let url = start;
-  const signal = timeoutSignal();
   for (let schritt = 0; schritt < 10; schritt++) {
     const antwort = await fetch(url, {
       headers: { Accept: 'application/zip;mtype=fmx4', 'Accept-Language': EU_SPRACHE },

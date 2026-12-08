@@ -1,92 +1,118 @@
 // importVorgang.ts
 // Registriert und beendet Importvorgänge für die fensterübergreifende Koordination.
-import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
-
+import { isTauri } from '@tauri-apps/api/core';
 import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
 
-type VorgangsArt = 'manuell' | 'automatisch';
+type Startablehnung = { gestartet: false; grund: 'beschaeftigt' | 'nichtBestaetigt' };
+type Start<T> = Startablehnung | { gestartet: true; ergebnis: T };
+type ManuellerVorgang =
+  | { art: 'importOderReparatur' }
+  | { art: 'einzelaktualisierung'; gesetzesreferenzSchluessel: string }
+  | { art: 'sammelaktualisierung' };
 
-async function registriereVorgang(art: VorgangsArt): Promise<string | null> {
+type Vorgang = ManuellerVorgang | { art: 'automatisch' };
+
+const IPC_ANTWORTFRIST_MS = 5_000;
+// Fortlaufende Nummern lassen Rust erledigte Kennungen als Intervalle merken.
+// Jede neu geladene WebView erhält einen eigenen Nummernkreis.
+const sitzung = crypto.randomUUID();
+let letzteVorgangsnummer = 0;
+
+async function mitRegistrierung<T>(vorgang: Vorgang, arbeit: () => Promise<T>): Promise<Start<T>> {
+  const vorgangskennung = `${sitzung}:${++letzteVorgangsnummer}`;
+  const argumente = { vorgangskennung, vorgang };
+  const registrieren = () =>
+    vorgang.art === 'automatisch'
+      ? rufeBefehl('import_aktualisierung_automatisch_starten', { vorgangskennung })
+      : rufeBefehl('import_aktualisierung_starten', { vorgangskennung, vorgang });
+  const startBestaetigen = async () => {
+    const antwort = await mitAntwortfrist(registrieren);
+    if (antwort !== null && antwort !== vorgangskennung)
+      throw new Error('Die native Antwort enthält eine abweichende Vorgangskennung.');
+    return antwort;
+  };
+  let kennung: string | null;
   try {
-    if (art === 'automatisch') {
-      return await rufeBefehl('import_aktualisierung_automatisch_starten');
-    }
-    return await rufeBefehl('import_aktualisierung_starten');
+    kennung = await startBestaetigen();
   } catch {
-    // Manuelle Vorgänge bleiben in Web-Vorschau und bei fehlendem Tauri-
-    // Kontext ausführbar. Automatische Vorgänge dürfen ohne atomare
-    // Registrierung nicht unkoordiniert starten.
-    return null;
+    // Die Web-Vorschau hat keine nativen Fenster und kennt keine Automatik.
+    if (vorgang.art !== 'automatisch' && !isTauri())
+      return { gestartet: true, ergebnis: await arbeit() };
+    try {
+      kennung = await startBestaetigen();
+    } catch {
+      await beendeVorgang(argumente);
+      return { gestartet: false, grund: 'nichtBestaetigt' };
+    }
+  }
+
+  if (kennung === null) return { gestartet: false, grund: 'beschaeftigt' };
+  try {
+    return { gestartet: true, ergebnis: await arbeit() };
+  } finally {
+    await beendeVorgang(argumente);
   }
 }
 
-async function beendeVorgang(vorgangskennung: string): Promise<void> {
+// Die Frist betrifft nur die IPC-Antwort. Die fachliche Arbeit besitzt keine Frist.
+async function mitAntwortfrist<T>(aufruf: () => Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const frist = new Promise<never>((_, verwerfen) => {
+    timer = setTimeout(
+      () => verwerfen(new Error('Der native Befehl wurde nicht bestätigt.')),
+      IPC_ANTWORTFRIST_MS,
+    );
+  });
   try {
-    await rufeBefehl('import_aktualisierung_beenden', { vorgangskennung });
+    return await Promise.race([aufruf(), frist]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function beendeVorgang(argumente: {
+  vorgangskennung: string;
+  vorgang: Vorgang;
+}): Promise<void> {
+  const freigeben = () =>
+    mitAntwortfrist(() => rufeBefehl('import_aktualisierung_beenden', argumente));
+  try {
+    await freigeben();
   } catch {
-    // Koordination darf einen bereits abgeschlossenen Import nicht nachträglich
-    // in einen Fehler verwandeln. Veraltete Registrierungen werden in Rust
-    // nach der bestehenden Stundenfrist entfernt.
+    try {
+      await freigeben();
+    } catch (ursache) {
+      console.error(
+        'Die Freigabe des Import- oder Aktualisierungsvorgangs wurde nicht bestätigt.',
+        ursache,
+      );
+    }
   }
 }
 
 export async function mitManuellemImportVorgang<T>(arbeit: () => Promise<T>): Promise<T> {
-  const kennung = await registriereVorgang('manuell');
-  try {
-    return await arbeit();
-  } finally {
-    if (kennung) await beendeVorgang(kennung);
-  }
+  const start = await mitRegistrierung({ art: 'importOderReparatur' }, arbeit);
+  if (!start.gestartet) throw new Error('Der Importvorgang konnte nicht registriert werden.');
+  return start.ergebnis;
 }
 
-export async function mitAutomatischemImportVorgang<T>(
+export function mitManuellerAktualisierung<T>(
   arbeit: () => Promise<T>,
-): Promise<{ gestartet: false } | { gestartet: true; ergebnis: T }> {
-  const kennung = await registriereVorgang('automatisch');
-  if (!kennung) return { gestartet: false };
-  try {
-    return { gestartet: true, ergebnis: await arbeit() };
-  } finally {
-    await beendeVorgang(kennung);
-  }
+  gesetz?: Gesetzesreferenz,
+): Promise<Start<T>> {
+  return mitRegistrierung(
+    gesetz
+      ? {
+          art: 'einzelaktualisierung',
+          gesetzesreferenzSchluessel: gesetzesreferenzSchluessel(gesetz),
+        }
+      : { art: 'sammelaktualisierung' },
+    arbeit,
+  );
 }
 
-export async function versucheGesetzSperreZuErhalten(gesetz: Gesetzesreferenz): Promise<boolean> {
-  try {
-    return await rufeBefehl('gesetz_import_sperre_versuchen_zu_erhalten', {
-      kurztitel: gesetzesreferenzSchluessel(gesetz),
-    });
-  } catch {
-    return true;
-  }
-}
-
-export async function gibGesetzSperreFrei(gesetz: Gesetzesreferenz): Promise<void> {
-  try {
-    await rufeBefehl('gesetz_import_sperre_freigeben', {
-      kurztitel: gesetzesreferenzSchluessel(gesetz),
-    });
-  } catch {
-    // Web-Vorschau: keine fensterübergreifende Sperre vorhanden.
-  }
-}
-
-/** Nach einem beschaeftigt-Ergebnis auf die bestehende native Sperre warten.
- * Die kurz erworbene Sperre bestätigt den Abschluss; hier startet kein Import.
- * Mit Höchstdauer endet das Warten danach ohne Sperrfreigabe mit false.
- * IPC-Fehler werden durchgereicht, niemals als freie Sperre gewertet.
- */
-export async function warteAufGesetzImport(
-  gesetz: Gesetzesreferenz,
-  hoechstdauerMs?: number,
-): Promise<boolean> {
-  const args = { kurztitel: gesetzesreferenzSchluessel(gesetz) };
-  const ende = hoechstdauerMs === undefined ? undefined : Date.now() + hoechstdauerMs;
-  while (!(await rufeBefehl('gesetz_import_sperre_versuchen_zu_erhalten', args))) {
-    if (ende !== undefined && Date.now() >= ende) return false;
-    await new Promise((fertig) => setTimeout(fertig, 100));
-  }
-  await rufeBefehl('gesetz_import_sperre_freigeben', args);
-  return true;
+export function mitAutomatischemImportVorgang<T>(arbeit: () => Promise<T>): Promise<Start<T>> {
+  return mitRegistrierung({ art: 'automatisch' }, arbeit);
 }

@@ -1,5 +1,8 @@
 // paddingRollen.ts
 //
+// Es gilt der verbindliche Rollen- und Skalierungsvertrag für Desktop und
+// Mobile im Kopfkommentar von textRollen.ts.
+//
 // Skalierungs-Helfer für Container-/Element-Padding, analog zu
 // iconGroesseSkaliert() in textRollen.ts – in einer eigenen Datei, weil
 // Padding eine eigene Achse ist (Hintergrund/Rahmen-Kontext), die
@@ -31,6 +34,8 @@
 // WICHTIG: alle Rollen erwarten den UNSKALIERTEN Rohwert intern – faktor
 // kommt direkt aus useUiSkalierungsFaktor() der aufrufenden Komponente,
 // keine Verkettung mit einem bereits skalierten/gerundeten Zwischenwert.
+import type { Plattformart } from '@/lib/plattform/plattformart';
+
 export function pxSkaliert(px: number, faktor: number): number {
   return Math.round(px * faktor);
 }
@@ -48,26 +53,52 @@ export function pxSkaliert(px: number, faktor: number): number {
 // Rohwert für die Seite, die inhaltlich übereinstimmt (lokaler Override,
 // siehe jeweilige Verwendungsstelle) – nur die tatsächlich abweichenden
 // Zahlen bleiben dort eigene Literale.
+//
+// Plattformabhängiger Rohwert: Desktop 20, Mobile 16. Kopf- und Zeilen-
+// Padding leiten ihren horizontalen Wert daraus ab und bleiben dadurch auf
+// beiden Plattformen bündig. OVERLAY_AUSSEN_ROH ist der Desktop-Rohwert für
+// lokale Overrides an Desktop-Aufrufern; plattformübergreifende Bausteine
+// verwenden overlayAussenRoh(plattformart). Standard der Funktionen ist
+// 'desktop', damit bestehende Desktop-Aufrufer unverändert bleiben; auf
+// Mobile gerenderte Bausteine übergeben die Plattformart aus
+// useStilPlattformart().
 // ---------------------------------------------------------------------------
 export const OVERLAY_AUSSEN_ROH = 20;
+const OVERLAY_AUSSEN_MOBILE_ROH = 16;
 
-export function overlayAussenPadding(faktor: number): number {
-  return pxSkaliert(OVERLAY_AUSSEN_ROH, faktor);
+export function overlayAussenRoh(plattformart: Plattformart): number {
+  return plattformart === 'mobile' ? OVERLAY_AUSSEN_MOBILE_ROH : OVERLAY_AUSSEN_ROH;
+}
+
+export function overlayAussenPadding(
+  faktor: number,
+  plattformart: Plattformart = 'desktop',
+): number {
+  return pxSkaliert(overlayAussenRoh(plattformart), faktor);
 }
 
 // ---------------------------------------------------------------------------
 // Overlay-Kopfzeile: Titel-/Such-Zeile am oberen Rand eines Overlays, mit
 // randloser Trennlinie darunter (borderBottom auf derselben Box). Horizontal
-// bewusst identisch mit overlayAussenPadding (Kopf und Inhalt liegen bündig
-// übereinander) – nur der vertikale Wert ist eigen (kompaktere einzeilige
-// Kopfzeile). Verwendungsstellen: FavoritenHinzufuegenOverlay, ExportOverlay,
+// bewusst identisch mit overlayAussenPadding derselben Plattformart (Kopf und
+// Inhalt liegen bündig übereinander) – nur der vertikale Wert ist eigen
+// (kompaktere einzeilige Kopfzeile, auf beiden Plattformen 14). Verwendungsstellen: FavoritenHinzufuegenOverlay, ExportOverlay,
 // GesetzInfoOverlay, ImportindexOverlay, AktualisierenOverlay,
 // OeffnenOverlay, VolltextSucheOverlay, EinfuehrungsOverlay, VerlaufOverlay.
 // ---------------------------------------------------------------------------
 export const OVERLAY_KOPF_VERTIKAL_ROH = 14;
 
-export function overlayKopfPadding(faktor: number): string {
-  return `${pxSkaliert(OVERLAY_KOPF_VERTIKAL_ROH, faktor)}px ${pxSkaliert(OVERLAY_AUSSEN_ROH, faktor)}px`;
+export function overlayKopfPadding(faktor: number, plattformart: Plattformart = 'desktop'): string {
+  return `${pxSkaliert(OVERLAY_KOPF_VERTIKAL_ROH, faktor)}px ${overlayAussenPadding(faktor, plattformart)}px`;
+}
+
+/** Suchkopf über der Modusleiste: unten nur der übergebene, bereits skalierte Abstand. */
+export function overlayKopfPaddingMitLeiste(
+  faktor: number,
+  plattformart: Plattformart,
+  untenPx: number,
+): string {
+  return `${pxSkaliert(OVERLAY_KOPF_VERTIKAL_ROH, faktor)}px ${overlayAussenPadding(faktor, plattformart)}px ${untenPx}px`;
 }
 
 // ---------------------------------------------------------------------------
@@ -113,15 +144,16 @@ export function dropdownPadding(faktor: number): string {
 // ---------------------------------------------------------------------------
 // Zeile: klickbare/scrollbare Zeile in einer Ergebnis- oder Verwaltungsliste
 // (Such-/Verlaufs-Trefferzeile, Gesetzesübersicht, Aktualisieren-Kandidaten,
-// jeweilige Fußzeilen). Horizontal wiederverwendet von overlayAussenPadding.
+// jeweilige Fußzeilen). Horizontal wiederverwendet von overlayAussenPadding
+// derselben Plattformart (bündig mit Kopf und Inhalt).
 // Bewusst EIN einheitlicher Wert für vormals mehrere, nur zufällig leicht
 // abweichende Varianten (9–10px vertikal, 14–20px horizontal) – siehe
 // Absprache "volle Übernahme statt Fein-Justierung".
 // ---------------------------------------------------------------------------
 const ZEILE_VERTIKAL_ROH = 10;
 
-export function zeilePadding(faktor: number): string {
-  return `${pxSkaliert(ZEILE_VERTIKAL_ROH, faktor)}px ${pxSkaliert(OVERLAY_AUSSEN_ROH, faktor)}px`;
+export function zeilePadding(faktor: number, plattformart: Plattformart = 'desktop'): string {
+  return `${pxSkaliert(ZEILE_VERTIKAL_ROH, faktor)}px ${overlayAussenPadding(faktor, plattformart)}px`;
 }
 
 // ---------------------------------------------------------------------------

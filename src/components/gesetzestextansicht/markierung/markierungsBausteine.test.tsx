@@ -5,11 +5,11 @@ import { expect, expectTypeOf, it } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GetaggterVerweisText, VerweisAnzeige } from './markierung.index';
 import {
-  geschuetzterZitattext,
+  geschuetzterVerweistext,
   type GeschuetzterDarstellungstext,
 } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
 
-it('schützt Zitattext auch wenn der Klickbereich hinter dem § beginnt', () => {
+it('schützt den Verweistext auch wenn der Klickbereich hinter dem § beginnt', () => {
   const doc = new DOMParser().parseFromString(
     '<html><body>' +
       renderToStaticMarkup(
@@ -36,7 +36,7 @@ it('schützt Zitattext auch wenn der Klickbereich hinter dem § beginnt', () => 
   expect(gruppe?.textContent).toBe('§\u00a01');
 });
 
-it('lässt einen Zitatanhang innerhalb einer Basistext-Schutzgruppe zwischen seinen eigenen Gruppen umbrechen', () => {
+it('lässt einen Verweistext-Anhang innerhalb einer Basistext-Schutzgruppe zwischen seinen eigenen Gruppen umbrechen', () => {
   const doc = new DOMParser().parseFromString(
     renderToStaticMarkup(
       <span style={{ whiteSpace: 'nowrap' }}>
@@ -56,21 +56,23 @@ it('lässt einen Zitatanhang innerhalb einer Basistext-Schutzgruppe zwischen sei
     ),
     'text/html',
   );
-  expect(doc.querySelector('[data-zitatanhang]')?.getAttribute('style')).toContain(
+  expect(doc.querySelector('[data-anzeigeanhang]')?.getAttribute('style')).toContain(
     'white-space:pre-wrap',
   );
-  const gruppen = [...doc.querySelector('[data-zitatanhang]')!.querySelectorAll('span')].filter(
+  const gruppen = [...doc.querySelector('[data-anzeigeanhang]')!.querySelectorAll('span')].filter(
     (el) => el.getAttribute('style')?.includes('white-space:nowrap'),
   );
   expect(gruppen.map((el) => el.textContent)).toEqual(['Art.\u00a01', 'Abs.\u00a02']);
-  expect(doc.querySelector('[data-zitatanhang]')?.textContent).toBe(' Art.\u00a01 Abs.\u00a02 GG');
+  expect(doc.querySelector('[data-anzeigeanhang]')?.textContent).toBe(
+    ' Art.\u00a01 Abs.\u00a02 GG',
+  );
 });
 
 it('verlangt für getaggte Verweise einen geschützten Text', () => {
   type Verweistext = Parameters<typeof GetaggterVerweisText>[0]['text'];
   expectTypeOf<Verweistext>().toEqualTypeOf<GeschuetzterDarstellungstext>();
   expectTypeOf<string>().not.toMatchTypeOf<Verweistext>();
-  const ausgetauscht = { ...geschuetzterZitattext('§ 1'), text: '§ 2' };
+  const ausgetauscht = { ...geschuetzterVerweistext('§ 1'), text: '§ 2' };
   expectTypeOf(ausgetauscht).not.toMatchTypeOf<Verweistext>();
 });
 

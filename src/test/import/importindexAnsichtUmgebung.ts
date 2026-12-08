@@ -1,6 +1,7 @@
 // Gemeinsame native Dateisystem-, Ereignis- und Netzgrenzen für echte Suchansichten und OeffnenLinkaufträge.
 import { vi } from 'vitest';
 import { europaRessourceFixture } from './europaImportFixtures';
+import { verweigereRessourcenAuflistung } from '@/test/plattform/ressourcenAuflistung';
 
 const importindexAnsichtNativ = vi.hoisted(() => ({
   lokal: new Map<string, string>(),
@@ -12,12 +13,14 @@ const importindexAnsichtNativ = vi.hoisted(() => ({
   listener: new Map<string, (e: { payload: { kategorie: string; absender: string } }) => void>(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: async (name: string) =>
-    name === 'gesetz_dateistempel_lesen'
-      ? []
-      : name === 'gesetz_import_sperre_versuchen_zu_erhalten'
-        ? true
-        : undefined,
+  invoke: async (name: string, args?: { vorgangskennung: string }) =>
+    name === 'import_aktualisierung_starten'
+      ? args?.vorgangskennung
+      : name === 'gesetz_dateistempel_lesen'
+        ? []
+        : name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten'
+          ? true
+          : undefined,
 }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: async (
@@ -62,12 +65,15 @@ export function bereiteImportindexDateienVor() {
     if (text === undefined) throw Error(p);
     return text;
   });
+  // Teilfehler: Die mitgelieferte Europa-Datei ist unlesbar, übrige Quellen bleiben verfügbar.
   importindexAnsichtNativ.ressourcen.mockReset().mockImplementation(async (p: string) => {
+    if (importindexAnsichtNativ.fehler && p.endsWith('EMRK_europarat.xml'))
+      throw Error('Teilfehler');
     return europaRessourceFixture(p);
   });
-  // Teilfehler: Der Europa-Ordner ist unlesbar, übrige Quellen bleiben verfügbar.
-  importindexAnsichtNativ.ordner.mockReset().mockImplementation(async () => {
-    if (importindexAnsichtNativ.fehler) throw Error('Teilfehler');
+  // Android: Ressourcenordner sind nicht auflistbar.
+  importindexAnsichtNativ.ordner.mockReset().mockImplementation(async (p: string) => {
+    verweigereRessourcenAuflistung(p);
     return [];
   });
   importindexAnsichtNativ.netz.mockReset().mockRejectedValue(Error('Kein Netz'));

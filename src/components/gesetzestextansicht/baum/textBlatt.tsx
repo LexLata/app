@@ -73,7 +73,8 @@ export function TextBlatt({
    */
   ausgangsXmlId?: string;
 }) {
-  const { onVerweisKlick, onMarkierungRechtsklick, onKommentarKlick } = useContext(MarkierungCtx);
+  const { nurVerlinkteVerweisziele, onVerweisKlick, onMarkierungRechtsklick, onKommentarKlick } =
+    useContext(MarkierungCtx);
   const auszeichnungen: Textauszeichnung[] = [
     ...markierungen.map((markierung): Textauszeichnung => ({ typ: 'markierung', markierung })),
     ...(getaggteVerweise ?? []),
@@ -156,7 +157,11 @@ export function TextBlatt({
                 key={index}
                 {...gemeinsam}
                 zeigeAnhang={amEnde}
-                onVerweisKlick={onVerweisKlick}
+                onVerweisKlick={
+                  nurVerlinkteVerweisziele && seg.typ === 'verweismarkierung'
+                    ? undefined
+                    : onVerweisKlick
+                }
                 onMarkierungRechtsklick={onMarkierungRechtsklick}
               />
             );

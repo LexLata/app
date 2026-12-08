@@ -7,8 +7,8 @@ import { assert, beforeEach, expect, it } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
 import { merkeAnzeige } from '@/lib/persistenz/nutzerdaten/zuletztAngezeigtSpeicher';
-import { OeffnenScreen } from './OeffnenScreen';
-import { suchtrefferOeffnenFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
+import { OeffnenScreenMitSuchverzeichnis as OeffnenScreen } from '@/test/suchverzeichnis/OeffnenScreenFixture';
+import { mobileZielwahlFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
 const dom = domTestWurzel();
 const gesetze = ['GG', 'GVG', 'GmbHG', 'StGB', 'ZVG', 'ZPO'].map((kurztitel) =>
   gesetzDarstellung({
@@ -35,16 +35,8 @@ async function einhaengen() {
     dom.root.render(
       <OeffnenScreen
         zuletztGezeigtesGesetz={null}
-        onGesetzGewaehlt={() => {}}
-        onGesetzImportiert={async () => {}}
-        customTastaturAktiv={false}
-        onReferenzGewaehlt={(referenz, xmlId) =>
-          suchtrefferOeffnenFuerTest(
-            gesetze,
-            () => {},
-            () => {},
-          )(referenz, xmlId, false)
-        }
+        {...mobileZielwahlFuerTest(gesetze, () => {})}
+        lexlataTastaturAktiv={false}
       />,
     ),
   );

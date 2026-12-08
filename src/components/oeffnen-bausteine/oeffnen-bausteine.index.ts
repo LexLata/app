@@ -4,5 +4,8 @@
 /** Zeigt ein installiertes Gesetz oder ein Importangebot. Der Aufrufer bestimmt Auswahl und Navigation. */
 export { TrefferZeile } from './OeffnenTrefferZeile';
 
-/** Hält den aktuellen Importindex-Suchbestand der Ansicht; bei Bedarf lädt er ihn und meldet Wartezeit und Fehler. */
-export { useImportindexSuchbestand } from './useImportindexSuchbestand';
+/** Zeigt die gemeinsamen Hinweise zu Suchverzeichnisvorbereitung und Importindex. „Kein Treffer“ stellt die Ansicht selbst dar. */
+export { OeffnenSuchhinweise } from './OeffnenSuchhinweise';
+
+/** Dauerhaft eingehängte, nur für Bildschirmleser wahrnehmbare Statusmeldung zum Import (role="status"). */
+export { OeffnenImportstatus } from './OeffnenImportstatus';

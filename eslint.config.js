@@ -29,6 +29,8 @@ export default tseslint.config(
       '**/reports',
       '**/coverage',
       '.claude/worktrees',
+      // Produktwebsite: eigene Prüfungen (npm --prefix website run pruefen).
+      'website',
     ],
   },
   {
@@ -138,14 +140,6 @@ export default tseslint.config(
     // (eslint-rules/interface-weiterreichen.cjs), ausnahmslos.
     files: ['src/**/*.{index,types}.ts'],
     rules: { 'lexlata/interface-weiterreichen': 'error' },
-  },
-  {
-    // src/mobile/* nutzt aktuell KEIN Skalierungssystem (useUiSkalierungsFaktor
-    // wird dort nirgends aufgerufen) – eigene Entscheidung (Touch-Ziel-
-    // Mindestgrößen vs. Desktop-UI-Größe-Einstellung) noch offen, daher
-    // separat vom übrigen px-Sweep ausgenommen, siehe Rückfrage im Chat.
-    files: ['src/mobile/**'],
-    rules: { 'lexlata/keine-unskalierten-px': 'off' },
   },
   {
     // textRollen.ts enthält die UNSKALIERTEN Rohwerte, aus denen

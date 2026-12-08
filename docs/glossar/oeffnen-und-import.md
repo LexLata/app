@@ -15,7 +15,7 @@ Ergänzt `docs/GLOSSAR.md` (Öffnen-Overlay, Importindex, Präfixstruktur).
 - Zahlentitel = Gesetzestitel, der aus Zahlen besteht oder mit Zahlen beginnt, z. B. „2004/38/EG“; wird durch den Importindex als Gesetz identifiziert
 - Gesetzesrangliste = redaktionell festgelegte Liste wichtiger Gesetze, die hauptsächlich die Reihenfolge der Importangebote bestimmt
 - PräfixstrukturXML = enthält für einen Normgeber die Präfixstruktur geprüfter Gesetze; von der App aktuell nicht genutzt
-- Öffnen-Link = öffentlicher Link lexlata://oeffnen/<Text>, der auf Desktop dieselbe Auflösung wie das Öffnen-Overlay auslöst
+- Öffnen-Link = öffentlicher Link lexlata://oeffnen/<Text>, der dieselbe Auflösung wie das Öffnen-Overlay auslöst
 
 ## Import
 
@@ -27,6 +27,13 @@ Ergänzt `docs/GLOSSAR.md` (Öffnen-Overlay, Importindex, Präfixstruktur).
 - Datei-Import = Import ausgewählter oder abgelegter Dateien über „Dateien importieren“, im Unterschied zum Import über das Öffnen-Overlay.
 - Importkonflikte = Bereich im Fenster des Datei-Imports, in dem die noch offenen Konflikte zur Entscheidung stehen
 - Importbericht = die Ergebnisübersicht eines Datei-Imports
+
+## Verweistagging
+
+- Verweistagging = Erkennen und Taggen von Verweisen im Normtext eines GesetzesXML.
+- Eigenverweis = getaggter Verweis auf eine Norm desselben Gesetzes.
+- Fremdverweis = getaggter Verweis auf eine Norm eines anderen Gesetzes; enthält die Gesetzesreferenz.
+- Gesetzesbezeichnung = Kurztitel, Langtitel oder Verweisalias, unter dem die Verweiserkennung ein Gesetz kennt; Abgrenzung: Gesetzesangabe (Fundstelle im Text)
 
 ## EU-Recht
 

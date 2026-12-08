@@ -33,7 +33,7 @@ export async function merkeSuchverzeichnisPflege(
     /* Batchabschluss entwertet, falls der Stempel nicht ermittelt werden konnte. */
   }
 }
-export async function pflegeSuchverzeichnis(): Promise<boolean> {
+export async function pflegeSuchverzeichnis({ fehlerWeitergeben = false } = {}): Promise<boolean> {
   const pflegen = [...ausstehend.values()];
   ausstehend.clear();
   if (!pflegen.length) return false;
@@ -85,8 +85,9 @@ export async function pflegeSuchverzeichnis(): Promise<boolean> {
         stand.eintraege.push(eintrag);
       }
     });
-  } catch {
+  } catch (fehler) {
     await entwerteSuchverzeichnis();
+    if (fehlerWeitergeben) throw fehler;
   }
   return true;
 }

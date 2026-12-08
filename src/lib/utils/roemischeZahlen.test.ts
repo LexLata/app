@@ -5,7 +5,7 @@
 // die dokumentierte Validierung über Rückumwandlung (roemischZuZahl gibt
 // null bei syntaktisch gültigen, aber keine echte römische Zahl ergebenden
 // Zeichenketten wie "IIII"/"VX" zurück) sowie die Subtraktionsregel-Grenzfälle
-// (IC, IIX, VV, XCIX) ab. Genutzt sowohl von zitatParser.tokenizer.ts
+// (IC, IIX, VV, XCIX) ab. Genutzt sowohl von normgrammatik.tokenizer.ts
 // (Parsen) als auch von zitatFormatierung.ts (Formatieren) – hier bewusst
 // isoliert von beiden Aufrufern getestet.
 

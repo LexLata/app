@@ -8,15 +8,30 @@ import { empfangeMarkierungsAnzeigeAenderungen } from '@/lib/markierungen/eintra
 import { useEffect, useEffectEvent, useState } from 'react';
 import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 
+const LEERE_ZUORDNUNG = new Map<string, MarkierungsEintrag[]>();
+
+function gleicheZuordnungen(
+  vorher: ReadonlyMap<string, MarkierungsEintrag[]>,
+  nachher: ReadonlyMap<string, MarkierungsEintrag[]>,
+): boolean {
+  if (vorher.size !== nachher.size) return false;
+  for (const [xmlId, eintraege] of nachher) {
+    // Der XML-Lader liefert dieselben Felder in konstanter Reihenfolge.
+    if (JSON.stringify(vorher.get(xmlId)) !== JSON.stringify(eintraege)) return false;
+  }
+  return true;
+}
+
 export function useMarkierungenAnzeige(
   gesetz: GesetzDarstellung,
   markierungenDeaktiviert: boolean = false,
 ) {
   const gesetzSchluessel = gesetzesreferenzSchluessel(gesetz);
   const [version, setVersion] = useState(0);
-  const [markierungenNachXmlId, setMarkierungenNachXmlId] = useState<
-    Map<string, MarkierungsEintrag[]>
-  >(new Map());
+  const [anzeigestand, setAnzeigestand] = useState<{
+    gesetzSchluessel: string;
+    markierungenNachXmlId: Map<string, MarkierungsEintrag[]>;
+  } | null>(null);
 
   const leseGesetz = useEffectEvent(() => gesetz);
 
@@ -27,7 +42,7 @@ export function useMarkierungenAnzeige(
     // nur nicht geladen/angezeigt – bei erneutem Aktivieren (deaktiviert wird
     // wieder false, Effekt läuft erneut) erscheinen sie unverändert wieder.
     if (markierungenDeaktiviert) {
-      setMarkierungenNachXmlId(new Map());
+      setAnzeigestand(null);
       return;
     }
     const messungBeenden = beginneMessspanne('Markierungen geladen');
@@ -40,10 +55,20 @@ export function useMarkierungenAnzeige(
       .then((zuordnung) => {
         if (abgebrochen) return;
         messungBeenden();
-        setMarkierungenNachXmlId(zuordnung);
+        setAnzeigestand((bisher) => {
+          if (
+            bisher?.gesetzSchluessel === gesetzSchluessel &&
+            gleicheZuordnungen(bisher.markierungenNachXmlId, zuordnung)
+          )
+            return bisher;
+          return {
+            gesetzSchluessel,
+            markierungenNachXmlId: zuordnung.size ? zuordnung : LEERE_ZUORDNUNG,
+          };
+        });
       })
       .catch(() => {
-        if (!abgebrochen) setMarkierungenNachXmlId(new Map());
+        if (!abgebrochen) setAnzeigestand(null);
         if (!abgebrochen) messungBeenden('Lesefehler');
       });
     return () => {
@@ -65,5 +90,10 @@ export function useMarkierungenAnzeige(
     });
   }, [kurztitel, normgeber]);
 
-  return { markierungenNachXmlId };
+  return {
+    markierungenNachXmlId:
+      !markierungenDeaktiviert && anzeigestand?.gesetzSchluessel === gesetzSchluessel
+        ? anzeigestand.markierungenNachXmlId
+        : LEERE_ZUORDNUNG,
+  };
 }

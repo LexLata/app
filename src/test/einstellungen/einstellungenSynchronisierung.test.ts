@@ -85,7 +85,7 @@ it('synchronisiert Import und Reset in Haupt- und Hilfsfenster einschließlich R
   const hilfs = await fenster();
   await act(async () =>
     wendeEinstellungenXMLAn(
-      '<einstellungen><markierungenDeaktiviert>true</markierungenDeaktiviert><strukturKontextLeisteGroesse>klein</strukturKontextLeisteGroesse><gesetzestextAkzentfarbe>orange</gesetzestextAkzentfarbe><lesbareZeilenlaengeBreite>schmal</lesbareZeilenlaengeBreite><satzNeuZeile>false</satzNeuZeile><blocksatz>false</blocksatz></einstellungen>',
+      '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><markierungenDeaktiviert>true</markierungenDeaktiviert><strukturKontextLeisteGroesse>klein</strukturKontextLeisteGroesse><gesetzestextAkzentfarbe>orange</gesetzestextAkzentfarbe><lesbareZeilenlaengeBreite>schmal</lesbareZeilenlaengeBreite><satzNeuZeile>false</satzNeuZeile><blocksatz>false</blocksatz></einstellungen>',
     ),
   );
   for (const zustand of [haupt, hilfs]) {
@@ -100,7 +100,7 @@ it('synchronisiert Import und Reset in Haupt- und Hilfsfenster einschließlich R
     expect(zustand().markierungenDeaktiviertRef.current).toBe(true);
   }
   await act(async () => {
-    expect(await setzeEinstellungenZurueck()).toEqual({ erfolgreich: true });
+    expect(await setzeEinstellungenZurueck()).toMatchObject({ erfolgreich: true });
   });
   for (const zustand of [haupt, hilfs]) {
     expect(zustand()).toMatchObject({
@@ -149,7 +149,7 @@ it('erhält die bisherigen Rohwert- und Fallbackregeln für ungültige Werte', a
   const zustand = await fenster();
   await act(async () =>
     wendeEinstellungenXMLAn(
-      '<einstellungen><markierungenDeaktiviert>unbekannt</markierungenDeaktiviert><strukturKontextLeisteGroesse>unbekannt</strukturKontextLeisteGroesse><gesetzestextAkzentfarbe>unbekannt</gesetzestextAkzentfarbe><lesbareZeilenlaengeBreite>unbekannt</lesbareZeilenlaengeBreite></einstellungen>',
+      '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><markierungenDeaktiviert>unbekannt</markierungenDeaktiviert><strukturKontextLeisteGroesse>unbekannt</strukturKontextLeisteGroesse><gesetzestextAkzentfarbe>unbekannt</gesetzestextAkzentfarbe><lesbareZeilenlaengeBreite>unbekannt</lesbareZeilenlaengeBreite></einstellungen>',
     ),
   );
   expect(zustand()).toMatchObject({

@@ -27,24 +27,51 @@
 // Browserverhalten bei Fokuswechsel) – ohne das würde die beim Klick
 // erneut ausgelesene Selektion (siehe handleUnterstreichen usw.) bereits
 // leer sein.
+//
+// Mobile Darstellung (darstellung="mobile"): dieselben Symbole, Reihenfolge,
+// Zustände und Rückmeldungen, aber andere Rahmung – nicht modal, unten mittig
+// im umgebenden Textspaltenbereich (positionierter Vorfahre, unten an der
+// Safe Area), ohne Layoutverschiebung; quadratische Touch-Ziele aus der
+// regulären Bediengröße, bei Enge bis MOBIL_MINDESTSEITE verkleinert, danach
+// horizontal scrollbar mit Kantenverläufen. Nur angebundene Aktionen werden
+// gezeigt (fehlender Handler = kein Symbol).
 
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { AuswahlleisteState } from '@/components/gesetzestextansicht/auswahl/useAuswahlleiste';
+import React, { useLayoutEffect, useRef, useState } from 'react';
+import {
+  bearbeitbarerVerweis,
+  type AuswahlleisteState,
+} from '@/components/gesetzestextansicht/auswahl/useAuswahlleiste';
 import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import type { Textpfad } from '@/lib/domain/textpfad/textpfad.index';
 import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
 import { pxSkaliert } from '@/lib/stil/paddingRollen';
-import { useTextRollen } from '@/hooks/stil/useTextRollen';
+import { mindestBedienflaeche } from '@/lib/stil/bedienflaeche';
 import { useRadiusRollen } from '@/hooks/stil/useRadiusRollen';
-import { TextAnzeige, TextAttributElement } from '@/components/textanzeige/textanzeige.index';
+import { useAbstandRollen } from '@/hooks/stil/useAbstandRollen';
+import { TextAttributElement } from '@/components/textanzeige/textanzeige.index';
+import {
+  KopiertRueckmeldung,
+  KopierenIcon,
+  MarkierungsSymbole,
+  MobilerScrollrahmen,
+  Symbol,
+} from './auswahlleisteBausteine';
+import { LEISTENRAHMEN, mobilerLeistenStil, symbolmasse } from './auswahlleisteMasse';
 
 interface Props {
   leiste: AuswahlleisteState;
-  onUnterstreichen: () => void;
-  onHervorheben: () => void;
-  onVerweismarkierungAnfrage: () => void;
-  onKommentarAnfrage: () => void;
-  onEntfernen: (eintraege: MarkierungsEintrag[]) => void;
+  /** 'desktop' (Standard): schwebend an der Auswahl; 'mobile': unten mittig
+   *  im Textspaltenbereich (siehe Kopfkommentar). */
+  darstellung?: 'desktop' | 'mobile';
+  /** Fehlende Handler = Aktion nicht angebunden, Symbol wird nicht gezeigt. */
+  onUnterstreichen?: () => void;
+  onHervorheben?: () => void;
+  onVerweismarkierungAnfrage?: () => void;
+  /** Bearbeitung eines vorhandenen Verweises; ersetzt bei genau einem
+   *  überlappenden Verweis die Anlage (siehe bearbeitbarerVerweis). */
+  onVerweisBearbeiten?: (xmlId: string, eintrag: MarkierungsEintrag) => void;
+  onKommentarAnfrage?: () => void;
+  onEntfernen?: (eintraege: MarkierungsEintrag[]) => void;
   /** Baut das Zitat und schreibt es in die Zwischenablage (siehe
    *  useZitatKopieren.ts) – Rückgabe true = Erfolg (zeigt danach kurz
    *  "Zitat kopiert" an), false = kein Zitat bildbar (Banner wird von der
@@ -72,21 +99,37 @@ const KOPIERT_ANZEIGE_MS = 1200;
 const RAND_ABSTAND = 8;
 const VERTIKAL_ABSTAND = 10;
 
+/** Bearbeitungsaktion nur bei angebundenem Handler und genau einem Verweis. */
+function verweisBearbeitenAktion(
+  leiste: AuswahlleisteState,
+  onVerweisBearbeiten: Props['onVerweisBearbeiten'],
+): (() => void) | undefined {
+  if (!onVerweisBearbeiten) return undefined;
+  const ziel = bearbeitbarerVerweis(leiste);
+  return ziel ? () => onVerweisBearbeiten(ziel.xmlId, ziel.eintrag) : undefined;
+}
+
 export function Auswahlleiste({
   leiste,
+  darstellung = 'desktop',
   onUnterstreichen,
   onHervorheben,
   onVerweismarkierungAnfrage,
+  onVerweisBearbeiten,
   onKommentarAnfrage,
   onEntfernen,
   onZitatKopieren,
   onKopierenLaeuftAendern,
   onAusgefuehrt,
 }: Props) {
+  const mobil = darstellung === 'mobile';
   const elRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
   const uiFaktor = useUiSkalierungsFaktor();
-  const textRollen = useTextRollen();
+  const radiusRollen = useRadiusRollen();
+  const abstandRollen = useAbstandRollen();
+  // Mobile: verfügbare Breite des Textspaltenbereichs (positionierter Vorfahre).
+  const [bereichBreite, setBereichBreite] = useState(0);
 
   // true = statt der Symbole U/H/§/💬(/Entfernen) steht kurz "Zitat kopiert"
   // da (siehe handleKopieren unten) – eigener, lokaler Zustand: rein
@@ -120,8 +163,19 @@ export function Auswahlleiste({
   const { top: auswahlOben, bottom: auswahlUnten } = leiste.selectionRect;
   const { einzeilig } = leiste;
   useLayoutEffect(() => {
+    const bereich = elRef.current?.parentElement;
+    if (!mobil || !bereich) return;
+    const messen = () => setBereichBreite(bereich.clientWidth);
+    messen();
+    if (typeof ResizeObserver === 'undefined') return;
+    const beobachter = new ResizeObserver(messen);
+    beobachter.observe(bereich);
+    return () => beobachter.disconnect();
+  }, [mobil]);
+
+  useLayoutEffect(() => {
     const el = elRef.current;
-    if (!el) return;
+    if (!el || mobil) return;
     const { width, height } = el.getBoundingClientRect();
 
     let left = x - width / 2;
@@ -160,7 +214,7 @@ export function Auswahlleiste({
     top = Math.min(Math.max(top, RAND_ABSTAND), window.innerHeight - height - RAND_ABSTAND);
 
     setPosition({ left, top });
-  }, [x, y, auswahlOben, auswahlUnten, einzeilig]);
+  }, [x, y, auswahlOben, auswahlUnten, einzeilig, mobil]);
 
   function ausloesen(action: () => void) {
     action();
@@ -203,26 +257,121 @@ export function Auswahlleiste({
   const zeigeEntfernen: boolean = !leiste.ueberspannt && leiste.ueberlappende.length > 0;
   const kopierAktiv = !!leiste.kopierZiel;
 
-  return (
-    <div
-      ref={elRef}
-      style={{
+  const entfernen =
+    zeigeEntfernen && onEntfernen ? () => onEntfernen(leiste.ueberlappende) : undefined;
+  const verweisBearbeiten = verweisBearbeitenAktion(leiste, onVerweisBearbeiten);
+  // Mobile Maße: Ausgangspunkt reguläre Bediengröße, Abstände aus Stilrollen.
+  const anzahl = [
+    onUnterstreichen,
+    onHervorheben,
+    verweisBearbeiten ?? onVerweismarkierungAnfrage,
+    onKommentarAnfrage,
+    entfernen,
+    handleKopieren,
+  ].filter(Boolean).length;
+  const mobilPadding = abstandRollen.sehrKompakt;
+  const mobilRand = abstandRollen.standard;
+  const masse = symbolmasse(mobil, uiFaktor, {
+    basis: mindestBedienflaeche(uiFaktor),
+    verfuegbareBreite: bereichBreite - 2 * mobilRand,
+    anzahl,
+    festerAnteil: 2 * mobilPadding + 2,
+  });
+  const symbolAbstand = mobil ? 0 : pxSkaliert(2, uiFaktor);
+
+  const leistenStil: React.CSSProperties = mobil
+    ? mobilerLeistenStil(mobilRand, radiusRollen.bedieninsel)
+    : {
+        ...LEISTENRAHMEN,
         position: 'fixed',
         left: position?.left ?? 0,
         top: position?.top ?? 0,
         visibility: position ? 'visible' : 'hidden',
         display: 'flex',
-        gap: pxSkaliert(2, uiFaktor),
+        gap: symbolAbstand,
         // Keine bestehende paddingRollen-Rolle passt (kein zweiter
         // Anwendungsfall für ein allseitig gleiches 4px-Element-Padding
         // dieser Art) – daher direkt pxSkaliert() mit eigenem Rohwert.
         padding: pxSkaliert(4, uiFaktor),
-        background: 'var(--bg-panel)',
-        border: '1px solid var(--rahmen)',
         borderRadius: pxSkaliert(8, uiFaktor),
-        boxShadow: '0 2px 10px rgba(0,0,0,0.25)',
-        zIndex: 1000,
-      }}
+      };
+
+  const inhalt = (
+    <>
+      {/* Umschließt genau die Symbole, die bei "Zitat kopiert" ausgeblendet
+          werden (U/H/§/💬 sowie ggf. Entfernen) – bleiben dabei bewusst
+          GEMOUNTET (nur opacity:0 + pointer-events:none) statt entfernt zu
+          werden: nur so behält die Leiste exakt ihre bisherige Breite/Höhe
+          und muss ihre Position nicht neu berechnen (siehe useLayoutEffect
+          oben, das absichtlich NICHT von kopiertSichtbar abhängt). Der
+          Bestätigungstext wird absolut über genau diesen freiwerdenden
+          Bereich gelegt und darin zentriert (position:relative-Anker unten).
+          Mobil liegen Symbole und (stets gemessener, ggf. unsichtbarer)
+          Bestätigungstext in derselben Rasterzelle: die Leiste ist so breit
+          wie das Breitere von beiden und ändert ihre Größe nie – auch wenn
+          außer dem Kopieren keine Aktion angebunden ist. */}
+      <div
+        style={
+          mobil
+            ? { display: 'grid', alignItems: 'center', justifyItems: 'center' }
+            : {
+                position: 'relative',
+                display: 'flex',
+                alignItems: 'center',
+                gap: symbolAbstand,
+              }
+        }
+      >
+        <div
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: symbolAbstand,
+            opacity: kopiertSichtbar ? 0 : 1,
+            pointerEvents: kopiertSichtbar ? 'none' : 'auto',
+            ...(mobil && { gridArea: '1 / 1' }),
+          }}
+        >
+          <MarkierungsSymbole
+            aktiv={aktiv}
+            masse={masse}
+            ausloesen={ausloesen}
+            onUnterstreichen={onUnterstreichen}
+            onHervorheben={onHervorheben}
+            onVerweismarkierungAnfrage={onVerweismarkierungAnfrage}
+            onVerweisBearbeiten={verweisBearbeiten}
+            onKommentarAnfrage={onKommentarAnfrage}
+            onEntfernen={entfernen}
+          />
+        </div>
+
+        <KopiertRueckmeldung mobil={mobil} sichtbar={kopiertSichtbar} innenabstand={mobilPadding} />
+      </div>
+
+      {/* IMMER gerendert (auch während kopiertSichtbar): bleibt dadurch über
+          den gesamten Klick-Vorgang hinweg dieselbe Komponenteninstanz,
+          sodass ihre lokale Klick-Animation (Symbol: gedrueckt-State,
+          klickAnimation-Prop) tatsächlich sichtbar abläuft. */}
+      <Symbol
+        titel="Zitat kopieren"
+        aktiv={kopierAktiv}
+        masse={masse}
+        klickAnimation
+        onKlick={handleKopieren}
+      >
+        <KopierenIcon groesse={masse.icon} />
+      </Symbol>
+    </>
+  );
+
+  return (
+    <TextAttributElement
+      element="div"
+      ref={elRef}
+      data-auswahlleiste=""
+      role="toolbar"
+      aria-label="Auswahlaktionen"
+      style={leistenStil}
       // Verhindert, dass ein Klick INNERHALB der Leiste (z.B. auf den
       // Zwischenraum zwischen den Symbolen) als "woanders geklickt" die
       // Selektion kollabieren lässt.
@@ -240,245 +389,11 @@ export function Auswahlleiste({
         onKopierenLaeuftAendern(true);
       }}
     >
-      {/* Umschließt genau die Symbole, die bei "Zitat kopiert" ausgeblendet
-          werden (U/H/§/💬 sowie ggf. Entfernen) – bleiben dabei bewusst
-          GEMOUNTET (nur opacity:0 + pointer-events:none) statt entfernt zu
-          werden: nur so behält die Leiste exakt ihre bisherige Breite/Höhe
-          und muss ihre Position nicht neu berechnen (siehe useLayoutEffect
-          oben, das absichtlich NICHT von kopiertSichtbar abhängt). Der
-          Bestätigungstext wird absolut über genau diesen freiwerdenden
-          Bereich gelegt und darin zentriert (position:relative-Anker unten). */}
-      <div
-        style={{
-          position: 'relative',
-          display: 'flex',
-          alignItems: 'center',
-          gap: pxSkaliert(2, uiFaktor),
-        }}
-      >
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: pxSkaliert(2, uiFaktor),
-            opacity: kopiertSichtbar ? 0 : 1,
-            pointerEvents: kopiertSichtbar ? 'none' : 'auto',
-          }}
-        >
-          <Symbol titel="Unterstreichen" aktiv={aktiv} onKlick={() => ausloesen(onUnterstreichen)}>
-            <TextAnzeige text="U" style={{ textDecoration: 'underline', fontWeight: 600 }} />
-          </Symbol>
-
-          <Symbol titel="Hervorheben" aktiv={aktiv} onKlick={() => ausloesen(onHervorheben)}>
-            <TextAnzeige
-              text="H"
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                width: pxSkaliert(16, uiFaktor),
-                height: pxSkaliert(16, uiFaktor),
-                background: 'var(--hervorheben-kaestchen-bg)',
-                borderRadius: pxSkaliert(3, uiFaktor),
-                fontWeight: 600,
-                fontSize: pxSkaliert(11, uiFaktor),
-                color: 'var(--text-primaer)',
-              }}
-            />
-          </Symbol>
-
-          <Symbol
-            titel="Verweis hinzufügen"
-            aktiv={aktiv}
-            onKlick={() => ausloesen(onVerweismarkierungAnfrage)}
-          >
-            <TextAnzeige text="§" style={{ fontWeight: 600 }} />
-          </Symbol>
-
-          <Symbol
-            titel="Kommentar hinzufügen"
-            aktiv={aktiv}
-            onKlick={() => ausloesen(onKommentarAnfrage)}
-          >
-            <SprechblaseIcon groesse={pxSkaliert(15, uiFaktor)} />
-          </Symbol>
-
-          {zeigeEntfernen && (
-            <Symbol
-              titel="Markierung löschen"
-              aktiv
-              onKlick={() => ausloesen(() => onEntfernen(leiste.ueberlappende))}
-            >
-              <EntfernenIcon groesse={pxSkaliert(15, uiFaktor)} />
-            </Symbol>
-          )}
-        </div>
-
-        {kopiertSichtbar ? (
-          <TextAnzeige
-            text="Zitat kopiert"
-            style={{
-              position: 'absolute',
-              inset: 0,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              ...textRollen.standardtext,
-              whiteSpace: 'nowrap',
-              pointerEvents: 'none',
-            }}
-          />
-        ) : null}
-      </div>
-
-      {/* IMMER gerendert (auch während kopiertSichtbar): bleibt dadurch über
-          den gesamten Klick-Vorgang hinweg dieselbe Komponenteninstanz,
-          sodass ihre lokale Klick-Animation (Symbol: gedrueckt-State,
-          klickAnimation-Prop) tatsächlich sichtbar abläuft. */}
-      <Symbol titel="Zitat kopieren" aktiv={kopierAktiv} klickAnimation onKlick={handleKopieren}>
-        <KopierenIcon groesse={pxSkaliert(15, uiFaktor)} />
-      </Symbol>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// Bausteine
-// ---------------------------------------------------------------------------
-
-function Symbol({
-  titel,
-  aktiv,
-  onKlick,
-  klickAnimation,
-  children,
-}: {
-  titel: string;
-  aktiv: boolean;
-  onKlick: () => void;
-  /** Simple Klick-Animation (kurzes Skalieren) – bewusst opt-in statt für
-   *  alle Symbole, aktuell nur für "Zitat kopieren" gedacht, da dort das
-   *  einzige unmittelbare Feedback der Klick selbst ist (kein Fenster, kein
-   *  Overlay öffnet sich). */
-  klickAnimation?: boolean;
-  children: React.ReactElement;
-}) {
-  const uiFaktor = useUiSkalierungsFaktor();
-  const radiusRollen = useRadiusRollen();
-  const [gedrueckt, setGedrueckt] = useState(false);
-  const animationTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(animationTimer.current), []);
-
-  function handleClick() {
-    if (klickAnimation) {
-      setGedrueckt(true);
-      clearTimeout(animationTimer.current);
-      animationTimer.current = setTimeout(() => setGedrueckt(false), 150);
-    }
-    onKlick();
-  }
-
-  return (
-    <TextAttributElement
-      element="button"
-      type="button"
-      title={titel}
-      aria-label={titel}
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={handleClick}
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: pxSkaliert(28, uiFaktor),
-        height: pxSkaliert(28, uiFaktor),
-        border: 'none',
-        borderRadius: radiusRollen.standard,
-        background: 'transparent',
-        color: 'var(--text-primaer)',
-        opacity: aktiv ? 1 : 0.35,
-        cursor: 'pointer',
-        fontSize: pxSkaliert(13, uiFaktor),
-        transform: gedrueckt ? 'scale(0.82)' : 'scale(1)',
-        transition: 'transform 100ms ease',
-      }}
-      onMouseEnter={(e) => {
-        e.currentTarget.style.background = 'var(--hover)';
-      }}
-      onMouseLeave={(e) => {
-        e.currentTarget.style.background = 'transparent';
-      }}
-    >
-      {children}
+      {mobil ? (
+        <MobilerScrollrahmen innenabstand={mobilPadding}>{inhalt}</MobilerScrollrahmen>
+      ) : (
+        inhalt
+      )}
     </TextAttributElement>
-  );
-}
-
-function SprechblaseIcon({ groesse }: { groesse: number }) {
-  return (
-    // translateY: rein optischer Ausgleich, KEIN Bounding-Box-Fix. Der
-    // Sprechblasen-Schwanz unten sorgt dafür, dass die reine
-    // Bounding-Box-Mitte (die der Button per align-items/justify-content
-    // verwendet) höher liegt als die optische Mitte des "Bubble"-Körpers –
-    // das Auge gewichtet den Schwanz kaum, den runden Körper stark. Feinschliff:
-    // Wert einfach in 0.5px-Schritten erhöhen (tiefer) oder verringern (höher),
-    // bis es passt – wirkt sich NUR auf dieses Icon aus, alle anderen Symbole
-    // bleiben unangetastet.
-    <svg
-      width={groesse}
-      height={groesse}
-      viewBox="0 0 16 16"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      style={{ transform: 'translateY(1.5px)' }}
-    >
-      <path
-        d="M2 3.5C2 2.67 2.67 2 3.5 2h9c.83 0 1.5.67 1.5 1.5v6c0 .83-.67 1.5-1.5 1.5H6.8l-2.6 2.2c-.3.25-.75.03-.75-.36V11h-.95C2.67 11 2 10.33 2 9.5v-6Z"
-        stroke="currentColor"
-        strokeWidth="1.1"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-function EntfernenIcon({ groesse }: { groesse: number }) {
-  return (
-    <svg
-      width={groesse}
-      height={groesse}
-      viewBox="0 0 16 16"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <circle cx="8" cy="8" r="6.3" stroke="var(--akzent-warnung)" strokeWidth="1.1" />
-      <path
-        d="M5.8 5.8l4.4 4.4M10.2 5.8l-4.4 4.4"
-        stroke="var(--akzent-warnung)"
-        strokeWidth="1.1"
-        strokeLinecap="round"
-      />
-    </svg>
-  );
-}
-
-function KopierenIcon({ groesse }: { groesse: number }) {
-  return (
-    <svg
-      width={groesse}
-      height={groesse}
-      viewBox="0 0 16 16"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-    >
-      <rect x="6" y="6" width="7.5" height="7.5" rx="1.3" stroke="currentColor" strokeWidth="1.1" />
-      <path
-        d="M4.5 10H3.5C2.67 10 2 9.33 2 8.5v-5C2 2.67 2.67 2 3.5 2h5c.83 0 1.5.67 1.5 1.5V4.5"
-        stroke="currentColor"
-        strokeWidth="1.1"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
   );
 }

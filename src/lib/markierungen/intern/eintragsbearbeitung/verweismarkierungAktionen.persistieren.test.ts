@@ -93,7 +93,7 @@ describe('baueTextbezugUndElementstand', () => {
     expect(ergebnis.neuerTextbezug.bezugstext).toBe('alt');
   });
 
-  it('setzt elementstand bei allgemeinem Zitat (kein Textbezug), wenn die Ausgangsstelle eine Norm ist', () => {
+  it('setzt elementstand bei allgemeinem Verweis (kein Textbezug), wenn die Ausgangsstelle eine Norm ist', () => {
     const testG = gesetz('TestG', [norm('1')]);
     const kontext = {
       gesetz: gesetzesreferenz({ kurztitel: 'TestG' }),
@@ -129,7 +129,7 @@ describe('baueTextbezugUndElementstand', () => {
       gesetz: gesetzesreferenz({ kurztitel: 'TestG' }),
       ausgangsstelle: normAusgangsstelle('§ 1'),
       bearbeiten: {
-        zitatText: '§ 1',
+        verweistext: '§ 1',
         vorher: { elementstand: testElementstand(), verweisinhalt: VERWEISINHALT },
         textbezug: {
           textstelle: {
@@ -166,7 +166,7 @@ describe('persistiereBearbeiten', () => {
       gesetz: gesetzesreferenz({ kurztitel: 'TestG' }),
       ausgangsstelle: normAusgangsstelle('§ 1'),
       bearbeiten: {
-        zitatText: '§ 1',
+        verweistext: '§ 1',
         vorher: { elementstand: testElementstand(), verweisinhalt: VERWEISINHALT },
       },
     };
@@ -431,7 +431,7 @@ describe('Verweis auf Anhang 1', () => {
       {
         ...kontext,
         bearbeiten: {
-          zitatText: 'Alt',
+          verweistext: 'Alt',
           vorher: { elementstand: testElementstand(), verweisinhalt: VERWEISINHALT },
         },
       },
@@ -482,7 +482,7 @@ it('erhält Überschriftenkennung beim Anlegen und Bearbeiten im Undo-Ziel', asy
     {
       ...kontext,
       bearbeiten: {
-        zitatText: 'Alt',
+        verweistext: 'Alt',
         vorher: { elementstand: testElementstand(), verweisinhalt: VERWEISINHALT },
       },
     },
@@ -564,7 +564,7 @@ describe('Ausgangsdaten ohne eindeutig zuordenbare Ausgangsstelle', () => {
         gesetz: gesetzesreferenz({ kurztitel: 'TestG' }),
         ausgangsstelle: normAusgangsstelle('§ 9'),
         bearbeiten: {
-          zitatText: '§ 1',
+          verweistext: '§ 1',
           vorher,
           textbezug: {
             textstelle: { pfad, zeichenbereichStart: 1, zeichenbereichEnde: 3 },

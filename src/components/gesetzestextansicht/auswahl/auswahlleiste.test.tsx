@@ -7,7 +7,17 @@ import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Auswahlleiste } from './auswahlleiste';
 import type { AuswahlleisteState } from './useAuswahlleiste';
-vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({ useUiSkalierungsFaktor: () => 1 }));
+import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
+import {
+  hervorhebung,
+  kommentar,
+  unterstreichung,
+  verweismarkierung,
+} from '@/test/markierungen/markierungsFabriken';
+vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({
+  useUiSkalierungsFaktor: () => 1,
+  useStilPlattformart: () => 'desktop',
+}));
 vi.mock('@/hooks/stil/useTextRollen', () => ({ useTextRollen: () => ({ standardtext: {} }) }));
 vi.mock('@/hooks/stil/useRadiusRollen', () => ({ useRadiusRollen: () => ({ standard: 4 }) }));
 function spaeter<T>() {
@@ -222,4 +232,109 @@ it('misst nur bei geänderter Auswahlgeometrie und nicht bei Handler- oder Leist
   await h.anzeigen('b');
   expect(messen).toHaveBeenCalledTimes(anzahl + 1);
   messen.mockRestore();
+});
+
+describe('Verweisaktion: Bearbeitung bei genau einem überlappenden Verweis', () => {
+  // Getrennte Objekte = getrennte Einträge der fachlichen Überlappungsliste.
+  const verweisA = verweismarkierung({ verweisinhalt: { verweistext: 'A', verweisziele: [] } });
+  const verweisB = verweismarkierung({ verweisinhalt: { verweistext: 'B', verweisziele: [] } });
+  async function zeige(
+    ueberlappende: MarkierungsEintrag[],
+    optionen: { ueberspannt?: boolean; mitBearbeiten?: boolean; darstellung?: 'mobile' } = {},
+  ) {
+    const container = document.getElementById('root');
+    if (!container) throw new Error('Wurzel fehlt');
+    const root = createRoot(container);
+    const handler = { anlegen: vi.fn(), bearbeiten: vi.fn(), fertig: vi.fn() };
+    await act(async () =>
+      root.render(
+        createElement(Auswahlleiste, {
+          leiste: {
+            position: { x: 100, y: 100 },
+            selectionRect: { top: 100, bottom: 120, left: 20, right: 80 },
+            ueberspannt: optionen.ueberspannt ?? false,
+            blockiert: ueberlappende.some(
+              (e) => e.typ === 'verweismarkierung' || e.typ === 'kommentar',
+            ),
+            einzeilig: true,
+            xmlId: optionen.ueberspannt ? undefined : 'x1',
+            ueberlappende: optionen.ueberspannt ? [] : ueberlappende,
+            kopierZiel: null,
+          },
+          darstellung: optionen.darstellung,
+          onVerweismarkierungAnfrage: handler.anlegen,
+          onVerweisBearbeiten: optionen.mitBearbeiten === false ? undefined : handler.bearbeiten,
+          onZitatKopieren: vi.fn(async () => true),
+          onKopierenLaeuftAendern: vi.fn(),
+          onAusgefuehrt: handler.fertig,
+        }),
+      ),
+    );
+    aufraeumen = async () => {
+      await act(async () => root.unmount());
+      aufraeumen = async () => {};
+    };
+    const klick = async (titel: string) => {
+      const button = document.querySelector<HTMLButtonElement>(`[title="${titel}"]`);
+      if (!button) throw new Error(`Aktion fehlt: ${titel}`);
+      await act(async () => button.dispatchEvent(new window.Event('click', { bubbles: true })));
+    };
+    const vorhanden = (titel: string) => !!document.querySelector(`[title="${titel}"]`);
+    return { handler, klick, vorhanden };
+  }
+
+  it('bearbeitet genau einen Verweis mit Originaleintrag statt Neuanlage', async () => {
+    const h = await zeige([unterstreichung(), verweisA, hervorhebung()]);
+    expect(h.vorhanden('Verweis hinzufügen')).toBe(false);
+    const button = document.querySelector<HTMLButtonElement>('[title="Normverweis bearbeiten"]');
+    expect(button?.getAttribute('aria-label')).toBe('Normverweis bearbeiten');
+    expect(button?.style.opacity).toBe('1');
+    const stift = button?.querySelector('[data-stift] path');
+    expect(stift?.getAttribute('stroke')).toBe('var(--akzent)');
+    await h.klick('Normverweis bearbeiten');
+    expect(h.handler.bearbeiten).toHaveBeenCalledOnce();
+    // Identität des Originaleintrags (toBe), nicht nur Gleichheit.
+    expect(h.handler.bearbeiten.mock.calls).toEqual([['x1', verweisA]]);
+    expect(h.handler.bearbeiten.mock.calls.at(0)?.at(1)).toBe(verweisA);
+    expect(h.handler.anlegen).not.toHaveBeenCalled();
+    expect(h.handler.fertig).toHaveBeenCalledOnce();
+  });
+
+  it('zählt denselben Eintrag nur einmal', async () => {
+    const h = await zeige([verweisA, verweisA]);
+    await h.klick('Normverweis bearbeiten');
+    expect(h.handler.bearbeiten.mock.calls.at(0)?.at(1)).toBe(verweisA);
+  });
+
+  it.each([
+    ['keinem Verweis', () => [unterstreichung(), hervorhebung(), kommentar()]],
+    ['mehreren Verweisen', () => [verweisA, verweisB]],
+  ])('bleibt bei %s bei der bisherigen Anlage bzw. Blockierung', async (_fall, eintraege) => {
+    const h = await zeige(eintraege());
+    expect(h.vorhanden('Normverweis bearbeiten')).toBe(false);
+    await h.klick('Verweis hinzufügen');
+    expect(h.handler.anlegen).toHaveBeenCalledOnce();
+    expect(h.handler.bearbeiten).not.toHaveBeenCalled();
+  });
+
+  it('bietet bei mehreren Verweisen die Anlage ausgegraut, aber auslösbar an', async () => {
+    await zeige([verweisA, verweisB]);
+    const button = document.querySelector<HTMLButtonElement>('[title="Verweis hinzufügen"]');
+    expect(button?.style.opacity).toBe('0.35');
+  });
+
+  it('bietet bei nicht adressierbarer (überspannender) Auswahl keine Bearbeitung an', async () => {
+    const h = await zeige([verweisA], { ueberspannt: true });
+    expect(h.vorhanden('Normverweis bearbeiten')).toBe(false);
+    expect(h.vorhanden('Verweis hinzufügen')).toBe(true);
+  });
+
+  it.each([undefined, 'mobile' as const])(
+    'zeigt ohne angebundenen Bearbeitungshandler keine Bearbeiten-Aktion (Darstellung: %s)',
+    async (darstellung) => {
+      const h = await zeige([verweisA], { mitBearbeiten: false, darstellung });
+      expect(h.vorhanden('Normverweis bearbeiten')).toBe(false);
+      expect(h.vorhanden('Verweis hinzufügen')).toBe(true);
+    },
+  );
 });

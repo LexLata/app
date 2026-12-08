@@ -11,7 +11,10 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   zeigeBanner: vi.fn(),
 }));
-vi.mock('@/lib/plattform/tauriHelpers', () => ({ holePlattform: async () => 'macos' }));
+vi.mock('@/lib/plattform/tauriHelpers', () => ({
+  plattformFallsBekannt: () => 'macos',
+  holePlattform: async () => 'macos',
+}));
 export const schreiben = vi.fn(async (pfad: string, inhalt: string) => {
   dateien.set(pfad, inhalt);
 });

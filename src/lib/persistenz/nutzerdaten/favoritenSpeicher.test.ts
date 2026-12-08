@@ -57,11 +57,13 @@ vi.mock('@/lib/persistenz/kern/kern.index', async (importOriginal) => ({
 
 import {
   umschaltenFavorit,
+  entferneFavorit,
   ladeFavoriten,
   hinzufuegenFavoriten,
   leseFavoritenRohtext,
   ersetzeFavoritenDatei,
   zusammenfuehrenFavoriten,
+  ladeGesetzeMitFavoritendatei,
 } from './favoritenSpeicher';
 
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn(async () => undefined) }));
@@ -161,6 +163,50 @@ describe('umschaltenFavorit', () => {
     await umschaltenFavorit(gesetzesreferenz({ kurztitel: 'ZPO' }), '1');
     expect(await ladeFavoriten(gesetzesreferenz({ kurztitel: 'BGB' }))).toEqual(['433']);
     expect(await ladeFavoriten(gesetzesreferenz({ kurztitel: 'ZPO' }))).toEqual(['1']);
+  });
+});
+
+describe('entferneFavorit', () => {
+  const bgb = () => gesetzesreferenz({ kurztitel: 'BGB' });
+  it('entfernt gezielt einen vorhandenen Eintrag und meldet die Änderung', async () => {
+    await hinzufuegenFavoriten(bgb(), ['§ 1', '§ 433']);
+    const { emitTo } = await import('@tauri-apps/api/event');
+    vi.mocked(emitTo).mockClear();
+    await expect(entferneFavorit(bgb(), '§ 433')).resolves.toBe(true);
+    expect(await ladeFavoriten(bgb())).toEqual(['§ 1']);
+    expect(emitTo).toHaveBeenCalledWith('*', 'favoriten-geaendert');
+  });
+  it('löscht die Datei beim letzten Eintrag', async () => {
+    await hinzufuegenFavoriten(bgb(), ['§ 433']);
+    await entferneFavorit(bgb(), '§ 433');
+    expect(appDatenSpeicher.has(DATEI)).toBe(false);
+  });
+  it('ist idempotent: ein inzwischen fehlender Eintrag wird nicht neu angelegt', async () => {
+    await hinzufuegenFavoriten(bgb(), ['§ 1']);
+    const vorher = appDatenSpeicher.get(DATEI);
+    vi.mocked(kern.nutzerdatenSchreiben).mockClear();
+    await expect(entferneFavorit(bgb(), '§ 433')).resolves.toBe(false);
+    await expect(entferneFavorit(bgb(), '§ 433')).resolves.toBe(false);
+    expect(appDatenSpeicher.get(DATEI)).toBe(vorher);
+    expect(kern.nutzerdatenSchreiben).not.toHaveBeenCalled();
+    await expect(entferneFavorit(gesetzesreferenz({ kurztitel: 'ZPO' }), '§ 1')).resolves.toBe(
+      false,
+    );
+    expect([...appDatenSpeicher.keys()]).toEqual([DATEI]);
+  });
+  it('entfernt bei gleichzeitigem Entfernen genau einmal und erhält übrige Einträge', async () => {
+    await hinzufuegenFavoriten(bgb(), ['§ 1', '§ 433']);
+    appDatenLesenGeschuetzt.mockImplementation(async (pfad) => {
+      const stand = appDatenSpeicher.get(pfad) ?? null;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return stand;
+    });
+    const ergebnisse = await Promise.all([
+      entferneFavorit(bgb(), '§ 433'),
+      entferneFavorit(bgb(), '§ 433'),
+    ]);
+    expect(ergebnisse.sort()).toEqual([false, true]);
+    expect(await ladeFavoriten(bgb())).toEqual(['§ 1']);
   });
 });
 
@@ -541,4 +587,27 @@ it('archiviert Favoriten ohne Normgeber vor einer späteren Änderung', async ()
   expect(appDatenSpeicher.get(DATEI + '.bak')).toBe(xml);
   expect(kern.nutzerdatenSchreiben).not.toHaveBeenCalled();
   melden.mockRestore();
+});
+
+describe('ladeGesetzeMitFavoritendatei', () => {
+  it('leitet Referenzen nur aus gültigen Favoriten-Dateinamen ab, ohne Dateien zu lesen', async () => {
+    appDatenSpeicher.set(DATEI, 'kein XML');
+    appDatenSpeicher.set(
+      `${FAVORITEN_ORDNER}/${dateiBasis({ kurztitel: 'A:B', normgeber: 'de-bw' })}-favoriten.xml`,
+      '',
+    );
+    appDatenSpeicher.set(`${FAVORITEN_ORDNER}/ohne-normgeber-favoriten.xml`, '');
+    appDatenSpeicher.set(`${FAVORITEN_ORDNER}/GG_de-bund.xml`, '');
+    appDatenSpeicher.set('markierungen/ZPO_de-bund-favoriten.xml', '');
+    vi.mocked(kern.appDatenLesen).mockClear();
+    expect(await ladeGesetzeMitFavoritendatei()).toEqual([
+      { kurztitel: 'BGB', normgeber: 'de-bund' },
+      { kurztitel: 'A:B', normgeber: 'de-bw' },
+    ]);
+    expect(kern.appDatenLesen).not.toHaveBeenCalled();
+    expect(appDatenLesenGeschuetzt).not.toHaveBeenCalled();
+  });
+  it('liefert ohne Favoritenordner eine leere Liste', async () => {
+    expect(await ladeGesetzeMitFavoritendatei()).toEqual([]);
+  });
 });

@@ -1,12 +1,11 @@
 // appDatenZugriff.test.ts
 //
 // Erste Testrunde für diesen Helper. Mockt @tauri-apps/plugin-fs und
-// @tauri-apps/api/path (bisher in keiner Testdatei gemockt) mit einem
-// minimalen In-Memory-Dateisystem. Fokus liegt auf der Pfad-Auflösung
-// (appDatenBasisPfad wird laut Kopfkommentar für die Laufzeit der App
-// GECACHT – localDataDir()/join() dürfen also nur EINMAL aufgerufen werden,
-// unabhängig davon, wie oft appDatenLesen/appDatenSchreiben/… danach
-// aufgerufen werden) sowie auf den dünnen Wrappern selbst (korrekte
+// @tauri-apps/api/path mit einem minimalen In-Memory-Dateisystem. Fokus
+// liegt auf der Pfad-Auflösung (den Datenordner liefert der native Befehl
+// datenordner_pfad; er wird für die Laufzeit der App GECACHT und darf also
+// nur EINMAL angefragt werden, unabhängig davon, wie oft
+// appDatenLesen/appDatenSchreiben/… danach aufgerufen werden) sowie auf den dünnen Wrappern selbst (korrekte
 // Parameter-Weiterleitung an die zugrunde liegenden fs-Funktionen).
 //
 // Da appDatenBasisPfad() modulintern in einer Variable gecacht wird
@@ -17,7 +16,6 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const localDataDirMock = vi.fn(() => Promise.resolve('/Users/test/Library/Application Support'));
 const joinMock = vi.fn((...teile: string[]) => Promise.resolve(teile.join('/')));
 
 const readTextFileMock = vi.fn();
@@ -33,7 +31,6 @@ vi.mock('@/lib/persistenz/kern/schemaversionHinweis', () => ({
 }));
 
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: localDataDirMock,
   join: joinMock,
 }));
 
@@ -50,8 +47,15 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: invokeMock,
 }));
 
+const BASIS = '/Users/test/Library/Application Support/LexLata';
+const basisAnfragen = () =>
+  invokeMock.mock.calls.filter(([name]) => name === 'datenordner_pfad').length;
+
 beforeEach(() => {
   vi.clearAllMocks();
+  invokeMock.mockImplementation(async (name: string) =>
+    name === 'datenordner_pfad' ? BASIS : undefined,
+  );
 });
 
 // ---------------------------------------------------------------------------
@@ -59,7 +63,7 @@ beforeEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('Pfad-Auflösung', () => {
-  it('löst einen relativen Pfad zu "<localDataDir>/LexLata/<relativerPfad>" auf', async () => {
+  it('löst einen relativen Pfad zu "<nativer Datenordner>/<relativerPfad>" auf', async () => {
     vi.resetModules();
     const { appDatenLesen } = await import('./appDatenZugriff');
     readTextFileMock.mockResolvedValue('inhalt');
@@ -72,34 +76,32 @@ describe('Pfad-Auflösung', () => {
     );
   });
 
-  it('MUTATIONSTEST: cacht den Basispfad – localDataDir() wird über mehrere Aufrufe hinweg nur EINMAL aufgerufen (join() dagegen einmal für den Basispfad PLUS einmal je relativem Pfad)', async () => {
+  it('MUTATIONSTEST: cacht den Basispfad – der Datenordner wird über mehrere Aufrufe hinweg nur EINMAL nativ angefragt (join() je relativem Pfad)', async () => {
     vi.resetModules();
     const { appDatenLesen, appDatenSchreiben, appDatenExistiert } =
       await import('./appDatenZugriff');
     readTextFileMock.mockResolvedValue('a');
-    invokeMock.mockResolvedValue(undefined);
     existsMock.mockResolvedValue(true);
 
     await appDatenLesen('a.xml');
     await appDatenSchreiben('b.xml', 'x');
     await appDatenExistiert('c.xml');
 
-    // localDataDir(): nur der erste Aufruf löst wirklich auf, der Rest kommt
-    // aus dem gecachten Promise.
-    expect(localDataDirMock).toHaveBeenCalledTimes(1);
-    // Schreiben löst absichtlich keinen JS-seitigen absoluten Pfad mehr auf.
-    // join(): 1x für den Basispfad + je 1x für Lesen und Existenzprüfung.
-    expect(joinMock).toHaveBeenCalledTimes(3);
+    // Nur der erste Aufruf fragt nativ an, der Rest kommt aus dem Cache.
+    expect(basisAnfragen()).toBe(1);
+    // Schreiben löst absichtlich keinen JS-seitigen absoluten Pfad auf.
+    // join(): je 1x für Lesen und Existenzprüfung.
+    expect(joinMock).toHaveBeenCalledTimes(2);
   });
 
-  it('MUTATIONSTEST: parallele Erst-Aufrufe (vor Auflösung des Caches) lösen localDataDir() trotzdem nur einmal aus (kein Race durch fehlendes Promise-Caching)', async () => {
+  it('MUTATIONSTEST: parallele Erst-Aufrufe (vor Auflösung des Caches) fragen den Datenordner trotzdem nur einmal nativ an (kein Race durch fehlendes Promise-Caching)', async () => {
     vi.resetModules();
     const { appDatenLesen } = await import('./appDatenZugriff');
     readTextFileMock.mockResolvedValue('a');
 
     await Promise.all([appDatenLesen('a.xml'), appDatenLesen('b.xml'), appDatenLesen('c.xml')]);
 
-    expect(localDataDirMock).toHaveBeenCalledTimes(1);
+    expect(basisAnfragen()).toBe(1);
   });
 });
 

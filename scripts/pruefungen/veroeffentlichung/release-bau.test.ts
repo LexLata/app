@@ -2,46 +2,14 @@
 // Sicherheitsregeln des öffentlichen Release-Bau-Workflows.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { ohneKommentare, workflowRegelverstoesse } from './workflow-regeln';
 
 const workflow = readFileSync('.github/workflows/release-bau.yml', 'utf8');
 
-/** Liefert die verletzten Sicherheitsregeln eines Workflow-Texts. */
+/** Gemeinsame Regeln; zusätzlich darf der Release-Bau keine Secrets verwenden. */
 function regelverstoesse(text: string): string[] {
-  const zeilen = text.split('\n').filter((zeile) => !/^\s*#/.test(zeile));
-  const ohneKommentare = zeilen.map((zeile) => zeile.replace(/\s+#.*$/, '')).join('\n');
-  const verstoesse: string[] = [];
-
-  const onBlock = ohneKommentare.match(/^on:\s*\n((?: {2,}.*\n?)*)/m);
-  const ausloeser = onBlock?.[1].match(/^ {2}([\w-]+):/gm)?.map((z) => z.trim().slice(0, -1));
-  if (!onBlock || ausloeser?.join(',') !== 'workflow_dispatch') {
-    verstoesse.push('nur workflow_dispatch');
-  }
-
-  const rechte = [...ohneKommentare.matchAll(/^( *)permissions:(.*)\n((?:\1 {2}.*\n?)*)/gm)];
-  const nurLesen =
-    rechte.length === 1 &&
-    rechte[0][1] === '' &&
-    rechte[0][2].trim() === '' &&
-    rechte[0][3].trim() === 'contents: read';
-  if (!nurLesen) verstoesse.push('nur Leserechte');
-
-  if (/secrets\./.test(ohneKommentare)) verstoesse.push('keine Secrets');
-  if (/\bcache\b|rust-cache/i.test(ohneKommentare)) verstoesse.push('kein Cache');
-
-  const uses = [...ohneKommentare.matchAll(/uses:\s*(\S+)/g)].map((treffer) => treffer[1]);
-  if (uses.some((ziel) => !/^[\w.-]+\/[\w./-]+@[0-9a-f]{40}$/.test(ziel))) {
-    verstoesse.push('uses per SHA');
-  }
-
-  const checkouts = [
-    ...ohneKommentare.matchAll(/uses: *actions\/checkout@\S+\n((?:(?! *- ) +\S.*\n?)*)/g),
-  ];
-  if (
-    checkouts.length === 0 ||
-    checkouts.some((treffer) => !/persist-credentials:\s*false\b/.test(treffer[1]))
-  ) {
-    verstoesse.push('persist-credentials: false');
-  }
+  const verstoesse = workflowRegelverstoesse(text);
+  if (/secrets\./.test(ohneKommentare(text))) verstoesse.push('keine Secrets');
   return verstoesse;
 }
 

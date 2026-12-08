@@ -1,4 +1,5 @@
 // Echte Vorab-/Quellabschluss- und Konfliktdateiketten; nur native I/O-Grenzen ersetzt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { beforeEach, expect, it, vi } from 'vitest';
 import type { AktionsMeldung } from '@/lib/domain/app/aktionsMeldung';
 
@@ -18,7 +19,7 @@ const io = vi.hoisted(() => ({
   schreiben: vi.fn(),
   emit: vi.fn(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: io.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(io.invoke) }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: io.emit }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -26,7 +27,6 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   meldeDateibefund: io.banner,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({

@@ -1,6 +1,8 @@
-/** Zeigt den eingebetteten Datenschutzhinweis ohne Internetabruf. */
-export { DatenschutzOverlay } from './DatenschutzOverlay';
-/** Zeigt den eingebetteten Text „Über LexLata“ mit Version und aufklappbaren Drittlizenzen. */
-export { UeberOverlay } from './UeberOverlay';
-/** Zeigt die festen Tastenkürzel aus dem gemeinsamen Katalog. */
-export { TastenkuerzelOverlay } from './TastenkuerzelOverlay';
+/** Rendert den eingebetteten Datenschutzhinweis als geschützten Text ohne Datenabruf. */
+export { Datenschutzhinweis } from './Datenschutzhinweis';
+/** Zeigt den Über-Text, ermittelt die App-Version und lädt Lizenzen beim Aufklappen. */
+export { UeberLexLata } from './UeberLexLata';
+/** Zeigt redaktionell ausgewählte Belegungen, auf Mobile nach übergebenen Katalog-IDs gefiltert. */
+export { TastenkuerzelUebersicht } from './TastenkuerzelUebersicht';
+/** Scrollbarer Inhaltsbereich unter der Kopfzeile der Lesetext-Overlays. */
+export { LesetextBereich } from './MarkdownBloecke';

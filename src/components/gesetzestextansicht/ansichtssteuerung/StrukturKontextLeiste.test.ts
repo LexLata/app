@@ -45,7 +45,7 @@ async function render(strict = false, effektiveHoehe = 0) {
     skalierungsFaktor: 0.85,
     maxBreite: 720,
     randInline: 52,
-    minimalistischerModus: false,
+    klappChevronsSichtbar: true,
     modell: {
       pfad: [],
       effektiveHoehe,
@@ -113,12 +113,12 @@ it('StrictMode hält ausschließlich die aktuelle Messlebensdauer offen', async 
 });
 
 it.each([
-  [16, 0.85, 720, 13.6],
-  [20, 1, 'none', 20],
-  [20, 0.7, 800, 14],
+  [16, 0.85, 720, 13.6, true, '21px'],
+  [20, 1, 'none', 20, false, '10px'],
+  [20, 0.7, 800, 14, true, '22px'],
 ] as const)(
-  'erhält Umbrucheinzug, Breite und Navigation bei Schrift %s, Faktor %s und Grenze %s',
-  async (schrift, skalierungsFaktor, maxBreite, erwartet) => {
+  'erhält Umbrucheinzug, Breite und Navigation bei Schrift %s, Faktor %s, Grenze %s und Chevrons %s',
+  async (schrift, skalierungsFaktor, maxBreite, erwartet, klappChevronsSichtbar, titelEinzug) => {
     const original = '§ 9999 Abs. 1 I 2 😀';
     const pfad = [
       {
@@ -157,7 +157,7 @@ it.each([
           skalierungsFaktor,
           maxBreite,
           randInline: 52,
-          minimalistischerModus: false,
+          klappChevronsSichtbar,
           modell: {
             pfad,
             effektiveHoehe: 60,
@@ -180,6 +180,8 @@ it.each([
     expect(rahmen?.style.height).toBe('66px');
     const kasten = document.querySelector<HTMLElement>('#root > div > div > div');
     expect(kasten?.style.boxShadow).toBe('0 2px 4px var(--strukturkontextleiste-schatten)');
+    // Bündig mit dem Titel-Einzug des Baums: Chevron-Spalte nur bei sichtbaren Chevrons.
+    expect(eintraege[0]?.parentElement?.style.paddingLeft).toBe(titelEinzug);
     expect(eintraege[0]?.parentElement?.style.maxWidth).toBe(
       maxBreite === 'none' ? 'none' : `${maxBreite}px`,
     );

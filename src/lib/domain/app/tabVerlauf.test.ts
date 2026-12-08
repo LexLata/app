@@ -15,6 +15,7 @@ import {
   verlaufAktivierungMelden,
   verlaufPfeilzustaende,
   verlaufPositionSetzen,
+  verlaufNachGesetzesloeschung,
 } from '@/lib/domain/app/tabVerlauf';
 import type { VerlaufEintrag } from '@/lib/domain/app/appTypes';
 
@@ -300,4 +301,63 @@ it('lässt einen Sprung auf das bereits aktive Ziel vollständig unverändert', 
   };
   expect(verlaufSprung(v, ziel)).toBe(v);
   expect(verlaufSprung(v, ziel, eintrag('F'))).toBe(v);
+});
+
+describe('V14: Gesetzeslöschung', () => {
+  const bund = eintrag('bund', 'TestG');
+  const eu = eintrag('eu', 'AnderesG');
+  const land = { xmlId: 'land', gesetzesreferenz: { kurztitel: 'TestG', normgeber: 'de-bw' } };
+  const vorher = eintrag('vorher', 'VorherG');
+  const nachher = eintrag('nachher', 'NachherG');
+  const geloescht = [bund.gesetzesreferenz, eu.gesetzesreferenz];
+
+  it('wählt bei gelöschtem Zeiger den Vorgänger und erhält namensgleichen anderen Normgeber', () => {
+    const verlauf = {
+      eintraege: [eu, vorher, bund, nachher, land],
+      position: 2,
+      aktivesElement: bund,
+      rueckkehrmarke: { eintrag: eu, position: 2 },
+    };
+    const bereinigt = verlaufNachGesetzesloeschung(verlauf, geloescht);
+    expect(bereinigt).toEqual({ eintraege: [vorher, nachher, land], position: 0 });
+    expect(bereinigt.eintraege[bereinigt.position]).toBe(vorher);
+    expect(verlaufNachGesetzesloeschung(bereinigt, geloescht)).toBe(bereinigt);
+  });
+
+  it.each([
+    [0, 0],
+    [1, 0],
+    [2, 0],
+    [3, 0],
+  ])(
+    'erhält bei Zeiger %i den gültigen Eintrag und verschiebt den Rückkehranker',
+    (position, erwartet) => {
+      const verlauf = {
+        eintraege: [bund, eu, land, bund],
+        position,
+        aktivesElement: nachher,
+        rueckkehrmarke: { eintrag: nachher, position: 2 },
+      };
+      expect(verlaufNachGesetzesloeschung(verlauf, geloescht)).toEqual({
+        eintraege: [land],
+        position: erwartet,
+        aktivesElement: nachher,
+        rueckkehrmarke: { eintrag: nachher, position: 0 },
+      });
+    },
+  );
+
+  it('leert Position und Markierungen, wenn alle Ziele gelöscht wurden', () => {
+    expect(
+      verlaufNachGesetzesloeschung(
+        {
+          eintraege: [bund, eu],
+          position: 1,
+          aktivesElement: bund,
+          rueckkehrmarke: { eintrag: eu, position: 1 },
+        },
+        geloescht,
+      ),
+    ).toEqual({ eintraege: [], position: 0 });
+  });
 });

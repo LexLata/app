@@ -1,6 +1,8 @@
 // Fenstergetrennte native Grenzen; Dateispeicher, Startaufgaben und Markierungsprüfung laufen echt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { vi } from 'vitest';
 import { richteNativeEreignisgrenzeEin } from './nativeEreignisgrenze';
+import { verweigereRessourcenAuflistung } from '@/test/plattform/ressourcenAuflistung';
 
 type Auftrag = { kennung: number; schritt: number };
 type Anmeldung = { label: string; anmeldung: string };
@@ -40,6 +42,8 @@ export function startaufgabenGrenze() {
   const native = async (name: string, args: Record<string, unknown>) => {
     if (name === 'interne_navigation_anzeigen') return false;
     if (name === 'fenster_menu_status_aktualisieren') return;
+    if (name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
+    if (name === 'gesetz_vorgangs_sperre_freigeben') return;
     if (name === 'datei_sperre_erwerben') return `token-${++nummer}`;
     if (name === 'datei_sperre_freigeben' || name === 'datei_sperre_unterbrechen') return;
     if (name === 'datei_sperre_fortsetzen') return true;
@@ -126,7 +130,6 @@ export function startaufgabenGrenze() {
   async function kontext(label: string) {
     vi.resetModules();
     vi.doMock('@tauri-apps/api/path', () => ({
-      localDataDir: async () => '/daten',
       join: async (...teile: string[]) => teile.join('/'),
       resolveResource: async (pfad: string) => pfad,
       downloadDir: async () => '/export',
@@ -153,7 +156,7 @@ export function startaufgabenGrenze() {
     };
     vi.doMock('@tauri-apps/api/core', () => ({
       isTauri: () => true,
-      invoke: async (name: string, args: Record<string, unknown> = {}) => {
+      invoke: mitDatenordner(async (name: string, args: Record<string, unknown> = {}) => {
         protokoll.push({ label, name, pfad: String(args.relativerPfad ?? ''), schritt });
         await vorBefehl(label, name, String(args.relativerPfad ?? ''));
         if (name === 'startaufgaben_anmelden') {
@@ -195,7 +198,7 @@ export function startaufgabenGrenze() {
         if (name === 'plugin:event|listen') return 1;
         if (name === 'plugin:event|unlisten') return;
         return native?.(name, args);
-      },
+      }),
     }));
     vi.doMock('@tauri-apps/api/window', () => ({
       getCurrentWindow: () => ({
@@ -236,8 +239,9 @@ export function startaufgabenGrenze() {
       },
       exists: async (pfad: string) => dateien.has(relativ(pfad)),
       mkdir: async () => {},
-      readDir: async (pfad: string) =>
-        [...dateien.keys()]
+      readDir: async (pfad: string) => {
+        verweigereRessourcenAuflistung(relativ(pfad));
+        return [...dateien.keys()]
           .filter(
             (p) =>
               p.startsWith(relativ(pfad) + '/') && !p.slice(relativ(pfad).length + 1).includes('/'),
@@ -246,12 +250,13 @@ export function startaufgabenGrenze() {
             name: p.slice(relativ(pfad).length + 1),
             isFile: true,
             isDirectory: false,
-          })),
+          }));
+      },
     }));
     const persistenz = await import('@/lib/persistenz/gesetz/gesetz.index');
     const markierungen =
       await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
-    const start = await import('@/hooks/app-start/startaufgaben');
+    const start = await import('@/desktop/hooks/app-start/startaufgaben');
     const laden = await import('@/lib/gesetz-laden/gesetz-laden.index');
     markierungen.initialisiereMarkierungen();
     const banner = await import('@/lib/banner/banner.index');

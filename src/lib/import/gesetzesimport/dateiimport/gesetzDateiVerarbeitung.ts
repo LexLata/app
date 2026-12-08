@@ -7,9 +7,14 @@
 // als Konflikt zurück.
 // Der Vergleich ignoriert den Verarbeitungszeitpunkt.
 
+import { versucheGesetzSperreZuErhalten } from '@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index';
 import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW } from '@/lib/domain/gesetz/normgeber';
 import type { ImportindexKategorie } from '@/lib/domain/gesetz/normgeber';
-import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
+import {
+  ergaenzeFolgefehler,
+  type AktionsMeldung,
+  type AktionsMeldungEmpfaenger,
+} from '@/lib/domain/app/aktionsMeldung';
 import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { GesetzInfos } from '@/lib/domain/gesetz/gesetzInfos';
 import type { NachbereitungBeiImport } from '@/lib/einstellungen/einstellungen.index';
@@ -36,11 +41,7 @@ import type {
   GesetzDateiFormat,
   GesetzDateiImport,
 } from './dateiimport.types';
-import {
-  gibGesetzSperreFrei,
-  mitManuellemImportVorgang,
-  versucheGesetzSperreZuErhalten,
-} from '@/lib/import/gesetzesimport/importvorgang/importvorgang.index';
+import { mitManuellemImportVorgang } from '@/lib/import/gesetzesimport/importvorgang/importvorgang.index';
 
 type RohGesetzImport = {
   xmlString?: string;
@@ -306,6 +307,24 @@ async function speichereNeuesGesetz(
   return { art: 'neu', kurztitel: gesetz.kurztitel, ...bericht };
 }
 
+async function gibDateiImportsperreFrei(
+  freigeben: () => Promise<void>,
+  gespeichert: boolean,
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<void> {
+  try {
+    await freigeben();
+  } catch (fehler) {
+    if (!gespeichert) throw fehler;
+    const meldungen: AktionsMeldung[] = [];
+    ergaenzeFolgefehler(meldungen, fehler);
+    for (const meldung of meldungen) {
+      if (meldungEmpfangen) meldungEmpfangen(meldung);
+      else console.error(meldung.text);
+    }
+  }
+}
+
 async function importiereGesetzDateiImKontext(
   format: GesetzDateiFormat,
   inhalt: string,
@@ -327,12 +346,8 @@ async function importiereGesetzDateiImKontext(
     const bericht = verarbeitet.nachbereitungsfehler
       ? { nachbereitungsfehler: verarbeitet.nachbereitungsfehler }
       : {};
-    if (
-      !(await versucheGesetzSperreZuErhalten({
-        kurztitel: gesetz.kurztitel,
-        normgeber: gesetz.normgeber,
-      }))
-    ) {
+    const freigeben = await versucheGesetzSperreZuErhalten(gesetz);
+    if (!freigeben) {
       return {
         art: 'fehler',
         fehler: {
@@ -341,6 +356,7 @@ async function importiereGesetzDateiImKontext(
         },
       };
     }
+    let gespeichert = false;
     try {
       const vergleich = await vergleicheMitBestand(
         getaggtesXML,
@@ -348,7 +364,7 @@ async function importiereGesetzDateiImKontext(
         optionen?.meldungEmpfangen,
       );
       if (vergleich === 'neu') {
-        return await speichereNeuesGesetz(
+        const ergebnis = await speichereNeuesGesetz(
           gesetz,
           getaggtesXML,
           bericht,
@@ -356,6 +372,8 @@ async function importiereGesetzDateiImKontext(
           batch,
           optionen?.meldungEmpfangen,
         );
+        gespeichert = ergebnis.art === 'neu';
+        return ergebnis;
       }
       if (vergleich === 'unveraendert') {
         return { art: 'unveraendert', kurztitel: gesetz.kurztitel, ...bericht };
@@ -377,7 +395,7 @@ async function importiereGesetzDateiImKontext(
           format === 'kanonisch-xml' ? gesetz.verarbeitungszeit : undefined,
       };
     } finally {
-      await gibGesetzSperreFrei({ kurztitel: gesetz.kurztitel, normgeber: gesetz.normgeber });
+      await gibDateiImportsperreFrei(freigeben, gespeichert, optionen?.meldungEmpfangen);
     }
   } catch (fehler) {
     return {

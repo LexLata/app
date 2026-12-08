@@ -35,7 +35,7 @@ Es gibt keinen dejure-Fallback und keine öffentlichen Überschriftenlinks.
 
 ## Öffentlicher Öffnen-Link (additiv)
 
-`lexlata://oeffnen/<Suchtext>` nutzt auf Desktop die Auflösung des Öffnen-Overlays ohne aktives
+`lexlata://oeffnen/<Suchtext>` nutzt auf Desktop und Mobile die Auflösung des Öffnen-Overlays ohne aktives
 Gesetz und öffnet den ersten Treffer, nötigenfalls nach automatischem Import.
 Beispiel: `lexlata://oeffnen/433%20BGB`. `oeffnen` ist als erstes Segment unabhängig
 von Groß-/Kleinschreibung reserviert und bezeichnet dort keinen Normgeber.
@@ -45,7 +45,7 @@ Der Suchtext ist genau ein percent-kodiertes Pfadsegment, wird einmal dekodiert
 und behält seine Schreibung. Fehlender oder leerer Text, fehlerhafte Kodierung,
 zusätzliche unkodierte Segmente, Query und Fragment sind ungültig.
 Ohne Treffer oder bei Importfehler bleibt das vorbelegte Öffnen-Overlay mit Meldung;
-eine Ersatzwebsite wird nicht geöffnet. Die Bedienung von Öffnen-Links auf Mobile ist nicht vorgesehen.
+eine Ersatzwebsite wird nicht geöffnet. Auf Mobile ist das vorbelegte Overlay das Öffnen-Vollbildoverlay.
 
 ## Konkrete Ziele, Sofortimport und Verlauf
 
@@ -58,12 +58,13 @@ Ziele öffnen keine Ersatznorm. XML-ID-Ziele werden exakt geprüft,
 Öffnen-Overlay vorbehalten. Gespeicherte Favoriten und Aktivierungen bleiben
 auch bei fehlendem Ziel erhalten.
 
-Die [Öffnungssteuerung](../../src/hooks/tabs/useGesetzOeffnen.ts) bündelt auf
-Desktop den Sofortimport für öffentliche Gesetzes-/Normlinks, getaggte Verweise,
-Verweismarkierungen, Lesezeichen, Verlauf und ausdrücklich wieder geöffnete Tabs.
+Die gemeinsame [Öffnungssteuerung](../../src/hooks/oeffnungssteuerung/oeffnungssteuerung.index.ts)
+bündelt in beiden Apps den Sofortimport für öffentliche Gesetzes-/Normlinks, getaggte Verweise,
+Verweismarkierungen, Lesezeichen und Verlauf, am Desktop zusätzlich für ausdrücklich wieder
+geöffnete Tabs ([useGesetzOeffnen.ts](../../src/desktop/hooks/tabs/useGesetzOeffnen.ts)).
 Ein fehlendes verfügbares Gesetz wird ohne zweite Bestätigung importiert.
-Automatische Fensterwiederherstellung, interne Konfliktnavigation und Mobile
-lösen dadurch keinen Import aus; die Verweisbearbeitung behält ihre Rückfrage.
+Automatische Wiederherstellung (Desktop-Fenster, zuletzt angezeigtes Gesetz auf Mobile) und
+interne Konfliktnavigation lösen keinen Import aus; die Verweisbearbeitung behält ihre Rückfrage.
 Interne Konfliktklicks übergeben eine vollständige Gesetzesreferenz mit Norm-
 oder Überschriftziel, keinen öffentlichen Link.
 
@@ -92,7 +93,7 @@ Die Ladezustände „fehlt“ und „nicht lesbar“ mit Fehlerseite gibt es nur
 für die Wiederherstellung beim Start und die Fensterübernahme. Verlauf und geschlossene Tabs
 speichern Gesetzesreferenzen; Zurück/Vorwärts erzeugt durch einen Import keinen
 neuen Verlaufseintrag. Zuständig ist die
-[Tabverwaltung](../../src/hooks/tabs/useAppTabs.ts); Lade- und Importfehler:
+[Tabverwaltung](../../src/desktop/hooks/tabs/useAppTabs.ts); Lade- und Importfehler:
 [Schutz vor Datenverlust](schutz-vor-datenverlust.md#beschädigte-gesetzes--und-titeldateien).
 
 ## Gründe für die Entscheidung

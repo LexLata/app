@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // Verweisspeicherung und Zielauflösung mit echten Gesetz-/Markierungsspeichern.
 // Nur native Grenzen, Importindexangebote und Historienkommunikation sind ersetzt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
@@ -30,9 +31,8 @@ const nativ = vi.hoisted(() => ({
   abschliessen: vi.fn(),
   ereignis: vi.fn(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: nativ.befehl }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(nativ.befehl) }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', async () => {
@@ -192,7 +192,7 @@ it.each([false, true])(
         ? {
             ...kontext,
             bearbeiten: {
-              zitatText: '§ 1',
+              verweistext: '§ 1',
               vorher: { elementstand: testElementstand(), verweisinhalt: vorher },
             },
           }
@@ -272,7 +272,7 @@ it('kennzeichnet unverändertes Bearbeiten ohne Schreiben oder Historienaktion',
     speichern({
       ...kontext,
       bearbeiten: {
-        zitatText: '§ 1 BGB',
+        verweistext: '§ 1 BGB',
         vorher: {
           verweisinhalt: eintrag.verweisinhalt!,
           elementstand: eintrag.bezug.elementstand,
@@ -330,7 +330,7 @@ it('meldet auch Ladefehler der frischen Ausgangsquelle beim Bearbeiten', async (
     speichern({
       ...kontext,
       bearbeiten: {
-        zitatText: '§ 1 BGB',
+        verweistext: '§ 1 BGB',
         vorher: { elementstand: testElementstand(), verweisinhalt: eintrag.verweisinhalt! },
       },
     }),
@@ -353,7 +353,7 @@ it('behandelt Archivierung eines verschwundenen Verweises nicht als erfolgreiche
     speichern({
       ...kontext,
       bearbeiten: {
-        zitatText: '§ 1',
+        verweistext: '§ 1',
         vorher: {
           elementstand: testElementstand(),
           verweisinhalt: { verweistext: '§ 1', verweisziele: [] },
@@ -400,4 +400,36 @@ it('trennt Meldungen paralleler Speicheraktionen ohne globalen Empfänger', asyn
     }),
   ]);
   ohneSpeicherung();
+});
+
+it('speichert einen Verweis mit gleicher Zielprüfung und direkter Historienübernahme', async () => {
+  const uebernimmBestaetigteAktion = vi.fn();
+  const anfrage = { gesetz, ausgangsstelle: kontext.ausgangsstelle, uebernimmBestaetigteAktion };
+  await expect(
+    speichereVerweismarkierung(
+      anfrage,
+      markierungsEinzelzugriffFuerTest,
+      '§ 1 BGB',
+      false,
+      false,
+      new Map(),
+    ),
+  ).resolves.toEqual({ art: 'erfolg' });
+  expect(geschrieben()).toHaveLength(1);
+  const eintraege = await ladeMarkierungen(gesetz);
+  expect(eintraege).toEqual([
+    expect.objectContaining({
+      typ: 'verweismarkierung',
+      verweisinhalt: expect.objectContaining({ verweistext: '§ 1 BGB' }),
+    }),
+  ]);
+  expect(uebernimmBestaetigteAktion).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ art: 'hinzufuegen', gesetz }),
+  );
+  expect(nativ.historie).not.toHaveBeenCalled();
+  await vi.waitFor(() =>
+    expect(nativ.ereignis.mock.calls).toEqual([
+      [{ kind: 'Any' }, 'markierungen-geaendert', { gesetz }],
+    ]),
+  );
 });

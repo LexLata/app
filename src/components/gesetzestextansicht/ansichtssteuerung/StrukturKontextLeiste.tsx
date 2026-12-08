@@ -39,7 +39,7 @@ export function StrukturKontextLeiste({
   schrift,
   skalierungsFaktor = STRUKTURKONTEXTLEISTE_GROESSE_WERTE[STRUKTURKONTEXTLEISTE_GROESSE_DEFAULT],
   randInline = STANDARD_RAND_INLINE,
-  minimalistischerModus = false,
+  klappChevronsSichtbar = true,
   maxBreite = TEXT_SPALTE_BREITE,
 }: StrukturKontextLeisteProps) {
   const {
@@ -115,6 +115,7 @@ export function StrukturKontextLeiste({
           paddingBlock: 2,
           color: farbe,
           cursor: 'pointer',
+          WebkitUserSelect: 'none',
           userSelect: 'none',
         }}
         onMouseEnter={(e) => {
@@ -146,7 +147,7 @@ export function StrukturKontextLeiste({
             skalierungsFaktor={skalierungsFaktor}
             maxBreite={maxBreite}
             randInline={randInline}
-            minimalistischerModus={minimalistischerModus}
+            klappChevronsSichtbar={klappChevronsSichtbar}
           />
         </div>
       ) : null}
@@ -190,7 +191,7 @@ export function StrukturKontextLeiste({
                     flexDirection: 'column',
                     width: '100%',
                     maxWidth: maxBreite,
-                    paddingLeft: berechneTitelEinzug(minimalistischerModus, schrift),
+                    paddingLeft: berechneTitelEinzug(klappChevronsSichtbar, schrift),
                     paddingBlock: 8,
                   }}
                 >

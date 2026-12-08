@@ -63,6 +63,7 @@ import {
   ersetzeLesezeichenDatei,
   zusammenfuehrenLesezeichen,
   loescheAlleLesezeichen,
+  entferneLesezeichen,
 } from './lesezeichenSpeicher';
 import type { Lesezeichen } from './lesezeichenSpeicher';
 
@@ -170,6 +171,68 @@ describe('umschaltenLesezeichen', () => {
 // ---------------------------------------------------------------------------
 // ladeLesezeichen
 // ---------------------------------------------------------------------------
+
+describe('entferneLesezeichen', () => {
+  const bgb = gesetzesreferenz({ kurztitel: 'BGB' });
+  it('entfernt gezielt genau den Eintrag mit gleichem Gesetz und gleicher Bezeichnung', async () => {
+    await hinzufuegenLesezeichen([
+      { gesetz: bgb, bezeichnung: '§ 433' },
+      { gesetz: bgb, bezeichnung: '§ 434' },
+      { gesetz: gesetzesreferenz({ kurztitel: 'ZPO' }), bezeichnung: '§ 433' },
+    ]);
+    expect(await entferneLesezeichen(bgb, '§ 433')).toBe(true);
+    expect(await ladeLesezeichen()).toEqual([
+      { gesetz: bgb, bezeichnung: '§ 434' },
+      { gesetz: gesetzesreferenz({ kurztitel: 'ZPO' }), bezeichnung: '§ 433' },
+    ]);
+  });
+
+  it('ist idempotent: ein fehlender Eintrag wird nicht angelegt und die Datei nicht geschrieben', async () => {
+    await hinzufuegenLesezeichen([{ gesetz: bgb, bezeichnung: '§ 434' }]);
+    const vorher = appDatenSpeicher.get(DATEINAME);
+    vi.mocked(kern.nutzerdatenSchreiben).mockClear();
+    expect(await entferneLesezeichen(bgb, '§ 433')).toBe(false);
+    expect(await entferneLesezeichen(bgb, '§ 433')).toBe(false);
+    expect(kern.nutzerdatenSchreiben).not.toHaveBeenCalled();
+    expect(appDatenSpeicher.get(DATEINAME)).toBe(vorher);
+    appDatenSpeicher.clear();
+    expect(await entferneLesezeichen(bgb, '§ 433')).toBe(false);
+    expect(appDatenSpeicher.has(DATEINAME)).toBe(false);
+  });
+
+  it('löscht die Datei, wenn der letzte Eintrag entfernt wird', async () => {
+    await hinzufuegenLesezeichen([{ gesetz: bgb, bezeichnung: '§ 433' }]);
+    expect(await entferneLesezeichen(bgb, '§ 433')).toBe(true);
+    expect(appDatenSpeicher.has(DATEINAME)).toBe(false);
+  });
+
+  it('erhält eine gleichzeitig gestartete Hinzufügung unter der Sperre', async () => {
+    await hinzufuegenLesezeichen([{ gesetz: bgb, bezeichnung: '§ 433' }]);
+    appDatenLesenGeschuetzt.mockImplementation(async (pfad) => {
+      const stand = appDatenSpeicher.get(pfad) ?? null;
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return stand;
+    });
+    await Promise.all([
+      entferneLesezeichen(bgb, '§ 433'),
+      hinzufuegenLesezeichen([{ gesetz: bgb, bezeichnung: '§ 434' }]),
+      entferneLesezeichen(bgb, '§ 433'),
+    ]);
+    expect(await ladeLesezeichen()).toEqual([{ gesetz: bgb, bezeichnung: '§ 434' }]);
+  });
+
+  it('reicht Speicherfehler durch und lässt den bestätigten Bestand unverändert', async () => {
+    await hinzufuegenLesezeichen([
+      { gesetz: bgb, bezeichnung: '§ 433' },
+      { gesetz: bgb, bezeichnung: '§ 434' },
+    ]);
+    const vorher = appDatenSpeicher.get(DATEINAME);
+    const fehler = new Error('Datenträger voll');
+    vi.mocked(kern.nutzerdatenSchreiben).mockRejectedValueOnce(fehler);
+    await expect(entferneLesezeichen(bgb, '§ 433')).rejects.toBe(fehler);
+    expect(appDatenSpeicher.get(DATEINAME)).toBe(vorher);
+  });
+});
 
 describe('ladeLesezeichen', () => {
   it('liefert bei null vom geschützten Lader eine leere Liste', async () => {
@@ -368,6 +431,17 @@ it.each([
   ],
   ['ersetzen', () => ersetzeLesezeichenDatei('<lesezeichen/>'), false],
   ['löschen', () => loescheAlleLesezeichen(), false],
+  [
+    'gezielten Entfernen',
+    async () => {
+      appDatenSpeicher.set(
+        DATEINAME,
+        '<lesezeichen version="1"><inhalt><eintrag><bezeichnung>433</bezeichnung><gesetz normgeber="de-bund">BGB</gesetz></eintrag><eintrag><bezeichnung>434</bezeichnung><gesetz normgeber="de-bund">BGB</gesetz></eintrag></inhalt></lesezeichen>',
+      );
+      return entferneLesezeichen(gesetzesreferenz({ kurztitel: 'BGB' }), '433');
+    },
+    true,
+  ],
 ] as const)(
   'reicht beim %s den Token an alle Dateioperationen weiter',
   async (_name, aktion, liest) => {

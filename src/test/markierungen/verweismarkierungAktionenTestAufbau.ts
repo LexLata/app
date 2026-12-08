@@ -1,6 +1,6 @@
 // verweismarkierungAktionenTestAufbau.ts
 //
-// Gemeinsame Fixtures für verweismarkierungAktionen.zitatAufloesung.test.ts
+// Gemeinsame Fixtures für verweismarkierungAktionen.zielaufloesung.test.ts
 // und verweismarkierungAktionen.persistieren.test.ts (zweiter echter
 // Anwendungsfall, siehe Absprache zur Abstraktionsschwelle – daher hier
 // ausgelagert statt in beiden Dateien dupliziert, siehe jscpd). Bewusst

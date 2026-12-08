@@ -2,10 +2,9 @@
 import type { Tab } from '@/lib/domain/app/appTypes';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
-import type { useAppTabs } from '@/hooks/tabs/useAppTabs';
 export function tabFuerTest(
   { gesetz, ...tab }: Tab & { gesetz?: GesetzDarstellung },
-  steuerung?: Pick<ReturnType<typeof useAppTabs>, 'uebernehmeTabGesetz'>,
+  steuerung?: { uebernehmeTabGesetz: (tab: Tab, gesetz: GesetzDarstellung) => Tab },
 ): Tab {
   return gesetz
     ? (steuerung?.uebernehmeTabGesetz(tab, gesetz) ?? {
@@ -18,7 +17,7 @@ export function tabFuerTest(
 
 /** Prüft geladene Testvoraussetzungen zur Laufzeit statt sie dem Typsystem zuzusichern. */
 export function geladenesTabGesetz(
-  steuerung: Pick<ReturnType<typeof useAppTabs>, 'holeTabGesetz'>,
+  steuerung: { holeTabGesetz: (tab: Tab | null | undefined) => GesetzDarstellung | undefined },
   tab: Tab | null | undefined,
 ): GesetzDarstellung {
   const gesetz = steuerung.holeTabGesetz(tab);

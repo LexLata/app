@@ -24,7 +24,7 @@ LexLata verbindet sich nur zu den folgenden Zwecken mit dem Internet. Der jeweil
 | Import und Aktualisierung von Landesrecht Baden-Württemberg | `www.landesrecht-bw.de`                                       |
 | Import und Aktualisierung von Europarecht                   | `publications.europa.eu` (Amt für Veröffentlichungen der EU)  |
 | Aktualisierung über die Gesetze-Datenbank                   | `raw.githubusercontent.com` (GitHub)                          |
-| Prüfung auf neue App-Versionen und deren Download           | `github.com`, `release-assets.githubusercontent.com` (GitHub) |
+| Prüfung auf neue App-Versionen und deren Download (Desktop) | `github.com`, `release-assets.githubusercontent.com` (GitHub) |
 
 Landesrecht Baden-Württemberg lädt LexLata in einem nicht sichtbaren Browserfenster. Das entspricht dem Aufruf der Website in einem Browser, jedoch ohne dauerhafte Speicherung von Cookies. Welche Daten die Website dabei selbst oder über eingebundene Dienste erhebt, bestimmt ihr Betreiber.
 
@@ -32,8 +32,8 @@ GitHub (GitHub, Inc., USA) kann Abrufe protokollieren; dabei kann eine Übermitt
 
 ## Automatische Prüfungen
 
-- App-Updates: beim Start und täglich, nach einer fehlgeschlagenen Prüfung stündlich. Abschaltbar unter _Einstellungen → Allgemein → Automatisch nach Updates suchen_.
-- Gesetze (Bund, Land BW, EU): wöchentlich. Abschaltbar unter _Einstellungen → Werkzeuge → Gesetze automatisch aktualisieren → Nie_.
+- Gesetze (Bund, Land BW, EU): auf Desktop und Mobile standardmäßig wöchentlich. Abschaltbar auf dem Desktop unter _Einstellungen → Werkzeuge → Gesetze automatisch aktualisieren → Nie_ und auf Mobile unter _Einstellungen → Gesetze automatisch aktualisieren → Nie_.
+- App-Updates (Desktop): beim Start und täglich, nach einer fehlgeschlagenen Prüfung stündlich. Abschaltbar unter _Einstellungen → Allgemein → Automatisch nach Updates suchen_.
 - Gesetze-Datenbank: standardmäßig aktiv. Abschaltbar unter _Einstellungen → Erweitert_. Dann lädt LexLata direkt von den Originalquellen.
 
 ## Verantwortlicher und Rechte

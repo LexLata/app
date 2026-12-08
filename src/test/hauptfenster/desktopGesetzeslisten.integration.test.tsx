@@ -5,8 +5,8 @@ import { act, useLayoutEffect } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { useSuchverzeichnis } from '@/hooks/useSuchverzeichnis';
-import { Gesetzesuebersicht } from '@/components/hauptfenster/gesetze/gesetzesuebersicht/gesetzesuebersicht.index';
-import { AktualisierenOverlay } from '@/components/hauptfenster/gesetze/aktualisieren/aktualisieren.index';
+import { Gesetzesuebersicht } from '@/desktop/components/hauptfenster/gesetze/gesetzesuebersicht/gesetzesuebersicht.index';
+import { AktualisierenTestansicht } from '@/test/hauptfenster/AktualisierenTestansicht';
 import { importindexFixture } from '@/test/import/europaImportFixtures';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { leiteSuchverzeichniseintragAb } from '@/lib/domain/app/oeffnen/oeffnen.index';
@@ -16,8 +16,8 @@ import {
   warteAufSpeicherBatchAbschluss,
 } from '@/lib/persistenz/gesetz/gesetz.index';
 import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
 import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
 
 const dom = domTestWurzel();
@@ -65,7 +65,7 @@ function Fenster() {
         gesetzeskurzbefehle={{}}
         onGesetzeskurzbefehleGeaendert={nichts}
       />
-      <AktualisierenOverlay
+      <AktualisierenTestansicht
         gesetze={gesetze}
         wirdVorbereitet={wirdVorbereitet}
         onSchliessen={nichts}

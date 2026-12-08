@@ -3,12 +3,12 @@
 import { readFileSync } from 'node:fs';
 import { assert, expect, it } from 'vitest';
 
-const fallback = readFileSync('src/index.css', 'utf8').split(
+const fallback = readFileSync('src/design-tokens.css', 'utf8').split(
   '@supports not (color: oklch(0% 0 0))',
 )[1];
 function farbe(theme: string, name: string): string {
   assert(fallback);
-  const themenblock = fallback.split(`:root[data-farbschema='${theme}']`)[1];
+  const themenblock = fallback.split(`[data-farbbereich][data-farbschema='${theme}']`)[1];
   assert(themenblock);
   const block = themenblock.split('}')[0];
   assert(block);

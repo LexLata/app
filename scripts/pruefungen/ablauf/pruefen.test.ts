@@ -7,6 +7,7 @@ import {
   pruefungenAusfuehren as ausfuehren,
   pruefskripteAuswaehlen,
   pruefungenPlanen,
+  websiteUmfang,
 } from './pruefen.mjs';
 
 vi.mock('node:child_process', async (importOriginal) => {
@@ -80,6 +81,104 @@ describe('Prüflauf', () => {
         },
       ]);
     }
+  });
+
+  describe('Website-Umfang', () => {
+    const namen = ['pruefen:typen', 'pruefen:tests', 'pruefen:rust'];
+    const basis = { npmPfad: 'npm-cli.js', korrigieren: false };
+    const websiteSchritt = {
+      name: 'website',
+      befehl: process.execPath,
+      args: ['npm-cli.js', '--prefix', 'website', 'run', 'pruefen'],
+      wiederholung: 'npm --prefix website run pruefen',
+    };
+    const appPlan = { tests: 'alle', rust: true, lint: 'alle', testDateien: [], app: true };
+
+    it('prüft bei reiner website/-Änderung nur die Website', () => {
+      const plan = { ...appPlan, tests: 'keine', rust: false, lint: [], app: false, website: true };
+      expect(pruefungenPlanen(namen, { ...basis, plan, website: 'bereit' })).toEqual([
+        websiteSchritt,
+      ]);
+      expect(websiteUmfang(true, 'bereit')).toBe(
+        'Website: geprüft (npm --prefix website run pruefen).',
+      );
+    });
+
+    it('prüft bei gemeinsamen Dateien App und Website, bei reinen App-Dateien nur die App', () => {
+      const beides = pruefungenPlanen(namen, {
+        ...basis,
+        plan: { ...appPlan, website: true },
+        website: 'bereit',
+      });
+      expect(beides.map(({ name }) => name)).toEqual([...namen, 'website']);
+      const nurApp = pruefungenPlanen(namen, {
+        ...basis,
+        plan: { ...appPlan, website: false },
+        website: 'bereit',
+      });
+      expect(nurApp.map(({ name }) => name)).toEqual(namen);
+      expect(websiteUmfang(false, 'bereit')).toBe('Website: ausgelassen (nicht betroffen).');
+    });
+
+    it('prüft in der Vollprüfung beides', () => {
+      const geplant = pruefungenPlanen(namen, { ...basis, plan: undefined, website: 'bereit' });
+      expect(geplant.map(({ name }) => name)).toEqual([...namen, 'website']);
+    });
+
+    it('lässt die Website ohne website/ mit Hinweis aus', () => {
+      const geplant = pruefungenPlanen(namen, { ...basis, plan: undefined, website: 'fehlt' });
+      expect(geplant.map(({ name }) => name)).toEqual(namen);
+      expect(websiteUmfang(true, 'fehlt')).toBe(
+        'Website: ausgelassen (website/ nicht vorhanden; auch pruefen:website-grenzen, pruefen:lockfile-website).',
+      );
+    });
+
+    describe('website/-abhängige Paketskripte', () => {
+      const mitWebsiteSkripten = [
+        'pruefen:typen',
+        'pruefen:lockfile-website',
+        'pruefen:website-grenzen',
+        'pruefen:tests',
+      ];
+
+      it.each([undefined, { ...appPlan, website: false }])(
+        'plant sie ohne website/ nicht ein (Plan %o)',
+        (plan) => {
+          const geplant = pruefungenPlanen(mitWebsiteSkripten, {
+            ...basis,
+            plan,
+            website: 'fehlt',
+          });
+          expect(geplant.map(({ name }) => name)).toEqual(['pruefen:typen', 'pruefen:tests']);
+        },
+      );
+
+      it.each(['bereit', 'unvorbereitet'])(
+        'plant sie bei vorhandenem website/ (%s) als App-Prüfung ein',
+        (website) => {
+          const geplant = pruefungenPlanen(mitWebsiteSkripten, {
+            ...basis,
+            plan: { ...appPlan, website: false },
+            website,
+          });
+          expect(geplant.map(({ name }) => name)).toEqual(mitWebsiteSkripten);
+        },
+      );
+    });
+
+    it('scheitert ohne website/node_modules mit klarer Meldung', async () => {
+      const [schritt] = pruefungenPlanen([], {
+        ...basis,
+        plan: undefined,
+        website: 'unvorbereitet',
+      });
+      expect(schritt).toBeDefined();
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+      const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+      expect(await pruefungenAusfuehren([schritt!])).toBe(1);
+      expect(fehler.mock.calls.flat().join('\n')).toContain('npm ci');
+      expect(log).toHaveBeenCalledWith('Erneut ausführen: npm --prefix website run pruefen');
+    });
   });
 
   it('führt nach einer fehlgeschlagenen Prüfung die nächste aus und bleibt erfolglos', async () => {

@@ -3,7 +3,7 @@
 // Kleine, zustandslose Hilfsfunktionen für die Tauri-Plattform-Integration,
 // die an mehreren Stellen benötigt werden (App.tsx, useMenueEvents.ts).
 import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
-import type { MenueNormstatus } from '@/lib/plattform/menu/menu.index';
+import type { MenueNormstatus } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
 
 import { schuetzeLeerzeichen } from '@/lib/domain/gesetz/darstellung/textNachbearbeitung';
 import type {
@@ -220,7 +220,7 @@ export async function fensterVordergrundHolen(label: string): Promise<void> {
 // (Übersetzung meta/ctrl ↔ primaer/sekundaer beim Lesen/Schreiben der
 // Gesetzeskurzbefehlsdatei, siehe dort). Liefert 'unbekannt' außerhalb von Tauri
 // (z. B. Browser-Dev-Modus) statt einen Fehler zu werfen.
-type PlattformName = 'macos' | 'windows' | 'linux' | 'ios' | 'android' | 'unbekannt';
+export type PlattformName = 'macos' | 'windows' | 'linux' | 'ios' | 'android' | 'unbekannt';
 
 let _plattformCache: Promise<PlattformName> | null = null;
 // Synchroner Spiegel desselben Werts, sobald _plattformCache aufgelöst hat –
@@ -251,7 +251,7 @@ export function holePlattform(): Promise<PlattformName> {
 
 /** Synchron bereits bekannter Plattformwert – gefüllt, sobald holePlattform()
  *  in diesem Fenster (von IRGENDEINER Stelle, meist main.tsx:
- *  ermittleWurzelKomponente) einmal aufgelöst hat, sonst null. Für Stellen
+ *  ermittleFensterzuordnung) einmal aufgelöst hat, sonst null. Für Stellen
  *  wie usePlattform.ts, die den anfänglichen Render mit dem bereits
  *  bekannten Wert statt einem vorläufigen Default starten wollen, ohne
  *  selbst eine zweite Cache-Quelle zu pflegen. */
@@ -259,10 +259,8 @@ export function plattformFallsBekannt(): PlattformName | null {
   return _plattformAufgeloest;
 }
 
-/** Kurzform für main.tsx (Root-Komponenten-Weiche MobileApp vs. App) und
- *  jede andere Stelle, die nur "mobil ja/nein" braucht, statt der konkreten
- *  Plattform – vermeidet, dass dieser Vergleich an mehreren Stellen
- *  dupliziert wird. */
+/** Kurzform für Stellen, die nur "mobil ja/nein" brauchen, statt der konkreten
+ *  Plattform. */
 export async function istMobilePlattform(): Promise<boolean> {
   const p = await holePlattform();
   return p === 'ios' || p === 'android';
@@ -275,4 +273,15 @@ export async function menuNormstatusMelden(status: MenueNormstatus): Promise<voi
   } catch {
     /* außerhalb Tauri */
   }
+}
+
+/** Übernimmt die Android-Systemzurück-Taste/-Geste (Tauri `onBackButtonPress`).
+ *  Solange angemeldet, unterbleibt das native Standardverhalten; nach dem
+ *  Abmelden gilt wieder der Plattformstandard (Tauri AppPlugin: WebView-Verlauf,
+ *  sonst Activity-Zurück). Auf anderen Plattformen und außerhalb von Tauri ohne Wirkung. */
+export async function uebernimmSystemZurueck(behandeln: () => void): Promise<() => Promise<void>> {
+  if ((await holePlattform()) !== 'android') return async () => {};
+  const { onBackButtonPress } = await import('@tauri-apps/api/app');
+  const listener = await onBackButtonPress(() => behandeln());
+  return () => listener.unregister();
 }

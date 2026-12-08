@@ -1,5 +1,9 @@
 // Native Datei- und Sperrattrappe für öffentliche Suchverzeichnis- und Importabnahmen.
+const { mitRegistriertemImportvorgang } = await vi.hoisted(
+  () => import('@/test/plattform/datenordnerAttrappe'),
+);
 import { beforeEach, vi } from 'vitest';
+import { verweigereRessourcenAuflistung } from '@/test/plattform/ressourcenAuflistung';
 import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 const suchverzeichnisNativ = vi.hoisted(() => ({
   dateien: new Map<string, string>(),
@@ -18,11 +22,10 @@ const suchverzeichnisNativ = vi.hoisted(() => ({
   auflistungen: new Array<string>(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: suchverzeichnisNativ.invoke,
+  invoke: mitRegistriertemImportvorgang(suchverzeichnisNativ.invoke),
   isTauri: () => false,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...t: string[]) => t.join('/'),
   resolveResource: async (p: string) => p,
 }));
@@ -36,6 +39,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   readDir: async (pfad: string) => {
     suchverzeichnisNativ.auflistungen.push(relativ(pfad));
     if (suchverzeichnisNativ.ordnerFehler) throw Error('gesperrt');
+    verweigereRessourcenAuflistung(relativ(pfad));
     return [...suchverzeichnisNativ.dateien.keys()]
       .filter(
         (p) =>
@@ -97,7 +101,8 @@ beforeEach(() => {
     }
     if (name === 'datei_sperre_erwerben') return erwerbeSperre(args.relativerPfad);
     if (name === 'datei_sperre_freigeben') suchverzeichnisNativ.freigaben.get(args.token)?.();
-    if (name === 'datei_sperre_fortsetzen') return true;
+    if (['datei_sperre_fortsetzen', 'gesetz_vorgangs_sperre_versuchen_zu_erhalten'].includes(name))
+      return true;
     if (name === 'atomar_datei_schreiben') {
       suchverzeichnisNativ.dateien.set(args.relativerPfad, args.inhalt);
       suchverzeichnisNativ.stempel.set(args.relativerPfad, ++suchverzeichnisNativ.zeit);

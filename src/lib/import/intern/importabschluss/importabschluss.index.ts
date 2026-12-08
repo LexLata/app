@@ -9,8 +9,8 @@
  * Titelergänzung nach Gesetzesspeicherung bleibt Erfolg mit Hinweis, keine Wiederholung.
  */
 export { taggeUndSpeichereGesetzesXML } from '@/lib/import/intern/importabschluss/gesetzImportAbschluss';
-/** Taggt mit den verfügbaren Referenzen des Normgebers; ohne Normgeber
- * nur mit Eigenzuordnungen und ohne Referenzverzeichnisse zu lesen.
+/** Taggt mit den vorbereiteten Gesetzesbezeichnungen des Referenzkontexts für den Normgeber;
+ * ohne Referenzquellen des Normgebers nur mit Eigenzuordnungen und ohne Referenzverzeichnisse zu lesen.
  * Quellenfehler hindern die Rückgabe nicht. Kein Speichern. Ohne übergebenen
  * Kontext verwendet die Operation einen eigenen Diagnosekontext. Gibt XML zurück;
  * unlesbares XML oder ein zum XML unpassender Normgeber wirft vor Quellenzugriff.
@@ -41,6 +41,9 @@ export { importiereGesetzesXML } from '@/lib/import/intern/importabschluss/geset
 /** Begrenzter Kontext für vollständige Einzel-/Sammelarbeit. Meldet im finally
  * eingeschränkte Referenzen gebündelt an den optionalen Vorgangsempfänger;
  * ohne Empfänger bleibt das gemeinsame Hauptfensterbanner der Standard.
+ * Ein übergebener Ressourcenleser erlaubt denselben Referenzabgleich offline ohne App-Daten;
+ * er erhält Ressourcenpfade (`resources/…`) und den repositoryrelativen Pfad des Aliasbestands.
+ * Gesetzesbezeichnungen enthalten Fremdgesetze nur für Normgeber mit Referenzquellen.
  * Arbeitsfehler bleiben erhalten; alle gestarteten Worker muss die Arbeit vor
  * ihrem Ende abwarten. Kontext endet mit dem Vorgang, keine dauerhaften Caches.
  */

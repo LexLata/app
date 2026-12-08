@@ -4,14 +4,15 @@ Diese Anleitung beschreibt die Befehle, ihre Dateien und den Umgang mit der Prä
 
 ## Befehl wählen
 
-| Befehl                                             | Was passiert?                                                                                             | Normgeber                | Netz                 |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ------------------------ | -------------------- |
-| `npm run quelldateien -- NORMGEBER ANZAHL`         | Fehlende Quelldateien laden und daraus GesetzesXML erzeugen.                                              | `de-bund`, `de-bw`, `eu` | Für fehlende Quellen |
-| `npm run gesetzesxml -- NORMGEBER ANZAHL`          | Fehlendes GesetzesXML aus vorhandenen Quelldateien erzeugen.                                              | `de-bund`, `de-bw`, `eu` | Nein                 |
-| `npm run praefixstrukturen -- NORMGEBER ANZAHL`    | Quellen wiederverwenden oder laden, GesetzesXML neu erzeugen und fehlende Präfixstrukturbefunde ergänzen. | `de-bund`, `de-bw`       | Für fehlende Quellen |
-| `npm run praefixstrukturen -- NORMGEBER --offline` | Vorhandenes GesetzesXML neu auswerten und Präfixstrukturbefunde ersetzen.                                 | `de-bund`, `de-bw`       | Nein                 |
-| `npm run praefixdiagnose`                          | Gespeichertes GesetzesXML anhand der Präfixlisten untersuchen und Diagnoseberichte schreiben.             | `de-bund`, `de-bw`       | Nein                 |
-| `npm run grundbestand -- PFAD`                     | Gesetze einer Grundbestandsliste beschaffen, erzeugen und importierbar in einem Ordner sammeln.           | `de-bund`, `de-bw`, `eu` | Für fehlende Quellen |
+| Befehl                                             | Was passiert?                                                                                             | Normgeber                    | Netz                 |
+| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------- | -------------------- |
+| `npm run quelldateien -- NORMGEBER ANZAHL`         | Fehlende Quelldateien laden und daraus GesetzesXML erzeugen.                                              | `de-bund`, `de-bw`, `eu`     | Für fehlende Quellen |
+| `npm run gesetzesxml -- NORMGEBER ANZAHL`          | Fehlendes GesetzesXML aus vorhandenen Quelldateien erzeugen.                                              | `de-bund`, `de-bw`, `eu`     | Nein                 |
+| `npm run praefixstrukturen -- NORMGEBER ANZAHL`    | Quellen wiederverwenden oder laden, GesetzesXML neu erzeugen und fehlende Präfixstrukturbefunde ergänzen. | `de-bund`, `de-bw`           | Für fehlende Quellen |
+| `npm run praefixstrukturen -- NORMGEBER --offline` | Vorhandenes GesetzesXML neu auswerten und Präfixstrukturbefunde ersetzen.                                 | `de-bund`, `de-bw`           | Nein                 |
+| `npm run praefixdiagnose`                          | Gespeichertes GesetzesXML anhand der Präfixlisten untersuchen und Diagnoseberichte schreiben.             | `de-bund`, `de-bw`           | Nein                 |
+| `npm run verweisdiagnose -- --grundbestand`        | Gespeicherte Verweise prüfen und Diagnoseberichte schreiben.                                              | Alle gespeicherten Normgeber | Nein                 |
+| `npm run grundbestand -- PFAD`                     | Gesetze einer Grundbestandsliste beschaffen, erzeugen und importierbar in einem Ordner sammeln.           | `de-bund`, `de-bw`, `eu`     | Für fehlende Quellen |
 
 Der Entwicklerlauf ist ein Lauf der Entwicklungs-App, der für `quelldateien`, `gesetzesxml` und `praefixstrukturen` Gesetze beschafft, umwandelt und auswertet; die Betriebsart `praefixstrukturen` heißt Präfixlauf. Er ist nur im Entwicklungsbau enthalten, nicht im ausgelieferten Programm ([Entwicklerlauf nur im Entwicklungsbau](#entwicklerlauf-nur-im-entwicklungsbau)).
 
@@ -76,6 +77,33 @@ npm run grundbestand -- PFAD --neu --debug
 - Jeder Lauf berichtet wie bisher. Gesetze, die der Bericht des Laufs unter `arbeitsdaten/berichte/` als fehlgeschlagen nennt, kopiert das Skript nicht, auch wenn noch ein älteres GesetzesXML vorliegt (etwa bei `--neu` nach gescheitertem Abruf).
 - Am Ende nennt das Skript je Normgeber die Zahl der kopierten, gescheiterten und ohne Datei gebliebenen Gesetze, einzeln deren Kurztitel und einen Hinweis zum erneuten Abruf (`npm run quelldateien -- NORMGEBER --kurztitel … --neu`, bei vorhandener Quelldatei `npm run gesetzesxml -- NORMGEBER --kurztitel …`). Einzelne Gesetzfehler beenden den Ablauf nicht; eine ungültige Liste, ein Lauf mit Fehlercode (Infrastrukturfehler) oder ein Lauf ohne Bericht beendet ihn mit Fehlercode.
 - Import in die App: „Dateien importieren“ wählen und alle Dateien aus `arbeitsdaten/grundbestand/` auswählen.
+
+## Gespeicherte Verweise diagnostizieren
+
+Für den Grundbestand bei Bedarf erst fehlende Quellen beschaffen. Anschließend erzeugt der Entwicklerlauf aus den vorhandenen Quellen GesetzesXML mit dem aktuellen Verweistagging. Die drei `gesetzesxml`-Aufrufe erfassen alle vorhandenen Quellen des jeweiligen Normgebers. Mit `--kurztitel` lässt sich die Neuerzeugung auf einzelne Gesetze beschränken.
+
+```bash
+npm run grundbestand -- docs/doku/testdaten/wichtigste-gesetze.xml
+npm run gesetzesxml -- de-bund alle --neu
+npm run gesetzesxml -- de-bw alle --neu
+npm run gesetzesxml -- eu alle --neu
+npm run verweisdiagnose -- --grundbestand
+```
+
+Die Diagnose liest unter `arbeitsdaten/gesetzesxml/<normgeber>/`. Sie benötigt weder einen Appstart noch das Netz. Für die Zielprüfung liest sie auch lokal gespeicherte Gesetze außerhalb der Ausgangsauswahl. Ein fehlendes, unlesbares oder mehrdeutig gespeichertes Zielgesetz schränkt die Prüfung ein.
+
+```bash
+npm run verweisdiagnose -- --grundbestand PFAD/ZUR/LISTE.xml
+npm run verweisdiagnose -- --alle
+npm run verweisdiagnose -- de-bund:BGB 'de-bund:SGB 8' eu:DSGVO
+npm run verweisdiagnose -- --importindizes arbeitsdaten/indexstand --grundbestand
+```
+
+Der Bezeichnungsabgleich nutzt standardmäßig die mitgelieferten Bund- und BW-Importindizes. Wenn der Entwicklerlauf andere Indexstände verwendet hat, deren exportierte Dateien als `de-bund.xml` und `de-bw.xml` in einem eigenen Ordner unter `arbeitsdaten/` ablegen und diesen Ordner mit `--importindizes` angeben. Für Europa verwendet die Diagnose wie der Entwicklerlauf die kuratierte Europaliste und die mitgelieferte EMRK. Der Bericht weist die verwendeten Referenzdateien einschließlich der Verweisaliase mit SHA-256 aus.
+
+Unter `arbeitsdaten/berichte/diagnose/` entsteht je Lauf ein Ordner mit zwei Dateien. `verweisdiagnose.gruppen.json` enthält Abdeckung, Dateifehler, Anzahlen und bis zu drei Beispiele je Gruppe. `verweisdiagnose.fundstellen.json` enthält alle Fundstellen mit Gruppen-ID, Gesetzesreferenz, XML-ID, Textpfad, Textposition und gespeicherten Zielen, soweit vorhanden. Dort steht auch die vollständige Liste der ausgewählten und gelesenen Dateien mit ihren Hashes. Beide Dateien tragen denselben SHA-256-Wert des Eingabestands. Die nullbasierten UTF-16-Positionen beziehen sich auf den vom Darstellungsparser gelesenen Text, das Ende ist exklusiv. Ein zusammengehöriges Vorkommen zählt einmal je Befundart. Die Zielverteilung zählt die einzelnen gespeicherten Verweise innerhalb der jeweiligen Befunde.
+
+Die Befunde sind Hinweise für eine fachliche Prüfung. Die großzügige Suche nach möglichen ungetaggten Normangaben ordnet keine Ziele zu. Die Diagnose übernimmt die Verweise, die der Darstellungsparser aus dem XML liest. Der Original-Anschlusstext gibt den dekodierten Anschlusstext des jeweiligen Textblatts wieder. Dateifehler und nicht prüfbare Zielgesetze stehen gesondert im Bericht. Bei eingeschränkter Abdeckung schreibt der Aufruf die Berichte und endet mit Fehlercode 1.
 
 ## PräfixstrukturXML lesen und aktualisieren
 

@@ -13,11 +13,6 @@
 // wird für diesen Teil vi.resetModules() + ein frischer dynamischer Import
 // von tauriHelpers verwendet, statt des statischen Top-Level-Imports, den
 // die übrigen (zustandslosen) Funktionen unten nutzen.
-import { tabUebertragungAbholen } from './fensterUebergabe';
-import {
-  verweismarkierungKontextAbholen,
-  kommentarKontextAbholen,
-} from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
 
 import { describe, it, expect, expectTypeOf, vi, beforeEach } from 'vitest';
 import fc from 'fast-check';
@@ -123,59 +118,6 @@ describe('fensterVordergrundHolen', () => {
   it('wirft NICHT, wenn invoke ablehnt', async () => {
     invoke.mockRejectedValue(new Error('nicht in Tauri'));
     await expect(fensterVordergrundHolen('x')).resolves.toBeUndefined();
-  });
-});
-
-// tabUebertragungAbholen / verweismarkierungKontextAbholen / kommentarKontextAbholen
-// sind strukturell identisch (getCurrentWindow().label -> invoke -> JSON.parse
-// bei Nicht-null) – ein Tabelle-Test deckt alle drei mit demselben Verhalten ab.
-describe.each([
-  ['tabUebertragungAbholen', tabUebertragungAbholen, 'tab_uebertragung_abholen'] as const,
-  [
-    'verweismarkierungKontextAbholen',
-    verweismarkierungKontextAbholen,
-    'verweismarkierung_kontext_abholen',
-  ] as const,
-  ['kommentarKontextAbholen', kommentarKontextAbholen, 'kommentar_kontext_abholen'] as const,
-])('%s', (_name, fn, befehlsName) => {
-  beforeEach(() => {
-    getCurrentWindow.mockReturnValue({ label: 'fenster-1' });
-  });
-
-  it('parst und gibt das per invoke gelieferte JSON zurück', async () => {
-    const daten =
-      befehlsName === 'tab_uebertragung_abholen'
-        ? {}
-        : {
-            openerLabel: 'main',
-            gesetz: { normgeber: 'de-bund', kurztitel: 'BGB' },
-            ausgangsstelle: { typ: 'erwaegungsgrund', bezeichnung: 'E1' },
-          };
-    invoke.mockResolvedValue(JSON.stringify(daten));
-    await expect(fn()).resolves.toEqual(daten);
-    expect(invoke).toHaveBeenCalledWith(befehlsName, { label: 'fenster-1' });
-  });
-
-  it('liefert null, wenn invoke null liefert (keine hinterlegte Übertragung)', async () => {
-    invoke.mockResolvedValue(null);
-    await expect(fn()).resolves.toBeNull();
-  });
-
-  it('liefert null bei ungültigem JSON (Parse-Fehler wird abgefangen)', async () => {
-    invoke.mockResolvedValue('{ungültiges json');
-    await expect(fn()).resolves.toBeNull();
-  });
-
-  it('liefert null, wenn invoke ablehnt', async () => {
-    invoke.mockRejectedValue(new Error('nicht in Tauri'));
-    await expect(fn()).resolves.toBeNull();
-  });
-
-  it('liefert null, wenn getCurrentWindow wirft', async () => {
-    getCurrentWindow.mockImplementation(() => {
-      throw new Error('kein Fenster-Kontext');
-    });
-    await expect(fn()).resolves.toBeNull();
   });
 });
 

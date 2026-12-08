@@ -116,7 +116,8 @@ it('zeigt plattformübergreifend dieselbe Zahl an Modifikatoren', () => {
     fc.property(fc.constantFrom(...tastenkuerzelKatalog), (eintrag) => {
       const mac = tastenkuerzelAnzeige(eintrag.id, true);
       const andere = tastenkuerzelAnzeige(eintrag.id, false);
-      expect((mac.match(/[⌃⌘⌥⇧]/g) ?? []).length).toBe(andere.split('+').length - 1);
+      const winLinuxModifikatoren = andere.match(/(?:^|(?<=\+))(?:Strg|Alt|Umschalt)(?=\+)/g);
+      expect((mac.match(/[⌃⌘⌥⇧]/g) ?? []).length).toBe(winLinuxModifikatoren?.length ?? 0);
     }),
   );
 });

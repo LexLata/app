@@ -236,9 +236,9 @@ it('Kommentartext öffnet die jeweiligen Verweise; nur ein abschließendes ⓘ �
       markierungen,
     }),
   );
-  const icons = knoten.filter((el) => el.props['data-zitatanhang'] !== undefined);
+  const icons = knoten.filter((el) => el.props['data-anzeigeanhang'] !== undefined);
   const links = knoten.filter(
-    (el) => el.props.onClick && el.props['data-zitatanhang'] === undefined,
+    (el) => el.props.onClick && el.props['data-anzeigeanhang'] === undefined,
   );
   expect(icons).toHaveLength(1);
   expect(links).toHaveLength(2);
@@ -421,7 +421,7 @@ it.each(['verweismarkierung', 'kommentar'] as const)(
     const blatt = doc.querySelector('[data-leaf]')!;
     expect(blatt.getAttribute('data-zeichen-versatz')).toBe(String(versatz));
     expect(blatt.getAttribute('data-satz')).toBe('1');
-    const anhaenge = [...blatt.querySelectorAll('[data-zitatanhang]')];
+    const anhaenge = [...blatt.querySelectorAll('[data-anzeigeanhang]')];
     expect(anhaenge).toHaveLength(1);
     expect(blatt.textContent?.endsWith(anhaenge[0]!.textContent)).toBe(true);
     anhaenge.forEach((el) => el.remove());

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import {
   tabImTestbestand,
   holeTabGesetzFuerTest,
@@ -6,17 +7,16 @@ import {
 } from '@/test/tabs/tabBestandFuerTest';
 import { suchverzeichnisTestdatei } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // Gesamtabnahme durch Bedienung des echten Overlays und seiner Trefferzeilen.
-import { act, useState, useEffect, useRef } from 'react';
+import { act, useCallback, useState, useEffect, useRef } from 'react';
 import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { strToU8, zipSync } from 'fflate';
 import { HauptansichtFixture } from '@/test/hauptfenster/HauptansichtFixture';
-import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
+import { useLesezeichenUndFavoriten } from '@/desktop/hooks/useLesezeichenUndFavoriten';
 import { ladeLesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { EinklappZustand, Tab } from '@/lib/domain/app/appTypes';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OeffnenOverlay } from '@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
 import { OeffnenScreenFixture } from '@/test/suchverzeichnis/OeffnenScreenFixture';
 import { importiereGesetze } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import { loeseNormzielNachImportAuf } from '@/lib/gesetz-laden/gesetz-laden.index';
@@ -24,12 +24,13 @@ import {
   parseSuchanfrage,
   leiteSuchverzeichniseintragAb,
 } from '@/lib/domain/app/oeffnen/oeffnen.index';
-import { useOeffnenLinkNavigation } from '@/hooks/fenster/useOeffnenLinkNavigation';
+import { useOeffnenLinkNavigation } from '@/hooks/useOeffnenLinkNavigation';
 import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
-import { MELDUNGSGRUND_HINWEIS } from '@/lib/domain/app/aktionsMeldung';
 import { gesetzDarstellung, normaleNorm, gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import { artikelkontextGesetz } from '@/test/gesetz/artikelkontext';
 import { suchtrefferOeffnenFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
+import { OeffnenOverlayProbe } from '@/test/suchverzeichnis/OeffnenOverlayProbe';
+import { useOeffnenLinkSteuerung } from '@/test/suchverzeichnis/oeffnenLinkSteuerung';
 
 // Ausschließlich externe Grenzen ersetzen; Suche, Index, Import und Speicher laufen echt.
 const io = vi.hoisted(() => ({
@@ -51,7 +52,6 @@ vi.mock('@tauri-apps/api/window', () => ({
   }),
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   appDataDir: async () => '/daten',
   resolveResource: async (pfad: string) => pfad,
   join: async (...teile: string[]) => teile.join('/'),
@@ -80,39 +80,44 @@ vi.mock('@tauri-apps/plugin-fs', async () => {
   };
 });
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: async (name: string, args?: { relativerPfad: string; inhalt: string }) => {
-    if (name === 'atomar_datei_schreiben' && args) {
-      if (io.cacheSchreibenFehler && args.relativerPfad === 'cache/suchverzeichnis.json')
-        throw new Error('Cache schreibgeschützt');
-      io.dateien.set(args.relativerPfad, args.inhalt);
-      return;
-    }
-    if (name === 'gesetz_dateistempel_lesen')
-      return [...io.dateien]
-        .filter(([p]) => p.startsWith('gesetze/') && p.endsWith('.xml'))
-        .map(([p, t]) => ({
-          name: p.slice(8),
-          dateistempel: { groesse: String(t.length), aenderungszeit: '1' },
-        }));
-    if (name === 'datei_sperre_erwerben' || name === 'import_aktualisierung_starten')
-      return 'token';
-    if (name === 'gesetz_import_sperre_versuchen_zu_erhalten') return !io.fremdGesperrt;
-    if (name === 'pruefvorgang_registrieren') return 'pruefvorgang';
-    if (name === 'pruefvorgang_wiederholung_uebernehmen') return false;
-    if (name === 'pruefvorgang_quellen_abwarten') return;
-    if (name.startsWith('pruefvorgang_'))
-      return { offeneQuellen: 0, offenePruefungen: 0, vollbedarf: false };
-    if (
-      [
-        'datei_sperre_freigeben',
-        'gesetz_import_sperre_freigeben',
-        'import_aktualisierung_beenden',
-        'set_menu_item_enabled',
-      ].includes(name)
-    )
-      return;
-    throw new Error('Unerwarteter nativer Befehl: ' + name);
-  },
+  invoke: mitDatenordner(
+    async (
+      name: string,
+      args?: { relativerPfad: string; inhalt: string; vorgangskennung?: string },
+    ) => {
+      if (name === 'atomar_datei_schreiben' && args) {
+        if (io.cacheSchreibenFehler && args.relativerPfad === 'cache/suchverzeichnis.json')
+          throw new Error('Cache schreibgeschützt');
+        io.dateien.set(args.relativerPfad, args.inhalt);
+        return;
+      }
+      if (name === 'gesetz_dateistempel_lesen')
+        return [...io.dateien]
+          .filter(([p]) => p.startsWith('gesetze/') && p.endsWith('.xml'))
+          .map(([p, t]) => ({
+            name: p.slice(8),
+            dateistempel: { groesse: String(t.length), aenderungszeit: '1' },
+          }));
+      if (name === 'import_aktualisierung_starten') return args?.vorgangskennung;
+      if (name === 'datei_sperre_erwerben') return 'token';
+      if (name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return !io.fremdGesperrt;
+      if (name === 'pruefvorgang_registrieren') return 'pruefvorgang';
+      if (name === 'pruefvorgang_wiederholung_uebernehmen') return false;
+      if (name === 'pruefvorgang_quellen_abwarten') return;
+      if (name.startsWith('pruefvorgang_'))
+        return { offeneQuellen: 0, offenePruefungen: 0, vollbedarf: false };
+      if (
+        [
+          'datei_sperre_freigeben',
+          'gesetz_vorgangs_sperre_freigeben',
+          'import_aktualisierung_beenden',
+          'set_menu_item_enabled',
+        ].includes(name)
+      )
+        return;
+      throw new Error('Unerwarteter nativer Befehl: ' + name);
+    },
+  ),
 }));
 const bundXML =
   '<dokumente doknr="lbo"><norm doknr="lbo"><metadaten><jurabk>LBO</jurabk><langue>Landesbauordnung</langue></metadaten></norm><norm doknr="anlage"><metadaten><enbez>Anlage 1</enbez></metadaten><textdaten><text><Content><P>Anlage.</P></Content></text></textdaten></norm><norm doknr="paragraph"><metadaten><enbez>§ 1</enbez></metadaten><textdaten><text><Content><P>Hauptnorm.</P></Content></text></textdaten></norm></dokumente>';
@@ -183,7 +188,7 @@ it.each([
     const oeffnen = vi.fn();
     await act(async () =>
       dom.root.render(
-        <OeffnenOverlay
+        <OeffnenOverlayProbe
           gesetze={[lbo, eg]}
           aktivesGesetz={aktiv}
           aktivesElementId={aktivesElementId}
@@ -208,7 +213,7 @@ it('zeigt nur das Importangebot und öffnet nach Import die Hauptnorm', async ()
   const oeffnen = vi.fn();
   await act(async () =>
     dom.root.render(
-      <OeffnenOverlay
+      <OeffnenOverlayProbe
         gesetze={[]}
         aktivesGesetz={null}
         onSchliessen={() => {}}
@@ -275,7 +280,7 @@ it('Tab, Suche und gespeichertes Lesezeichen verwenden dasselbe aktive EG-Elemen
             erstelleLeerenTab: ohneAktion,
             scrollPositionenRef: { current: {} },
             einklappZustandRef,
-            verlaufLesen: () => undefined,
+            verlaufPfeile: () => ({ kannZurueck: false, kannVorwaerts: false }),
           }}
           lesezeichen={lesezeichen}
           setFavoritenStatus={ohneAktion}
@@ -285,7 +290,7 @@ it('Tab, Suche und gespeichertes Lesezeichen verwenden dasselbe aktive EG-Elemen
           verlaufBedienung={ohneAktion}
         />
         <output data-gemeldeter-tabtitel>{tabTitel.tab}</output>
-        <OeffnenOverlay
+        <OeffnenOverlayProbe
           gesetze={[eg]}
           aktivesGesetz={eg}
           aktivesElementId={einklappZustandRef.current[key]?.aktivesElementId}
@@ -329,17 +334,14 @@ function OeffnenLinkProbe({
       throw new Error('Erfolgreicher Import darf kein Suchfehler sein');
     },
   });
+  const anzeige = useCallback(
+    ({ gesetz, xmlId }: { gesetz: unknown; xmlId?: string }) => oeffnen(gesetz, xmlId),
+    [oeffnen],
+  );
+  const linkOeffnen = useOeffnenLinkSteuerung(anzeige);
   useEffect(() => {
-    void navigieren(
-      { type: 'oeffnen', suchtext },
-
-      async () => true,
-      (ziel) => {
-        if ('gesetz' in ziel) oeffnen(ziel.gesetz, ziel.xmlId);
-        else throw new Error('Der importierte Treffer muss das importierte Gesetz liefern');
-      },
-    );
-  }, [navigieren, oeffnen, suchtext]);
+    void navigieren({ type: 'oeffnen', suchtext }, async () => true, linkOeffnen);
+  }, [navigieren, linkOeffnen, suchtext]);
   return null;
 }
 it.each([
@@ -359,7 +361,7 @@ it.each([
     await act(async () =>
       dom.root.render(
         weg === 'desktop' ? (
-          <OeffnenOverlay
+          <OeffnenOverlayProbe
             gesetze={[]}
             aktivesGesetz={null}
             initialInput={suchtext}
@@ -392,26 +394,14 @@ it.each([
       undefined,
     );
     expect(io.dateien.get('gesetze/LBO_de-bund.xml')).toContain('id="1"');
-    // Der fehlgeschlagene Normsprung hängt als Hinweis am importierten Gesetz
-    // oder steht (mobil, ohne Vorgangsergebnis) als eigener Satz.
-    const importiert = leseBannerStand().flatMap(
-      (banner) =>
-        banner.gliederung?.kategorien.flatMap((k) => k.gruppen.flatMap((g) => g.namen)) ?? [],
+    const hinweise = leseBannerStand().filter((banner) => banner.art === 'bedienhinweis');
+    expect(hinweise).toHaveLength(1);
+    expect(hinweise[0]?.text).toContain(
+      cachefehler
+        ? 'die Suche noch nicht vorbereitet werden konnte'
+        : 'die gewünschte Norm im importierten Gesetz nicht gefunden wurde',
     );
-    expect(
-      importiert
-        .find((n) => n.name === 'LBO')
-        ?.hinweise.includes(MELDUNGSGRUND_HINWEIS.normNichtGefunden) ||
-        leseBannerStand().some((banner) =>
-          banner.text.includes('Sprung zur gewünschten Norm ist fehlgeschlagen'),
-        ),
-    ).toBe(true);
-    if (!cachefehler) {
-      expect(io.dateien.get('cache/suchverzeichnis.json')).toContain('LBO');
-      expect(
-        leseBannerStand().some((banner) => banner.text.includes('Suche noch nicht vorbereitet')),
-      ).toBe(false);
-    }
+    if (!cachefehler) expect(io.dateien.get('cache/suchverzeichnis.json')).toContain('LBO');
   },
 );
 
@@ -436,7 +426,7 @@ it.each([
     await act(async () =>
       dom.root.render(
         weg === 'desktop' ? (
-          <OeffnenOverlay
+          <OeffnenOverlayProbe
             gesetze={[]}
             aktivesGesetz={null}
             onSchliessen={() => {}}
@@ -450,12 +440,18 @@ it.each([
       ),
     );
     await tippen(suchtext);
-    // Desktop bietet zusätzlich EU-Gesetze der Rangliste an, Mobile nur Bundesrecht.
+    // Beide Ansichten bieten auch EU- und Landesgesetze aus der Rangliste an, ohne Nicht-Ranglistengesetze.
+    const zeilenTexte = () =>
+      [...dom.host.querySelectorAll('[data-idx]')].map((el) => el.textContent ?? '');
     await act(async () =>
-      vi.waitFor(() =>
-        expect(dom.host.querySelectorAll('[data-idx]')).toHaveLength(weg === 'mobil' ? 1 : 6),
-      ),
+      vi.waitFor(() => {
+        const texte = zeilenTexte();
+        for (const kurztitel of ['BGB', 'PolG', 'EUV', 'AEUV', 'GRCh', 'DSGVO']) {
+          expect(texte.some((t) => t.includes(kurztitel))).toBe(true);
+        }
+      }),
     );
+    expect(zeilenTexte().some((t) => t.includes('LBO'))).toBe(false);
     // BGB steht als Ranglistenerster vorn; das Importangebot behauptet keine Normnummer.
     expect(dom.host.querySelector('[data-idx]')?.textContent).toContain('BGB');
     expect(dom.host.querySelector('[data-idx]')?.textContent).not.toMatch(/§|999/);
@@ -465,18 +461,12 @@ it.each([
       expect.objectContaining({ kurztitel: 'BGB' }),
       ziel,
     );
-    const importiert = leseBannerStand().flatMap(
-      (banner) =>
-        banner.gliederung?.kategorien.flatMap((k) => k.gruppen.flatMap((g) => g.namen)) ?? [],
-    );
-    const normsprungGemeldet =
-      !!importiert
-        .find((n) => n.name === 'BGB')
-        ?.hinweise.includes(MELDUNGSGRUND_HINWEIS.normNichtGefunden) ||
-      leseBannerStand().some((banner) =>
-        banner.text.includes('die gewünschte Norm im importierten Gesetz nicht gefunden wurde'),
+    const hinweise = leseBannerStand().filter((banner) => banner.art === 'bedienhinweis');
+    expect(hinweise).toHaveLength(ziel === undefined ? 1 : 0);
+    if (!ziel)
+      expect(hinweise[0]?.text).toContain(
+        'die gewünschte Norm im importierten Gesetz nicht gefunden wurde',
       );
-    expect(normsprungGemeldet).toBe(ziel === undefined);
   },
 );
 
@@ -515,13 +505,20 @@ it.each([false, true])(
     const importiert = ergebnis.erfolgreiche[0];
     assert(importiert);
     expect(io.dateien.get('gesetze/LBO_de-bund.xml')).toContain('id="neues-ziel"');
-    const xmlId = await loeseNormzielNachImportAuf(importiert, parseSuchanfrage('1 LBO'));
+    const empfangen = vi.fn();
+    const xmlId = await loeseNormzielNachImportAuf(
+      importiert,
+      parseSuchanfrage('1 LBO'),
+      undefined,
+      empfangen,
+    );
     expect(xmlId).toBeUndefined();
-    expect(
-      leseBannerStand().some((banner) =>
-        banner.text.includes('Sprung zur gewünschten Norm ist fehlgeschlagen'),
-      ),
-    ).toBe(true);
+    expect(empfangen).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        grund: 'sucheNichtVorbereitet',
+        text: expect.stringContaining('die Suche noch nicht vorbereitet werden konnte'),
+      }),
+    );
   },
 );
 
@@ -546,7 +543,7 @@ describe('Importangebot bei anderswo gespeichertem Gesetz', () => {
     const installiertGeoeffnet = vi.fn();
     await act(async () =>
       dom.root.render(
-        <OeffnenOverlay
+        <OeffnenOverlayProbe
           gesetze={[]}
           aktivesGesetz={null}
           onSchliessen={() => {}}
@@ -562,11 +559,10 @@ describe('Importangebot bei anderswo gespeichertem Gesetz', () => {
     await taste('Enter');
     return { geoeffnet, installiertGeoeffnet };
   }
-  /** Erklärung, die den laufenden Ladezustand beschreibt. */
+  /** Zweite Zeile des gewählten Treffers während des Wartens auf die Sperre. */
   function warteHinweis() {
-    const id = dom.host.querySelector('[role="status"]')?.getAttribute('aria-describedby');
-    const hinweis = id ? document.getElementById(id) : null;
-    return hinweis?.textContent ? hinweis : null;
+    const zeile = dom.host.querySelector('[data-idx="0"]');
+    return zeile?.textContent?.includes('wird gerade an anderer Stelle gespeichert') ? zeile : null;
   }
   function fehlerBanner() {
     return leseBannerStand().filter((banner) => banner.typ === 'fehler');
@@ -578,10 +574,10 @@ describe('Importangebot bei anderswo gespeichertem Gesetz', () => {
       io.dateien.set(GESPEICHERT, gespeichertesLBO),
     );
     await act(async () => {
-      await vi.waitFor(() => expect(installiertGeoeffnet).toHaveBeenCalled());
+      await vi.waitFor(() => expect(geoeffnet).toHaveBeenCalled());
     });
-    expect(installiertGeoeffnet).toHaveBeenCalledExactlyOnceWith(LBO, '1', false);
-    expect(geoeffnet).not.toHaveBeenCalled();
+    expect(geoeffnet).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LBO), '1');
+    expect(installiertGeoeffnet).not.toHaveBeenCalled();
     expect(fehlerBanner()).toEqual([]);
     expect(io.fetch).not.toHaveBeenCalled();
   });
@@ -595,15 +591,15 @@ describe('Importangebot bei anderswo gespeichertem Gesetz', () => {
     await act(async () => {
       await new Promise((fertig) => setTimeout(fertig, 300));
     });
-    expect(installiertGeoeffnet).not.toHaveBeenCalled();
+    expect(geoeffnet).not.toHaveBeenCalled();
     expect(warteHinweis()).not.toBeNull();
     io.dateien.set(GESPEICHERT, gespeichertesLBO);
     io.fremdGesperrt = false;
     await act(async () => {
-      await vi.waitFor(() => expect(installiertGeoeffnet).toHaveBeenCalled());
+      await vi.waitFor(() => expect(geoeffnet).toHaveBeenCalled());
     });
-    expect(installiertGeoeffnet).toHaveBeenCalledExactlyOnceWith(LBO, '1', false);
-    expect(geoeffnet).not.toHaveBeenCalled();
+    expect(geoeffnet).toHaveBeenCalledExactlyOnceWith(expect.objectContaining(LBO), '1');
+    expect(installiertGeoeffnet).not.toHaveBeenCalled();
     expect(io.fetch).not.toHaveBeenCalled();
     expect(fehlerBanner()).toEqual([]);
   });
@@ -624,11 +620,12 @@ describe('Importangebot bei anderswo gespeichertem Gesetz', () => {
     expect(io.dateien.get(GESPEICHERT)).toContain('id="1"');
   });
 
-  it('zeigt nach 30 Sekunden ohne Freigabe die bisherige Meldung', async () => {
+  it('zeigt nach 30 Sekunden ohne Freigabe den Importfehler in der Trefferzeile', async () => {
     io.fremdGesperrt = true;
-    // Bisheriges Verhalten: der Import meldet die fremde Sperre sofort.
+    // Ohne Warten meldet der Import die fremde Sperre sofort.
     const bisher = (await importiereGesetze(['LBO'], 'de-bund')).fehlgeschlagene[0]?.fehler;
     assert(bisher?.grund === 'beschaeftigt');
+    const fehlertext = 'Das Gesetz konnte nicht importiert werden.';
     vi.useFakeTimers({ toFake: ['setTimeout', 'Date'] });
     const { geoeffnet, installiertGeoeffnet } = await importangebotWaehlen('1 LBO');
     await act(async () => {
@@ -638,12 +635,14 @@ describe('Importangebot bei anderswo gespeichertem Gesetz', () => {
       await vi.advanceTimersByTimeAsync(29_000);
     });
     expect(warteHinweis()).not.toBeNull();
-    expect(dom.host.textContent).not.toContain(bisher.meldung);
+    expect(dom.host.textContent).not.toContain(fehlertext);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(1_500);
     });
     await act(async () => {
-      await vi.waitFor(() => expect(dom.host.textContent).toContain(bisher.meldung));
+      await vi.waitFor(() =>
+        expect(dom.host.querySelector('[data-idx="0"]')?.textContent).toContain(fehlertext),
+      );
     });
     expect(warteHinweis()).toBeNull();
     expect(geoeffnet).not.toHaveBeenCalled();

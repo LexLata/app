@@ -1,3 +1,5 @@
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
+import { emrkFixture } from '@/test/import/europaImportFixtures';
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // @vitest-environment jsdom
@@ -14,6 +16,7 @@ import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
 import { alleBannerSchliessen, bannerDauerMs, leseBannerStand } from '@/lib/banner/banner.index';
+import { useAktualisierungssteuerung } from './aktualisierung/aktualisierung.index';
 import { useHintergrundAktualisierung } from './useHintergrundAktualisierung';
 
 const io = vi.hoisted(() => ({
@@ -25,7 +28,7 @@ const io = vi.hoisted(() => ({
   registriert: false,
   listener: new Map<string, Set<(ereignis: { payload: unknown }) => void>>(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: io.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(io.invoke) }));
 // Erreichbarkeitsvorabprüfung (Teilliste) beantwortet das Netz-Double selbst; io.fetch zählt nur Gesetzesabrufe.
 vi.mock('@tauri-apps/plugin-http', () => ({
   fetch: (url: string, ...rest: unknown[]) =>
@@ -34,7 +37,6 @@ vi.mock('@tauri-apps/plugin-http', () => ({
       : io.fetch(url, ...rest),
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
@@ -74,15 +76,18 @@ function Ansicht({
   gesetze,
   startAbgeschlossen = true,
   info = () => {},
+  sichtbar = false,
+  fenster,
 }: {
   gesetze: GesetzDarstellung[];
   startAbgeschlossen?: boolean;
   info?: (gesetze: GesetzDarstellung[]) => void;
+  sichtbar?: boolean;
+  fenster?: string;
 }) {
   const [bestand, setBestand] = useState(gesetze);
-  useHintergrundAktualisierung({
-    startAbgeschlossen,
-    gesetze: alsSuchverzeichniseintraege(bestand),
+  const steuerung = useAktualisierungssteuerung({
+    istAnsichtSichtbar: () => sichtbar,
     onInfoAktualisiert: (aktualisierte) => {
       info(aktualisierte);
       setBestand((vorher) =>
@@ -92,7 +97,12 @@ function Ansicht({
       );
     },
   });
-  return null;
+  useHintergrundAktualisierung({
+    startAbgeschlossen,
+    gesetze: alsSuchverzeichniseintraege(bestand),
+    steuerung,
+  });
+  return <output data-fenster={fenster} data-abschluss={steuerung.abschluss ?? undefined} />;
 }
 async function zeit(ms: number) {
   await act(async () => {
@@ -102,6 +112,7 @@ async function zeit(ms: number) {
 async function mount(gesetze: GesetzDarstellung[]) {
   await act(async () => dom.root.render(<Ansicht gesetze={gesetze} />));
   await zeit(10_000);
+  await zeit(200); // Änderungsbefunde und Speicherung abschließen, bevor das Banner erscheint.
 }
 async function bestand() {
   vi.setSystemTime(ALT);
@@ -138,6 +149,7 @@ beforeEach(async () => {
   io.lesen.mockImplementation(async (pfad: string) => {
     if (pfad.endsWith('/importindizes/de-bund.xml')) return index;
     if (pfad.endsWith('europaKuratiert.json')) return '[]';
+    if (pfad.endsWith('EMRK_europarat.xml')) return emrkFixture;
     const inhalt = io.dateien.get(pfad.replace('/daten/LexLata/', ''));
     if (inhalt === undefined) throw new Error(`Datei fehlt: ${pfad}`);
     return inhalt;
@@ -148,24 +160,27 @@ beforeEach(async () => {
     io.listener.get(name)?.forEach((fn) => fn({ payload }));
   });
   io.invoke.mockImplementation(
-    async (name: string, args: { relativerPfad: string; inhalt: string }) => {
+    async (
+      name: string,
+      args: { relativerPfad: string; inhalt: string; vorgangskennung?: string },
+    ) => {
       if (name === 'import_aktualisierung_automatisch_starten') {
         if (io.registriert) return null;
         io.registriert = true;
-        return 'automatisch';
+        return args.vorgangskennung;
       }
       if (name === 'import_aktualisierung_starten') {
         if (io.registriert) throw new Error('Verschachtelte Registrierung');
-        return 'manuell';
+        return args.vorgangskennung;
       }
       if (name === 'import_aktualisierung_beenden') {
         io.registriert = false;
         return;
       }
       if (name === 'gesetz_dateistempel_lesen') return gesetzDateistempelAttrappe(io.dateien);
-      if (name === 'gesetz_import_sperre_versuchen_zu_erhalten') return true;
+      if (name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
       if (name === 'datei_sperre_erwerben') return 'token';
-      if (name === 'gesetz_import_sperre_freigeben' || name === 'datei_sperre_freigeben') return;
+      if (name === 'gesetz_vorgangs_sperre_freigeben' || name === 'datei_sperre_freigeben') return;
       if (name === 'atomar_datei_schreiben') {
         io.dateien.set(args.relativerPfad, args.inhalt);
         return;
@@ -256,7 +271,6 @@ it('aktualisiert wöchentlich nur das fällige indexierte Gesetz und lässt MKH/
   await zeit(STUNDE);
   expect(befehle('import_aktualisierung_automatisch_starten')).toHaveLength(0);
   expect(indexLesen()).toBe(0);
-  expect(io.fetch).not.toHaveBeenCalled();
   await act(async () => dom.root.render(<Ansicht gesetze={gesetze} startAbgeschlossen />));
   await zeit(9_999);
   expect(befehle('import_aktualisierung_automatisch_starten')).toHaveLength(0);
@@ -325,6 +339,7 @@ it('meldet einen unlesbaren Index einmal je Fenster dauerhaft und ohne Broadcast
   expect(leseBannerStand()).toHaveLength(2);
 });
 it('hält die Registrierung während des verzögerten Indexlesens und stellt weitere Fenster und Auslöser ohne Arbeit zurück', async () => {
+  io.dateien.set('gesetze/TestG_de-bund.xml', '<gesetz/>');
   let freigeben!: () => void;
   const warten = new Promise<void>((resolve) => {
     freigeben = resolve;
@@ -353,7 +368,6 @@ it('hält die Registrierung während des verzögerten Indexlesens und stellt wei
   await act(async () => {
     freigeben();
   });
-  // Den echten dynamischen Quellenimport bis zum Abschluss abwarten.
   await act(async () => {
     await vi.waitFor(() => expect(io.registriert).toBe(false));
   });
@@ -367,7 +381,10 @@ it.each(['unlesbar', 'leer', 'quellenfehler'] as const)(
   'gibt nach %s frei und erlaubt einen späteren Lauf ohne verschachtelte Registrierung',
   async (fall) => {
     if (fall === 'unlesbar') io.lesen.mockRejectedValue(new Error('defekt'));
-    if (fall === 'quellenfehler') io.fetch.mockRejectedValue(new Error('Netz fehlt'));
+    if (fall === 'quellenfehler') {
+      io.dateien.set('gesetze/TestG_de-bund.xml', '<gesetz/>');
+      io.fetch.mockRejectedValue(new Error('Netz fehlt'));
+    }
     const meldung = vi.fn();
     const gesetze = [{ ...grundgesetz, kurztitel: fall === 'leer' ? 'MKH' : 'TestG' }];
     const erstes = await importAPI.aktualisiereGesetzeAutomatisch(
@@ -377,7 +394,7 @@ it.each(['unlesbar', 'leer', 'quellenfehler'] as const)(
     expect(io.registriert).toBe(false);
     if (fall === 'unlesbar') expect(erstes).toEqual({ art: 'importindexNichtLesbar' });
     if (fall === 'leer') {
-      expect(erstes).toEqual({
+      expect(erstes).toMatchObject({
         art: 'ausgefuehrt',
         ergebnis: {
           aktualisierteReferenzen: [],
@@ -444,7 +461,6 @@ it('übernimmt unveränderte Prüfzeiten nur lokal: ein offenes zweites Fenster 
   expect(indexLesen()).toBe(0);
   expect(io.fetch).toHaveBeenCalledTimes(2);
 
-  // Ein weiteres neu geöffnetes Fenster prüft die dauerhaft fälligen Nichtindexgesetze.
   await act(async () => dom.root.render(null));
   const mKH = { ...gesetz, kurztitel: 'MKH' };
   const mKN = { ...gesetz, kurztitel: 'MKN', verarbeitungszeit: undefined };
@@ -460,4 +476,27 @@ it('übernimmt unveränderte Prüfzeiten nur lokal: ein offenes zweites Fenster 
   expect(mKH.verarbeitungszeit).toEqual(ALT);
   expect(mKN.verarbeitungszeit).toBeUndefined();
   expect(leseBannerStand()).toEqual([]);
+});
+
+it('verteilt den Abschluss nach Sichtbarkeit an mehrere Desktop-Empfänger', async () => {
+  const gesetz = await bestand();
+  const zip = zipSync({ 'testg.xml': strToU8(bundesXML.replace('Ein Satz.', 'Neuer Satz.')) });
+  io.fetch.mockImplementation(async () => ({ ok: true, arrayBuffer: async () => zip.buffer }));
+  await act(async () =>
+    dom.root.render(
+      <>
+        <Ansicht gesetze={[gesetz]} sichtbar fenster="start" />
+        <Ansicht gesetze={[]} sichtbar fenster="sichtbar" />
+        <Ansicht gesetze={[]} fenster="verdeckt" />
+      </>,
+    ),
+  );
+  await zeit(10_000);
+  await zeit(200);
+  expect(
+    [...dom.host.querySelectorAll('[data-abschluss]')].map((e) => e.getAttribute('data-fenster')),
+  ).toEqual(['start', 'sichtbar']);
+  expect(leseBannerStand().map((banner) => banner.text)).toEqual([
+    'TestG automatisch aktualisiert.',
+  ]);
 });

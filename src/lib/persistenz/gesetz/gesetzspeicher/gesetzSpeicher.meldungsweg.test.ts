@@ -1,3 +1,4 @@
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 // Echter Gesetzesschreibweg einschließlich Titelsynchronisation; nur native I/O ist ersetzt.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -25,10 +26,11 @@ const io = vi.hoisted(() => ({
   abschliessen: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: (befehl: string, ...argumente: unknown[]) =>
+  invoke: mitDatenordner((befehl: string, ...argumente: unknown[]) =>
     befehl === 'gesetz_dateistempel_lesen'
       ? Promise.resolve(gesetzDateistempelAttrappe(io.dateien))
       : io.invoke(befehl, ...argumente),
+  ),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn() }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
@@ -36,7 +38,6 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   zeigeBanner: io.banner,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));

@@ -1,5 +1,6 @@
 // verweisTagger.textstabilitaet.test.ts
 // Der Verweisschritt setzt oder entfernt nur Tags: Zeichenfolge und Länge jedes Normtexts bleiben gleich.
+import { bereiteGesetzesbezeichnungenVor } from '@/lib/domain/verweiserkennung/verweiserkennung.index';
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
@@ -8,7 +9,7 @@ import {
   normTextLaenge,
 } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
-import { entferneBestehendeVerweise, taggeVerweise } from './verweisTagger';
+import { entferneBestehendeVerweise, taggeVerweise } from './gesetzesxml-nachbereitung.index';
 
 const BGB = { kurztitel: 'BGB', normgeber: 'de-bund', langtitel: 'Bürgerliches Gesetzbuch' };
 
@@ -38,7 +39,11 @@ describe('taggeVerweise – Zeichenfolge um ein Zitat bleibt gleich', () => {
     ['bereits getaggt', 'Es gilt <verweis norm="§ 434">§ 434</verweis> BGB entsprechend.', 31],
   ])('%s', (_name, satz, laenge) => {
     const xml = gesetzMitSatz(satz);
-    const getaggt = taggeVerweise(xml, { kurztitel: 'HGB', normgeber: 'de-bund' }, [BGB]);
+    const getaggt = taggeVerweise(
+      xml,
+      { kurztitel: 'HGB', normgeber: 'de-bund' },
+      bereiteGesetzesbezeichnungenVor([BGB]),
+    );
 
     expect(getaggt).toMatch(/<verweis [^>]*norm="§ 434"/);
     const vorher = normtexte(parseGesetzesXML(xml));
@@ -75,7 +80,11 @@ describe('Verweisschritt auf den mitgelieferten Gesetzen', () => {
     const vorher = normtexte(gesetz);
 
     expect(normtexte(parseGesetzesXML(entferneBestehendeVerweise(xml)))).toEqual(vorher);
-    expect(normtexte(parseGesetzesXML(taggeVerweise(xml, referenz, [BGB])))).toEqual(vorher);
+    expect(
+      normtexte(
+        parseGesetzesXML(taggeVerweise(xml, referenz, bereiteGesetzesbezeichnungenVor([BGB]))),
+      ),
+    ).toEqual(vorher);
   });
 
   it('entfernt und setzt bei der EMRK tatsächlich Verweis-Tags', () => {
@@ -89,6 +98,8 @@ describe('Verweisschritt auf den mitgelieferten Gesetzen', () => {
 
     expect(verweisTags(emrk.xml)).toBeGreaterThan(0);
     expect(verweisTags(ungetaggt)).toBe(0);
-    expect(verweisTags(taggeVerweise(ungetaggt, referenz, [BGB]))).toBeGreaterThan(0);
+    expect(
+      verweisTags(taggeVerweise(ungetaggt, referenz, bereiteGesetzesbezeichnungenVor([BGB]))),
+    ).toBeGreaterThan(0);
   });
 });

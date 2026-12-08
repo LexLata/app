@@ -9,18 +9,18 @@
 //
 // mutate ist absichtlich auf die Test-Pflicht-Schicht beschränkt
 // (src/lib/domain, src/lib/darstellung, src/lib/persistenz und
-// src/lib/markierungen/zitat und src/lib/zitatformatierung). Für alles außerhalb
+// src/lib/domain/verweiserkennung und src/lib/zitatformatierung). Für alles außerhalb
 // (React-Komponenten, Hooks, dünne I/O-Orchestrierung) ist laut Projektkonvention oft bewusst wenig/nichts
 // getestet – dort würde Stryker nur Rauschen erzeugen (viele "No Coverage"-
 // Mutanten ohne Erkenntniswert), nicht wegen der Laufzeit (coverageAnalysis
 // 'perTest' überspringt Testläufe für ungetesteten Code ohnehin schnell).
 //
 // Aufruf: npm run mutation           (ganze Pflicht-Schicht, default ohne .test.ts files)
-//         npm run mutation -- --mutate 'src/lib/markierungen/intern/zitat/**/*.ts,!src/lib/markierungen/intern/zitat/**/*.test.ts'  (spezifischer Ordner ohne .test.ts files)
+//         npm run mutation -- --mutate 'src/lib/domain/verweiserkennung/**/*.ts,!src/lib/domain/verweiserkennung/**/*.test.ts'  (spezifischer Ordner ohne .test.ts files)
 export default {
   // Vitest-Update nur mit aussagekräftigem Stryker-Gegencheck übernehmen:
   // Mit Stryker 10.0.0 + Vitest 5.0.2 überlebten alle 7 Mutanten von
-  // src/lib/domain/app/tabAktivierung.ts fälschlich (0 Tests je Mutant),
+  // src/desktop/lib/domain/app/tabAktivierung.ts fälschlich (0 Tests je Mutant),
   // obwohl der normale Vitest-Lauf bestand. Mit Vitest 4.1.11 wurden alle
   // 7 getötet. Beim nächsten Versuch nach einem Runner-Fix oder einer anderen
   // Korrektur normale Tests, Coverage und einen Mutationstest ausführen;
@@ -45,12 +45,12 @@ export default {
     'src/lib/domain/**/*.{ts,tsx}',
     'src/lib/darstellung/**/*.{ts,tsx}',
     'src/lib/persistenz/**/*.{ts,tsx}',
-    'src/lib/markierungen/intern/zitat/**/*.ts',
+    'src/lib/domain/verweiserkennung/**/*.ts',
     'src/lib/zitatformatierung/**/*.ts',
     '!src/lib/domain/**/*.test.{ts,tsx}',
     '!src/lib/darstellung/**/*.test.{ts,tsx}',
     '!src/lib/persistenz/**/*.test.{ts,tsx}',
-    '!src/lib/markierungen/intern/zitat/**/*.test.ts',
+    '!src/lib/domain/verweiserkennung/**/*.test.ts',
     '!src/lib/zitatformatierung/**/*.test.ts',
   ],
   // 'progress' zeigt nur einen Live-Fortschrittsbalken (kein Terminal-
@@ -79,7 +79,7 @@ export default {
   // Testlauf) wurden zunächst über ignoreStatic:true übersprungen – das
   // führte aber zu False-Positive-"Survived"-Meldungen bei Dateien mit
   // verhaltensrelevanten Top-Level-Lookup-Tabellen (z.B.
-  // zitatParser.tokenizer.ts: SONDER_MUSTER, ZUSATZ_WOERTER, …): bei
+  // normgrammatik.tokenizer.ts: SONDER_MUSTER, ZUSATZ_WOERTER, …): bei
   // ignoreStatic:true + "hybrider" perTest-Coverage testet Stryker den
   // Mutanten nur gegen EINEN zufällig gefundenen Test statt gegen die
   // tatsächlich einschlägigen (siehe Analyse vom 2026-08-26). Deshalb

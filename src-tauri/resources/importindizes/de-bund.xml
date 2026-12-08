@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <importindex version="1">
     <infos>
-        <verarbeitungszeit herkunft="nutzer">2026-11-18T18:00:04Z</verarbeitungszeit>
+        <verarbeitungszeit herkunft="nutzer">2026-12-08T22:49:57Z</verarbeitungszeit>
         <normgeber>de-bund</normgeber>
         <datenquelle name="Gesetze im Internet"/>
     </infos>
@@ -317,6 +317,11 @@
             <abrufkennung>abschlagsv</abrufkennung>
         </gesetz>
         <gesetz>
+            <langtitel>Gesetz zur Aufsicht über Verbraucherkredite im Rahmen der Absatzfinanzierung</langtitel>
+            <kurztitel>AbsFinAG</kurztitel>
+            <abrufkennung>absfinag</abrufkennung>
+        </gesetz>
+        <gesetz>
             <langtitel>Gesetz zur Auflösung und Abwicklung der Anstalt Absatzförderungsfonds der deutschen Forst- und Holzwirtschaft</langtitel>
             <kurztitel>AbsFondsForstAuflG</kurztitel>
             <abrufkennung>absfondsforstauflg</abrufkennung>
@@ -342,7 +347,7 @@
             <abrufkennung>abwutechausbv</abrufkennung>
         </gesetz>
         <gesetz>
-            <langtitel>Verordnung über Anforderungen an das Einleiten von Abwasser in Gewässer</langtitel>
+            <langtitel>Verordnung über Anforderungen an das Einleiten von Abwasser</langtitel>
             <kurztitel>AbwV</kurztitel>
             <abrufkennung>abwv</abrufkennung>
         </gesetz>
@@ -2277,6 +2282,11 @@
             <abrufkennung>baf_g</abrufkennung>
         </gesetz>
         <gesetz>
+            <langtitel>Bekanntmachung des Freibetrags für Auszubildende nach § 23 Absatz 1 Satz 1 Nummer 1 des Bundesausbildungsförderungsgesetzes</langtitel>
+            <kurztitel>BAföG§23Abs1S1Nr1FbBek</kurztitel>
+            <abrufkennung>baf_g_23abs1s1nr1fbbek</abrufkennung>
+        </gesetz>
+        <gesetz>
             <langtitel>Verordnung zur Bezeichnung der als Einkommen geltenden sonstigen Einnahmen nach § 21 Abs. 3 Nr. 4 des Bundesausbildungsförderungsgesetzes</langtitel>
             <kurztitel>BAföG-EinkommensV</kurztitel>
             <abrufkennung>baf_g-einkommensv</abrufkennung>
@@ -2400,6 +2410,11 @@
             <langtitel>Gesetz über die Errichtung einer Bundesanstalt für Post und Telekommunikation Deutsche Bundespost</langtitel>
             <kurztitel>BAPostG</kurztitel>
             <abrufkennung>bapostg</abrufkennung>
+        </gesetz>
+        <gesetz>
+            <langtitel>Verordnung über die Prüfung zum anerkannten Fortbildungsabschluss mit der Bezeichnung Geprüfter Fachwirt für Finanzberatung – Bachelor Professional in Finanzberatung oder Geprüfte Fachwirtin für Finanzberatung – Bachelor Professional in Finanzberatung</langtitel>
+            <kurztitel>BAProFinBFPrV</kurztitel>
+            <abrufkennung>baprofinbfprv</abrufkennung>
         </gesetz>
         <gesetz>
             <langtitel>Verordnung über die Prüfung zum anerkannten Fortbildungsabschluss mit der Bezeichnung Bachelor Professional in IT</langtitel>
@@ -4272,11 +4287,6 @@
             <abrufkennung>bimschv_10_2010</abrufkennung>
         </gesetz>
         <gesetz>
-            <langtitel>Elfte Verordnung zur Durchführung des Bundes-Immissionsschutzgesetzes (Verordnung über Emissionserklärungen)</langtitel>
-            <kurztitel>11. BImSchV</kurztitel>
-            <abrufkennung>bimschv_11_2004</abrufkennung>
-        </gesetz>
-        <gesetz>
             <langtitel>Zwölfte Verordnung zur Durchführung des Bundes-Immissionsschutzgesetzes</langtitel>
             <kurztitel>12. BImSchV</kurztitel>
             <abrufkennung>bimschv_12_2000</abrufkennung>
@@ -4399,7 +4409,7 @@
         <gesetz>
             <langtitel>Vierte Verordnung zur Durchführung des Bundes-Immissionsschutzgesetzes</langtitel>
             <kurztitel>4. BImSchV</kurztitel>
-            <abrufkennung>bimschv_4_2013</abrufkennung>
+            <abrufkennung>bimschv_4_2026</abrufkennung>
         </gesetz>
         <gesetz>
             <langtitel>Einundvierzigste Verordnung zur Durchführung des Bundes-Immissionsschutzgesetzes</langtitel>
@@ -10192,14 +10202,14 @@
             <abrufkennung>findasav</abrufkennung>
         </gesetz>
         <gesetz>
+            <langtitel>Verordnung über die Prüfung zum anerkannten Fortbildungsabschluss mit der Bezeichnung Geprüfter Fachberater für Finanzdienstleistungen – Geprüfter Berufsspezialist für die Finanzberatung von privaten Haushalten oder Geprüfte Fachberaterin für Finanzdienstleistungen – Geprüfte Berufsspezialistin für die Finanzberatung von privaten Haushalten</langtitel>
+            <kurztitel>FinDFachbFPrV</kurztitel>
+            <abrufkennung>findfachbfprv</abrufkennung>
+        </gesetz>
+        <gesetz>
             <langtitel>Verordnung zur Durchführung der Erstattung von Mitteln aus der Finanzdisziplin des Europäischen Garantiefonds für die Landwirtschaft an die Empfänger von Direktzahlungen</langtitel>
             <kurztitel>FinDiszErstV</kurztitel>
             <abrufkennung>findiszerstv</abrufkennung>
-        </gesetz>
-        <gesetz>
-            <langtitel>Verordnung über die Prüfung zu anerkannten Fortbildungsabschlüssen in der Finanzdienstleistungswirtschaft</langtitel>
-            <kurztitel>FinDPrV</kurztitel>
-            <abrufkennung>findprv</abrufkennung>
         </gesetz>
         <gesetz>
             <langtitel>Erstes Gesetz zur Überleitung der Haushaltswirtschaft des Bundes in eine mehrjährige Finanzplanung</langtitel>
@@ -13492,8 +13502,8 @@
             <abrufkennung>immobkfmausbv</abrufkennung>
         </gesetz>
         <gesetz>
-            <langtitel>Verordnung über die Anforderungen an die Sachkunde der mit der Vergabe von Immobiliar-Verbraucherdarlehen befassten internen und externen Mitarbeiter</langtitel>
-            <kurztitel>ImmoDarlSachkV</kurztitel>
+            <langtitel>Verordnung über die Anforderungen an die Sachkunde der mit der Vergabe von Verbraucherdarlehen befassten internen und externen Mitarbeiter</langtitel>
+            <kurztitel>VDarlSachkV</kurztitel>
             <abrufkennung>immodarlsachkv</abrufkennung>
         </gesetz>
         <gesetz>
@@ -18137,6 +18147,11 @@
             <abrufkennung>m_nz2pfbek_1968</abrufkennung>
         </gesetz>
         <gesetz>
+            <langtitel>Bekanntmachung über die Ausprägung von deutschen Euro-Gedenkmünzen im Nennwert von 35 Euro (Gedenkmünze „150 Jahre Richard-Wagner-Festspiele Bayreuth“)</langtitel>
+            <kurztitel>Münz35EuroBek 2026-11-26</kurztitel>
+            <abrufkennung>m_nz35eurobek_2026-11-26</abrufkennung>
+        </gesetz>
+        <gesetz>
             <langtitel>Bekanntmachung über die Ausgabe von Münzen im Nennwert von 5 und 10 Pfennig</langtitel>
             <kurztitel>Münz5/10PfBek</kurztitel>
             <abrufkennung>m_nz5_10pfbek</abrufkennung>
@@ -22614,7 +22629,7 @@
         <gesetz>
             <langtitel>Verordnung über Rohrfernleitungsanlagen</langtitel>
             <kurztitel>RohrFLtgV</kurztitel>
-            <abrufkennung>rohrfltgv</abrufkennung>
+            <abrufkennung>rohrfltgv_2026</abrufkennung>
         </gesetz>
         <gesetz>
             <langtitel>Verordnung über die Berufsausbildung zum Umwelttechnologen für Rohrleitungsnetze und Industrieanlagen und zur Umwelttechnologin für Rohrleitungsnetze und Industrieanlagen *</langtitel>
@@ -23024,7 +23039,7 @@
         <gesetz>
             <langtitel>Verordnung zur Feststellung der Behörden des Bundes mit Aufgaben von vergleichbarer Sicherheitsempfindlichkeit wie die der Nachrichtendienste des Bundes und zur Feststellung der öffentlichen Stellen des Bundes und der nichtöffentlichen Stellen mit lebens- oder verteidigungswichtigen Einrichtungen</langtitel>
             <kurztitel>SÜFV</kurztitel>
-            <abrufkennung>s_fv_2023</abrufkennung>
+            <abrufkennung>s_fv_2026</abrufkennung>
         </gesetz>
         <gesetz>
             <langtitel>Gesetz über die Voraussetzungen und das Verfahren von Sicherheitsüberprüfungen des Bundes und den Schutz von Verschlusssachen</langtitel>
@@ -26910,6 +26925,11 @@
             <langtitel>Verordnung über die Zuständigkeit und das Verfahren bei der Unabkömmlichstellung</langtitel>
             <kurztitel>UkV</kurztitel>
             <abrufkennung>ukv_2005</abrufkennung>
+        </gesetz>
+        <gesetz>
+            <langtitel>Verordnung zur Durchführung des Bundes-Immissionsschutzgesetzes, des Wasserhaushaltsgesetzes, des Kreislaufwirtschaftsgesetzes und des Bundesberggesetzes</langtitel>
+            <kurztitel>UMS-VO</kurztitel>
+            <abrufkennung>ums-vo</abrufkennung>
         </gesetz>
         <gesetz>
             <langtitel>Verordnung über die Umstellungsrechnung der Bausparkassen aus Anlaß der Neuordnung des Geldwesens</langtitel>

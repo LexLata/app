@@ -9,6 +9,7 @@
 // klassifiziereEinfacheDatei selbst, nicht das format->Konfiguration-Mapping
 // in verarbeiteEinfacheDatei (das ist nach dem Refactor nur noch simpler
 // Objekt-Zugriff, siehe EINFACHE_FORMAT_KONFIGURATION in der Quelldatei).
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -52,8 +53,11 @@ vi.mock('@/lib/persistenz/nutzerdaten/lesezeichenSpeicher', () => ({
   zusammenfuehrenLesezeichen: vi.fn(),
   leseLesezeichenRohtext: vi.fn(),
 }));
+vi.mock('@tauri-apps/api/core', async (original) => {
+  const kern = await original<typeof import('@tauri-apps/api/core')>();
+  return { ...kern, invoke: mitDatenordner(kern.invoke) };
+});
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({

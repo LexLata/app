@@ -6,10 +6,22 @@ import {
   type ImportindexSucheEintrag,
 } from '@/lib/domain/importindex/importindexSucheEintrag';
 import type { ImportindexKategorie } from '@/lib/domain/gesetz/normgeber';
-import { NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
+import { IMPORTINDEX_KATEGORIEN, NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { istDurchfuehrungsakt } from '@/lib/domain/gesetz/euRechtsakt';
-import { suchnamenFuerEintrag } from './oeffnenNamen';
+import { anfrageFuerKurztitelAbPosition } from '@/lib/domain/app/oeffnen/oeffnenAnfrage';
+import { suchnamenFuerEintrag, type Suchname } from './oeffnenNamen';
+
+export type ImportindexEintraege = Record<ImportindexKategorie, ImportindexSucheEintrag[]>;
+
+export function holeImportindexVorbereitung(index: ImportindexEintraege): Vorbereitung[] {
+  return IMPORTINDEX_KATEGORIEN.map((quelle) => bereiteImportindexVor(index[quelle], quelle));
+}
+
+/** Vorwärmung der Öffnen-Suchdaten für einen Importindex-Bestand. */
+export function bereiteImportindexOeffnenSuchdatenVor(index: ImportindexEintraege): void {
+  holeImportindexVorbereitung(index);
+}
 
 export function bereiteImportindexVor(
   eintraege: ImportindexSucheEintrag[],
@@ -22,12 +34,17 @@ export function bereiteImportindexVor(
   }
   const vorhanden = nachQuelle.get(quelle);
   if (vorhanden) return vorhanden;
-  const kandidaten = eindeutigAbrufbareEintraege(eintraege).map((eintrag) => ({
+  const kandidaten = eindeutigAbrufbareEintraege(eintraege).map((eintrag, reihenfolge) => ({
     eintrag,
+    reihenfolge,
     quelle,
     normgeber: quelle === NORMGEBER_EU ? (eintrag.normgeber ?? quelle) : quelle,
     referenz: gesetzesreferenzSchluessel({
       kurztitel: eintrag.kurztitel.trim(),
+      normgeber: eintrag.normgeber ?? quelle,
+    }),
+    originalReferenz: gesetzesreferenzSchluessel({
+      kurztitel: eintrag.kurztitel,
       normgeber: eintrag.normgeber ?? quelle,
     }),
     titel: {
@@ -37,31 +54,121 @@ export function bereiteImportindexVor(
     namen: suchnamenFuerEintrag(eintrag, quelle),
     durchfuehrungsakt: quelle === NORMGEBER_EU && istDurchfuehrungsakt(eintrag.typ),
   }));
-  const nachReferenz = new Map<string, (typeof kandidaten)[number]>();
+  const nachReferenz = new Map<string, ImportindexKandidat>();
+  const nachSuchname = new Map<string, Suchnamenszuordnung[]>();
   for (const kandidat of kandidaten) {
-    const referenz = gesetzesreferenzSchluessel({
-      kurztitel: kandidat.eintrag.kurztitel,
-      normgeber: kandidat.eintrag.normgeber ?? quelle,
-    });
-    if (!nachReferenz.has(referenz)) nachReferenz.set(referenz, kandidat);
+    if (!nachReferenz.has(kandidat.originalReferenz))
+      nachReferenz.set(kandidat.originalReferenz, kandidat);
+    for (const [reihenfolge, suchname] of kandidat.namen.entries()) {
+      const titel = suchname.name.trim();
+      if (!titel) continue;
+      const schluessel = kurztitelVergleichsform(titel);
+      const zuordnung = { kandidat, suchname, titel, reihenfolge };
+      const vorhanden = nachSuchname.get(schluessel);
+      if (vorhanden) vorhanden.push(zuordnung);
+      else nachSuchname.set(schluessel, [zuordnung]);
+    }
   }
-  const ergebnis = { kandidaten, nachReferenz };
+  const ergebnis: Vorbereitung = { kandidaten, nachReferenz, nachSuchname };
   nachQuelle.set(quelle, ergebnis);
   return ergebnis;
 }
+export type ImportindexKandidat = {
+  eintrag: ImportindexSucheEintrag;
+  reihenfolge: number;
+  quelle: ImportindexKategorie;
+  normgeber: string;
+  referenz: string;
+  originalReferenz: string;
+  titel: { kurz: string; lang: string };
+  namen: ReturnType<typeof suchnamenFuerEintrag>;
+  durchfuehrungsakt: boolean;
+};
+
+type Suchnamenszuordnung = {
+  kandidat: ImportindexKandidat;
+  suchname: Suchname;
+  titel: string;
+  reihenfolge: number;
+};
+
 type Vorbereitung = {
-  kandidaten: {
-    eintrag: ImportindexSucheEintrag;
-    quelle: ImportindexKategorie;
-    normgeber: string;
-    referenz: string;
-    titel: { kurz: string; lang: string };
-    namen: ReturnType<typeof suchnamenFuerEintrag>;
-    durchfuehrungsakt: boolean;
-  }[];
-  nachReferenz: Map<string, Vorbereitung['kandidaten'][number]>;
+  readonly kandidaten: readonly ImportindexKandidat[];
+  readonly nachReferenz: ReadonlyMap<string, ImportindexKandidat>;
+  readonly nachSuchname: ReadonlyMap<string, readonly Suchnamenszuordnung[]>;
 };
 const vorbereitungen = new WeakMap<
   ImportindexSucheEintrag[],
   Map<ImportindexKategorie, Vorbereitung>
 >();
+
+/** Je sichtbarem Kandidaten der längste zulässige Originalname, bei Gleichstand der erste. */
+export function loeseExakteImportindexSuchnamenAuf(
+  text: string,
+  vorbereitungen: readonly Vorbereitung[],
+  sichtbar: (kandidat: ImportindexKandidat) => boolean,
+): Map<ImportindexKandidat, Suchname> {
+  const besteNamen = new Map<ImportindexKandidat, Suchnamenszuordnung>();
+  if (!vorbereitungen.length) return new Map();
+
+  for (const [suffix, beginn] of suchnamensuffixe(text)) {
+    for (const vorbereitung of vorbereitungen) {
+      const zuordnungen = vorbereitung.nachSuchname.get(suffix);
+      if (zuordnungen)
+        waehleBesteSuchnamen(
+          besteNamen,
+          zuordnungen,
+          sichtbar,
+          (titel) => !!anfrageFuerKurztitelAbPosition(text, titel, beginn),
+        );
+    }
+  }
+  return new Map([...besteNamen].map(([kandidat, { suchname }]) => [kandidat, suchname]));
+}
+
+/** Direkter Nachschlag zulässiger EG-Varianten in derselben Tabelle wie die Originalnamen. */
+export function loeseExakteEgSuchnamenAuf(
+  schluessel: Iterable<string>,
+  vorbereitungen: readonly Vorbereitung[],
+  sichtbar: (kandidat: ImportindexKandidat) => boolean,
+): Map<ImportindexKandidat, Suchname> {
+  const besteNamen = new Map<ImportindexKandidat, Suchnamenszuordnung>();
+  for (const name of schluessel) {
+    for (const vorbereitung of vorbereitungen) {
+      const zuordnungen = vorbereitung.nachSuchname.get(name);
+      if (zuordnungen) waehleBesteSuchnamen(besteNamen, zuordnungen, sichtbar);
+    }
+  }
+  return new Map([...besteNamen].map(([kandidat, { suchname }]) => [kandidat, suchname]));
+}
+
+function waehleBesteSuchnamen(
+  besteNamen: Map<ImportindexKandidat, Suchnamenszuordnung>,
+  zuordnungen: readonly Suchnamenszuordnung[],
+  sichtbar: (kandidat: ImportindexKandidat) => boolean,
+  hatZulaessigeGrenze?: (titel: string) => boolean,
+) {
+  for (const zuordnung of zuordnungen) {
+    const { kandidat, titel, reihenfolge } = zuordnung;
+    if (!sichtbar(kandidat)) continue;
+    const bisher = besteNamen.get(kandidat);
+    if (
+      bisher &&
+      (bisher.titel.length > titel.length ||
+        (bisher.titel.length === titel.length && bisher.reihenfolge < reihenfolge))
+    )
+      continue;
+    if (!hatZulaessigeGrenze || hatZulaessigeGrenze(titel)) besteNamen.set(kandidat, zuordnung);
+  }
+}
+
+/** Normalisierte Suffixe mit ihrer jeweils ersten Grenze im Originaltext. */
+export function* suchnamensuffixe(text: string) {
+  const gepruefteSuffixe = new Set<string>();
+  for (let beginn = 0; beginn < text.length; beginn++) {
+    const suffix = kurztitelVergleichsform(text.slice(beginn));
+    if (gepruefteSuffixe.has(suffix)) continue;
+    gepruefteSuffixe.add(suffix);
+    yield [suffix, beginn] as const;
+  }
+}

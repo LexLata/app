@@ -79,25 +79,45 @@ export function VirtualisierteListe({
   });
 
   return (
+    <TextSpalte randInline={randInline} maxTextBreite={modell.maxTextBreite} paddingBlock={40}>
+      <div style={{ position: 'relative', height: modell.gesamtHoehe }}>{zeilen}</div>
+      {/* Zusätzlicher Scroll-Puffer unterhalb des letzten Elements – fixer
+          Layout-Wert, unabhängig von Schriftgröße/UI-Skalierung. */}
+      {/* eslint-disable-next-line lexlata/keine-unskalierten-px -- Fester 80-Pixel-Scrollpuffer hinter dem letzten Element ermöglicht dessen Positionierung unabhängig von Schrift- und UI-Skalierung. */}
+      <div style={{ height: 80 }} />
+    </TextSpalte>
+  );
+}
+
+/** Textspaltengeometrie aus der verfügbaren Breite: Textränder und Zeilenlängendeckel
+ *  je genau einmal; gemeinsam für Ansicht und Normvorschau. */
+export function TextSpalte({
+  randInline,
+  maxTextBreite,
+  paddingBlock,
+  children,
+}: {
+  randInline: number;
+  maxTextBreite: number | 'none';
+  paddingBlock?: number;
+  children: ReactElement | ReactElement[];
+}) {
+  return (
     <div
       style={{
         display: 'flex',
         justifyContent: 'center',
         paddingInline: randInline,
-        paddingBlock: 40,
+        paddingBlock,
       }}
     >
       <div
         style={{
           width: '100%',
-          maxWidth: modell.maxTextBreite === 'none' ? undefined : modell.maxTextBreite,
+          maxWidth: maxTextBreite === 'none' ? undefined : maxTextBreite,
         }}
       >
-        <div style={{ position: 'relative', height: modell.gesamtHoehe }}>{zeilen}</div>
-        {/* Zusätzlicher Scroll-Puffer unterhalb des letzten Elements – fixer
-            Layout-Wert, unabhängig von Schriftgröße/UI-Skalierung. */}
-        {/* eslint-disable-next-line lexlata/keine-unskalierten-px -- Fester 80-Pixel-Scrollpuffer hinter dem letzten Element ermöglicht dessen Positionierung unabhängig von Schrift- und UI-Skalierung. */}
-        <div style={{ height: 80 }} />
+        {children}
       </div>
     </div>
   );

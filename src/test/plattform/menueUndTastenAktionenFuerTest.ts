@@ -4,6 +4,7 @@ import { vi } from 'vitest';
 export function menueUndTastenAktionenFuerTest() {
   return {
     setAktivesOverlay: vi.fn(),
+    sucheAufrufen: vi.fn(),
     setOeffnenOverlayInitial: vi.fn(),
     handleExportOeffnen: vi.fn(),
     tabOderFensterSchliessen: vi.fn(),
@@ -20,5 +21,9 @@ export function menueUndTastenAktionenFuerTest() {
     erstelleLeerenTab: vi.fn(),
     tabWiederherstellen: vi.fn(),
     handleDateiImportAnfrage: vi.fn(),
+    geoeffnetesGesetzAktualisieren: vi.fn(),
+    gesetzesschriftVergroessern: vi.fn(),
+    gesetzesschriftVerkleinern: vi.fn(),
+    gesetzesschriftZuruecksetzen: vi.fn(),
   };
 }

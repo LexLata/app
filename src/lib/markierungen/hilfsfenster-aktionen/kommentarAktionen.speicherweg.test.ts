@@ -1,10 +1,11 @@
 // Kommentaraktionen verwenden den echten Markierungsspeicher und Persistenzkern.
 // Native Datei-I/O, Ausgangsgesetz-Laden und die Historien-IPC-Grenze sind ersetzt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { normaleNorm, gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 
 import { elementstand as testElementstand } from '@/test/markierungen/elementstandFabrik';
-import { beforeEach, expect, it, vi } from 'vitest';
+import { assert, beforeEach, expect, it, vi } from 'vitest';
 import { speichereKommentar } from './hilfsfenster-aktionen.index';
 import {
   mitGesetzDateiSperren,
@@ -29,7 +30,7 @@ const m = vi.hoisted(() => ({
   abschliessen: vi.fn(),
   historie: vi.fn(),
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: m.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(m.invoke) }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn() }));
 vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -57,7 +58,6 @@ vi.mock('./markierungsUebertragung', () => ({
   schliesseGespeicherteMarkierungsAktionAb: m.historie,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', () => ({
@@ -384,3 +384,49 @@ vi.mock('@/test/tabs/gesetzSpeicherTestzugang', async (original) => ({
     })),
   ),
 }));
+
+it('übernimmt die tatsächlich gespeicherte Aktion direkt, auch wenn die Oberfläche abgelöst ist', async () => {
+  const uebernimmBestaetigteAktion = vi.fn();
+  const controller = new AbortController();
+  const speichern = speichereKommentar(
+    { gesetz, ausgangsstelle: kontext.ausgangsstelle, uebernimmBestaetigteAktion },
+    markierungsEinzelzugriffFuerTest,
+    'Mobil gespeichert',
+    false,
+    controller.signal,
+    empfangen,
+  );
+  controller.abort();
+  await expect(speichern).resolves.toEqual({ art: 'erfolg' });
+  expect(schreibaufrufe()).toHaveLength(1);
+  expect(m.dateien.get(pfad)).toContain('Mobil gespeichert');
+  expect(uebernimmBestaetigteAktion).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      art: 'hinzufuegen',
+      gesetz,
+      eintrag: expect.objectContaining({ kommentarText: 'Mobil gespeichert' }),
+    }),
+  );
+  expect(m.historie).not.toHaveBeenCalled();
+});
+
+it('übernimmt bei direkter Speicherung mit Dateifehler keine Historienaktion', async () => {
+  const uebernimmBestaetigteAktion = vi.fn();
+  const nativ = m.invoke.getMockImplementation();
+  assert(nativ);
+  m.invoke.mockImplementation(async (befehl, args) => {
+    if (befehl === 'atomar_datei_schreiben') throw new Error('Datei unbeschreibbar');
+    return nativ(befehl, args);
+  });
+  await expect(
+    speichereKommentar(
+      { gesetz, ausgangsstelle: kontext.ausgangsstelle, uebernimmBestaetigteAktion },
+      markierungsEinzelzugriffFuerTest,
+      'Nicht gespeichert',
+      false,
+    ),
+  ).rejects.toThrow('Datei unbeschreibbar');
+  expect(m.dateien.has(pfad)).toBe(false);
+  expect(uebernimmBestaetigteAktion).not.toHaveBeenCalled();
+  expect(m.historie).not.toHaveBeenCalled();
+});

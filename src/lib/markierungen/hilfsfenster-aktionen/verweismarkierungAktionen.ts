@@ -4,7 +4,10 @@ import {
   type AktionsMeldung,
   type AktionsMeldungEmpfaenger,
 } from '@/lib/domain/app/aktionsMeldung';
-import { istGleichesGesetz } from '@/lib/domain/gesetz/gesetzesreferenz';
+import {
+  gesetzesreferenzSchluessel,
+  istGleichesGesetz,
+} from '@/lib/domain/gesetz/gesetzesreferenz';
 import { meldePersistenzBefund } from '@/lib/persistenz/kern/kern.index';
 import type { GesetzLader } from '@/lib/gesetz-laden/gesetz-laden.index';
 import type { GesetzLadeabschluss } from '@/lib/persistenz/gesetz/gesetz.index';
@@ -20,18 +23,47 @@ import {
   speichereVerweismarkierungsEintrag,
   type VerweismarkierungBefund,
 } from '@/lib/markierungen/intern/eintragsbearbeitung/eintragsbearbeitung.index';
-import type { VerweismarkierungKontext } from './markierungen.hilfsfensterKontext';
-import { schliesseHilfsfensterSpeicherungAb } from './speicherAbschluss';
+import type {
+  VerweismarkierungKontext,
+  VerweismarkierungAnfrage,
+} from './markierungen.hilfsfensterKontext';
+import {
+  schliesseMarkierungsspeicherungAb,
+  type DirekteHistorienuebernahme,
+} from './speicherAbschluss';
 import type { MarkierungsSpeicherAbschluss } from './markierungsUebertragung';
 
 export type SpeichernErgebnisVerweismarkierung =
   VerweismarkierungBefund | MarkierungsSpeicherAbschluss;
 
-/** Speichert und wartet bei einer Änderung auf die bestätigte Historienübernahme. */
+/** Speichert gemeinsam; Desktop bestätigt per Fensterübertragung,
+ *  Mobile übernimmt die bestätigte Aktion synchron und ohne Fenstertransport. */
 export async function speichereVerweismarkierung(
-  { gesetz, ausgangsstelle, auswahl, bearbeiten, openerLabel }: VerweismarkierungKontext,
+  kontext: VerweismarkierungKontext,
   ladeGesetz: GesetzLader,
-  zitatText: string,
+  verweistext: string,
+  textbezug: boolean,
+  ohneElementstand: boolean,
+  fehlgeschlageneImports: ReadonlyMap<string, string | undefined>,
+  gewaehlt?: Map<string, Gesetzesreferenz>,
+  signal?: AbortSignal,
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<SpeichernErgebnisVerweismarkierung>;
+export async function speichereVerweismarkierung(
+  kontext: VerweismarkierungAnfrage & DirekteHistorienuebernahme,
+  ladeGesetz: GesetzLader,
+  verweistext: string,
+  textbezug: boolean,
+  ohneElementstand: boolean,
+  fehlgeschlageneImports: ReadonlyMap<string, string | undefined>,
+  gewaehlt?: Map<string, Gesetzesreferenz>,
+  signal?: AbortSignal,
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<VerweismarkierungBefund | { art: 'erfolg' }>;
+export async function speichereVerweismarkierung(
+  kontext: VerweismarkierungKontext | (VerweismarkierungAnfrage & DirekteHistorienuebernahme),
+  ladeGesetz: GesetzLader,
+  verweistext: string,
   textbezug: boolean,
   ohneElementstand: boolean,
   fehlgeschlageneImports: ReadonlyMap<string, string | undefined>,
@@ -39,17 +71,18 @@ export async function speichereVerweismarkierung(
   signal?: AbortSignal,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<SpeichernErgebnisVerweismarkierung> {
+  const { gesetz, ausgangsstelle, auswahl, bearbeiten } = kontext;
   const befund = await speichereVerweismarkierungsEintrag(
     { gesetz, ausgangsstelle, auswahl, bearbeiten },
     ladeGesetz,
-    zitatText,
+    verweistext,
     textbezug,
     ohneElementstand,
     fehlgeschlageneImports,
     gewaehlt,
     meldungEmpfangen,
   );
-  return schliesseHilfsfensterSpeicherungAb(befund, openerLabel, signal);
+  return schliesseMarkierungsspeicherungAb(befund, kontext, signal);
 }
 
 /** Erfolgsantworten gelten ausschließlich für genau die angeforderte Referenz. */
@@ -77,7 +110,7 @@ interface FehlgeschlagenerImport {
   fehler?: string;
 }
 
-/** Flüchtige Arbeitsabschlüsse, unabhängig von Zitat-/Verweisspeicherung und Anzeige.
+/** Flüchtige Arbeitsabschlüsse, unabhängig von Verweistext-/Verweisspeicherung und Anzeige.
  * Ein Import kann bereits gespeichert sein, obwohl sein frisches Laden scheitert.
  * Ohne bestätigten Abschluss behaupten wir keinen bestimmten Änderungsstand. */
 type ImportVersuchAbschluss = { meldungen: AktionsMeldung[] } & (
@@ -87,7 +120,7 @@ type ImportVersuchAbschluss = { meldungen: AktionsMeldung[] } & (
 );
 
 export interface ImportVersuchErgebnis {
-  /** Mindestens ein Ziel ist für eine erneute Zitatprüfung verfügbar;
+  /** Mindestens ein Ziel ist für eine erneute Verweistextprüfung verfügbar;
    * kein Nachweis einer Speicherung oder Inhaltsänderung. */
   mindestensEinErfolg: boolean;
   bestandspruefung: GesetzLadeabschluss;
@@ -109,32 +142,26 @@ async function pruefeImportZiel(
   bestandspruefung: GesetzLadeabschluss,
   empfangen: AktionsMeldungEmpfaenger | undefined,
 ) {
-  const geladen = await ladeGesetz(gesetz, empfangen);
-  bestandspruefung.befunde.push(...geladen.befunde);
-  if (geladen.befunde.some((befund) => befund.status === 'ordner_unlesbar'))
-    bestandspruefung.ordnerLesbar = false;
-  if (geladen.status === 'geladen') bestandspruefung.liste.push(geladen.gesetz);
-  return geladen;
+  try {
+    const geladen = await ladeGesetz(gesetz, empfangen);
+    bestandspruefung.befunde.push(...geladen.befunde);
+    if (geladen.befunde.some((befund) => befund.status === 'ordner_unlesbar'))
+      bestandspruefung.ordnerLesbar = false;
+    if (geladen.status === 'geladen') bestandspruefung.liste.push(geladen.gesetz);
+    return geladen;
+  } catch (fehler) {
+    console.error('Zielgesetz konnte nicht geladen werden:', fehler);
+    return undefined;
+  }
 }
 
-/**
- * Importiert/aktualisiert alle vollständigen Zielreferenzen (siehe Aufrufer:
- * Ziele aus der aktuellen Fehlerliste) – bei mehreren betroffenen
- * Gesetzen (z.B. "§ 1 ZPO, § 1 StPO" beide noch nicht importiert) werden
- * alle in einem Rutsch versucht (siehe Absprache: Button-Text differenziert
- * nur zwischen "importieren"/"aktualisieren"/"beides", nicht nach EINEM
- * konkreten Gesetz).
- *
- * Bereits installierte Gesetze werden über `aktualisiereGesetz` (vergleichs-
- * basiert, siehe import.index.ts) aktualisiert statt blind neu importiert –
- * sonst würde eine unveränderte Datei ohne Vergleich überschrieben. Fehlende
- * Ziele werden parallel über importiereGesetzesreferenz aus genau der bereits
- * gewählten Quelle importiert; namensgleiche andere Gesetze ersetzen sie nie.
- */
+/** Importiert fehlende Ziele und aktualisiert installierte Ziele mit ausdrücklicher Freigabe.
+ * Zwischenzeitlich installierte Ziele stehen ohne Aktualisierung zur erneuten Auflösung bereit. */
 export async function versucheFehlendeGesetzeImportieren(
   zielgesetze: Gesetzesreferenz[],
   ladeGesetz: GesetzLader,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  aktualisierungsfreigaben: readonly Gesetzesreferenz[] = [],
 ): Promise<ImportVersuchErgebnis> {
   const { importiereGesetzesreferenz, aktualisiereGesetz } =
     await import('@/lib/import/gesetzesimport/gesetzesimport.index');
@@ -167,6 +194,7 @@ export async function versucheFehlendeGesetzeImportieren(
     neuFehlgeschlagen.push({ gesetz, fehler });
   };
 
+  const freigaben = new Set(aktualisierungsfreigaben.map(gesetzesreferenzSchluessel));
   for (const gesetz of zielgesetze) {
     const geladen = await pruefeImportZiel(
       gesetz,
@@ -174,13 +202,18 @@ export async function versucheFehlendeGesetzeImportieren(
       bestandspruefung,
       empfaengerFuer(bestandsMeldungen),
     );
-    if (geladen.status === 'nicht-lesbar') {
+    if (!geladen || geladen.status === 'nicht-lesbar') {
       nichtAbgeschlossen(gesetz, 'Das Gesetz konnte nicht verlässlich geladen werden.');
       continue;
     }
     const bestehendesGesetz = geladen.status === 'geladen' ? geladen.gesetz : undefined;
     if (!bestehendesGesetz) {
       neuZuImportieren.push(gesetz);
+      continue;
+    }
+
+    if (!freigaben.has(gesetzesreferenzSchluessel(gesetz))) {
+      mindestensEinErfolg = true;
       continue;
     }
 

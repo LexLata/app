@@ -26,6 +26,7 @@ registrierePruefpflichtigeAenderung({
   abschliessen: async () => {},
 });
 
+const realeZeit = Date.now;
 const NACHLAUF_MS = 200;
 const SCHREIBDAUER_MS = 500;
 
@@ -78,7 +79,12 @@ async function mitZeit<T>(versprechen: Promise<T>): Promise<T> {
     () => (fertig = true),
     () => (fertig = true),
   );
-  for (let i = 0; i < 1000 && !fertig; i++) await vi.advanceTimersByTimeAsync(50);
+  // Dynamische Importe brauchen echte Zeit. Die simulierte Uhr muss nach
+  // deren Abschluss weiterhin laufen können, damit Schreibvorgänge enden.
+  const frist = realeZeit() + 4_000;
+  while (!fertig && realeZeit() < frist) await vi.advanceTimersByTimeAsync(50);
+  if (!fertig)
+    throw new Error('Der Vorgang ist bei laufender simulierter Uhr nicht abgeschlossen.');
   return versprechen;
 }
 

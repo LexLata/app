@@ -31,6 +31,9 @@ import {
 } from '@/lib/import/importindex/importindex.index';
 import { baueEinstellungenXML } from '@/lib/einstellungen/einstellungen.index';
 import { waehleExportZiel } from './exportZiel';
+import { leseAusgewaehlteGesetzeFuerExport } from '@/lib/persistenz/nutzerdaten/ausgewaehlteGesetzeSpeicher';
+import type { Plattformart } from '@/lib/plattform/plattformart';
+import { unterstuetztAustauschbestand } from './austauschbestand';
 import { messeAsync } from '@/lib/utils/perfMessung';
 
 // ---------------------------------------------------------------------------
@@ -48,6 +51,7 @@ export type ExportKategorie =
   | 'alleNichtamtlicheTitel'
   | 'lesezeichen'
   | 'gesetzeskurzbefehle'
+  | 'ausgewaehlteGesetze'
   | 'importindizes'
   | 'einstellungen'
   | 'vollstaendigeSammlung';
@@ -58,7 +62,13 @@ export interface ExportKontext {
   aktuellesGesetz?: Gesetzesreferenz;
 }
 
-export type ExportErgebnis = 'exportiert' | 'abgebrochen' | 'keineDaten';
+export type ExportErgebnis =
+  'exportiert' | 'gespeichert' | 'uebergeben' | 'abgebrochen' | 'keineDaten';
+
+type Exportdatei = {
+  name: string;
+  inhalt: string | Uint8Array;
+};
 
 // ---------------------------------------------------------------------------
 // Anzeige-/Ordnernamen je Kategorie (case-sensitiv wie in der Zip gewünscht)
@@ -75,6 +85,7 @@ const GRUPPEN_ANZEIGE: Record<
   | 'nichtamtlicheTitel'
   | 'lesezeichen'
   | 'gesetzeskurzbefehle'
+  | 'ausgewaehlteGesetze'
   | 'importindizes'
   | 'einstellungen',
   string
@@ -85,6 +96,7 @@ const GRUPPEN_ANZEIGE: Record<
   nichtamtlicheTitel: 'Nichtamtliche Titel',
   lesezeichen: 'Lesezeichen',
   gesetzeskurzbefehle: 'Gesetzeskurzbefehle',
+  ausgewaehlteGesetze: 'Ausgewählte Gesetze',
   importindizes: 'Importindizes',
   einstellungen: 'Einstellungen',
 };
@@ -157,8 +169,8 @@ async function sammleGesetzeDateien(
  *  wird nie auf der Platte gespeichert (siehe einstellungenSpeicher.ts-
  *  Kopfkommentar), sondern hier bei jedem Export frisch aus dem aktuellen
  *  localStorage gebaut. */
-function sammleEinstellungenDatei(): ExportDatei[] {
-  return [{ name: 'Einstellungen.xml', inhalt: baueEinstellungenXML() }];
+function sammleEinstellungenDatei(plattform: Plattformart): ExportDatei[] {
+  return [{ name: 'Einstellungen.xml', inhalt: baueEinstellungenXML(plattform) }];
 }
 
 async function sammleImportindexDateien(): Promise<ExportDatei[]> {
@@ -172,8 +184,12 @@ async function sammleImportindexDateien(): Promise<ExportDatei[]> {
 async function sammleGruppen(
   kategorien: Set<ExportKategorie>,
   kontext: ExportKontext,
+  plattform: Plattformart,
 ): Promise<ExportGruppe[]> {
   const vollstaendig = kategorien.has('vollstaendigeSammlung');
+  const istGewaehlt = (kategorie: ExportKategorie) =>
+    (vollstaendig || kategorien.has(kategorie)) &&
+    istExportkategorieVerfuegbar(kategorie, plattform);
 
   // Dynamisch statt statisch importiert: favoritenSpeicher.ts/
   // lesezeichenSpeicher.ts werden andernorts (useFavoritenleiste.ts,
@@ -214,9 +230,17 @@ async function sammleGruppen(
           ],
         ]
       : []),
-    ...(vollstaendig || kategorien.has('gesetzeskurzbefehle')
+    ...(istGewaehlt('gesetzeskurzbefehle')
       ? [
           ['gesetzeskurzbefehle', leseGesetzeskurzbefehleFuerExport()] as [
+            GruppenSchluessel,
+            Promise<ExportDatei[]>,
+          ],
+        ]
+      : []),
+    ...(istGewaehlt('ausgewaehlteGesetze')
+      ? [
+          ['ausgewaehlteGesetze', leseAusgewaehlteGesetzeFuerExport()] satisfies [
             GruppenSchluessel,
             Promise<ExportDatei[]>,
           ],
@@ -232,7 +256,7 @@ async function sammleGruppen(
       : []),
     ...(vollstaendig || kategorien.has('einstellungen')
       ? [
-          ['einstellungen', Promise.resolve(sammleEinstellungenDatei())] as [
+          ['einstellungen', Promise.resolve(sammleEinstellungenDatei(plattform))] as [
             GruppenSchluessel,
             Promise<ExportDatei[]>,
           ],
@@ -297,41 +321,71 @@ export function baueZipEintraege(gruppen: ExportGruppe[]): Record<string, Uint8A
   return zipEintraege;
 }
 
-/** Führt den Export für die gewählten Kategorien aus. Liefert `exportiert`,
- * `abgebrochen` bei geschlossenem Dialog, `keineDaten` ohne exportierbare
- * Dateien. Schreibt über den gemeinsamen Speichern-Dialog; Schreib- und
- * Dialogfehler werden unverändert an Aufrufer weitergereicht. */
+async function bereiteExportVor(
+  kategorien: Set<ExportKategorie>,
+  kontext: ExportKontext,
+  plattform: Plattformart,
+): Promise<Exportdatei | null> {
+  if (![...kategorien].every((kategorie) => istExportkategorieVerfuegbar(kategorie, plattform)))
+    return null;
+  const gruppen = await sammleGruppen(kategorien, kontext, plattform);
+  const gesamt = gruppen.flatMap((gruppe) => gruppe.dateien);
+  if (gesamt.length === 0) return null;
+  if (gesamt.length === 1) return gesamt[0]!;
+  return {
+    name: `${ermittleZipName(kategorien, gruppen)}.zip`,
+    inhalt: zipSync(baueZipEintraege(gruppen)),
+  };
+}
+
+async function speichereDesktopExport({ name, inhalt }: Exportdatei): Promise<ExportErgebnis> {
+  const xml = typeof inhalt === 'string';
+  const pfad = await waehleExportZiel(name, {
+    name: xml ? 'XML' : 'ZIP',
+    extensions: [xml ? 'xml' : 'zip'],
+  });
+  if (!pfad) return 'abgebrochen';
+  if (xml) await writeTextFile(pfad, inhalt);
+  else await writeFile(pfad, inhalt);
+  return 'exportiert';
+}
+
+/** Exportiert vorhandene Daten als Einzeldatei oder ZIP. Ohne Daten bleibt der Dialog
+ * geschlossen. Bricht bei geschlossener Zielwahl ab und reicht Dialog- und Schreibfehler weiter. */
 export async function exportiere(
   kategorien: Set<ExportKategorie>,
   kontext: ExportKontext,
 ): Promise<ExportErgebnis> {
-  const gruppen = await sammleGruppen(kategorien, kontext);
-  const gesamt = gruppen.flatMap((g) => g.dateien);
-  if (gesamt.length === 0) return 'keineDaten';
+  const datei = await bereiteExportVor(kategorien, kontext, 'desktop');
+  return datei ? speichereDesktopExport(datei) : 'keineDaten';
+}
 
-  // Genau eine Datei im Ergebnis (einzelnes Gesetz, oder mehrere gewählte
-  // Kategorien, von denen aber nur eine überhaupt Inhalt hatte): ohne
-  // Zip-Wrapper, unter ihrem eigenen internen Namen ausgeben.
-  if (gesamt.length === 1) {
-    // datei beweisbar sicher durch die length === 1-Prüfung direkt davor.
-    const datei = gesamt[0]!;
-    const pfad = await waehleExportZiel(datei.name, {
-      name: 'XML',
-      extensions: ['xml'],
-    });
-    if (!pfad) return 'abgebrochen';
-    await writeTextFile(pfad, datei.inhalt);
-    return 'exportiert';
+/** Prüft die Verfügbarkeit einer Kategorie in Exportauswahl und Exportaufbereitung. */
+export function istExportkategorieVerfuegbar(
+  kategorie: ExportKategorie,
+  plattform: Plattformart,
+): boolean {
+  return unterstuetztAustauschbestand(kategorie, plattform);
+}
+
+let mobilerExportLaeuft = false;
+
+/** Exportiert freigegebene Kategorien über den mobilen Systemdialog. Die native
+ * Rückmeldung unterscheidet Speichern, Teilen und Abbruch. Fehler werden weitergereicht. */
+export async function exportiereMobil(
+  kategorien: Set<ExportKategorie>,
+  kontext: ExportKontext,
+): Promise<ExportErgebnis> {
+  if (mobilerExportLaeuft) {
+    return 'abgebrochen';
   }
-
-  // Mehrere Dateien: als Zip ausgeben.
-  const zipBytes = zipSync(baueZipEintraege(gruppen));
-  const zipName = `${ermittleZipName(kategorien, gruppen)}.zip`;
-  const pfad = await waehleExportZiel(zipName, {
-    name: 'ZIP',
-    extensions: ['zip'],
-  });
-  if (!pfad) return 'abgebrochen';
-  await writeFile(pfad, zipBytes);
-  return 'exportiert';
+  mobilerExportLaeuft = true;
+  try {
+    const datei = await bereiteExportVor(kategorien, kontext, 'mobile');
+    if (!datei) return 'keineDaten';
+    const { gibMobilenExportAus } = await import('./mobilerExport');
+    return await gibMobilenExportAus(datei.name, datei.inhalt);
+  } finally {
+    mobilerExportLaeuft = false;
+  }
 }

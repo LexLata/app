@@ -68,11 +68,10 @@ const resourcenDateien = new Map<string, string>();
 const resolveResourceAufrufe: string[] = [];
 
 vi.mock('@tauri-apps/plugin-fs', () => ({
-  readDir: vi.fn(async (ordner: string) =>
-    [...resourcenDateien.keys()]
-      .filter((pfad) => pfad.startsWith(`${ordner}/`))
-      .map((pfad) => ({ name: pfad.slice(ordner.length + 1), isDirectory: false })),
-  ),
+  // Wie auf Android: Gebündelte Ressourcen (APK-Assets) sind nicht auflistbar.
+  readDir: vi.fn(async (ordner: string) => {
+    throw new Error(`forbidden path: ${ordner}`);
+  }),
   readTextFile: vi.fn((pfad: string) => {
     const inhalt = resourcenDateien.get(pfad);
     if (inhalt === undefined) return Promise.reject(new Error(`Ressource nicht gefunden: ${pfad}`));
@@ -863,21 +862,30 @@ describe('Vollständige Referenz und tatsächlicher Pfad', () => {
     expect(appDatenSpeicher.size).toBe(2);
     expect(invokeMock).not.toHaveBeenCalled();
   });
-  it('findet die tatsächliche Ressourcenschreibweise unter Linux', async () => {
+  it('liest die Ressource unter dem kodierten Kurztitel, ohne den Ordner aufzulisten', async () => {
+    resourcenDateien.set('resources/nichtamtliche-titel/de-bund/A%2FB.xml', xml('A/B', []));
+    expect(
+      await synchronisiereEinNichtamtlicheTitel({ kurztitel: 'A/B', normgeber: 'de-bund' }),
+    ).toBe(true);
+    expect(resolveResourceAufrufe).toEqual(['resources/nichtamtliche-titel/de-bund/A%2FB.xml']);
+    expect(appDatenSpeicher.get('nichtamtliche-titel/A%2FB_de-bund-nichtamtliche-titel.xml')).toBe(
+      xml('A/B', []),
+    );
+  });
+  it('findet ohne Ordnerauflistung nur die exakte Ressourcenschreibweise', async () => {
+    // Auf Dateisystemen mit Groß-/Kleinschreibung (Linux, Android) gibt es keine Toleranz mehr.
     resourcenDateien.set(RESOURCE_DATEINAME('GG'), xml('GG', []));
     expect(
       await synchronisiereEinNichtamtlicheTitel({ kurztitel: 'gg', normgeber: 'de-bund' }),
-    ).toBe(true);
-    expect(appDatenSpeicher.get('nichtamtliche-titel/gg_de-bund-nichtamtliche-titel.xml')).toBe(
-      xml('GG', []),
-    );
+    ).toBe(false);
+    expect(appDatenSpeicher.size).toBe(0);
   });
   it('greift bei unbekanntem Normgeber nicht auf Bundesressourcen zu', async () => {
     resourcenDateien.set(RESOURCE_DATEINAME('GG'), xml('GG', []));
     expect(
       await synchronisiereEinNichtamtlicheTitel({ kurztitel: 'GG', normgeber: 'unbekannt' }),
     ).toBe(false);
-    expect(resolveResourceAufrufe).toEqual(['resources/nichtamtliche-titel/unbekannt']);
+    expect(resolveResourceAufrufe).toEqual(['resources/nichtamtliche-titel/unbekannt/GG.xml']);
   });
 });
 

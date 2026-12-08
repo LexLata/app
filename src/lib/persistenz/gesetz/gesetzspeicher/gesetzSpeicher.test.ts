@@ -63,10 +63,10 @@ const empfaenger = { vormerken: async () => 'gesetz-vorgang', abschliessen: asyn
 
 const appDatenSpeicher = new Map<string, string>();
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: async (befehl: string) =>
-    befehl === 'gesetz_dateistempel_lesen'
-      ? gesetzDateistempelAttrappe(appDatenSpeicher)
-      : undefined,
+  invoke: async (befehl: string) => {
+    if (befehl === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
+    if (befehl === 'gesetz_dateistempel_lesen') return gesetzDateistempelAttrappe(appDatenSpeicher);
+  },
 }));
 
 const sicherstelleOrdner = vi.fn((_ordner: string) => Promise.resolve());
@@ -100,6 +100,7 @@ const zustand = vi.hoisted(() => ({
     ((betroffene: Gesetzesreferenz[]) => void | Promise<void>) | undefined,
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetzspeicher/gesetzSpeicherEreignisse', () => ({
+  mitSpeicherSammelbatch: (arbeit: (batch: object) => unknown) => arbeit({}),
   nachSpeichernPruefen: (
     kurztitel: Gesetzesreferenz,
     inhaltGeaendert: boolean,

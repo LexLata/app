@@ -27,7 +27,7 @@ import {
 import { ausgangsnormKennung } from '@/lib/domain/norm/norm.index';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
-import { DateiImportOverlay } from '@/components/hauptfenster/dateiaustausch-bedienung/dateiaustausch-bedienung.index';
+import { DateiImportOverlay } from '@/components/dateiaustausch-bedienung/dateiaustausch-bedienung.index';
 import {
   leseDateiImportZustand,
   starteDateiImport,

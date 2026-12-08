@@ -1,7 +1,10 @@
 // Native Datei- und Prüfvorgangsgrenzen der gemischten ZIP-Gesamtabnahme.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
+import { verweigereRessourcenAuflistung } from '@/test/plattform/ressourcenAuflistung';
 import { vi } from 'vitest';
 const gemischterZipNativ = vi.hoisted(() => ({
+  plattform: 'macos',
   listener: new Map<string, (event: { payload: unknown }) => void>(),
   dateien: new Map<string, string>(),
   archive: new Map<string, Uint8Array>(),
@@ -15,7 +18,7 @@ const gemischterZipNativ = vi.hoisted(() => ({
   nummer: 0,
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: gemischterZipNativ.invoke,
+  invoke: mitDatenordner(gemischterZipNativ.invoke),
   isTauri: () => false,
 }));
 vi.mock('@tauri-apps/api/event', () => ({
@@ -25,14 +28,13 @@ vi.mock('@tauri-apps/api/event', () => ({
     return () => gemischterZipNativ.listener.delete(name);
   },
 }));
-vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
+vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => gemischterZipNativ.plattform }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({
   save: async ({ defaultPath }: { defaultPath: string }) => defaultPath,
 }));
 vi.mock('@tauri-apps/api/path', () => ({
   downloadDir: async () => '/export',
   dirname: async (pfad: string) => pfad.slice(0, pfad.lastIndexOf('/')),
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (pfad: string) => pfad,
 }));
@@ -63,13 +65,15 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   },
   exists: async (pfad: string) => gemischterZipNativ.dateien.has(relativ(pfad)),
   mkdir: async () => {},
-  readDir: async (pfad: string) =>
-    [...gemischterZipNativ.dateien.keys()]
+  readDir: async (pfad: string) => {
+    verweigereRessourcenAuflistung(relativ(pfad));
+    return [...gemischterZipNativ.dateien.keys()]
       .filter(
         (p) =>
           p.startsWith(relativ(pfad) + '/') && !p.slice(relativ(pfad).length + 1).includes('/'),
       )
-      .map((p) => ({ name: p.slice(relativ(pfad).length + 1), isFile: true })),
+      .map((p) => ({ name: p.slice(relativ(pfad).length + 1), isFile: true }));
+  },
 }));
 function aktualisiereVorgang(name: string, id: string) {
   if (name === 'pruefvorgang_quelle_abschliessen' && gemischterZipNativ.quellen.delete(id))
@@ -121,6 +125,7 @@ export function vorbereiten() {
     async (
       name: string,
       args: {
+        vorgangskennung?: string;
         relativerPfad?: string;
         inhalt?: string;
         erwarteterInhalt?: string;
@@ -142,10 +147,10 @@ export function vorbereiten() {
         gemischterZipNativ.dateien.delete(pfad);
         return { status: 'archiviert', sicherungspfad: pfad + '.sicherung' };
       }
-      if (name === 'datei_sperre_erwerben' || name === 'import_aktualisierung_starten')
-        return `token-${++gemischterZipNativ.nummer}`;
+      if (name === 'import_aktualisierung_starten') return args?.vorgangskennung;
+      if (name === 'datei_sperre_erwerben') return `token-${++gemischterZipNativ.nummer}`;
       if (
-        name === 'gesetz_import_sperre_versuchen_zu_erhalten' ||
+        name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten' ||
         name === 'datei_sperre_fortsetzen'
       )
         return true;
@@ -155,7 +160,7 @@ export function vorbereiten() {
           'datei_sperre_freigeben',
           'datei_sperre_unterbrechen',
           'import_aktualisierung_beenden',
-          'gesetz_import_sperre_freigeben',
+          'gesetz_vorgangs_sperre_freigeben',
           'hauptfenster_hinweis_senden',
         ].includes(name)
       )

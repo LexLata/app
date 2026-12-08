@@ -8,10 +8,13 @@ vi.mock('@/hooks/stil/useTextRollen', async (importOriginal) => {
   const { erzeugeTextRollen } = await import('@/lib/stil/textRollen');
   return {
     ...(await importOriginal<Record<string, unknown>>()),
-    useTextRollen: () => erzeugeTextRollen(1),
+    useTextRollen: () => erzeugeTextRollen(1, 'desktop'),
   };
 });
-vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({ useUiSkalierungsFaktor: () => 1 }));
+vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({
+  useUiSkalierungsFaktor: () => 1,
+  useStilPlattformart: () => 'desktop',
+}));
 vi.mock('@/hooks/stil/useButtonRollen', () => ({
   useButtonRollen: () => ({ sekundaerKompakt: () => ({}), sekundaer: () => ({}) }),
 }));

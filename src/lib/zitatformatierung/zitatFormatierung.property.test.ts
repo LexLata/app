@@ -2,8 +2,8 @@
 //
 // Property-based Tests (fast-check) für zitatFormatierung.ts – Ergänzung zu
 // zitatFormatierung.test.ts, vierter fast-check-Anwendungsfall im Projekt
-// nach gesetzesXMLParser.property.test.ts, zitatParser.tokenizer.property.test.ts
-// und zitatParser.helpers.property.test.ts (siehe dort für die generelle
+// nach gesetzesXMLParser.property.test.ts, normgrammatik.tokenizer.property.test.ts
+// und normgrammatik.syntax.property.test.ts (siehe dort für die generelle
 // Begründung: property-based Tests nur dort einsetzen, wo eine klare,
 // kompakte Invariante existiert – nicht als Ersatz für die
 // beispielbasierten Tests).

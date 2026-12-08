@@ -1,63 +1,25 @@
 // @vitest-environment jsdom
-// Derselbe Textbezug läuft durch Auswahl, XML, Anzeige, Hilfsfenster und echte Historienübernahme.
+// Derselbe Textbezug läuft durch Auswahl, XML, Anzeige und Rückweg; Kommentarfenster und
+// Historie prüft desktop/components/hilfsfenster/kommentar/kommentarTextstelle.integration.test.tsx.
 import * as aufbau from '@/test/markierungen/markierungsZusammenspielTestAufbau';
-import { holeTabGesetzFuerTest } from '@/test/tabs/tabBestandFuerTest';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 import { normtextPfad } from '@/test/gesetz/textpfadFabrik';
 import { act } from 'react';
-import { createRoot, type Root } from 'react-dom/client';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { AbsatzListe } from './baum.index';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { ermittleAuswahl, textAnTextpfad } from '@/lib/domain/textpfad/textpfad.index';
 import { TextBlatt } from './textBlatt';
 import { MarkierungCtx } from '@/components/gesetzestextansicht/markierung/markierung.index';
-import { ladeHilfsfensterWurzel } from '@/components/hilfsfenster/hilfsfenster.index';
-import { useVerweismarkierungUndKommentarHilfsfenster } from '@/hooks/markierungen/useVerweismarkierungUndKommentarHilfsfenster';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
-import {
-  hinzufuegenMarkierung,
-  fuehreRueckgaengigAus,
-  fuehreWiederholenAus,
-  ladeMarkierungen,
-  type MarkierungsAktion,
-} from '@/lib/markierungen/eintrag/eintrag.index';
-import { pruefeAlleMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
-import { registriereMarkierungsHistorienEmpfang } from '@/lib/markierungen/hilfsfenster-aktionen/hilfsfenster-aktionen.index';
+import { hinzufuegenMarkierung, ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
 import { type MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
-import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierungsEinzelzugriffFuerTest';
 
-const wurzeln: Root[] = [];
-function neueWurzel() {
-  const host = document.createElement('div');
-  document.body.append(host);
-  const root = createRoot(host);
-  wurzeln.push(root);
-  return { host, root };
-}
-beforeEach(() => {
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-    },
-  );
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) =>
-    setTimeout(callback, 0),
-  );
-  aufbau.bereiteNativeAttrappeVor();
-});
-afterEach(async () => {
-  await aufbau.raeumeTestFensterAuf(wurzeln);
-  vi.unstubAllGlobals();
-  vi.restoreAllMocks();
-});
+const neueWurzel = aufbau.zusammenspielTestfenster();
 
-it('erhält die gespeicherte UTF-16-Textstelle über Anzeige, Kommentarfenster, bestätigte Bearbeitung und Undo/Redo bis zum Konfliktabgleich', async () => {
+it('erhält die gespeicherte UTF-16-Textstelle über Auswahl, XML, Anzeige und Kommentarklick bis zur Anzeige nach Bearbeitung', async () => {
   aufbau.native.texte.set(
     aufbau.basis + 'gesetze/TestG_de-bund.xml',
     `<gesetz version="1"><infos><kurztitel>TestG</kurztitel><normgeber>de-bund</normgeber><langtitel>Testgesetz</langtitel></infos><inhalt>
@@ -68,17 +30,7 @@ it('erhält die gespeicherte UTF-16-Textstelle über Anzeige, Kommentarfenster, 
   const textstelle = structuredClone(aufbau.beispielTextstelle);
   const anzeige = neueWurzel();
   anzeige.host.setAttribute('data-xml-id', 'n1');
-  const handler = useVerweismarkierungUndKommentarHilfsfenster({
-    ladeGesetz: markierungsEinzelzugriffFuerTest,
-    holeTabGesetz: holeTabGesetzFuerTest,
-    tabsRef: { current: [] },
-    aktiverTabIdRef: { current: null },
-    einklappZustandRef: { current: {} },
-    markierungenDeaktiviertRef: { current: false },
-  });
-  const bearbeiten = vi.fn((_xmlId: string, eintrag: MarkierungsEintrag) =>
-    handler.handleKommentarBearbeiten(gesetz!, eintrag),
-  );
+  const bearbeiten = vi.fn();
   async function anzeigen(markierungen: MarkierungsEintrag[]) {
     await act(async () =>
       anzeige.root.render(
@@ -118,92 +70,20 @@ it('erhält die gespeicherte UTF-16-Textstelle über Anzeige, Kommentarfenster, 
   expect(geladen).toEqual([{ ...original, erstellt: expect.any(String) }]);
   window.getSelection()!.removeAllRanges();
   await anzeigen(geladen);
-  const symbol = anzeige.host.querySelector('[data-zitatanhang]')!;
+  const symbol = anzeige.host.querySelector('[data-anzeigeanhang]')!;
   expect(symbol).not.toBeNull();
   expect(anzeige.host.textContent).toBe('😀 Wortⓘ danach');
-  await act(async () => {
-    symbol.dispatchEvent(new MouseEvent('click', { bubbles: true }));
-    await vi.waitFor(() => expect(aufbau.native.kontexte.size).toBe(1));
-  });
+  await act(async () => symbol.dispatchEvent(new MouseEvent('click', { bubbles: true })));
   expect(bearbeiten).toHaveBeenCalledExactlyOnceWith('n1', geladen[0]);
-  const [label, payload] = [...aufbau.native.kontexte.entries()][0]!;
-  expect(JSON.parse(payload).bearbeiten.textbezug).toEqual({ textstelle, bezugstext: 'Wort' });
-  expect(aufbau.native.invoke).toHaveBeenCalledWith(
-    'kommentar_fenster_oeffnen',
-    expect.objectContaining({ label }),
-  );
-  const aktionen: MarkierungsAktion[] = [];
-  const abmelden = await registriereMarkierungsHistorienEmpfang((aktion) => aktionen.push(aktion));
-  try {
-    aufbau.native.label = label;
-    const KommentarFenster = await ladeHilfsfensterWurzel(label);
-    if (!KommentarFenster) throw Error('Kommentarfenster fehlt');
-    const hilfe = neueWurzel();
-    await act(async () => hilfe.root.render(<KommentarFenster />));
-    expect(hilfe.host.querySelector('textarea')).not.toBeNull();
-    const feld = hilfe.host.querySelector('textarea')!;
-    expect(feld.value).toBe('Vorher');
-    expect(hilfe.host.textContent).toContain('Wort');
-    expect(hilfe.host.querySelector<HTMLInputElement>('input[type="checkbox"]')!.checked).toBe(
-      true,
-    );
-    await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(
-        feld,
-        'Nachher',
-      );
-      feld.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    const fertig = [...hilfe.host.querySelectorAll('button')].find(
-      (button) => button.textContent === 'Fertig',
-    )!;
-    await act(async () => {
-      fertig.click();
-      await vi.waitFor(() => expect(aufbau.native.schliessen).toHaveBeenCalledOnce());
-    });
-    expect(aktionen).toHaveLength(1);
-    expect(aktionen[0]).not.toHaveProperty('staende');
-    expect(aktionen[0]).toMatchObject({
-      vorher: { erstellt: geladen[0]?.erstellt },
-      nachher: { erstellt: geladen[0]?.erstellt, geaendert: expect.any(String) },
-    });
-    expect(aktionen[0]).toMatchObject({
-      art: 'kommentarBearbeiten',
-      vorher: { textstelle, bezugstext: 'Wort' },
-      nachher: {
-        textstelle,
-        bezugstext: 'Wort',
-        kommentarText: 'Nachher',
-      },
-    });
-    aufbau.native.label = 'main';
-    const nachher = await ladeMarkierungen(gesetz!);
-    expect(nachher).toEqual([
-      { ...geladen[0], geaendert: expect.any(String), kommentarText: 'Nachher' },
-    ]);
-    await anzeigen(nachher);
-    expect(anzeige.host.querySelector('[data-zitatanhang]')).not.toBeNull();
-    await fuehreRueckgaengigAus(aktionen[0]!);
-    expect(await ladeMarkierungen(gesetz!)).toEqual(geladen);
-    await fuehreWiederholenAus(aktionen[0]!);
-    expect(await ladeMarkierungen(gesetz!)).toEqual(nachher);
-    await pruefeAlleMarkierungen();
-    const konfliktpfad = aufbau.basis + 'markierungskonflikte.xml';
-    const konfliktanzahl = () =>
-      new DOMParser()
-        .parseFromString(aufbau.native.texte.get(konfliktpfad)!, 'application/xml')
-        .querySelectorAll('unterstreichung, hervorhebung, kommentar, verweismarkierung').length;
-    expect(konfliktanzahl()).toBe(0);
-    const gesetzpfad = aufbau.basis + 'gesetze/TestG_de-bund.xml';
-    aufbau.native.texte.set(
-      gesetzpfad,
-      aufbau.native.texte.get(gesetzpfad)!.replace('😀 Wort danach', '😀 Neu! danach'),
-    );
-    await pruefeAlleMarkierungen();
-    expect(konfliktanzahl()).toBe(1);
-  } finally {
-    abmelden();
-  }
+  // Gestalt nach bestätigter Bearbeitung im Kommentarfenster (Desktop-Ablauf:
+  // desktop/components/hilfsfenster/kommentar/kommentarTextstelle.integration.test.tsx).
+  const gespeichert = geladen[0];
+  if (gespeichert?.typ !== 'kommentar') throw Error('Kommentar fehlt');
+  await anzeigen([
+    { ...gespeichert, geaendert: new Date().toISOString(), kommentarText: 'Nachher' },
+  ]);
+  expect(anzeige.host.querySelector('[data-anzeigeanhang]')).not.toBeNull();
+  expect(anzeige.host.textContent).toBe('😀 Wortⓘ danach');
 });
 
 async function zeigeAbsaetze(absaetze: Parameters<typeof AbsatzListe>[0]['absaetze']) {

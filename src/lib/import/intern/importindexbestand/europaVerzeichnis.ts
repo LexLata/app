@@ -1,7 +1,7 @@
 // europaVerzeichnis.ts
 // Bundle-Verzeichnis unabhängig von EU-Formatkonvertierung lesen; Teilfehler bewahren.
 import { NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
-import { readDir, readTextFile } from '@tauri-apps/plugin-fs';
+import { readTextFile } from '@tauri-apps/plugin-fs';
 import { ressourcenPfad as resolveResource } from '@/lib/plattform/dateipfade';
 import { leseKuratierteListe } from './europaKuratiert';
 import { liesPflichtNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
@@ -10,6 +10,12 @@ import type { ImportindexSucheEintrag } from './importindexVertrag.types';
 import type { VerzeichnisErgebnis } from './importindexVertrag.types';
 
 const EUROPA_ORDNER = 'resources/europa';
+
+/** Mitgelieferte Gesetzesdateien (XML) in src-tauri/resources/europa. Feste Liste,
+ *  weil Ressourcenordner auf Android (APK-Assets) nicht auflistbar sind; bei neuen
+ *  oder entfernten XML-Dateien hier pflegen. Abgleich mit dem Ordner:
+ *  scripts/pruefungen/plattform/europa-dateiliste.test.ts. */
+const MITGELIEFERTE_EUROPA_DATEIEN: readonly string[] = ['EMRK_europarat.xml'];
 
 function leseTitel(xml: string): { kurztitel: string; langtitel: string; normgeber: string } {
   const parser = new SaxesParser();
@@ -46,28 +52,19 @@ function leseTitel(xml: string): { kurztitel: string; langtitel: string; normgeb
   };
 }
 
-/** Bundle scannt ausschließlich XML-Dateien; Ordner- und Dateifehler sind Diagnosen. */
-async function leseBundleVerzeichnis(): Promise<VerzeichnisErgebnis> {
+/** Mitgelieferte Dateien einzeln lesen; unlesbare Dateien sind Diagnosen. */
+async function leseBundleVerzeichnis(
+  leseRessource = async (pfad: string) => readTextFile(await resolveResource(pfad)),
+): Promise<VerzeichnisErgebnis> {
   const ergebnis: VerzeichnisErgebnis = { eintraege: [], fehler: [] };
-  let eintraege: Awaited<ReturnType<typeof readDir>>;
-  try {
-    eintraege = await readDir(await resolveResource(EUROPA_ORDNER));
-  } catch (e) {
-    ergebnis.fehler.push({
-      quelle: NORMGEBER_EU,
-      meldung: `Europa-Verzeichnis nicht lesbar: ${String(e)}`,
-    });
-    return ergebnis;
-  }
-  for (const eintrag of eintraege) {
-    if (!eintrag.isFile || !eintrag.name.toLowerCase().endsWith('.xml')) continue;
+  for (const name of MITGELIEFERTE_EUROPA_DATEIEN) {
     try {
-      const xml = await readTextFile(await resolveResource(`${EUROPA_ORDNER}/${eintrag.name}`));
-      ergebnis.eintraege.push({ ...leseTitel(xml), abrufkennung: eintrag.name });
+      const xml = await leseRessource(`${EUROPA_ORDNER}/${name}`);
+      ergebnis.eintraege.push({ ...leseTitel(xml), abrufkennung: name });
     } catch (e) {
       ergebnis.fehler.push({
         quelle: NORMGEBER_EU,
-        meldung: `Europa-Datei ${eintrag.name} nicht verwendbar: ${String(e)}`,
+        meldung: `Europa-Datei ${name} nicht verwendbar: ${String(e)}`,
       });
     }
   }
@@ -75,8 +72,13 @@ async function leseBundleVerzeichnis(): Promise<VerzeichnisErgebnis> {
 }
 
 /** Kuratierte CELEX-Angebote und die gebündelte EMRK gemeinsam lesen. */
-export async function leseEuropaVerzeichnisMitDiagnosen(): Promise<VerzeichnisErgebnis> {
-  const [bundle, kuratiert] = await Promise.all([leseBundleVerzeichnis(), leseKuratierteListe()]);
+export async function leseEuropaVerzeichnisMitDiagnosen(
+  leseRessource?: (pfad: string) => Promise<string>,
+): Promise<VerzeichnisErgebnis> {
+  const [bundle, kuratiert] = await Promise.all([
+    leseBundleVerzeichnis(leseRessource),
+    leseKuratierteListe(leseRessource),
+  ]);
   return fuehreEuropaAngeboteZusammen(bundle, kuratiert);
 }
 

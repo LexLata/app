@@ -8,9 +8,9 @@ import {
   OverlayKopfzeile,
   OverlayRahmen,
   OVERLAY_BREITE_NORMAL,
-} from '@/components/hauptfenster/overlay-rahmen/overlay-rahmen.index';
-import { LinuxTitelleistenAbfrage } from '@/components/hauptfenster/fensterstart/fensterstart.index';
-import { Willkommensansicht } from '@/components/hauptfenster/Willkommensansicht';
+} from '@/components/overlay-rahmen/overlay-rahmen.index';
+import { LinuxTitelleistenAbfrage } from '@/desktop/components/hauptfenster/fensterstart/fensterstart.index';
+import { Willkommensansicht } from '@/desktop/components/hauptfenster/Willkommensansicht';
 
 const roh = 'Art. 1 Abs. 1';
 // Simuliert spätere Änderungen fester Beschriftungen an der gemeinsamen Grenze.
@@ -94,7 +94,7 @@ it('schützt künftigen Öffnungslink und Tastenkürzel und erhält die Öffnung
   const oeffnen = vi.fn();
   await act(async () => dom.root.render(<Willkommensansicht onOeffnenOverlayOeffnen={oeffnen} />));
   const link = dom.host.querySelector('button')!;
-  expect(link.textContent).toBe('Art.\u00a01 Abs.\u00a01');
+  expect(link.textContent).toBe('§Art.\u00a01 Abs.\u00a01');
   expect(dom.host.querySelector('kbd')!.textContent).toBe('Art.\u00a01 Abs.\u00a01');
   await act(async () => link.click());
   expect(oeffnen).toHaveBeenCalledOnce();

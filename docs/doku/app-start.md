@@ -4,6 +4,22 @@ Ein Hauptfenster lädt Gesetze bei Bedarf. Die Gesetzesdateien bleiben maßgebli
 das [Suchverzeichnis](abgeleitete-daten.md) dient dem Öffnen-Overlay und den
 Gesetzeslisten. Es ist keine Voraussetzung der Sitzungswiederherstellung.
 
+## Datenordner
+
+[Rust](../../src-tauri/src/lib.rs) bestimmt den App-Datenordner. Die Oberfläche
+übernimmt den absoluten Pfad einmal über [`datenordner_pfad`](../../src-tauri/src/commands/datenordner.rs),
+bevor die fachliche Initialisierung beginnt. Desktop und Android verwenden
+`LexLata` unter dem lokalen Datenverzeichnis, iOS verwendet direkt `Documents`. In „Dateien“ erscheint
+der Ordner als LexLata, mit Unterordnern wie `gesetze` und `favoriten`. Frühere
+Testbestände bleiben an ihren bisherigen Orten.
+Für die Dateifreigabe unter iOS und den Android-Dokumentanbieter ist derselbe
+Bestand hinterlegt. Relative Pfade und Dateiformate gelten auf allen
+Plattformen. Der localStorage liegt außerhalb des Datenordners.
+
+Scheitert die Pfadauflösung, hält die fachliche Initialisierung an. Das
+Desktop-Hauptfenster wird vor Anzeige der Fehleransicht zentriert. Die
+Fehleransicht erlaubt weitere Versuche, bis der Pfad erfolgreich ermittelt ist.
+
 ## Ablauf je Hauptfenster
 
 1. Gespeicherte Fenster- und Tabreferenzen lesen und die Existenz der Dateien
@@ -44,11 +60,101 @@ Ein neuer leerer Tab hat keine Gesetzesreferenz; ein ladender oder fehlerhafter
 Tab ist nicht leer. Beim Übertragen werden XML-Stellen erst mit dem im Ziel
 geladenen Gesetz in Darstellungsstellen übersetzt.
 
+## Links beim Start
+
+Beide Apps nehmen öffentliche Links über die gemeinsame
+[Linkannahme](../../src/hooks/useTiefenlinkEmpfang.ts) an. Bis das Startziel
+ermittelt ist, hält sie Zustellungen zurück; die jüngste verdrängt die
+Start-URL des Systems, die dann nicht mehr gelesen wird. Bis zum Startabschluss
+wird dieselbe URL nur einmal verarbeitet. Ungültige Links verwerfen eine
+ausstehende Öffnung und erhalten den Formathinweis, beim Öffnen-Link mit
+Beispiel (Verwerfen entschieden 07.12.2026, A5;
+Beispiel A6). Öffnen-Links werden nie
+zurückgehalten und sind nie Startziel: Die Linkannahme reicht sie sofort an die
+App weiter, die sie erst nach dem Startabschluss ausführt (am Desktop über den
+nativen Empfänger, auf Mobile nach der Wiederherstellung des zuletzt angezeigten
+Gesetzes; bis dahin gilt nur der jüngste) ([Öffnen-Links](oeffnen.md#öffnen-links)).
+Zustellungen gelten in ihrer Eingangsreihenfolge: Eine verspätete Antwort der
+Abfrage der Start-URL wird verworfen, wenn inzwischen ein Link zugestellt wurde,
+und ein zurückgehaltener Öffnen-Link entfällt, wenn ihm ein neuerer Link folgt.
+Am Desktop ist die Reihenfolge zwischen Öffnen-Links und Gesetzes- oder
+Normlinks vor Startende nicht erkennbar, weil beide über verschiedene native
+Wege kommen; ein zuerst zugestellter Öffnen-Link verdrängt dann nach dem Start
+einen später zugestellten Normlink
+([FU-60](funktionsunterschiede.md#tiefenlinks-und-öffnen-links)).
+
+Am Desktop liest nur `main` die Start-URL. Die
+[Desktop-Anbindung](../../src/desktop/hooks/useTiefenLinks.ts) öffnet das
+Startziel nach der Wiederherstellung: in einem neuen Tab, wenn Tabs
+oder der zuletzt geschlossene Tab wiederhergestellt wurden, sonst im aktiven Tab. Ein
+Link, der nach der Startzielermittlung, aber vor dem Startende eintrifft, ersetzt
+das Startziel und öffnet am Startende mit derselben Tabwahl; ein ungültiger Link
+verwirft das Startziel. Links bei laufender App öffnet sie im Standardmodus; das
+Zielfenster wählt Rust.
+
+Der [Verlaufsbesitzer](verlauf.md) erhält bei der Desktop-Wiederherstellung
+den Starteintrag je geladenem Tab. Das ausdrücklich angeforderte Wiederöffnen
+eines geschlossenen Tabs stellt stattdessen dessen gespeicherte Liste und den
+Zeiger bereit.
+
 Der fensterlokale Bestand dedupliziert parallele Zugriffe auf dieselbe Referenz.
 Gesetze offener Tabs werden nie wegen der Haltegrenze entladen. Vorläufig gelten
 50 behaltene Gesetze ohne offenen Tab und 10 vorgeladene Gesetze; endgültige
 Werte erfordern Desktopmessungen. Hilfsfenster behalten und vorladen nicht.
-Mobile verwendet dieselbe Zugriffsschicht, aber keine Desktop-Sitzungssteuerung.
+
+## Start auf Mobile
+
+[MobileApp](../../src/mobile/MobileApp.tsx) verwendet denselben Gesetzesbestand.
+Der mobile Kaltstart hat drei sichtbare Abschnitte:
+
+1. iOS zeigt das Start-Storyboard, Android den Systemstartbildschirm ab
+   Android 12 und darunter einen entsprechenden Fensterhintergrund. In allen
+   Varianten erscheint das Logo vor einem hellen oder dunklen Hintergrund
+   entsprechend dem Systemfarbschema. Die nativen Logos entstehen aus dem
+   [Original-SVG](../../src/assets/lexlata-logo.svg) mit
+   `node scripts/werkzeuge/ressourcen/generiere-startlogos.mjs`.
+2. Das WebView übernimmt zuerst das gespeicherte Farbschema bzw. das
+   Systemfarbschema. Sobald das lokale Tauri-OS-Plugin und das Fensterlabel
+   das mobile Hauptfenster bestätigen, erscheint die Frühdarstellung mit
+   Logo, „LexLata“ und „Lädt …“. Dies geschieht vor dem Bereitstellen des
+   Datenordners und der Markierungs-Startvorbereitung. Der erste React-Render
+   ersetzt diese Darstellung vollständig, auch bei einem Startfehler.
+3. React zeigt denselben Startbildschirm mit der eingestellten UI-Größe, bis
+   die Initialisierung und der Bestandszugriff auf ein Startziel abgeschlossen
+   sind. Ein installiertes Startziel erscheint unmittelbar. Muss es importiert
+   werden, erscheint die bedienbare Öffnen-Hauptansicht mit Fortschrittsbanner.
+   Bei Warmrückkehr und regulärer Zielnavigation bleibt die vorhandene Ansicht
+   bedienbar.
+
+Der native Startbildschirm folgt der Systemdarstellung. Eine davon
+abweichende gespeicherte Farbschemawahl ist erst im WebView wirksam.
+Das WebView zeigt bis zur sicheren Fensterzuordnung zunächst den Hintergrund.
+Beim Datenordnerfehler kann die Pfadauflösung aus der Fehleransicht erneut
+versucht werden. Bei einem sonstigen Fehler im mobilen Bootstrap startet
+„Erneut versuchen“ das WebView neu, damit auch Modulimporte erneut laufen.
+
+[Die mobile Startsteuerung](../../src/mobile/useMobilerAppStart.ts)
+wartet auf den Gesetzesbestand und den Importindex-Abgleich und ermittelt dann
+über die [Linkannahme](#links-beim-start) das Startziel. Ein gültiger Link hat
+Vorrang vor der Wiederherstellung. Ein Import kann über
+sein Fehlerbanner erneut versucht werden. Neuere Ziele lösen den laufenden
+Startimport ab und dessen Ergebnis ergänzt weiterhin den Bestand. Ohne
+gültiges Startziel wird das zuletzt angezeigte Gesetz mit der gespeicherten
+Aktivierung wiederhergestellt, sofern es installiert und lesbar ist.
+Andernfalls erscheint die Öffnen-Hauptansicht. Overlay-Stack und Klappzustand
+bleiben flüchtig.
+
+Die [automatische Gesetzesaktualisierung](../../src/hooks/useHintergrundAktualisierung.ts)
+prüft die Fälligkeit nach abgeschlossenem Start und Bestandsabgleich,
+stündlich und bei Rückkehr in den Vordergrund. Solange die App im Hintergrund
+ist, startet sie keine neue automatische Prüfung.
+
+Der mobile [Verlauf](verlauf.md) beginnt beim Kaltstart leer. Auch während
+eines Startimports bleibt er leer, solange die Öffnen-Hauptansicht sichtbar
+ist. Das erste bestätigte Gesetz liefert das Startelement. Ein abgelöster
+Startimport kann den Bestand ergänzen. Der Eintrag stammt in diesem Fall
+vom tatsächlich geöffneten neueren Ziel. Beim warmen Zurückkehren bleiben
+Liste, Zeiger, aktives Element und Rückkehrmarke im Arbeitsspeicher.
 
 ## Gemeinsame App-Start-Aufgaben
 
@@ -113,15 +219,15 @@ für Links stehen noch aus.
 
 ## Einstiegspunkte
 
-- [Fensterinitialisierung](../../src/hooks/useFensterstartInitialisierung.ts),
-  [Sitzungswiederherstellung](../../src/hooks/fenster/useFensterRestore.ts)
-- [Gemeinsame Aufgaben](../../src/hooks/app-start/startaufgaben.ts),
+- [Fensterinitialisierung](../../src/desktop/hooks/useFensterstartInitialisierung.ts),
+  [Sitzungswiederherstellung](../../src/desktop/hooks/fenster/useFensterRestore.ts)
+- [Gemeinsame Aufgaben](../../src/desktop/hooks/app-start/startaufgaben.ts),
   [Besitz und Fortschritt](../../src-tauri/src/commands/startaufgaben.rs)
-- [Importindizes bereithalten](../../src/hooks/useImportindizesBereithalten.ts),
-  [Vorladen](../../src/hooks/useFensterVorladen.ts)
+- [Importindizes bereithalten](../../src/desktop/hooks/useImportindizesBereithalten.ts),
+  [Vorladen](../../src/desktop/hooks/useFensterVorladen.ts)
 - [Fensterbestand](../../src/lib/gesetz-laden/geladeneGesetze.ts),
   [Titelabgleich](../../src/lib/gesetz-laden/gesetzTitelabgleich.ts),
   [Kurzbefehlbereinigung](../../src/lib/gesetz-laden/gesetzeskurzbefehlStartAbgleich.ts)
 - [Automatische Gesetzaktualisierung](../../src/hooks/useHintergrundAktualisierung.ts),
-  [Automatische Updateprüfung](../../src/hooks/useAutomatischeUpdatepruefung.ts),
+  [Automatische Updateprüfung](../../src/desktop/hooks/useAutomatischeUpdatepruefung.ts),
   [App-Update-Zustand und Fälligkeit](../../src-tauri/src/commands/app_update.rs)

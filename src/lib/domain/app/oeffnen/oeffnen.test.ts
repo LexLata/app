@@ -7,9 +7,12 @@ import {
 // EU-Langtitelsuche mit synthetischen Ressourcen.
 import { gliederungsartikel, normaleNorm } from '@/test/gesetz/gesetzFabriken';
 import { europaRessourceFixture } from '@/test/import/europaImportFixtures';
-import { expect, it, vi } from 'vitest';
+import { assert, expect, it, vi } from 'vitest';
 import {
+  anfrageFuerKurztitel,
   berechneTreffer,
+  berechneVorlaeufigeVorschlaege,
+  vervollstaendigeVorschlaege,
   loeseNormzielAuf,
   brauchtImportindexPruefung,
   parseSuchanfrage,
@@ -381,14 +384,62 @@ it.each(['Art.', 'Art', 'Artikel', 'Art115V', 'Artikelgesetz', 'Art. GG'])(
     ]);
   },
 );
-it('erhält Zwei-Zahlen-Auflösung von Gliederungsartikeln und §-Präfix', () => {
+it.each([
+  '229 3 EGBGB',
+  '229 § 3 EGBGB',
+  'Art. 229 § 3 EGBGB',
+  'Art 229 § 3 EGBGB',
+  'Artikel 229 § 3 EGBGB',
+  'Art. 229 3 EGBGB',
+  'Art 229 3 EGBGB',
+  'Artikel 229 3 EGBGB',
+  'art. 229 §3 egbgb',
+  'Art. 229§3 EGBGB',
+  '  Art.  229  §   3  EGBGB  ',
+  'Art. 246a § 1 EGBGB',
+  'Art. 229A§3b EGBGB',
+])('erkennt den Gliederungsartikel in %s', (eingabe) => {
+  const artikel = eingabe.includes('246a') ? '246a' : eingabe.includes('229A') ? '229a' : '229';
+  const nummer = eingabe.includes('246a') ? '1' : eingabe.includes('3b') ? '3b' : '3';
+  const xmlId = `${artikel}-${nummer}`;
+  const g = gesetz('EGBGB', 'de-bund', [`§ ${nummer}`]);
+  g.hatGliederungsartikel = true;
+  const el = g.elemente[0];
+  assert(el);
+  if (el.typ === 'norm') el.data.xmlId = xmlId;
+  const bestand = alsSuchverzeichniseintraege([g]);
+  const eintrag = angebot('EGBGB');
+  const indexbestand = index([eintrag]);
+  const ziel = norm(`§ ${nummer}`, xmlId, artikel);
+  const anfrage = parseSuchanfrage(eingabe);
+  expect(anfrage).toEqual({
+    suchtext: eingabe.trim(),
+    artikelNummer: artikel,
+    normNummer: nummer,
+    erwaegungsgrundNummer: null,
+    gesetzQuery: /egbgb$/.test(eingabe) ? 'egbgb' : 'EGBGB',
+  });
+  expect(anfrageFuerKurztitel(anfrage, 'EGBGB')).toEqual({ ...anfrage, gesetzQuery: 'EGBGB' });
+  const erwartet = [{ art: 'installiert', ...suchtrefferKopfangaben(g), norm: ziel }];
+  expect(berechneTreffer(eingabe, bestand, null, indexbestand)).toEqual(erwartet);
+  expect(
+    vervollstaendigeVorschlaege(
+      berechneVorlaeufigeVorschlaege(eingabe, bestand, null),
+      indexbestand,
+    ),
+  ).toEqual(erwartet);
+  expect(
+    vervollstaendigeVorschlaege(berechneVorlaeufigeVorschlaege(eingabe, [], null), indexbestand),
+  ).toEqual([{ art: 'index', quelle: 'de-bund', eintrag }]);
+  expect(loeseNormzielAuf(anfrage, alsSuchverzeichniseintrag(g))).toEqual(ziel);
+  expect(berechneTreffer(eingabe.replace(/egbgb/i, ''), bestand, g, null)).toEqual(erwartet);
+});
+
+it('erhält die bisherige Auflösung mit führendem § und bei unbekanntem Gliederungsartikel', () => {
   const g = gesetz('EGBGB', 'de-bund', ['§ 3']);
   g.hatGliederungsartikel = true;
   const el = g.elemente[0]!;
   if (el.typ === 'norm') el.data.xmlId = '229-3';
-  expect(berechneTreffer('229 3 EGBGB', alsSuchverzeichniseintraege([g]), null, null)).toEqual([
-    { art: 'installiert', ...suchtrefferKopfangaben(g), norm: norm('§ 3', '229-3', '229') },
-  ]);
   expect(berechneTreffer('230 3 EGBGB', alsSuchverzeichniseintraege([g]), null, null)).toEqual([]);
   expect(parseSuchanfrage('§ 229 3 EGBGB')).toEqual({
     suchtext: '§ 229 3 EGBGB',

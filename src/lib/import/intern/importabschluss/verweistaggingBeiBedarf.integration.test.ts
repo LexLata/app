@@ -19,7 +19,7 @@ it('verwendet beim Verweistagging den abgeglichenen Stand ohne fremde XML und si
   const vorher = suchverzeichnisNativ.invoke.getMockImplementation();
   if (!vorher) throw Error('Native Ausgangsattrappe fehlt');
   suchverzeichnisNativ.invoke.mockImplementation(async (name, args) =>
-    name === 'gesetz_import_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
+    name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
   );
   expect(
     await mitGesetzDateiImport((importiereDatei) => importiereDatei('kanonisch-xml', neu)),

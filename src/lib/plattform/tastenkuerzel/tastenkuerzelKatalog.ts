@@ -24,6 +24,8 @@ interface Tastenkuerzel {
   alt: boolean;
 }
 const SONDERTASTEN: Record<string, string> = {
+  Plus: '+',
+  Minus: '-',
   ArrowUp: 'arrowup',
   ArrowDown: 'arrowdown',
   ArrowLeft: 'arrowleft',
@@ -76,6 +78,11 @@ export function tastenkuerzelFamilie(accelerator: string): string[] {
 
 export const tastenkuerzelKatalog = katalogDaten as readonly TastenkuerzelEintrag[];
 
+// Je nach Tastaturbelegung entsteht das Pluszeichen mit oder ohne Umschalttaste.
+function passendeShiftZustaende(taste: string, shift: boolean): boolean[] {
+  return taste === '+' && !shift ? [false, true] : [shift];
+}
+
 function reservierungsVarianten(accelerator: string) {
   const { taste, primaer, shift, alt } = parseTastenkuerzel(accelerator);
   if (!primaer && !shift && !alt) return [];
@@ -86,7 +93,9 @@ function reservierungsVarianten(accelerator: string) {
           { meta: false, ctrl: true },
         ]
       : [{ meta: false, ctrl: primaer === 'Ctrl' }];
-  return varianten.map((variante) => ({ taste, ...variante, shift, alt }));
+  return varianten.flatMap((variante) =>
+    passendeShiftZustaende(taste, shift).map((shift) => ({ taste, ...variante, shift, alt })),
+  );
 }
 
 function physischerCode(taste: string): string {
@@ -147,7 +156,7 @@ export function findeTastenkuerzel(e: TastenkuerzelEvent, ids?: readonly string[
           : !e.metaKey && !e.ctrlKey;
     return (
       primaerPasst &&
-      e.shiftKey === kombination.shift &&
+      passendeShiftZustaende(kombination.taste, kombination.shift).includes(e.shiftKey) &&
       e.altKey === kombination.alt &&
       (eintrag.physisch
         ? e.code === physischerCode(kombination.taste)
@@ -157,6 +166,7 @@ export function findeTastenkuerzel(e: TastenkuerzelEvent, ids?: readonly string[
 }
 
 const ANZEIGE_SONDERTASTEN: Record<string, [string, string]> = {
+  '-': ['−', '−'],
   arrowup: ['↑', '↑'],
   arrowdown: ['↓', '↓'],
   arrowleft: ['←', '←'],

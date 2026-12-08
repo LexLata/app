@@ -55,15 +55,11 @@ describe('lokale Absatzdarstellung', () => {
       <>
         <Gesetzestextansicht
           gesetz={gesetz}
-          schriftart="serif"
-          zeilenabstand={1.8}
-          blocksatz={false}
+          darstellung={{ schriftart: 'serif', zeilenabstand: 1.8, blocksatz: false }}
         />
         <Gesetzestextansicht
           gesetz={gesetz}
-          schriftart="sans"
-          zeilenabstand={1.2}
-          blocksatz={true}
+          darstellung={{ schriftart: 'sans', zeilenabstand: 1.2, blocksatz: true }}
         />
       </>,
     );

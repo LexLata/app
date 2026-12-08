@@ -7,7 +7,11 @@ const host = process.env.TAURI_DEV_HOST;
 // https://vite.dev/config/
 export default defineConfig(async () => ({
   plugins: [react()],
-  build: { rollupOptions: { input: ['index.html', 'ziehvorschau.html'] } },
+  build: {
+    // Vites bisherige Browserziele einschließlich des expliziten WKWebView-Ziels.
+    target: ['chrome111', 'edge111', 'firefox114', 'safari16.4', 'ios16.4'],
+    rollupOptions: { input: ['index.html', 'ziehvorschau.html'] },
+  },
   resolve: {
     // Ersetzt das vormals genutzte Plugin `vite-tsconfig-paths` – seit Vite 8
     // wird tsconfig-paths-Auflösung nativ unterstützt.

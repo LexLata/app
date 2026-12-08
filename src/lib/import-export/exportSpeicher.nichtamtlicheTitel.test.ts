@@ -11,7 +11,8 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 vi.mock('@tauri-apps/api/path', () => ({
   join: (...teile: string[]) => Promise.resolve(teile.join('/')),
 }));
-vi.mock('@/lib/persistenz/kern/kern.index', () => ({
+vi.mock('@/lib/persistenz/kern/kern.index', async (original) => ({
+  ...(await original<typeof import('@/lib/persistenz/kern/kern.index')>()),
   appDatenLesen: vi.fn(),
   appDatenOrdnerLesen: vi.fn(),
 }));

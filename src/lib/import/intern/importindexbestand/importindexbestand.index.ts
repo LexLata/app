@@ -78,6 +78,7 @@ export type { VerzeichnisFehler } from './importindexVertrag.types';
  * erscheinen als Diagnosen neben den verbleibenden Einträgen, nicht als Throw.
  * Europarecht vereint kuratierte CELEX-Angebote mit mitgelieferten GesetzesXML-Dateien (derzeit EMRK, Normgeber Europarat); Parserimplementierungen
  * werden nicht geladen. Diese Operation zeigt selbst kein Nachbereitungsbanner.
+ * Mit übergebenem Ressourcenleser werden nur die bereitgestellten Stände geprüft.
  * Der globale Schemaversion-Hinweis beim Persistenzlesen ist davon unabhängig
  * und bleibt auch nach erfolgreicher Wiederherstellung erhalten.
  */
@@ -93,3 +94,4 @@ export type { ImportindexStatus } from './importindexSuche';
 export { beiImportindexGeschrieben, importindexAbsender } from './importindexAenderung';
 /** Diagnostischer Inhaltzugriff, auch für die kuratierte EU-Überlagerung. */
 export { leseImportindexEintraegeMitDiagnosen } from './importindexZugriff';
+export { istImportquelleVerfuegbar } from './importindexZugriff';

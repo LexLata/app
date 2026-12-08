@@ -17,6 +17,12 @@
 // aus dem mouseup-Event selbst (clientX/clientY), also möglichst nah an der
 // Stelle, an der der Nutzer das Draggen beendet hat.
 //
+// Mobile (plattform 'mobile'): derselbe Ermittlungskern, aber eigener
+// Lebenszyklus – Auslöser ist jede Änderung der nativen Auswahl
+// ('selectionchange', auch durch Auswahlgriffe); Scrollen erhält die Leiste,
+// solange die Auswahl teilweise sichtbar ist; Außentap, Escape/System-Zurück
+// (abbrechen), Überdeckung (bedienbar=false) und Deaktivierung beenden sie.
+//
 // Ausblenden bewusst NICHT bei bloßer Pointer-Entfernung (siehe Absprache):
 // der Nutzer muss den Pointer erst zur Leiste hin bewegen, um ein Symbol zu
 // treffen – ein Distanz-Trigger würde sie dabei genau im falschen Moment
@@ -38,7 +44,7 @@
 // werden vorher ausgefiltert.
 
 import type { RefObject } from 'react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type {
   AuswahlErgebnis,
@@ -74,7 +80,8 @@ export interface AuswahlleisteState {
    *  useMarkierungen.ts: markieren()). */
   ueberspannt: boolean;
   /** true = eine bestehende BESTÄNDIGE Markierung ('verweismarkierung'/'kommentar',
-   *  siehe beurteileMarkierungsauswahl) überlappt die Auswahl – das Anlegen
+   *  siehe beurteileMarkierungsauswahl) überlappt die Auswahl oder die Auswahl
+   *  enthält Zeichen ihres Anhangs – das Anlegen
    *  EINER NEUEN Markierung (jeden Typs) an dieser Stelle ist deshalb
    *  blockiert. Graut wie `ueberspannt` die Hinzufügen-Symbole aus, bleiben
    *  aber ebenso klickbar: die aufgerufenen Handler (markieren() bzw.
@@ -104,6 +111,31 @@ export interface AuswahlleisteState {
    *  Zitat bildbar (leere Auswahl oder mehrere Normen betroffen) – Button
    *  dann ausgegraut. */
   kopierZiel: { xmlId: string; pfad: Textpfad } | null;
+  /** Bei Anzeige erfasster fachlicher Auswahlkontext für Markierungsaktionen.
+   *  Mobile verwendet ihn statt einer durch das Antippen inzwischen
+   *  kollabierten DOM-Auswahl. */
+  auswahl?: AuswahlErgebnis | AuswahlFehler;
+}
+
+/** Gemeinsame Entscheidung der Verweisaktion: Überlappt die Auswahl genau
+ *  einen vorhandenen Verweis (gezählt aus der fachlichen Überlappungsliste,
+ *  nicht aus DOM-Spans), wird dieser bearbeitet statt neu angelegt. Bei null
+ *  oder mehreren Verweisen sowie bei nicht adressierbarer (überspannender)
+ *  Auswahl: null – es bleibt bei Anlage bzw. bestehender Blockierung. */
+export function bearbeitbarerVerweis(
+  leiste: Pick<AuswahlleisteState, 'ueberspannt' | 'xmlId' | 'ueberlappende'>,
+): { xmlId: string; eintrag: MarkierungsEintrag } | null {
+  if (leiste.ueberspannt || !leiste.xmlId) return null;
+  const verweise = [...new Set(leiste.ueberlappende.filter((e) => e.typ === 'verweismarkierung'))];
+  const [eintrag] = verweise;
+  return verweise.length === 1 && eintrag ? { xmlId: leiste.xmlId, eintrag } : null;
+}
+
+/** Fachlicher Auswahlkontext aus dem beim Anzeigen erfassten Leistenzustand. */
+export function erfassteAuswahl(
+  leiste: Pick<AuswahlleisteState, 'auswahl'>,
+): AuswahlErgebnis | AuswahlFehler {
+  return leiste.auswahl ?? { fehler: 'ueberspannt-mehrere' };
 }
 
 interface Optionen {
@@ -111,13 +143,115 @@ interface Optionen {
   gesetz: GesetzDarstellung;
   markierungenNachXmlId: Map<string, MarkierungsEintrag[]>;
   markierungenDeaktiviert: boolean;
+  /** Lebenszyklus der Leiste: 'desktop' (Loslassen der Maus, Scrollen beendet)
+   *  oder 'mobile' (native Auswahl und ihre Änderungen, Scrollen bei sichtbarer
+   *  Auswahl erlaubt). Der Ermittlungskern ist für beide gleich. */
+  plattform?: 'desktop' | 'mobile';
+  /** false = Ansicht verdeckt oder nicht bedienbar (modale Überdeckung) –
+   *  beendet die Auswahl und verhindert neue Ermittlungen. */
+  bedienbar?: boolean;
 }
+
+type Kern =
+  | { art: 'leer' }
+  | { art: 'fertig'; teil: Omit<AuswahlleisteState, 'position'> }
+  | {
+      art: 'pruefen';
+      auswahl: AuswahlErgebnis;
+      teil: Pick<AuswahlleisteState, 'selectionRect' | 'einzeilig' | 'kopierZiel'>;
+    };
+
+/** Gemeinsamer fachlicher Ermittlungskern beider Plattformen: Beurteilung für
+ *  die Markierungsaktionen und unabhängiges Kopierziel. 'pruefen' = die
+ *  Markierungsvorschau (beurteileMarkierungsauswahl) steht noch aus. */
+function ermittleKern(selection: Selection): Kern {
+  if (selection.isCollapsed || selection.toString().trim() === '') return { art: 'leer' };
+  const auswahl = ermittleAuswahl(selection);
+  // Unabhängige Zweit-Ermittlung nur für "Zitat kopieren" – siehe
+  // kopierZiel-Kommentar oben: bewusst NICHT aus `auswahl` abgeleitet,
+  // da "mehrere Blätter, aber gleiche Norm" für die vier anderen
+  // Symbole ein Fehlerfall ist, für Kopieren aber nicht.
+  const mehrfach: MehrfachAuswahlErgebnis | MehrfachAuswahlFehler =
+    ermittleMehrfachAuswahl(selection);
+  const kopierZiel = 'fehler' in mehrfach ? null : mehrfach;
+  const range = selection.getRangeAt(0);
+  const rohRect = range.getBoundingClientRect();
+  const selectionRect = {
+    top: rohRect.top,
+    bottom: rohRect.bottom,
+    left: rohRect.left,
+    right: rohRect.right,
+  };
+  const einzeilig = istEinzeiligeAuswahl(range);
+  if ('fehler' in auswahl) {
+    if (auswahl.fehler === 'leer') return { art: 'leer' };
+    const anhang = auswahl.fehler === 'markierungsanhang';
+    return {
+      art: 'fertig',
+      teil: {
+        selectionRect,
+        ueberspannt: !anhang,
+        blockiert: anhang,
+        auswahl,
+        einzeilig,
+        ueberlappende: [],
+        kopierZiel,
+      },
+    };
+  }
+  return { art: 'pruefen', auswahl, teil: { selectionRect, einzeilig, kopierZiel } };
+}
+
+/** Elementprüfung über nodeType statt instanceof (fensterübergreifend robust). */
+function istElement(wert: unknown): wert is Element {
+  return typeof wert === 'object' && wert !== null && 'nodeType' in wert && wert.nodeType === 1;
+}
+
+/** Mobile: Die Auswahl muss im aktiven Textcontainer liegen, nicht in einem
+ *  Eingabefeld oder einer anderen Fläche. */
+function liegtImText(selection: Selection, container: HTMLElement): boolean {
+  if (selection.rangeCount === 0) return false;
+  const knoten = selection.getRangeAt(0).commonAncestorContainer;
+  if (!container.contains(knoten)) return false;
+  const element = istElement(knoten) ? knoten : knoten.parentElement;
+  return !element?.closest('input, textarea, [contenteditable="true"]');
+}
+
+interface Rechteck {
+  top: number;
+  bottom: number;
+  left: number;
+  right: number;
+}
+
+/** Mobile: Wenigstens ein Teil eines positiven Range-ClientRects schneidet
+ *  den sichtbaren Textviewport (nicht nur das Gesamt-BoundingRect). */
+function auswahlSichtbar(
+  rects: ArrayLike<Rechteck & { width: number; height: number }>,
+  viewport: Rechteck,
+): boolean {
+  return Array.from(rects).some(
+    (r) =>
+      r.width > 0 &&
+      r.height > 0 &&
+      r.bottom > viewport.top &&
+      r.top < viewport.bottom &&
+      r.right > viewport.left &&
+      r.left < viewport.right,
+  );
+}
+
+/** Mobile: Bewegung in CSS-px, ab der ein Antippen außerhalb als Geste
+ *  (z. B. Scrollbeginn) statt als Außentap gilt. */
+const AUSSENTAP_TOLERANZ = 10;
 
 export function useAuswahlleiste({
   containerRef,
   gesetz,
   markierungenNachXmlId,
   markierungenDeaktiviert,
+  plattform = 'desktop',
+  bedienbar = true,
 }: Optionen) {
   const [leiste, setLeiste] = useState<AuswahlleisteState | null>(null);
   const ermittlungRef = useRef(0);
@@ -135,6 +269,14 @@ export function useAuswahlleiste({
     setLeiste(null);
   }, []);
 
+  /** Ausdrücklicher Abbruch der App-Auswahl (Escape, System-Zurück): blendet
+   *  aus und hebt auf Mobile auch die native Auswahl auf, damit Leiste und
+   *  Auswahl nicht auseinanderlaufen. */
+  const abbrechen = useCallback(() => {
+    ausblenden();
+    if (plattform === 'mobile') window.getSelection()?.removeAllRanges();
+  }, [ausblenden, plattform]);
+
   // Immer aktuelle Referenzen für den mouseup-Listener (siehe unten, per
   // leerem Dependency-Array registriert wie in useMarkierungen.ts:
   // bestätigten Historienempfang) – vermeidet Neu-Registrierung bei jeder
@@ -142,16 +284,22 @@ export function useAuswahlleiste({
   const gesetzRef = useRef(gesetz);
   const markierungenNachXmlIdRef = useRef(markierungenNachXmlId);
   const markierungenDeaktiviertRef = useRef(markierungenDeaktiviert);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (gesetzRef.current === gesetz && markierungenNachXmlIdRef.current === markierungenNachXmlId)
+      return;
     gesetzRef.current = gesetz;
-  }, [gesetz]);
-  useEffect(() => {
     markierungenNachXmlIdRef.current = markierungenNachXmlId;
-  }, [markierungenNachXmlId]);
+    ausblenden();
+  }, [gesetz, markierungenNachXmlId, ausblenden]);
   useEffect(() => {
     markierungenDeaktiviertRef.current = markierungenDeaktiviert;
     if (markierungenDeaktiviert) ausblenden();
   }, [markierungenDeaktiviert, ausblenden]);
+  const bedienbarRef = useRef(bedienbar);
+  useEffect(() => {
+    bedienbarRef.current = bedienbar;
+    if (!bedienbar) ausblenden();
+  }, [bedienbar, ausblenden]);
 
   // Während "Zitat kopieren" kurz "Zitat kopiert" statt der Symbole zeigt
   // (siehe auswahlleiste.tsx: kopiertSichtbar), MUSS
@@ -168,58 +316,33 @@ export function useAuswahlleiste({
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    // Nicht-null-Bindung für die (gehobenen) Listenerfunktionen unten.
+    const text: HTMLElement = container;
     let beendet = false;
+    const mobil = plattform === 'mobile';
+    // Mobile: zuletzt ermittelter Bereich für die Sichtbarkeitsprüfung beim
+    // Scrollen (bleibt auch bei durch den Kopierbutton kollabierter Auswahl).
+    let bereich: Range | null = null;
 
-    function onMouseUp(e: MouseEvent) {
-      if (kopierenLaeuftRef.current) return;
+    /** Gemeinsamer Ermittlungsablauf; verspätete Ergebnisse werden über die
+     *  Ermittlungsnummer verworfen. */
+    function ermitteln(selection: Selection | null, position: { x: number; y: number }) {
       const ermittlung = ++ermittlungRef.current;
-      if (markierungenDeaktiviertRef.current) {
+      if (!selection || markierungenDeaktiviertRef.current || !bedienbarRef.current) {
         setLeiste(null);
         return;
       }
-
-      const selection = window.getSelection();
-      if (!selection || selection.isCollapsed || selection.toString().trim() === '') {
+      const kern = ermittleKern(selection);
+      if (kern.art === 'leer') {
         setLeiste(null);
         return;
       }
-
-      const auswahl: AuswahlErgebnis | AuswahlFehler = ermittleAuswahl(selection);
-      // Unabhängige Zweit-Ermittlung nur für "Zitat kopieren" – siehe
-      // kopierZiel-Kommentar oben: bewusst NICHT aus `auswahl` abgeleitet,
-      // da "mehrere Blätter, aber gleiche Norm" für die vier anderen
-      // Symbole ein Fehlerfall ist, für Kopieren aber nicht.
-      const mehrfach: MehrfachAuswahlErgebnis | MehrfachAuswahlFehler =
-        ermittleMehrfachAuswahl(selection);
-      const kopierZiel = 'fehler' in mehrfach ? null : mehrfach;
-      const position = { x: e.clientX, y: e.clientY };
-      const range = selection.getRangeAt(0);
-      const rohRect = range.getBoundingClientRect();
-      const selectionRect = {
-        top: rohRect.top,
-        bottom: rohRect.bottom,
-        left: rohRect.left,
-        right: rohRect.right,
-      };
-      const einzeilig = istEinzeiligeAuswahl(range);
-
-      if ('fehler' in auswahl) {
-        if (auswahl.fehler === 'ueberspannt-mehrere') {
-          setLeiste({
-            position,
-            selectionRect,
-            ueberspannt: true,
-            blockiert: false,
-            einzeilig,
-            ueberlappende: [],
-            kopierZiel,
-          });
-        } else {
-          setLeiste(null);
-        }
+      if (mobil) bereich = selection.getRangeAt(0).cloneRange();
+      if (kern.art === 'fertig') {
+        setLeiste({ position, ...kern.teil });
         return;
       }
-
+      const { auswahl, teil } = kern;
       const gesetzAktuell = gesetzRef.current;
       const anzeigestand = markierungenNachXmlIdRef.current;
       void (async () => {
@@ -234,15 +357,19 @@ export function useAuswahlleiste({
         const { ueberlappende, blockiertNeueMarkierung } = vorschau;
         setLeiste({
           position,
-          selectionRect,
+          ...teil,
           ueberspannt: false,
           blockiert: blockiertNeueMarkierung,
-          einzeilig,
           xmlId: auswahl.xmlId,
           ueberlappende,
-          kopierZiel,
+          auswahl,
         });
       })().catch(console.error);
+    }
+
+    function onMouseUp(e: MouseEvent) {
+      if (kopierenLaeuftRef.current) return;
+      ermitteln(window.getSelection(), { x: e.clientX, y: e.clientY });
     }
 
     function onSelectionChange() {
@@ -250,21 +377,85 @@ export function useAuswahlleiste({
       const leer = !selection || selection.isCollapsed || selection.toString().trim() === '';
       // Nur das durch den Kopierbutton verursachte Kollabieren schützen.
       if (kopierenLaeuftRef.current && leer) return;
-      ermittlungRef.current++;
-      if (leer || kopierenLaeuftRef.current) ausblenden();
+      if (!mobil) {
+        ermittlungRef.current++;
+        if (leer || kopierenLaeuftRef.current) ausblenden();
+        return;
+      }
+      // Mobile: die tatsächliche native Auswahl und jede ihrer Änderungen (auch
+      // durch Auswahlgriffe) bestimmen den Zustand – kein synthetisches mouseup.
+      if (leer || !liegtImText(selection, text)) {
+        bereich = null;
+        ausblenden();
+        return;
+      }
+      kopierenLaeuftRef.current = false;
+      const rect = selection.getRangeAt(0).getBoundingClientRect();
+      ermitteln(selection, { x: (rect.left + rect.right) / 2, y: rect.bottom });
     }
 
     function onKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
+      if (e.key !== 'Escape') return;
+      if (mobil) abbrechen();
+      else ausblenden();
+    }
+
+    /** Mobile: Auswahl vollständig außerhalb des sichtbaren Textviewports
+     *  beendet den Auswahlkontext – ohne Wiederkehr beim Zurückscrollen, da
+     *  erst eine neue Auswahländerung erneut ermittelt. */
+    function pruefeSichtbarkeit() {
+      if (!bereich) return;
+      if (!auswahlSichtbar(bereich.getClientRects(), text.getBoundingClientRect())) {
+        bereich = null;
         ausblenden();
       }
     }
 
     function onScroll() {
-      ausblenden();
+      if (mobil) pruefeSichtbarkeit();
+      else ausblenden();
     }
 
-    container.addEventListener('mouseup', onMouseUp);
+    // Mobile: Antippen außerhalb von Text und Leiste (z. B. Seitenleiste)
+    // beendet die Auswahl; Bewegung (Scrollbeginn) gilt nicht als Antippen.
+    // Antippen im Text selbst behandelt die native Auswahl (selectionchange),
+    // damit Griffbedienung kein Außentap ist.
+    let antippen: { id: number; x: number; y: number } | null = null;
+    function onPointerDown(e: PointerEvent) {
+      const ziel = e.target;
+      antippen =
+        istElement(ziel) && !text.contains(ziel) && !ziel.closest('[data-auswahlleiste]')
+          ? { id: e.pointerId, x: e.clientX, y: e.clientY }
+          : null;
+    }
+    function onPointerMove(e: PointerEvent) {
+      if (
+        antippen?.id === e.pointerId &&
+        Math.hypot(e.clientX - antippen.x, e.clientY - antippen.y) > AUSSENTAP_TOLERANZ
+      )
+        antippen = null;
+    }
+    function onPointerUp(e: PointerEvent) {
+      if (antippen?.id !== e.pointerId) return;
+      antippen = null;
+      bereich = null;
+      ausblenden();
+    }
+    function onPointerCancel() {
+      antippen = null;
+    }
+
+    const viewport = window.visualViewport;
+    if (mobil) {
+      document.addEventListener('pointerdown', onPointerDown, true);
+      document.addEventListener('pointermove', onPointerMove, true);
+      document.addEventListener('pointerup', onPointerUp, true);
+      document.addEventListener('pointercancel', onPointerCancel, true);
+      window.addEventListener('resize', pruefeSichtbarkeit);
+      viewport?.addEventListener('resize', pruefeSichtbarkeit);
+    } else {
+      container.addEventListener('mouseup', onMouseUp);
+    }
     document.addEventListener('selectionchange', onSelectionChange);
     document.addEventListener('keydown', onKeyDown);
     container.addEventListener('scroll', onScroll);
@@ -272,6 +463,12 @@ export function useAuswahlleiste({
       beendet = true;
       kopierenLaeuftRef.current = false;
       container.removeEventListener('mouseup', onMouseUp);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('pointermove', onPointerMove, true);
+      document.removeEventListener('pointerup', onPointerUp, true);
+      document.removeEventListener('pointercancel', onPointerCancel, true);
+      window.removeEventListener('resize', pruefeSichtbarkeit);
+      viewport?.removeEventListener('resize', pruefeSichtbarkeit);
       document.removeEventListener('selectionchange', onSelectionChange);
       document.removeEventListener('keydown', onKeyDown);
       container.removeEventListener('scroll', onScroll);
@@ -290,5 +487,5 @@ export function useAuswahlleiste({
     kopierenLaeuftRef.current = wert;
   }
 
-  return { leiste, ausblenden, setKopierenLaeuft };
+  return { leiste, ausblenden, abbrechen, setKopierenLaeuft };
 }

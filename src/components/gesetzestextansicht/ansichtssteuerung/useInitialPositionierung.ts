@@ -41,7 +41,9 @@ export function useInitialPositionierung({
   const letztesZiel = useRef<string | null>(null);
   const restoreUebernommen = useRef(false);
   const gesetzSchluessel = gesetzesreferenzSchluessel(optionen.gesetz);
-  const kennung = optionen.initialNorm ? `${gesetzSchluessel}:${optionen.initialNorm}` : null;
+  const kennung = optionen.initialNorm
+    ? JSON.stringify([gesetzSchluessel, optionen.initialNorm, optionen.initialNormKennung])
+    : null;
   const meldeAbschluss = useEffectEvent((xmlId: string) => optionen.onInitialNormScrolled?.(xmlId));
   // Weiter Sprung bei Aktivierung: verhält sich wie in einer neu gebauten Ansicht.
   const weitBeiAktivierung = useRef(false);
@@ -81,7 +83,10 @@ export function useInitialPositionierung({
       () => meldeAbschluss(xmlId),
     );
   });
-  useEffect(() => uebernehmeZiel(), [optionen.initialNorm, gesetzSchluessel, layoutBereit]);
+  useEffect(
+    () => uebernehmeZiel(),
+    [optionen.initialNorm, optionen.initialNormKennung, gesetzSchluessel, layoutBereit],
+  );
   const wiederherstellen = useEffectEvent(() => {
     if (!layoutBereit || restoreUebernommen.current) return;
     restoreUebernommen.current = true;

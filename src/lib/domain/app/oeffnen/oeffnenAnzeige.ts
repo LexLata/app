@@ -1,21 +1,21 @@
 // oeffnenAnzeige.ts
 // Anzeigezeitpunkte und stabile Rangfolge installierter Gesetze.
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import type { VorbereitetesGesetz } from './suchbestand/oeffnenInstallierte';
 
 export type Anzeigezeitpunkte = ReadonlyMap<string, number>;
 
+type MitReferenz = Pick<VorbereitetesGesetz, 'referenz'>;
+
 export function vergleicheNachAnzeige(zeitpunkte: Anzeigezeitpunkte = new Map()) {
   if (!zeitpunkte.size) return () => 0;
-  return (a: Gesetzesreferenz, b: Gesetzesreferenz): number =>
-    (zeitpunkte.get(gesetzesreferenzSchluessel(b)) ?? 0) -
-    (zeitpunkte.get(gesetzesreferenzSchluessel(a)) ?? 0);
+  return (a: MitReferenz, b: MitReferenz): number =>
+    (zeitpunkte.get(b.referenz) ?? 0) - (zeitpunkte.get(a.referenz) ?? 0);
 }
 
-export function sortiereNachAnzeige<T extends Gesetzesreferenz>(
+export function sortiereNachAnzeige<T extends MitReferenz>(
   liste: readonly T[],
   zeitpunkte?: Anzeigezeitpunkte,
-): T[] {
-  if (!zeitpunkte?.size) return [...liste];
+): readonly T[] {
+  if (!zeitpunkte?.size) return liste;
   return [...liste].sort(vergleicheNachAnzeige(zeitpunkte));
 }

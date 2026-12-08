@@ -11,7 +11,9 @@ import { zipSync, strToU8 } from 'fflate';
 import { importindexFixture } from '@/test/import/europaImportFixtures';
 const netz = vi.hoisted(() => ({ fetch: vi.fn() }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: netz.fetch }));
-import { fuehreEntwicklerlaufAuftragAus } from './entwicklerlaufStart';
+import { starteEntwicklerlauf } from './entwicklerlauf.index';
+// Warte die Modulinitialisierung vor den zeitgesteuerten Laufprüfungen ab.
+import './entwicklerlaufStart';
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
 import { ladeGesetzBestand } from '@/test/tabs/gesetzBestandAbschluss';
 
@@ -61,7 +63,7 @@ beforeEach(() => {
 
 it('P2-A3: die erzeugte Datei wird ohne Konflikt und Importfehler als Gesetz installiert', async () => {
   vi.useFakeTimers();
-  const lauf = fuehreEntwicklerlaufAuftragAus({
+  const lauf = starteEntwicklerlauf({
     modus: 'quelldateien',
     normgeber: 'de-bund',
     anzahl: 1,

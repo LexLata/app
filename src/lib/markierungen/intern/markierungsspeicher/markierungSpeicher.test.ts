@@ -316,6 +316,18 @@ describe('schreibeEintraege', () => {
 // ---------------------------------------------------------------------------
 
 describe('entferneMarkierung', () => {
+  it('liefert bei abweichendem Anzeigestand den unter Sperre gelöschten Kommentar', async () => {
+    const gesetz = gesetzesreferenz({ kurztitel: 'BGB' });
+    const angezeigt = eintrag({ typ: 'kommentar', kommentarText: 'A' });
+    const gespeichert = eintrag({ typ: 'kommentar', kommentarText: 'B' });
+    await schreibeEintraege(gesetz, [gespeichert]);
+
+    await expect(entferneMarkierung(gesetz, angezeigt, { rueckgabe: 'eintrag' })).resolves.toEqual(
+      gespeichert,
+    );
+    await expect(ladeEintraege(gesetz)).resolves.toEqual([]);
+  });
+
   it('entfernt GENAU den passenden Eintrag (Identifikation über identitaetsSchluessel) und lässt andere Einträge unangetastet', async () => {
     const ziel = eintrag({ ausgangsstelle: normAusgangsstelle('§ 1') });
     const andere = eintrag({ ausgangsstelle: normAusgangsstelle('§ 2') });

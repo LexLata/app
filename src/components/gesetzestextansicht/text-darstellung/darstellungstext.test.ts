@@ -12,7 +12,7 @@ import type { VerweisInhalt } from '@/lib/markierungen/markierungsmodell.types';
 import type { TextSegment } from '@/lib/darstellung/darstellung.index';
 import {
   geschuetzterBlatttext,
-  geschuetzterZitattext,
+  geschuetzterVerweistext,
   teileDarstellungstext,
   segmentiereDarstellungstext as segmentiereAuszeichnungen,
   teileDarstellungssegment,
@@ -35,7 +35,7 @@ describe('Geschützter Darstellungsvertrag', () => {
   it('schützt die vollständige Quelle mit den jeweils passenden Regeln', () => {
     const original = '😀 § 5 I 2 Abs.  1\tText\nEnde';
     const blatt = geschuetzterBlatttext(original);
-    const zitat = geschuetzterZitattext(original);
+    const zitat = geschuetzterVerweistext(original);
     expect(blatt.text).toBe('😀 §\u00a05 I 2 Abs.\u00a0\u00a01\tText\nEnde');
     expect(zitat.text).toBe('😀 §\u00a05 I\u00a02 Abs.\u00a0\u00a01\tText\nEnde');
     expect(blatt.text.length).toBe(original.length);

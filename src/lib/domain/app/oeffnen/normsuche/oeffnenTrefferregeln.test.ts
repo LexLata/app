@@ -124,17 +124,14 @@ it('durchsucht übrige Gesetze streng und gemeinte Gesetze mit Nachsicht', () =>
   for (const aktiv of [g4, null]) expect(treffer('§ 1', alle, aktiv)).toEqual(['LBO: § 1']);
   expect(treffer('Art. 1', alle, g4)).toEqual(['G3: Art. 1']);
   for (const [eingabe, aktiv, erwartet] of [
-    ['§ 1', g3, 'G3: Art. 1'],
-    ['Art. 1', lbo, 'LBO: § 1'],
-    ['§ 1 G3', null, 'G3: Art. 1'],
-    ['§ 1 CIC', null, 'CIC: Can. 1'],
-    ['§ 1', cic, 'CIC: Can. 1'],
-    ['1', g2, 'G2: Anlage 1'],
+    ['§ 1', g3, ['G3: Art. 1', 'LBO: § 1']],
+    ['Art. 1', lbo, ['LBO: § 1', 'G3: Art. 1']],
+    ['§ 1 G3', null, ['G3: Art. 1']],
+    ['§ 1 CIC', null, ['CIC: Can. 1']],
+    ['§ 1', cic, ['CIC: Can. 1', 'LBO: § 1']],
+    ['1', g2, ['G2: Anlage 1', 'G2: Anhang 1', 'LBO: § 1', 'G3: Art. 1', 'CIC: Can. 1']],
   ] as const)
-    expect(treffer(eingabe, alle, aktiv)).toEqual([
-      erwartet,
-      ...(eingabe === '1' ? ['G2: Anhang 1'] : []),
-    ]);
+    expect(treffer(eingabe, alle, aktiv)).toEqual(erwartet);
 });
 it.each([
   ['§ 1', '§ 1', true],

@@ -1,4 +1,5 @@
 // Gesetzesreferenzen laden und vergleichen gegen einen case-sensitiven Dateibestand.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -6,7 +7,6 @@ import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 
 const io = vi.hoisted(() => ({ dateien: new Map<string, string>(), lesen: vi.fn() }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-fs', async () => {
@@ -14,10 +14,10 @@ vi.mock('@tauri-apps/plugin-fs', async () => {
   return dateiAttrappen(io.dateien, io.lesen);
 });
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: async (befehl: string) => {
+  invoke: mitDatenordner(async (befehl: string) => {
     if (befehl === 'gesetz_dateistempel_lesen') return gesetzDateistempelAttrappe(io.dateien);
     return 'token';
-  },
+  }),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: vi.fn() }));
 import { ladeGesetzesXML } from '@/lib/persistenz/gesetz/gesetz.index';

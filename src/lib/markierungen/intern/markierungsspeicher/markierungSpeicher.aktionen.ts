@@ -74,6 +74,34 @@ async function aktualisiereEintragMitIdentitaet(
   );
 }
 
+/** Entfernt die Markierung und meldet, ob der passende Eintrag vorhanden war. */
+export function entferneMarkierung(
+  gesetz: Gesetzesreferenz,
+  ziel: MarkierungsEintrag,
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<boolean>;
+/** Liefert den unter Sperre gelöschten Eintrag oder undefined, wenn keiner gefunden wurde. */
+export function entferneMarkierung(
+  gesetz: Gesetzesreferenz,
+  ziel: MarkierungsEintrag,
+  optionen: { rueckgabe: 'eintrag'; meldungEmpfangen?: AktionsMeldungEmpfaenger },
+): Promise<MarkierungsEintrag | undefined>;
+export async function entferneMarkierung(
+  gesetz: Gesetzesreferenz,
+  ziel: MarkierungsEintrag,
+  optionen?:
+    | AktionsMeldungEmpfaenger
+    | { rueckgabe: 'eintrag'; meldungEmpfangen?: AktionsMeldungEmpfaenger },
+): Promise<boolean | MarkierungsEintrag | undefined> {
+  const mitEintrag = typeof optionen === 'object';
+  const entfernt = await entferneMarkierungMitEintrag(
+    gesetz,
+    ziel,
+    mitEintrag ? optionen.meldungEmpfangen : optionen,
+  );
+  return mitEintrag ? entfernt : entfernt !== undefined;
+}
+
 /**
  * Entfernt GENAU EINEN Eintrag wieder (Gegenstück zu hinzufuegenMarkierung –
  * wird für Rückgängig einer 'hinzufuegen'-Aktion gebraucht, siehe
@@ -87,15 +115,14 @@ async function aktualisiereEintragMitIdentitaet(
  * Norm liegen (siehe Absprache) – ohne den Text im Vergleich hätte
  * Array.findIndex bei zwei solchen Einträgen immer den FALSCHEN treffen
  * können (reproduzierter Bug, analog zum bereits bekannten Bug bei
- * mehreren Verweismarkierungen ohne Absätze). Gibt `false` zurück, wenn keine
- * passende Stelle gefunden wurde (z.B. Datei zwischenzeitlich extern
- * geändert) – analog zu aktualisiereZielnorm.
+ * mehreren Verweismarkierungen ohne Absätze). Liefert den tatsächlich unter Sperre gelöschten Eintrag oder `undefined`,
+ * wenn kein passender Eintrag gefunden wurde.
  */
-export async function entferneMarkierung(
+function entferneMarkierungMitEintrag(
   gesetz: Gesetzesreferenz,
   ziel: MarkierungsEintrag,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
-): Promise<boolean> {
+): Promise<MarkierungsEintrag | undefined> {
   return mitMarkierungsQuelle(
     gesetz,
     async (token, vorgang, geaendert) => {
@@ -108,7 +135,8 @@ export async function entferneMarkierung(
       );
       const zielSchluessel = identitaetsSchluessel(ziel);
       const index = bisherige.findIndex((e) => identitaetsSchluessel(e) === zielSchluessel);
-      if (index === -1) return false;
+      if (index === -1) return undefined;
+      const entfernt = bisherige[index];
       const aktualisiert = bisherige.filter((_, i) => i !== index);
       await schreibeMarkierungsXML(
         await ermittleMarkierungsDateipfad(gesetz),
@@ -127,7 +155,7 @@ export async function entferneMarkierung(
       // markierungskonflikteSpeicher.ts umgekehrt bereits wertseitig aus dieser
       // Datei importiert (zirkulärer Modul-Import sonst).
       geaendert(zielSchluessel);
-      return true;
+      return entfernt;
     },
     undefined,
     false,

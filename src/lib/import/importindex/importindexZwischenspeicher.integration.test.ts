@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { verweigereRessourcenAuflistung } from '@/test/plattform/ressourcenAuflistung';
 import { europaRessourceFixture, importindexFixture } from '@/test/import/europaImportFixtures';
 
 const io = vi.hoisted(() => ({
@@ -48,9 +49,10 @@ beforeEach(async () => {
     return europaRessourceFixture(p);
   });
   io.vorhanden.mockImplementation(async (p: string) => !io.fehler.has(`fehlt:${p}`));
-  io.ordner.mockImplementation(async () => {
-    if (io.fehler.has('ordner')) throw Error('Ordnerfehler');
-    return [{ name: 'EMRK_europarat.xml', isFile: true }];
+  // Android: Ressourcenordner sind nicht auflistbar.
+  io.ordner.mockImplementation(async (p: string) => {
+    verweigereRessourcenAuflistung(p);
+    return [];
   });
   api = await import('@/lib/import/importindex/importindex.index');
 });
@@ -67,11 +69,30 @@ it('teilt paralleles Laden und bewahrt vollständige Ergebnisse synchron ohne we
   expect(io.lesen.mock.calls.length + io.ressourcen.mock.calls.length).toBe(anzahl);
 });
 
+it('nutzt die Namen des geladenen Bestands wieder und wechselt sie nach einer Schreibung', async () => {
+  const { berechneTreffer } = await import('@/lib/domain/app/oeffnen/oeffnen.index');
+  const alt = await api.sucheKandidatenAlleQuellen();
+  const anzahl = io.lesen.mock.calls.length + io.ressourcen.mock.calls.length;
+  const suche = (text: string, index: typeof alt) =>
+    berechneTreffer(text, [], null, index).map((t) => t.art === 'index' && t.eintrag.kurztitel);
+
+  expect(suche('433 bgb', alt)).toEqual(['BGB']);
+  const erneut = await api.sucheKandidatenAlleQuellen();
+  expect(erneut).toBe(alt);
+  expect(suche('433 bgb', erneut)).toEqual(['BGB']);
+  expect(io.lesen.mock.calls.length + io.ressourcen.mock.calls.length).toBe(anzahl);
+
+  await api.uebernehmeImportindexDatei(neuerBund());
+  expect(api.istImportindexSuchbestandAktuell(alt)).toBe(false);
+  const neu = await api.sucheKandidatenAlleQuellen();
+  expect(suche('433 bgb', neu)).toEqual([]);
+  expect(suche('433 neu', neu)).toEqual(['Neu']);
+});
+
 it.each([
   ['Bundesindex', ['importindizes/de-bund.xml', 'resources/importindizes/de-bund.xml']],
   ['Landesindex', ['importindizes/de-bw.xml', 'resources/importindizes/de-bw.xml']],
   ['Europaindex', ['importindizes/eu.xml', 'resources/importindizes/eu.xml']],
-  ['Europa-Ordner', ['ordner']],
   ['Europa-Datei', ['resources/europa/EMRK_europarat.xml']],
   ['kuratierte Liste', ['resources/europa/europaKuratiert.json']],
 ])(
@@ -112,7 +133,7 @@ it('liest keine Präfixstrukturen; ihr Fehlen beeinflusst den Importindex nicht'
   expect(pfade.filter((p) => p.includes('praefixstrukturen'))).toEqual([]);
 });
 
-it('merkt gültige leere Quellen', async () => {
+it('merkt gültige leere Indizes neben der mitgelieferten EMRK', async () => {
   for (const [datei, quelle] of [
     ['de-bund', 'de-bund'],
     ['de-bw', 'de-bw'],
@@ -127,9 +148,19 @@ it('merkt gültige leere Quellen', async () => {
   io.ressourcen.mockImplementation((p: string) =>
     p.endsWith('europaKuratiert.json') ? Promise.resolve('[]') : lesen(p),
   );
-  io.ordner.mockResolvedValue([]);
   const a = await api.sucheKandidatenAlleQuellen();
-  expect(a).toEqual({ 'de-bund': [], 'de-bw': [], eu: [] });
+  expect(a).toEqual({
+    'de-bund': [],
+    'de-bw': [],
+    eu: [
+      {
+        abrufkennung: 'EMRK_europarat.xml',
+        kurztitel: 'EMRK',
+        langtitel: 'Konvention',
+        normgeber: 'europarat',
+      },
+    ],
+  });
   expect(await api.sucheKandidatenAlleQuellen()).toBe(a);
 });
 
@@ -224,7 +255,7 @@ it.each([false, true])(
     const { speichereImportindexAktualisierung } =
       await import('@/lib/import/intern/importindexbestand/importindexbestand.index');
     await speichereImportindexAktualisierung('de-bund', neuerBund('Aktuell'));
-    if (teilfehler) io.fehler.add('ordner');
+    if (teilfehler) io.fehler.add('resources/europa/EMRK_europarat.xml');
     const c = api.sucheKandidatenAlleQuellen();
     // Der neue Ladevorgang darf auch vor dem überholten fertig werden.
     const aktuell = await c;
@@ -302,7 +333,7 @@ it('liefert bei Ausfall aller Quellen leere Kategorien ohne Ablehnung', async ()
     io.fehler.add(`importindizes/${name}`);
     io.fehler.add(`resources/importindizes/${name}`);
   }
-  io.fehler.add('ordner');
+  io.fehler.add('resources/europa/EMRK_europarat.xml');
   io.fehler.add('resources/europa/europaKuratiert.json');
   await expect(api.sucheKandidatenAlleQuellen()).resolves.toEqual({
     'de-bund': [],
@@ -414,7 +445,7 @@ it.each([false, true])(
   async (teilfehler) => {
     const fenster = new EventTarget();
     vi.stubGlobal('window', fenster);
-    if (teilfehler) io.fehler.add('ordner');
+    if (teilfehler) io.fehler.add('resources/europa/EMRK_europarat.xml');
     expect(api.istImportindexSuchbestandAktuell({ 'de-bund': [], 'de-bw': [], eu: [] })).toBe(
       false,
     );

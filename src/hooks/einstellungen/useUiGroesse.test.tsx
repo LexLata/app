@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
-// Prüft die Skalierung während einer Sitzung mit gesperrtem localStorage.
+// Prüft die Skalierung während einer Sitzung mit gesperrtem localStorage. Eine nicht
+// gespeicherte Auswahl wirkt nicht vorübergehend (siehe useEinstellungsbearbeitung.test).
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { UiGroesseProvider } from './UiGroesseProvider';
-import { useUiGroesseEinstellung, useUiSkalierungsFaktor } from './useUiGroesse';
+import { useUiSkalierungsFaktor } from './useUiGroesse';
 
-it('zeigt bei gesperrtem Speicher den Standard und übernimmt die vorübergehende Auswahl', async () => {
+it('zeigt bei gesperrtem Speicher den Standard', async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   const verweigern = () => {
     throw new Error('Speicher gesperrt');
@@ -16,13 +17,7 @@ it('zeigt bei gesperrtem Speicher den Standard und übernimmt die vorübergehend
   const host = document.createElement('div');
   const root = createRoot(host);
   function Probe() {
-    const { uiGroesse, setUiGroesse } = useUiGroesseEinstellung();
-    const faktor = useUiSkalierungsFaktor();
-    return (
-      <button onClick={() => setUiGroesse('gross')}>
-        {uiGroesse} {faktor}
-      </button>
-    );
+    return <output>{useUiSkalierungsFaktor()}</output>;
   }
   try {
     await act(async () =>
@@ -32,9 +27,7 @@ it('zeigt bei gesperrtem Speicher den Standard und übernimmt die vorübergehend
         </UiGroesseProvider>,
       ),
     );
-    expect(host.textContent).toBe('normal 1');
-    await act(async () => host.querySelector('button')?.click());
-    expect(host.textContent).toBe('gross 1.15');
+    expect(host.textContent).toBe('1');
   } finally {
     await act(async () => root.unmount());
     lesen.mockRestore();

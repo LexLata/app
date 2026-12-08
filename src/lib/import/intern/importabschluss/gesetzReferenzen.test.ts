@@ -1,5 +1,6 @@
 // gesetzReferenzen.test.ts
 // Quellenmatrix, Priorität und Fortsetzen mit verfügbaren Referenzen.
+import { bereiteGesetzesbezeichnungenVor } from '@/lib/domain/verweiserkennung/verweiserkennung.index';
 import { europaRessourceFixture } from '@/test/import/europaImportFixtures';
 import { taggeVerweise } from '@/lib/import/intern/gesetzesxml-nachbereitung/gesetzesxml-nachbereitung.index';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -44,13 +45,9 @@ describe('ermittleGesetzRefs', () => {
       const ergebnis = await ermittleGesetzRefs(normgeber);
       expect(sammlung).not.toHaveBeenCalled();
       expect(lesen.mock.calls.map(([quelle]) => quelle)).toEqual(quellen);
-      expect(ergebnis.referenzen).toEqual([
-        {
-          kurztitel: ' X ',
-          langtitel: quellen[0],
-          normgeber,
-        },
-      ]);
+      expect(ergebnis.referenzen).toEqual(
+        quellen.map((quelle) => ({ kurztitel: ' X ', langtitel: quelle, normgeber: quelle })),
+      );
     },
   );
   it('erhält gute Einträge trotz Teilfehler und bündelt Diagnosen', async () => {
@@ -73,13 +70,15 @@ it('verwendet installierte Gesetze auch bei indexseitig fehlenden Zielen niemals
   expect((await ermittleGesetzRefs('de-bw')).referenzen).toEqual([]);
   expect(sammlung).not.toHaveBeenCalled();
 });
-it('dedupliziert Kurztitel nach Normalisierung; eigener Normgeber gewinnt', async () => {
+it('erhält dieselben Kurztitel verschiedener Normgeber als vollständige Referenzen', async () => {
   lesen.mockImplementation(async (quelle: string) => ({
     eintraege: [{ kurztitel: quelle === 'de-bw' ? 'BGB' : ' bgb ', langtitel: quelle }],
     fehler: [],
   }));
   expect((await ermittleGesetzRefs('de-bw')).referenzen).toEqual([
     { kurztitel: 'BGB', langtitel: 'de-bw', normgeber: 'de-bw' },
+    { kurztitel: ' bgb ', langtitel: 'de-bund', normgeber: 'de-bund' },
+    { kurztitel: ' bgb ', langtitel: 'eu', normgeber: 'eu' },
   ]);
 });
 it('führt beide Indizes und Europa bei BW zusammen', async () => {
@@ -130,10 +129,10 @@ it('übernimmt den EU-Langtitel über den Produktionsleser in die Referenzgrundl
     taggeVerweise(
       '<text>Siehe Artikel 5 des Vertrags über die Arbeitsweise der Europäischen Union.</text>',
       { kurztitel: 'EUV', normgeber: 'eu' },
-      referenzen,
+      bereiteGesetzesbezeichnungenVor(referenzen),
     ),
   ).toBe(
-    '<text>Siehe <verweis gesetz="AEUV" normgeber="eu" norm="Art. 5">Artikel 5</verweis> des Vertrags über die Arbeitsweise der Europäischen Union.</text>',
+    '<text>Siehe Artikel <verweis gesetz="AEUV" normgeber="eu" norm="Art. 5">5</verweis> des Vertrags über die Arbeitsweise der Europäischen Union.</text>',
   );
 });
 
@@ -155,20 +154,25 @@ it.each(['de-bund', 'de-bw', 'eu'])(
   },
 );
 
-it('liest Europarat über Europa und taggt EMRK mit tatsächlichem Normgeber', async () => {
+it('liest für EU-Gesetze die EMRK aus dem Europa-Verzeichnis und taggt sie mit Normgeber Europarat', async () => {
   const eintraege = await leseEuropaVerzeichnis();
   lesen.mockResolvedValue({ eintraege, fehler: [] });
-  const ergebnis = await ermittleGesetzRefs('europarat');
-  expect(lesen).toHaveBeenCalledWith('eu');
+  const ergebnis = await ermittleGesetzRefs('eu');
   expect(ergebnis.referenzen.find((r) => r.kurztitel === 'EMRK')?.normgeber).toBe('europarat');
   expect(ergebnis.referenzen.find((r) => r.kurztitel === 'AEUV')?.normgeber).toBe('eu');
   expect(
     taggeVerweise(
       '<text>Artikel 6 EMRK</text>',
       { kurztitel: 'EUV', normgeber: 'eu' },
-      ergebnis.referenzen,
+      bereiteGesetzesbezeichnungenVor(ergebnis.referenzen),
     ),
   ).toContain('normgeber="europarat"');
+});
+
+it('liest für Gesetze des Europarats keine EU-Referenzen', async () => {
+  // Europarat und EU sind verschiedene Institutionen.
+  expect(await ermittleGesetzRefs('europarat')).toEqual({ referenzen: [], fehler: [] });
+  expect(lesen).not.toHaveBeenCalled();
 });
 
 // Bestehende Szenarioattrappe des früheren Sammelwegs nur im Testzugang.

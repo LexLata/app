@@ -1,4 +1,4 @@
-# Importindex, nichtamtliche Titel, Datenbankindex, Grundbestand und PräfixstrukturXML
+# Importindex, nichtamtliche Titel, Datenbankindex, Grundbestand, PräfixstrukturXML und Verweisaliase
 
 Teil der [XML-Formate](../xml-formate.md).
 
@@ -6,6 +6,19 @@ Teil der [XML-Formate](../xml-formate.md).
 
 Bau: [src/lib/import/intern/importindexbestand/importindexErstellung.ts](../../../src/lib/import/intern/importindexbestand/importindexErstellung.ts). Dateinamen:
 `importindizes/de-bund.xml`, `importindizes/de-bw.xml`, `importindizes/eu.xml`.
+
+Ist eine Importindexdatei beim Lesen fehlend oder unbrauchbar, stellt der Zugriff
+den geprüften mitgelieferten Standard automatisch wieder her und liest erneut
+([importindexZugriff.ts](../../../src/lib/import/intern/importindexbestand/importindexZugriff.ts)).
+Bleibt die Datei danach unlesbar, gibt es je Kategorie keinen weiteren automatischen
+Versuch: Jeder folgende Zugriff liefert den Teilfehler ohne erneutes Schreiben, bis
+dieses Fenster die Kategorie anderweitig schreibt (Dateiimport, „Standard
+wiederherstellen“, Aktualisierung) oder die App neu startet. Schreibungen anderer
+Fenster heben die Sperre nicht auf. Erfolgreiche Schreibungen werden weiterhin
+gemeldet; so entsteht keine Schleife aus Schreibmeldung, Invalidierung des
+Suchbestands und erneutem Laden. Ein Öffnen-Link bricht ab, wenn ein geladenes
+Angebot ohne zwischenzeitliche Invalidierung nicht aktuell ist (etwa nach Abbau
+des Fensters).
 
 Der Importindex Europarecht verwendet die Quelle `eur-lex.europa.eu` und als
 `abrufkennung` die CELEX-Nummer des Basisakts. Der mitgelieferte Startstand enthält einen
@@ -24,6 +37,13 @@ EU-Recht wird aus EUR-Lex importiert. Das Bundle-Verzeichnis
 (Kurztitel `EMRK`, Normgeber `europarat`). Das Referenzverzeichnis führt beide
 Quellen zusammen; EMRK wird weiterhin aus dem Bundle importiert.
 
+Gebündelte Ressourcen werden nur als einzelne Dateien gelesen, nie als Ordner
+aufgelistet: Auf Android liegen sie als APK-Assets vor, die sich nicht auflisten
+lassen. Die mitgelieferten Europa-Gesetzesdateien stehen deshalb in einer festen
+Liste in [europaVerzeichnis.ts](../../../src/lib/import/intern/importindexbestand/europaVerzeichnis.ts);
+eine Prüfung gleicht sie mit dem Bundle-Verzeichnis ab. Nichtamtliche Titel
+werden direkt unter dem Dateinamen des Kurztitels gelesen.
+
 Die kuratierte JSON-Liste enthält je Eintrag `celex`, `kurztitel`, optional
 `alternativen` und `langtitel`. Alle Pflichtfelder sind nichtleere Zeichenketten;
 `alternativen` ist, falls vorhanden, eine nichtleere Liste nichtleerer Zeichenketten.
@@ -33,7 +53,7 @@ paarweise verschieden. Ein Verstoß verwirft die ganze Liste mit Diagnose;
 unbekannte zusätzliche Felder werden ignoriert.
 
 Alternativbezeichnungen betreffen ausschließlich Trefferberechnung und -anzeige des Öffnen-Overlays;
-Gesetzesreferenzen und Verweiserkennung verwenden weiterhin nur den Kurztitel.
+Gesetzesreferenzen verwenden weiterhin nur den Kurztitel; die Verweiserkennung nutzt Kurz- und Langtitel sowie ihre eigenen Verweisaliase (`src/lib/domain/verweiserkennung/verweisaliase.xml`), nicht die Alternativbezeichnungen.
 Die Trefferberechnung gleicht Kurztitel, vollständige Alternativbezeichnungen und abgeleitete
 EU-Namen gleichrangig am Ende der Eingabe ab; der längste passende Name gewinnt.
 Nur beim Fund über eine Alternative zeigt die Trefferzeile deren gepflegte Schreibweise.
@@ -312,3 +332,28 @@ Normnummer; installierte Gesetze bestimmen ihre Präfixe aus dem Gesetzesinhalt.
   Schemaversionsprüfung (`npm run pruefen:ressourcen-schemaversion`) prüft
   `docs/daten/praefixstrukturen/`. Ein fehlendes Verzeichnis ist erlaubt. Begriffe und Bestimmung:
   [Präfixstruktur](../entwicklerlauf.md).
+
+## Verweisaliase
+
+Redaktioneller, mit der App ausgelieferter Bestand zusätzlicher Gesetzesbezeichnungen
+nur für die Verweiserkennung: [src/lib/domain/verweiserkennung/verweisaliase.xml](../../../src/lib/domain/verweiserkennung/verweisaliase.xml).
+Formatbesitzer und Leser: [verweisaliasXML.ts](../../../src/lib/domain/verweiserkennung/verweisaliasXML.ts).
+Kein Bestandteil des Importindex und kein Suchbegriff des Öffnen-Overlays.
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<verweisaliase version="1">
+    <gesetz kurztitel="SGB 8" normgeber="de-bund">
+        <alias>Achtes Buch Sozialgesetzbuch</alias>
+        <alias>SGB VIII</alias>
+    </gesetz>
+</verweisaliase>
+```
+
+- Pflicht: `version="1"`; je Gesetz ein `<gesetz>` mit vollständiger Gesetzesreferenz
+  (`kurztitel`, `normgeber`) und mindestens einem nichtleeren `<alias>`.
+- Der Leser ist streng und ohne Erweiterungspunkte: Andere Elemente, Attribute oder
+  Text außerhalb eines Alias verwerfen den ganzen Bestand mit sichtbarer Meldung.
+- Aliasziele, die in der jeweiligen Referenzgrundlage fehlen, werden gemeldet, nicht erfunden.
+  Dieselbe Bezeichnung für mehrere Gesetze wird wie gleichnamige Titel nach der
+  Normgeber-Rangfolge entschieden oder bleibt mehrdeutig.

@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "datenordner-ios",
+  "description": "Dateizugriff im iOS-Datenordner Documents (in Dateien als LexLata freigegeben)",
+  "platforms": ["iOS"],
+  "windows": ["*"],
+  "permissions": [
+    { "identifier": "fs:allow-read-text-file", "allow": [{ "path": "$DOCUMENT/**" }] },
+    {
+      "identifier": "fs:allow-read-dir",
+      "allow": [{ "path": "$DOCUMENT" }, { "path": "$DOCUMENT/**" }]
+    },
+    { "identifier": "fs:allow-exists", "allow": [{ "path": "$DOCUMENT/**" }] },
+    { "identifier": "fs:allow-mkdir", "allow": [{ "path": "$DOCUMENT/**" }] }
+  ]
+}

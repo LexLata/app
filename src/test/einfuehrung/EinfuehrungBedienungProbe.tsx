@@ -5,19 +5,21 @@ import {
   Favoritenleiste,
   Lesezeichenleiste,
   Schnellaktionen,
-} from '@/components/seitenleisten/seitenleisten.index';
-import { BannerHost } from '@/components/hauptfenster/meldungsanzeige/meldungsanzeige.index';
+} from '@/desktop/components/seitenleisten/seitenleisten.index';
+import { BannerHost } from '@/desktop/components/hauptfenster/meldungsanzeige/meldungsanzeige.index';
 import { useSeitenleistenTastenkuerzel } from '@/hooks/einstellungen/useSeitenleistenTastenkuerzel';
-import { useLeistenTauschen } from '@/hooks/einstellungen/useLeistenTauschen';
-import { useSeitenleistenStatus } from '@/hooks/useSeitenleistenStatus';
+import { useLeistenTauschen } from '@/desktop/hooks/einstellungen/useLeistenTauschen';
+import { useSeitenleistenStatus } from '@/desktop/hooks/useSeitenleistenStatus';
 import { HauptansichtFixture } from '@/test/hauptfenster/HauptansichtFixture';
-import { EinfuehrungsOverlay } from '@/components/einfuehrung/EinfuehrungsOverlay';
+import { EinfuehrungsOverlay } from '@/desktop/components/einfuehrung/EinfuehrungsOverlay';
 import { useEffect, useState } from 'react';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
-import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
-import { useEinfuehrungsAblauf } from '@/hooks/einfuehrung/useEinfuehrungsAblauf';
-import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
+import { useLesezeichenUndFavoriten } from '@/desktop/hooks/useLesezeichenUndFavoriten';
+import { useTastenkuerzel } from '@/desktop/hooks/eingabe/useTastenkuerzel';
+import { menueUndTastenAktionenFuerTest } from '@/test/plattform/menueUndTastenAktionenFuerTest';
+import { useEinfuehrungsAblauf } from '@/desktop/hooks/einfuehrung/useEinfuehrungsAblauf';
+import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
 import { Gesetzestextansicht } from '@/components/gesetzestextansicht/gesetzestextansicht.index';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
@@ -55,30 +57,40 @@ export function EinfuehrungBedienungProbe({
     })),
   });
   const speicher = useLesezeichenUndFavoriten(tabsteuerung);
-  const { favoritenStatus, setFavoritenStatus } = useSeitenleistenStatus(true);
-  const [klappstufenStatus, setKlappstufenStatus] = useState({
-    zuklappen: () => {},
-    aufklappen: () => {},
-    kannZuklappen: true,
-    kannAufklappen: false,
-  });
-  const aktuellerTab = tabsteuerung.tabs.find((t) => t.id === tabsteuerung.aktiverTabId);
+  const {
+    favoritenStatus,
+    setFavoritenStatus,
+    klappstufenStatus,
+    klappstufenStatusRef,
+    setKlappstufenStatus,
+  } = useSeitenleistenStatus(true);
   const ablauf = useEinfuehrungsAblauf({
     ...tabsteuerung,
     aktivesOverlay: overlay,
     favoritenStatus,
-    tabZustand: tabsteuerung.holeTabGesetz(aktuellerTab)!
-      ? tabsteuerung.einklappZustandRef.current[
-          aktuellerTab!.id +
-            '-' +
-            gesetzesreferenzSchluessel(tabsteuerung.holeTabGesetz(aktuellerTab)!)
-        ]
-      : undefined,
+    klappstufenStatus,
+    klappstufenStatusRef,
     handleFavoritSpeichern: speicher.handleFavoritSpeichern,
     handleLesezeichenSpeichern: speicher.handleLesezeichenSpeichern,
-    elementOeffnen: navigation.elementOeffnen,
     leistenTauschen,
     minimalistischerModus: false,
+  });
+  useTastenkuerzel({
+    ...menueUndTastenAktionenFuerTest(),
+    tabsRef: tabsteuerung.tabsRef,
+    aktiverTabIdRef: tabsteuerung.aktiverTabIdRef,
+    gesetzeskurzbefehle: {},
+    gesetze: [],
+    elementOeffnen: navigation.elementOeffnen,
+    gesetzesreferenzOeffnen: navigation.gesetzesreferenzOeffnen,
+    setAktiverTabId: tabsteuerung.setAktiverTabId,
+    lesezeichenEintraege: [],
+    handleLesezeichenOeffnen: () => {},
+    verlaufSchrittUndOeffnen: () => {},
+    handleZuklappen: ablauf.zuklappenMitEinfuehrung,
+    handleAufklappen: ablauf.aufklappenMitEinfuehrung,
+    einfuehrungAktiv: ablauf.einfuehrungAktiv,
+    einfuehrungTeilaktion: ablauf.einfuehrungTeilaktion,
   });
   const tab = tabsteuerung.tabs.find((t) => t.id === tabsteuerung.aktiverTabId);
   useEffect(() => {
@@ -95,7 +107,16 @@ export function EinfuehrungBedienungProbe({
           einfuehrung={ablauf}
           markierungenDeaktiviert={false}
           setFavoritenStatus={setFavoritenStatus}
-          status={{ favoritenStatus, setFavoritenStatus, klappstufenStatus, setKlappstufenStatus }}
+          status={{
+            favoritenStatus,
+            setFavoritenStatus,
+            klappstufenStatus: {
+              ...klappstufenStatus,
+              zuklappen: ablauf.zuklappenMitEinfuehrung,
+              aufklappen: ablauf.aufklappenMitEinfuehrung,
+            },
+            setKlappstufenStatus,
+          }}
           onOeffnenOverlayUmschalten={() => aendereOverlay('oeffnen')}
           verlaufSchrittUndOeffnen={() => {}}
           verlaufAktivierung={() => {}}
@@ -116,10 +137,10 @@ export function EinfuehrungBedienungProbe({
                 onFavoritKlick={ablauf.favoritSpeichernMitEinfuehrung}
                 lesezeichen={[]}
                 onLesezeichenKlick={ablauf.lesezeichenSpeichernMitEinfuehrung}
-                kannZuklappen={true}
-                kannAufklappen={true}
-                onZuklappenKlick={klappstufenStatus.zuklappen}
-                onAufklappenKlick={klappstufenStatus.aufklappen}
+                kannZuklappen={klappstufenStatus.kannZuklappen}
+                kannAufklappen={klappstufenStatus.kannAufklappen}
+                onZuklappenKlick={ablauf.zuklappenMitEinfuehrung}
+                onAufklappenKlick={ablauf.aufklappenMitEinfuehrung}
                 onSucheKlick={() => aendereOverlay('oeffnen')}
                 einfuehrungErlaubt={ablauf.einfuehrungErlaubtFuerUI}
               />
@@ -181,7 +202,6 @@ export function EinfuehrungBedienungProbe({
           aktiverTab: tab ?? null,
           onSchliessen: () => aendereOverlay(null),
           onOeffnenNavigation: ablauf.onOeffnenNavigation,
-          elementOeffnen: ablauf.elementOeffnenFuerSuche,
           gesetzesreferenzOeffnen: navigation.gesetzesreferenzOeffnen,
         })}
       />

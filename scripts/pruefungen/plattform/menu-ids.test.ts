@@ -2,7 +2,7 @@
 // Sichert dieselben Menüpunkte und die vollständige Einordnung nativer Aktivierungsregeln.
 import { readFileSync } from 'node:fs';
 import { assert, expect, it } from 'vitest';
-import { HAMBURGER_MENU_STRUKTUR, type MenuKnoten } from '@/lib/plattform/menu/menu.index';
+import { HAMBURGER_MENU_STRUKTUR, type MenuKnoten } from '@/desktop/lib/plattform/menu/menu.index';
 import { leseMenuQuellen, sammleRustMenuIds } from '@/../scripts/gemeinsam/menuQuellenLesen';
 
 function blattIds(knoten: MenuKnoten[]): string[] {

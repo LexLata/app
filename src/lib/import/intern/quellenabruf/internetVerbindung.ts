@@ -70,14 +70,50 @@ export function istVerbindungsFehler(e: unknown): boolean {
  */
 export type ImportFehlerKategorie = 'keineVerbindung' | 'nichtImIndex' | 'sonstiger';
 
-/**
- * Erzeugt die übergebene Frist, standardmäßig 30 Sekunden, für
- * jeden HTTP-Abruf; beim Bund umfasst dasselbe Signal auch das Body-Lesen.
- * Verwendung:
- * `fetch(url, { signal: AbortSignal.timeout(VERBINDUNGS_TIMEOUT_MS) })`.
- */
-export function timeoutSignal(ms = VERBINDUNGS_TIMEOUT_MS): AbortSignal {
-  return AbortSignal.timeout(ms);
+/** Interner Kontrollfluss für ausdrücklich abgebrochene Aktualisierungen. */
+export class AktualisierungAbgebrochen extends Error {}
+
+/** Stoppt vor einem neuen Schritt; bereits gestartete Speicherungen laufen aus. */
+export function pruefeAktualisierungsabbruch(signal?: AbortSignal): void {
+  if (signal?.aborted) throw new AktualisierungAbgebrochen();
+}
+
+/** Übersetzt einen bestätigten Benutzerabbruch des HTTP-Adapters.
+ * Ein gleichzeitig gemeldeter echter Abruffehler bleibt erhalten. */
+export function pruefeHttpAbbruch(signal: AbortSignal, ursache: unknown): void {
+  if (
+    signal.reason instanceof AktualisierungAbgebrochen &&
+    (ursache === 'Request cancelled' ||
+      ursache === 'Request canceled' ||
+      ursache === signal.reason ||
+      (ursache instanceof Error &&
+        (ursache.name === 'AbortError' || ursache.message === 'Request cancelled')))
+  ) {
+    throw signal.reason;
+  }
+}
+
+/** Gemeinsame Frist für Request und Body. AbortSignal.any ist auf iOS 16.4
+ * nicht verfügbar. Timeout und Benutzerabbruch behalten unterscheidbare Ursachen. */
+export function timeoutSignal(
+  ms = VERBINDUNGS_TIMEOUT_MS,
+  benutzersignal?: AbortSignal,
+): AbortSignal {
+  if (!benutzersignal) return AbortSignal.timeout(ms);
+  pruefeAktualisierungsabbruch(benutzersignal);
+  const frist = AbortSignal.timeout(ms);
+  const abruf = new AbortController();
+  const benutzerabbruch = () => beenden(new AktualisierungAbgebrochen());
+  const zeitablauf = () => beenden(frist.reason);
+
+  function beenden(ursache: unknown) {
+    benutzersignal?.removeEventListener('abort', benutzerabbruch);
+    frist.removeEventListener('abort', zeitablauf);
+    abruf.abort(ursache);
+  }
+  benutzersignal.addEventListener('abort', benutzerabbruch);
+  frist.addEventListener('abort', zeitablauf);
+  return abruf.signal;
 }
 
 /**
@@ -96,11 +132,16 @@ export function timeoutSignal(ms = VERBINDUNGS_TIMEOUT_MS): AbortSignal {
  * liefern den Verbindungstext; Berechtigungsabweisungen und unbekannte Fehler
  * werden an die vorhandene Fehlerbehandlung der Aufrufer weitergegeben.
  */
-export async function pruefeErreichbarkeit(url: string): Promise<{ fehler?: string }> {
+export async function pruefeErreichbarkeit(
+  url: string,
+  benutzersignal?: AbortSignal,
+): Promise<{ fehler?: string }> {
+  const { fetch } = await import('@tauri-apps/plugin-http');
+  const signal = timeoutSignal(undefined, benutzersignal);
   try {
-    const { fetch } = await import('@tauri-apps/plugin-http');
-    await fetch(url, { signal: timeoutSignal() });
+    await fetch(url, { signal });
   } catch (e) {
+    pruefeHttpAbbruch(signal, e);
     if (istVerbindungsFehler(e)) return { fehler: formuliereVerbindungsFehler(url) };
     throw e;
   }

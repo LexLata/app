@@ -81,7 +81,7 @@ export function entferneAktivierung(gesetz: Gesetzesreferenz): void {
   const schluessel = gesetzesreferenzSchluessel(gesetz);
   if (!(schluessel in alle)) return;
   delete alle[schluessel];
-  speichereAlle(alle);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(alle));
 }
 
 // ---------------------------------------------------------------------------

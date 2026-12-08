@@ -1,12 +1,12 @@
 // @vitest-environment jsdom
 // Öffentliche Entwicklerwege mit echten Quellen-/Nachbereitungsmodulen und ausschließlich nativen Grenzen.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { readFileSync } from 'node:fs';
-import { importindexFixture } from '@/test/import/europaImportFixtures';
+import { emrkFixture, importindexFixture } from '@/test/import/europaImportFixtures';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 const io = vi.hoisted(() => ({ invoke: vi.fn(), dateien: vi.fn(), cache: 'fehlt' }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: io.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(io.invoke) }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: async (p: string) => p,
 }));
@@ -19,7 +19,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 import { starteEntwicklerlauf } from './entwicklerlauf.index';
 import { erzeugeTauriPraefixlaufUmgebung } from './praefixlauf/praefixlaufNachladen';
 const bund =
-  '<dokumente doknr="G"><norm doknr="G"><metadaten><jurabk>GG</jurabk><langue>Grundgesetz</langue></metadaten></norm><norm doknr="N"><metadaten><enbez>Art 1</enbez><titel>Titel</titel></metadaten><textdaten><text><Content><P>Siehe § 1 BGB.</P></Content></text></textdaten></norm></dokumente>';
+  '<dokumente doknr="G"><norm doknr="G"><metadaten><jurabk>GG</jurabk><langue>Grundgesetz</langue></metadaten></norm><norm doknr="N"><metadaten><enbez>Art 1</enbez><titel>Titel</titel></metadaten><textdaten><text><Content><P>Siehe § 1 BGB und Artikel 5 der Verordnung (EU) 2016/679.</P></Content></text></textdaten></norm></dokumente>';
 const bw =
   '<!DOCTYPE html><html><head><title>Landesrecht BW - TestG | Landesnorm Baden-Württemberg | Gesamtausgabe | Testgesetz (TestG) vom 1. Januar 2000 | gültig ab: 2000-01-01</title></head><body><div class="docLayoutText"><h4 style="font-family: Arial">§ 1 Titel</h4><p>Text.</p></div></body></html>';
 const original = Array.from(
@@ -39,6 +39,7 @@ beforeEach(() => {
         return JSON.stringify({ version: 1, abgeglichen: true, eintraege: [] });
       throw Error('Datei fehlt');
     }
+    if (p.endsWith('EMRK_europarat.xml')) return emrkFixture;
     if (p.endsWith('europaKuratiert.json'))
       return JSON.stringify([
         { celex: '32016R0679', kurztitel: 'DSGVO', langtitel: 'Datenschutz' },
@@ -111,6 +112,9 @@ it.each(['vorhanden', 'fehlt', 'beschaedigt'])(
     expect(ergebnis).not.toHaveProperty('fehler');
     expect(geschrieben).toHaveLength(4);
     expect(geschrieben.filter((xml) => xml.includes('gesetz="BGB"'))).toHaveLength(2);
+    expect(
+      geschrieben.filter((xml) => xml.includes('gesetz="DSGVO" normgeber="eu" norm="Art. 5"')),
+    ).toHaveLength(2);
     expect(io.dateien.mock.calls.filter(([, p]) => /\/gesetze(?:\/|$)|\/cache\//.test(p))).toEqual(
       [],
     );

@@ -1,5 +1,6 @@
 // praefixlauf.test.ts
 // Prüflauf ohne Netz, App-Speicherung oder echte Wartezeiten.
+import { readFileSync } from 'node:fs';
 import { normaleNorm, gesetzDarstellung, gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import { expect, it, vi } from 'vitest';
 import { fuehrePraefixlaufAus } from './praefixlaufNachladen';
@@ -402,6 +403,16 @@ it.each([
   vi.mocked(umgebung.ladeGesetz).mockResolvedValue({ fehler, netz: true });
   await fuehrePraefixlaufAus({ modus: 'praefix', normgeber: 'de-bw', anzahl: 1 }, umgebung);
   expect(xml()).toContain(`fehlerart="${fehlerart}"`);
+});
+
+it('klassifiziert die tatsächliche Tab-Link-Meldung des BW-Abrufs als tablink-zeitueberschreitung', async () => {
+  const rust = readFileSync('src-tauri/src/landesrecht_import/ablauf.rs', 'utf8');
+  const fehler = /const ZEITUEBERSCHREITUNG_TABLINK: &str =\s*"([^"]+)";/.exec(rust)?.[1];
+  expect(fehler).toBeDefined();
+  const { umgebung, xml } = fake(['A']);
+  vi.mocked(umgebung.ladeGesetz).mockResolvedValue({ fehler: fehler ?? '', netz: true });
+  await fuehrePraefixlaufAus({ modus: 'praefix', normgeber: 'de-bw', anzahl: 1 }, umgebung);
+  expect(xml()).toContain('fehlerart="tablink-zeitueberschreitung"');
 });
 
 it('erreicht das Erfolgsziel mit lokaler Quelle trotz nichtlokalem Rest vollständig offline', async () => {

@@ -6,13 +6,13 @@ import * as aufbau from '@/test/markierungen/markierungsZusammenspielTestAufbau'
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { useFensterRestore } from '@/hooks/fenster/useFensterRestore';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { useFensterRestore } from '@/desktop/hooks/fenster/useFensterRestore';
 import { loeseImportKonflikt } from '@/lib/import-export/import-export.index';
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
-import { ladeFensterZustand } from '@/lib/persistenz/fenster/fenster.index';
+import { ladeFensterZustand } from '@/desktop/lib/persistenz/fenster/fenster.index';
 import { speichereAktivierung } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
 import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 

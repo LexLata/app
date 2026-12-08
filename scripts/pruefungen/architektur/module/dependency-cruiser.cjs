@@ -20,6 +20,7 @@ const {
   REINE_BEREICHE,
   ABLAUFBEREICHE,
   ENTWICKLERLAUF_REGELN,
+  APP_TESTAUSNAHMEN,
 } = require('./modulgrenzen.cjs');
 
 // Modulbestand der Projektwurzel; Strukturfehler brechen die Prüfung ab.
@@ -31,47 +32,61 @@ const {
 
 const TESTDATEI = '\\.test\\.tsx?$';
 const TESTQUELLEN = [TESTDATEI, '^src/test/'];
-const MOBILE_TESTQUELLE =
-  '^src/components/gesetzestextansicht/ansichtssteuerung/scrollen/Gesetzestextansicht\\.weitergabe\\.test\\.tsx$';
-const MOBILE_TESTZIEL = '^src/mobile/screens/GesetzTextScreen\\.tsx$';
-const VERWEIS_TESTQUELLE =
-  '^src/lib/markierungen/intern/eintragsbearbeitung/verweismarkierungAktionen\\.zitatAufloesung\\.test\\.ts$';
-const VERWEIS_TESTZIEL = '^src/hooks/tabs/useGesetzOeffnen\\.ts$';
-
+const { MOBILE_TESTQUELLE, MOBILE_TESTZIEL } = APP_TESTAUSNAHMEN;
+// Gemeinsamer Bereich beider Apps; er importiert nie aus desktop/ oder mobile/.
+const GEMEINSAM = '^src/(components|hooks|lib)/';
+const LIB = '^src/(desktop/)?lib/';
 module.exports = {
   forbidden: [
     {
       name: 'ziehvorschauseite-bleibt-eigenstaendig',
       severity: 'error',
-      from: { path: '^src/components/ziehvorschau/ziehvorschau\\.(start|darstellung)\\.ts$' },
-      to: { pathNot: '^src/components/ziehvorschau/ziehvorschau\\.darstellung\\.ts$' },
+      from: {
+        path: '^src/desktop/components/ziehvorschau/ziehvorschau\\.(start|darstellung)\\.ts$',
+      },
+      to: { pathNot: '^src/desktop/components/ziehvorschau/ziehvorschau\\.darstellung\\.ts$' },
     },
     ...ENTWICKLERLAUF_REGELN,
     {
       name: 'bannerhost-implementierung-nur-ueber-interface',
       severity: 'error',
       from: {
-        pathNot: '^src/components/hauptfenster/meldungsanzeige/meldungsanzeige\\.index\\.ts$',
+        pathNot:
+          '^src/desktop/components/hauptfenster/meldungsanzeige/meldungsanzeige\\.index\\.ts$',
       },
-      to: { path: '^src/components/hauptfenster/meldungsanzeige/BannerHost\\.tsx$' },
+      to: { path: '^src/desktop/components/hauptfenster/meldungsanzeige/BannerHost\\.tsx$' },
     },
     {
       name: 'bannerhost-nur-im-hauptfenstereinstieg',
       severity: 'error',
       comment:
-        'BannerHost gehört ausschließlich in die Hauptansichtseinstiege App.tsx und MobileApp.tsx; nur die benannten Tests dürfen ihn zusätzlich importieren. Der Datei-Import darf aus dem Interface ausschließlich MeldungsgliederungAnzeige beziehen (bannergrenze.mjs).',
+        'BannerHost gehört ausschließlich in den Desktop-Hauptansichtseinstieg App.tsx und die benannten Tests.',
       from: {
         pathNot: [
-          '^src/components/hauptfenster/dateiaustausch-bedienung/DateiImportOverlayInhalt\\.tsx$',
-          '^src/App\\.tsx$',
-          '^src/mobile/MobileApp\\.tsx$',
-          '^src/components/hauptfenster/meldungsanzeige/BannerHost\\.test\\.tsx$',
-          '^src/components/hauptfenster/meldungsanzeige/BannerHost\\.grenze\\.test\\.tsx$',
-          '^src/components/seitenleisten/favoriten/Favoritenleiste\\.integration\\.test\\.tsx$',
+          '^src/desktop/App\\.tsx$',
+          '^src/desktop/components/hauptfenster/meldungsanzeige/BannerHost\\.test\\.tsx$',
+          '^src/desktop/components/hauptfenster/meldungsanzeige/BannerHost\\.grenze\\.test\\.tsx$',
+          '^src/desktop/components/seitenleisten/favoriten/Favoritenleiste\\.integration\\.test\\.tsx$',
           '^src/test/einfuehrung/EinfuehrungBedienungProbe\\.tsx$',
         ],
       },
-      to: { path: '^src/components/hauptfenster/meldungsanzeige/meldungsanzeige\\.index\\.ts$' },
+      to: {
+        path: '^src/desktop/components/hauptfenster/meldungsanzeige/meldungsanzeige\\.index\\.ts$',
+      },
+    },
+    {
+      name: 'bannerhost-mobil-nur-in-der-app-huelle',
+      severity: 'error',
+      from: { pathNot: '^src/mobile/MobileApp\\.tsx$' },
+      to: { path: '^src/mobile/banner/MobileBannerHost\\.tsx$' },
+    },
+    {
+      name: 'bannerhost-app-huellen-nur-ueber-einstieg',
+      severity: 'error',
+      comment:
+        'Die App-Hüllen dürfen außerhalb von Tests nur über main.tsx geladen werden. Damit können Fachlogik und gemeinsame Komponenten die Renderer auch indirekt nicht beziehen.',
+      from: { pathNot: ['^src/main\\.tsx$', ...TESTQUELLEN] },
+      to: { path: ['^src/desktop/App\\.tsx$', '^src/mobile/MobileApp\\.tsx$'] },
     },
     {
       name: 'reine-bereiche-ohne-ablaufkopplung',
@@ -85,31 +100,23 @@ module.exports = {
       name: 'lib-importiert-nur-lib',
       severity: 'error',
       comment: 'lib darf keine Hooks oder Bedienoberflächen importieren.',
-      from: { path: '^src/lib/', pathNot: TESTDATEI },
-      to: { path: '^src/', pathNot: '^src/lib/' },
+      from: { path: LIB, pathNot: TESTDATEI },
+      to: { path: '^src/', pathNot: LIB },
     },
     {
       name: 'lib-tests-importieren-nur-lib-oder-tests',
       severity: 'error',
       comment:
         'lib-Tests dürfen gemeinsame Testhelfer verwenden, aber keine beliebigen Hooks oder Oberflächen.',
-      from: { path: '^src/lib/.*\\.test\\.tsx?$', pathNot: VERWEIS_TESTQUELLE },
-      to: { path: '^src/', pathNot: ['^src/lib/', ...TESTQUELLEN] },
-    },
-    {
-      name: 'verweis-integrationstest-nur-benannter-hook',
-      severity: 'error',
-      comment:
-        'Der vorhandene Integrationstest prüft angelegte Verweise bis zum Klick. Die Ausnahme öffnet nur dessen Navigationshook.',
-      from: { path: VERWEIS_TESTQUELLE },
-      to: { path: '^src/', pathNot: ['^src/lib/', ...TESTQUELLEN, VERWEIS_TESTZIEL] },
+      from: { path: '^src/(desktop/)?lib/.*\\.test\\.tsx?$' },
+      to: { path: '^src/', pathNot: [LIB, ...TESTQUELLEN] },
     },
     {
       name: 'lib-ohne-react',
       severity: 'error',
       comment:
-        'src/lib bleibt frei von react und react-dom, auch von reinen Typimporten; Tests dürfen React nutzen. Lösung: Hook nach `src/hooks/` verschieben; Zustand und Logik bleiben in `src/lib/`. Reine Typen aus Typpaketen wie `csstype` beziehen.',
-      from: { path: '^src/lib/', pathNot: TESTDATEI },
+        'src/lib und src/desktop/lib bleiben frei von react und react-dom, auch von reinen Typimporten; Tests dürfen React nutzen. Lösung: Hook nach `src/hooks/` verschieben; Zustand und Logik bleiben in `src/lib/`. Reine Typen aus Typpaketen wie `csstype` beziehen.',
+      from: { path: LIB, pathNot: TESTDATEI },
       to: { path: '^node_modules/(?:@types/)?react(?:-dom)?(?:/|$)' },
     },
     {
@@ -117,23 +124,48 @@ module.exports = {
       severity: 'error',
       comment:
         'Die Oberfläche verwendet Hooks; Hooks dürfen nicht von Oberfläche oder App-Einstiegen abhängen.',
-      from: { path: '^src/hooks/' },
-      to: { path: ['^src/components/', '^src/mobile/', '^src/[^/]+\\.tsx?$'] },
+      from: { path: '^src/(desktop/)?hooks/' },
+      to: {
+        path: [
+          '^src/components/',
+          '^src/desktop/components/',
+          '^src/mobile/',
+          '^src/[^/]+\\.tsx?$',
+          '^src/desktop/App\\.tsx$',
+        ],
+      },
+    },
+    {
+      name: 'gemeinsam-importiert-keine-app',
+      severity: 'error',
+      comment:
+        'components/, hooks/ und lib/ sind beiden Apps gemeinsam und importieren nie aus desktop/ oder mobile/; zulässig nur die benannte Testausnahme.',
+      from: {
+        path: GEMEINSAM,
+        pathNot: MOBILE_TESTQUELLE,
+      },
+      to: { path: '^src/(desktop|mobile)/' },
     },
     {
       name: 'desktop-importiert-kein-mobile',
       severity: 'error',
-      comment:
-        'Mobile darf gemeinsame Komponenten verwenden; die Gegenrichtung ist nur für den benannten Weitergabetest zulässig.',
-      from: { path: '^src/components/', pathNot: MOBILE_TESTQUELLE },
+      comment: 'Desktop- und Mobile-App importieren nie voneinander.',
+      from: { path: '^src/desktop/' },
       to: { path: '^src/mobile/' },
+    },
+    {
+      name: 'mobile-importiert-kein-desktop',
+      severity: 'error',
+      comment: 'Desktop- und Mobile-App importieren nie voneinander.',
+      from: { path: '^src/mobile/' },
+      to: { path: '^src/desktop/' },
     },
     {
       name: 'mobile-weitergabetest-nur-benanntes-ziel',
       severity: 'error',
       comment: 'Die Testausnahme erlaubt ausschließlich die geprüfte mobile Gesetzesansicht.',
       from: { path: MOBILE_TESTQUELLE },
-      to: { path: '^src/mobile/', pathNot: MOBILE_TESTZIEL },
+      to: { path: '^src/(mobile|desktop)/', pathNot: MOBILE_TESTZIEL },
     },
     {
       name: 'anwendung-importiert-keine-tests',
@@ -160,8 +192,8 @@ module.exports = {
       name: 'fachliche-module-ohne-tauri',
       severity: 'error',
       comment:
-        'Domain, Darstellung und technische Helfer bleiben unabhängig von Tauri; DOM-Auswertung bleibt erlaubt. React schließt `lib-ohne-react` für ganz src/lib aus.',
-      from: { path: '^src/lib/(domain|darstellung|utils)/', pathNot: TESTDATEI },
+        'Domain, Darstellung und technische Helfer bleiben unabhängig von Tauri; DOM-Auswertung bleibt erlaubt. React schließt `lib-ohne-react` für ganz src/lib und src/desktop/lib aus.',
+      from: { path: '^src/(desktop/)?lib/(domain|darstellung|utils)/', pathNot: TESTDATEI },
       to: { path: '^node_modules/@tauri-apps/' },
     },
     {
@@ -169,23 +201,23 @@ module.exports = {
       severity: 'error',
       comment:
         'Technische Helfer dürfen nicht von Fachwerten oder fachlicher Validierung abhängen.',
-      from: { path: '^src/lib/utils/', pathNot: TESTDATEI },
-      to: { path: '^src/lib/domain/' },
+      from: { path: '^src/(desktop/)?lib/utils/', pathNot: TESTDATEI },
+      to: { path: '^src/(desktop/)?lib/domain/' },
     },
     {
       name: 'domain-importiert-keine-darstellung',
       severity: 'error',
       comment: 'Domain bleibt unabhängig von der Darstellung; Tests dürfen Integrationen prüfen.',
-      from: { path: '^src/lib/domain/', pathNot: TESTDATEI },
-      to: { path: '^src/lib/darstellung/' },
+      from: { path: '^src/(desktop/)?lib/domain/', pathNot: TESTDATEI },
+      to: { path: '^src/(desktop/)?lib/darstellung/' },
     },
     {
       name: 'domain-importiert-persistenz-nur-als-typen',
       severity: 'error',
       comment:
         'Domain darf den Vertrag gespeicherter Daten als reine Typen verwenden; Speicherzugriffe und andere Laufzeitimporte bleiben bei den Aufrufern. Tests dürfen Integrationen prüfen.',
-      from: { path: '^src/lib/domain/', pathNot: TESTDATEI },
-      to: { path: '^src/lib/persistenz/', dependencyTypesNot: ['type-only'] },
+      from: { path: '^src/(desktop/)?lib/domain/', pathNot: TESTDATEI },
+      to: { path: '^src/(desktop/)?lib/persistenz/', dependencyTypesNot: ['type-only'] },
     },
     {
       // Keine Ausnahmen (siehe Commit-Historie für die frühere, sehr
@@ -215,11 +247,13 @@ module.exports = {
           '\\.test\\.ts$',
           '\\.d\\.ts$',
           'src/main\\.tsx$',
-          'src/components/ziehvorschau/ziehvorschau\\.start\\.ts$',
+          'src/desktop/components/ziehvorschau/ziehvorschau\\.start\\.ts$',
           'src/test/setupNode\\.ts$',
           'vite\\.config\\.ts$',
           'vitest\\.config\\.ts$',
           'scripts/.*\\.ts$',
+          // Werkzeugkonfiguration: wird vom Werkzeug (Stryker) geladen, nicht importiert.
+          '^scripts/werkzeuge/mutation/stryker\\.config\\.mjs$',
         ],
       },
       to: {},

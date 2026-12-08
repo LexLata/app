@@ -26,9 +26,10 @@ vi.mock('@/lib/import/intern/bw/bw.index', () => ({
   importiereGesetzVomInternetBW: mocks['de-bw'],
 }));
 vi.mock('@/lib/import/gesetzesimport/importvorgang/importvorgang.index', () => ({
-  versucheGesetzSperreZuErhalten: mocks.sperren,
-  gibGesetzSperreFrei: mocks.freigeben,
   mitManuellemImportVorgang: mocks.vorgang,
+}));
+vi.mock('@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index', () => ({
+  versucheGesetzSperreZuErhalten: async () => ((await mocks.sperren()) ? mocks.freigeben : null),
 }));
 import { repariereGesetze } from './gesetzReparatur';
 const ziel: GesetzReparaturZiel = {
@@ -68,13 +69,13 @@ describe('repariereGesetze', () => {
       'TestG',
       undefined,
       expect.objectContaining({ ziel }),
-      expect.objectContaining({ referenzenFuer: expect.any(Function) }),
+      expect.objectContaining({ gesetzesbezeichnungenFuer: expect.any(Function) }),
     );
     expect(mocks['de-bw']).toHaveBeenCalledWith(
       'TestG',
       undefined,
       expect.objectContaining({ ziel: bwZiel }),
-      expect.objectContaining({ referenzenFuer: expect.any(Function) }),
+      expect.objectContaining({ gesetzesbezeichnungenFuer: expect.any(Function) }),
     );
     expect(mocks.freigeben).toHaveBeenCalledTimes(2);
   });

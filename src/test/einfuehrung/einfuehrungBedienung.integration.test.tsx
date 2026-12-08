@@ -49,17 +49,19 @@ it.each([0, 1, 2, 3, 4, 5, 6, 7])(
   async (t) => {
     await bis(t);
     const vorher = aktivesElementId;
+    const klappzahlVorher = eingeklappt;
     const zeilen = dom.host.querySelectorAll<HTMLElement>('.gt-klapp-zeile');
     const normzeile = zeilen[3];
     assert(normzeile);
     await act(async () => normzeile.click());
     expect(aktivesElementId).toBe([0, 1, 3].includes(t) ? vorher : 'b');
-    expect(eingeklappt).toBe(t >= 5 ? 1 : 0);
+    const klappzahlNachNorm = klappzahlVorher + (t === 7 ? -1 : t >= 5 ? 1 : 0);
+    expect(eingeklappt).toBe(klappzahlNachNorm);
     const ueberschrift = zeilen[1];
     assert(ueberschrift);
     await act(async () => ueberschrift.click());
     expect(aktivesElementId).toBe(t >= 5 ? 'u' : [0, 1, 3].includes(t) ? vorher : 'b');
-    expect(eingeklappt).toBe(t >= 5 ? 2 : 0);
+    expect(eingeklappt).toBe(klappzahlNachNorm + (t >= 5 ? 1 : 0));
   },
 );
 it.each([0, 1, 2, 3, 4, 5, -1])(

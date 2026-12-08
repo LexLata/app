@@ -9,7 +9,11 @@ import {
   type SuchverzeichnisAbgleichErgebnis,
   meldeGesetzBefundeAnEmpfaenger,
 } from '@/lib/persistenz/gesetz/gesetz.index';
-import { loeseNormzielAuf, type Suchanfrage } from '@/lib/domain/app/oeffnen/oeffnen.index';
+import {
+  anfrageFuerKurztitel,
+  loeseNormzielAuf,
+  type Suchanfrage,
+} from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { istDateibefund, type AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import {
   meldePersistenzBefund,
@@ -209,14 +213,16 @@ async function leseSuchverzeichniseintragNachImport(
   return eintrag;
 }
 
-/** Ein erfolgreicher Import bleibt auch ohne Cache erfolgreich; der Normsprung wird ausdrücklich gemeldet. */
+/** Ein erfolgreicher Import bleibt auch ohne Cache erfolgreich. Der angegebene Empfänger
+ * erhält den zielbezogenen Hinweis zur Normauflösung. Der Abgleich meldet Dateibefunde weiter. */
 export async function loeseNormzielNachImportAuf(
   referenz: Gesetzesreferenz,
   anfrage: Suchanfrage,
   gefundenUeber?: string,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<string | undefined> {
-  if (!anfrage.normNummer && !anfrage.erwaegungsgrundNummer) return undefined;
+  const ziel = anfrageFuerKurztitel(anfrage, gefundenUeber ?? referenz.kurztitel) ?? anfrage;
+  if (!ziel.normNummer && !ziel.erwaegungsgrundNummer) return undefined;
   let normFehlt = false;
   try {
     const eintrag = await leseSuchverzeichniseintragNachImport(referenz);
@@ -234,7 +240,7 @@ export async function loeseNormzielNachImportAuf(
       art: 'hinweis',
       anlass: 'lesen',
       aenderungsstand: 'vollstaendig',
-      grund: 'normNichtGefunden',
+      grund: normFehlt ? 'normNichtGefunden' : 'sucheNichtVorbereitet',
       betroffen: referenz.kurztitel,
       text: `Das Gesetz „${referenz.kurztitel}“ wurde importiert. Der Sprung zur gewünschten Norm ist fehlgeschlagen, weil ${normFehlt ? 'die gewünschte Norm im importierten Gesetz nicht gefunden wurde' : 'die Suche noch nicht vorbereitet werden konnte'}.`,
     },

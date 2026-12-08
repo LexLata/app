@@ -7,13 +7,13 @@ import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import { tabFuerTest } from '@/test/tabs/tabFabriken';
 import { appOverlayHostFixture } from './appOverlayHostFixture';
-import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
-import { useAppAktionen } from '@/hooks/useAppAktionen';
-import { useTastenkuerzel } from '@/hooks/eingabe/useTastenkuerzel';
-import { useMenueEvents } from '@/hooks/eingabe/useMenueEvents';
+import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+import { useAppAktionen } from '@/desktop/hooks/useAppAktionen';
+import { useTastenkuerzel } from '@/desktop/hooks/eingabe/useTastenkuerzel';
+import { useMenueEvents } from '@/desktop/hooks/eingabe/useMenueEvents';
 import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
 import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
-import { exportiereGesetz } from '@/hooks/tabs/gesetzExportieren';
+import { exportiereGesetz } from '@/desktop/hooks/tabs/gesetzExportieren';
 import { save } from '@tauri-apps/plugin-dialog';
 
 const dom = domTestWurzel();
@@ -48,11 +48,16 @@ function Probe() {
   const eingabe = {
     ...aktionen,
     handleDateiImportAnfrage: async () => {},
+    geoeffnetesGesetzAktualisieren: nichts,
+    gesetzesschriftVergroessern: nichts,
+    gesetzesschriftVerkleinern: nichts,
+    gesetzesschriftZuruecksetzen: nichts,
     erstelleLeerenTab: nichts,
     tabWiederherstellen: nichts,
     tabsRef,
     aktiverTabIdRef,
     setAktivesOverlay: setOverlay,
+    sucheAufrufen: nichts,
     setOeffnenOverlayInitial: nichts,
     handleFavoritSpeichern: nichts,
     handleLesezeichenSpeichern: nichts,
@@ -210,3 +215,18 @@ it.each(['Gesetzesübersicht', 'allgemeines Export-Overlay'])(
     expect(dom.host.querySelector('output')?.textContent).toBe(ausUebersicht ? 'uebersicht' : '');
   },
 );
+
+it('meldet beim Export aus der Gesetzesübersicht fehlende Daten, ohne einen Dateidialog zu öffnen', async () => {
+  const { leseBannerStand, alleBannerSchliessen } = await import('@/lib/banner/banner.index');
+  alleBannerSchliessen();
+  await auswaehlen('C');
+  exportieren.mockImplementationOnce(exportiereGesetz);
+  await exportTaste();
+  await vi.waitFor(() =>
+    expect(leseBannerStand().map((banner) => banner.text)).toContain(
+      'Für dieses Gesetz liegen keine Daten vor.',
+    ),
+  );
+  expect(io.save).not.toHaveBeenCalled();
+  expect(dom.host.querySelector('output')?.textContent).toBe('uebersicht');
+});

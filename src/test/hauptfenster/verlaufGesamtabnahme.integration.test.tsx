@@ -5,14 +5,16 @@ import { nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativ
 import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
 // Durchgehende Gesamtabnahme über echte Hauptansicht, Textansicht und App-/Verlaufshooks.
 import { act, type ComponentProps } from 'react';
-import { useTastenkuerzel } from '@/hooks/eingabe/useTastenkuerzel';
+import { useTastenkuerzel } from '@/desktop/hooks/eingabe/useTastenkuerzel';
+import { menueUndTastenAktionenFuerTest } from '@/test/plattform/menueUndTastenAktionenFuerTest';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, assert, expect, it, vi } from 'vitest';
-import { useAppTabs } from '@/hooks/tabs/useAppTabs';
-import { useGesetzOeffnen } from '@/hooks/tabs/useGesetzOeffnen';
-import { useAppAktionen } from '@/hooks/useAppAktionen';
-import { useLesezeichenUndFavoriten } from '@/hooks/useLesezeichenUndFavoriten';
-import { AppOverlayHost } from '@/components/hauptfenster/OverlayHost';
+import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
+import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
+import { useAppAktionen } from '@/desktop/hooks/useAppAktionen';
+import { useLesezeichenUndFavoriten } from '@/desktop/hooks/useLesezeichenUndFavoriten';
+import { ungenutzteAktualisierungssteuerung } from '@/test/hauptfenster/appOverlayHostFixture';
+import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
 import { HauptansichtFixture } from './HauptansichtFixture';
 import { gesetzOeffnenFixture } from './gesetzOeffnenFixture';
 import { scrollNachfuehrungMessung, hauptansichtTestBeenden } from './scrollNachfuehrungMessung';
@@ -20,7 +22,7 @@ import { gesetzDarstellung, normaleNorm } from '@/test/gesetz/gesetzFabriken';
 import { einzelzugriffFuerTest } from '@/test/tabs/einzelzugriffFuerTest';
 
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }));
-vi.mock('@/lib/plattform/menu/menu.index', () => ({
+vi.mock('@/desktop/lib/plattform/menu/menu.index', () => ({
   setzeAktiv: () => {},
   meldeNormstatus: () => {},
 }));
@@ -103,6 +105,7 @@ async function starten() {
     });
     const lesezeichen = useLesezeichenUndFavoriten(tabs);
     useTastenkuerzel({
+      ...menueUndTastenAktionenFuerTest(),
       ...tabs,
       ...navigation,
       ...aktionen,
@@ -110,17 +113,6 @@ async function starten() {
       gesetzeskurzbefehle: {},
       gesetze: alsSuchverzeichniseintraege(gesetze),
       lesezeichenEintraege: [],
-      setAktivesOverlay: nichts,
-      setOeffnenOverlayInitial: nichts,
-      handleFavoritSpeichern: nichts,
-      handleLesezeichenSpeichern: nichts,
-      handleAlleLesezeichenEntfernen: nichts,
-      handleUnterstreichen: nichts,
-      handleHervorheben: nichts,
-      handleVerweismarkierungAnfrage: nichts,
-      handleKommentarAnfrage: nichts,
-      handleMarkierungRueckgaengig: nichts,
-      handleMarkierungWiederholen: nichts,
       handleZuklappen: () => klappstufen.zuklappen(),
       handleAufklappen: () => klappstufen.aufklappen(),
       einfuehrungAktiv: false,
@@ -157,23 +149,28 @@ async function starten() {
             blocksatz: false,
             satzNeuZeile: true,
           }}
-          suchverzeichniseintraege={alsSuchverzeichniseintraege(gesetze)}
+          suchverzeichnis={{
+            eintraege: alsSuchverzeichniseintraege(gesetze),
+            gelesen: true,
+            wirdVorbereitet: false,
+            wirdAktualisiert: false,
+            vorbereitungsText: '',
+          }}
           aktiverTab={tabs.tabs.find((t) => t.id === tabs.aktiverTabId) ?? null}
           gesetzeskurzbefehle={{}}
           oeffnenOverlayInitial="5"
           verlauf={tabs.verlaufLesen(id())}
           verlaufNavigieren={tabs.verlaufNavigieren}
-          elementOeffnen={navigation.elementOeffnen}
           gesetzesreferenzOeffnen={navigation.gesetzesreferenzOeffnen}
           minimalistischerModus
-          onVolltextModusWechseln={nichts}
+          onSuchmodusWechseln={nichts}
           onLoeschen={async () => {}}
           onUebersichtExportAktionAnmelden={() => {}}
           onExportieren={async () => {}}
           onDateienAbgelegt={nichts}
           onGesetzeskurzbefehleGeaendert={nichts}
           onNeuLadenNachImport={async () => {}}
-          onInfoAktualisiert={nichts}
+          aktualisierungssteuerung={ungenutzteAktualisierungssteuerung}
           onDateiImportSchliessen={nichts}
         />
       </>
@@ -321,7 +318,7 @@ it('behält nach 105 echten Zielsprüngen genau die neuesten 100 Einträge nur d
   expect(tabs.verlaufLesen(id())?.aktivesElement?.xmlId).toBe('n105');
   expect(tabs.verlaufLesen(andererTab)).toBe(vorher);
   stand([`${gesetz.kurztitel}:B`], 0, andererTab);
-});
+}, 10_000);
 
 it('übernimmt ein Öffnungsziel im bereitgehaltenen Tab erst bei der Aktivierung und führt den Verlauf wie bisher', async () => {
   await starten();

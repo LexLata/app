@@ -135,7 +135,7 @@ it('behält pauschale Kommentare als Symbolanzeige und erreicht den ursprünglic
     ),
   );
   expect(dom.host.textContent).toBe('ⓘ');
-  const symbol = dom.host.querySelector('[data-zitatanhang]')!;
+  const symbol = dom.host.querySelector('[data-anzeigeanhang]')!;
   await act(async () => {
     symbol.dispatchEvent(new MouseEvent('click', { bubbles: true }));
     symbol.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));

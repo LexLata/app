@@ -1,38 +1,23 @@
 import { schreibeSpeicherbareNorm } from '@/lib/domain/aktives-element/aktives-element.index';
 // @vitest-environment jsdom
 // Echte Textansicht und Verlaufssteuerung prüfen interne Sprünge samt Rückweg.
+// Favoriten werden über den Favoritenstatus der Ansicht aufgerufen; den Klick in der
+// Favoritenleiste prüft desktop/components/seitenleisten/favoriten/Favoritenleiste.integration.test.tsx.
 import { tabFuerTest } from '@/test/tabs/tabFabriken';
+import { stubbeBrowsergrenzenDerAnsicht } from '@/test/gesetz/gesetzestextansichtGrenzen';
 import { act, useLayoutEffect, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, assert, expect, it, vi } from 'vitest';
 import { useAnsichtssteuerung, StrukturKontextLeiste } from './ansichtssteuerung.index';
 import { erstelleTestTextMessung, testAbsaetze } from '@/test/gesetz/testDarstellung';
-import {
-  FavoritSchnellaktion,
-  Favoritenleiste,
-} from '@/components/seitenleisten/seitenleisten.index';
 import { Gesetzestextansicht } from '@/components/gesetzestextansicht/Gesetzestextansicht';
-import { useVerlaufSteuerung } from '@/hooks/tabs/useVerlaufSteuerung';
+import { useVerlaufSteuerung } from '@/hooks/verlauf/verlauf.index';
 import { normaleNorm, gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
 import type { GesetzestextansichtProps } from '@/components/gesetzestextansicht/Gesetzestextansicht.types';
 
 vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }));
 vi.mock('@/lib/persistenz/nutzerdaten/favoritenSpeicher', () => ({
   ladeFavoriten: async () => ['§ 3'],
-}));
-vi.mock('@tanstack/react-virtual', () => ({
-  useVirtualizer: (o: { count: number; getItemKey: (i: number) => string }) => ({
-    getVirtualItems: () =>
-      Array.from({ length: o.count }, (_, index) => ({
-        index,
-        key: o.getItemKey(index),
-        start: index * 100,
-        size: 100,
-      })),
-    getTotalSize: () => o.count * 100,
-    getOffsetForIndex: (i: number) => [i * 100],
-    measureElement: () => {},
-  }),
 }));
 const gesetz = gesetzDarstellung({
   elemente: [
@@ -72,11 +57,14 @@ let steuerung: ReturnType<typeof useVerlaufSteuerung>;
 let klappstufen: Parameters<NonNullable<GesetzestextansichtProps['onKlappstufenStatusAendern']>>[0];
 let initialNorm: string | undefined;
 let draw: () => void;
+let favoritenStatus: Parameters<
+  NonNullable<GesetzestextansichtProps['onFavoritenStatusAendern']>
+>[0];
 async function starten() {
   const tabsRef = { current: [tabFuerTest({ id: 'tab', gesetz })] };
   initialNorm = undefined;
   function Probe() {
-    const verlauf = useVerlaufSteuerung(tabsRef);
+    const verlauf = useVerlaufSteuerung((id) => tabsRef.current.some((tab) => tab.id === id));
     const [favoriten, setFavoriten] = useState<
       Parameters<NonNullable<GesetzestextansichtProps['onFavoritenStatusAendern']>>[0]
     >({
@@ -87,6 +75,7 @@ async function starten() {
     });
     useLayoutEffect(() => {
       steuerung = verlauf;
+      favoritenStatus = favoriten;
     });
     return (
       <>
@@ -101,14 +90,6 @@ async function starten() {
             klappstufen = s;
           }}
           onAktivierung={({ xmlId, art }) => verlauf.verlaufAktivierung('tab', eintrag(xmlId), art)}
-        />
-        <Favoritenleiste
-          gesetz={gesetz}
-          eintraege={favoriten.favoritenEintraege}
-          onKlick={favoriten.favoritAufrufen}
-          seite="rechts"
-          schnellaktionenAnzahl={1}
-          schnellaktionen={<FavoritSchnellaktion onFavoritKlick={() => {}} />}
         />
       </>
     );
@@ -129,23 +110,19 @@ async function starten() {
     }),
   );
 }
+/** Ruft den von der Ansicht angebotenen Favoriten mit dieser Bezeichnung auf. */
+async function favoritAufrufen(bezeichnung: string) {
+  const favorit = favoritenStatus.favoritenEintraege.find((e) => e.bezeichnung === bezeichnung);
+  assert(favorit);
+  await act(async () => favoritenStatus.favoritAufrufen(favorit.xmlId));
+}
 const liste = () => steuerung.verlaufLesen('tab')?.eintraege.map((e) => e.xmlId);
 async function taste(key: string, optionen: KeyboardEventInit = {}) {
   await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key, ...optionen })));
 }
 beforeEach(() => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  vi.stubGlobal(
-    'ResizeObserver',
-    class {
-      observe() {}
-      disconnect() {}
-      unobserve() {}
-    },
-  );
-  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
-  vi.stubGlobal('requestAnimationFrame', () => 1);
-  vi.stubGlobal('cancelAnimationFrame', () => {});
+  stubbeBrowsergrenzenDerAnsicht();
 });
 afterEach(async () => {
   await act(async () => root?.unmount());
@@ -158,14 +135,10 @@ it('P8-A1/A5: Favoritenklick trägt die verlassene Stelle vor dem Ziel nach; zur
   await taste('ArrowDown', { altKey: true });
   expect(steuerung.verlaufLesen('tab')?.aktivesElement).toEqual(eintrag('B'));
   expect(liste()).toEqual(['A']);
-  const favorit = Array.from(host.querySelectorAll('button')).find((b) =>
-    b.title.replaceAll('\u00a0', ' ').includes('§ 3'),
-  );
-  assert(favorit);
-  await act(async () => favorit.click());
+  await favoritAufrufen('§ 3');
   expect(liste()).toEqual(['C', 'B', 'A']);
   const vorher = steuerung.verlaufLesen('tab')?.eintraege;
-  await act(async () => favorit.click());
+  await favoritAufrufen('§ 3');
   expect(steuerung.verlaufLesen('tab')?.eintraege).toBe(vorher);
   await act(async () =>
     steuerung.verlaufNavigieren('tab', 'zurueck', (ziel, fertig) => {
@@ -207,11 +180,7 @@ it('P8-A1: Favorit auf ein nur durch Schritte aktives Ziel erzeugt keinen Eintra
   await taste('ArrowDown', { altKey: true });
   await taste('ArrowDown', { altKey: true });
   expect(steuerung.verlaufLesen('tab')?.aktivesElement).toEqual(eintrag('C'));
-  const favorit = Array.from(host.querySelectorAll('button')).find((b) =>
-    b.title.replaceAll('\u00a0', ' ').includes('§ 3'),
-  );
-  assert(favorit);
-  await act(async () => favorit.click());
+  await favoritAufrufen('§ 3');
   expect(liste()).toEqual(['A']);
 });
 it.each([
@@ -264,7 +233,7 @@ it('P8-A2: Klick in der StrukturKontextLeiste trägt die Überschrift samt verla
   if (ueberschrift.typ !== 'ueberschrift') throw new Error('Überschrift fehlt');
   const daten = ueberschrift.data;
   function Probe() {
-    const verlauf = useVerlaufSteuerung(tabsRef);
+    const verlauf = useVerlaufSteuerung((id) => tabsRef.current.some((tab) => tab.id === id));
     useLayoutEffect(() => {
       steuerung = verlauf;
     });
@@ -290,7 +259,7 @@ it('P8-A2: Klick in der StrukturKontextLeiste trägt die Überschrift samt verla
         skalierungsFaktor={1}
         maxBreite={720}
         randInline={52}
-        minimalistischerModus={false}
+        klappChevronsSichtbar
       />
     );
   }

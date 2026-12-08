@@ -29,6 +29,15 @@ it.each([
     norm: { xmlId, artikelNummer },
   });
 });
+it('findet die Norm im aktiven Gliederungsartikel auch bei exakter EG-Variante', () => {
+  const gesetz = { ...artikelkontextGesetz(), kurztitel: 'EGBGB' };
+  const bestand = alsSuchverzeichniseintraege([gesetz]);
+  for (const name of ['EGBGB', 'BGBEG']) {
+    expect(
+      berechneTreffer(`§ 4 ${name}`, bestand, gesetz, null, false, undefined, '246a-3')[0],
+    ).toMatchObject({ norm: { xmlId: '246a-4', artikelNummer: '246a' } });
+  }
+});
 it('wendet den Kontext nicht auf ein anderes oder nur teilweise genanntes Gesetz an', () => {
   const eg = artikelkontextGesetz();
   const g = gesetzDarstellung({

@@ -4,20 +4,23 @@ import { normaleNorm, gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { Gesetzestextansicht } from '@/components/gesetzestextansicht/Gesetzestextansicht';
+import {
+  GESETZ_TEXT_SCREEN_TESTPROPS,
+  textpraeferenzen,
+} from '@/test/mobile/gesetzTextScreenTestprops';
 import { GesetzTextScreen } from '@/mobile/screens/GesetzTextScreen';
 import type { AnsichtssteuerungOptionen } from '@/components/gesetzestextansicht/ansichtssteuerung/Ansichtssteuerung.types';
 import { berechneTitelEinzug } from '@/components/gesetzestextansicht/Gesetzestextansicht.layout';
+import { UiGroesseContext } from '@/hooks/einstellungen/useUiGroesse';
+import type { Plattformart } from '@/lib/plattform/plattformart';
+import type { ReactElement } from 'react';
 import {
   erstelleItemKeyFunktion,
   ermittleHoehenIdentitaet,
   type HoehenKontext,
 } from './virtualizer';
 import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
-import {
-  BLOCKSATZ_DEFAULT,
-  ZEILENABSTAND_DEFAULT,
-  UI_SCHRIFT_FALLBACK,
-} from '@/lib/stil/gesetzTextDarstellung';
+import { UI_SCHRIFT_FALLBACK } from '@/lib/stil/gesetzTextDarstellung';
 
 const ermittleItemKey = (el: DarstellungsElement, kontext: HoehenKontext, schrift: number) =>
   erstelleItemKeyFunktion(
@@ -59,24 +62,28 @@ it('zwei Hauptansichten reichen tatsächliche Werte und gemeinsame CSS-/Canvasfa
     <>
       <Gesetzestextansicht
         gesetz={gesetz}
-        schriftgroesse={22}
-        schriftart="serif"
-        zeilenabstand={1.8}
-        randInline={88}
-        blocksatz={false}
-        silbentrennungAktiviert={false}
-        satzNeuZeile={false}
-        strukturKontextLeisteGroesse={0.7}
+        darstellung={{
+          schriftgroesse: 22,
+          schriftart: 'serif',
+          zeilenabstand: 1.8,
+          randInline: 88,
+          blocksatz: false,
+          silbentrennungAktiviert: false,
+          satzNeuZeile: false,
+          strukturKontextLeisteGroesse: 0.7,
+        }}
       />
       <Gesetzestextansicht
         gesetz={{ ...gesetz, sprache: 'zz' }}
-        schriftgroesse={14}
-        schriftart="sans"
-        zeilenabstand={1.2}
-        randInline={24}
-        blocksatz
+        darstellung={{
+          schriftgroesse: 14,
+          schriftart: 'sans',
+          zeilenabstand: 1.2,
+          randInline: 24,
+          blocksatz: true,
+          strukturKontextLeisteGroesse: 1,
+        }}
         minimalistischerModus
-        strukturKontextLeisteGroesse={1}
       />
     </>,
   );
@@ -88,7 +95,7 @@ it('zwei Hauptansichten reichen tatsächliche Werte und gemeinsame CSS-/Canvasfa
     hyphens: 'none',
     lang: 'de',
     satzNeuZeile: false,
-    inhaltEinzug: berechneTitelEinzug(false, 22),
+    inhaltEinzug: berechneTitelEinzug(true, 22),
     strukturKontextLeisteGroesse: 0.7,
   });
   expect(erfasst[1]).toMatchObject({
@@ -112,30 +119,74 @@ it('zwei Hauptansichten reichen tatsächliche Werte und gemeinsame CSS-/Canvasfa
   }
 });
 
-it('Mobile-Hülle reicht Größe/Rand durch und erhält wirksame Desktopdefaults', () => {
+it('Mobile-Hülle wendet jede gemeinsame Textpräferenz an, ohne eigene Defaults', () => {
   renderToStaticMarkup(
     <GesetzTextScreen
-      gesetz={gesetz}
-      schriftgroesse={19}
-      randInline={16}
-      seitenleistenGroesse={12}
-      onZurueckZuOeffnen={() => {}}
-      onEinstellungenOeffnen={() => {}}
-      onAnderesGesetzOeffnen={() => {}}
+      gesetz={{ ...gesetz, sprache: 'en' }}
+      seitenleistenGroesse={36}
+      seitenleisteLinks={false}
+      {...GESETZ_TEXT_SCREEN_TESTPROPS}
+      textDarstellung={textpraeferenzen({
+        schriftgroesse: 19,
+        schriftart: 'serif',
+        zeilenabstand: 1.6,
+        satzNeuZeile: false,
+        blocksatz: false,
+        silbentrennung: true,
+        randbreite: 'breit',
+        strukturKontextLeisteGroesse: 'gross',
+        lesbareZeilenlaenge: true,
+        lesbareZeilenlaengeBreite: 'breit',
+      })}
     />,
   );
   expect(erfasst[0]).toMatchObject({
     schriftgroesse: 19,
-    randInline: 16,
-    zeilenabstand: ZEILENABSTAND_DEFAULT,
-    textAlign: BLOCKSATZ_DEFAULT ? 'justify' : 'left',
+    randInline: 32,
+    zeilenabstand: 1.6,
+    textAlign: 'left',
     hyphens: 'auto',
-    lang: 'de',
-    satzNeuZeile: true,
-    inhaltEinzug: 22,
-    strukturKontextLeisteGroesse: 0.85,
+    lang: 'en',
+    satzNeuZeile: false,
+    strukturKontextLeisteGroesse: 1,
+    lesbareZeilenlaenge: true,
+    maxTextSpalteBreite: 750,
   });
-  expect(erfasst[0]!.messung.schriftFamilie).toBe(UI_SCHRIFT_FALLBACK);
+  expect(erfasst[0]?.messung.schriftFamilie).toBe("'Source Serif 4', serif");
+});
+
+it('Mobile-Hülle: Silbentrennung je Sprache, schmale Breitenstufe und abgeschaltete Zeilenlänge', () => {
+  for (const [sprache, silbentrennung, hyphens] of [
+    ['de', true, 'auto'],
+    ['zz', true, 'none'],
+    ['de', false, 'none'],
+  ] as const) {
+    renderToStaticMarkup(
+      <GesetzTextScreen
+        gesetz={{ ...gesetz, sprache }}
+        seitenleistenGroesse={36}
+        seitenleisteLinks={false}
+        {...GESETZ_TEXT_SCREEN_TESTPROPS}
+        textDarstellung={textpraeferenzen({
+          silbentrennung,
+          randbreite: 'schmal',
+          strukturKontextLeisteGroesse: 'klein',
+          lesbareZeilenlaenge: false,
+          lesbareZeilenlaengeBreite: 'schmal',
+        })}
+      />,
+    );
+    expect(erfasst.at(-1)).toMatchObject({
+      schriftgroesse: 13,
+      randInline: 8,
+      hyphens,
+      lang: sprache,
+      strukturKontextLeisteGroesse: 0.7,
+      lesbareZeilenlaenge: false,
+      maxTextSpalteBreite: 500,
+    });
+    expect(erfasst.at(-1)?.messung.schriftFamilie).toBe(UI_SCHRIFT_FALLBACK);
+  }
 });
 
 it('berücksichtigt den unterschiedlichen Einzug beider Modi im Höhenkey', () => {
@@ -169,4 +220,60 @@ it('reicht die Aktivierungsmeldung unverändert an die Ansichtssteuerung weiter'
   const onAktivierung = vi.fn();
   renderToStaticMarkup(<Gesetzestextansicht gesetz={gesetz} onAktivierung={onAktivierung} />);
   expect(erfasst[0]?.onAktivierung).toBe(onAktivierung);
+});
+
+function inPlattformart(plattformart: Plattformart, element: ReactElement) {
+  return (
+    <UiGroesseContext.Provider value={{ faktor: 1, plattformart }}>
+      {element}
+    </UiGroesseContext.Provider>
+  );
+}
+
+it('reserviert auf Mobile unabhängig vom Minimalistischen Modus keine Chevron-Spalte', () => {
+  for (const minimalistischerModus of [false, true]) {
+    renderToStaticMarkup(
+      inPlattformart(
+        'mobile',
+        <Gesetzestextansicht
+          gesetz={gesetz}
+          darstellung={{ schriftgroesse: 19 }}
+          minimalistischerModus={minimalistischerModus}
+        />,
+      ),
+    );
+    expect(erfasst.at(-1)?.inhaltEinzug).toBe(berechneTitelEinzug(false, 19));
+  }
+  renderToStaticMarkup(
+    inPlattformart(
+      'mobile',
+      <GesetzTextScreen
+        gesetz={gesetz}
+        seitenleistenGroesse={44}
+        seitenleisteLinks={false}
+        {...GESETZ_TEXT_SCREEN_TESTPROPS}
+        textDarstellung={textpraeferenzen({ schriftgroesse: 19, randbreite: 'breit' })}
+      />,
+    ),
+  );
+  expect(erfasst.at(-1)).toMatchObject({ inhaltEinzug: 10, randInline: 32 });
+});
+
+it('Desktop leitet die Chevron-Spalte weiterhin aus dem Minimalistischen Modus ab', () => {
+  for (const [minimalistischerModus, einzug] of [
+    [false, 22],
+    [true, 10],
+  ] as const) {
+    renderToStaticMarkup(
+      inPlattformart(
+        'desktop',
+        <Gesetzestextansicht
+          gesetz={gesetz}
+          darstellung={{ schriftgroesse: 19 }}
+          minimalistischerModus={minimalistischerModus}
+        />,
+      ),
+    );
+    expect(erfasst.at(-1)?.inhaltEinzug).toBe(einzug);
+  }
 });

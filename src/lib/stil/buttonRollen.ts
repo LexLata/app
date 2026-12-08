@@ -1,5 +1,8 @@
 // buttonRollen.ts
 //
+// Es gilt der verbindliche Rollen- und Skalierungsvertrag für Desktop und
+// Mobile im Kopfkommentar von textRollen.ts.
+//
 // Zentrale Stil-Rollen für Aktions-Buttons (primär/sekundär), analog zu
 // textRollen.ts, aber bewusst in einer eigenen Datei: textRollen.ts deckt
 // ausschließlich Typografie/Icon-Größe ab, Buttons brauchen zusätzlich
@@ -17,6 +20,24 @@
 // entspricht bereits vorhandenen Mustern im Code (z. B. ImportindexOverlay.ts
 // knopfStyle(), EinfuehrungsOverlay.tsx knopfStil()).
 //
+// textbutton()/iconButton()/destruktiv(): rahmenlose Varianten aus demselben
+// Grundstil (Radius, Padding, Sperr-Verhalten) – transparenter Grund, keine
+// eigene Hover-Fläche. Drück-Rückmeldung, Fokus und zugänglicher Name kommen
+// aus dem Bedienbaustein Bedienknopf (components/bedienbausteine), nicht aus
+// einer Kopie dieser Rollen.
+//
+// Plattformart 'mobile': alle Rollen erhalten die gemeinsame Mindest-
+// bedienfläche (bedienflaeche.ts) als minHeight, Icon-Buttons zusätzlich als
+// Seitenlänge. Desktop bekommt bewusst keine pauschale Mindesthöhe. Wer eine
+// adaptiv berechnete Fläche braucht (z. B. Seitenleiste), übergibt
+// iconButton() die TATSÄCHLICHE Seitenlänge in CSS-px; sie wird unverändert
+// übernommen und nicht ein zweites Mal mit dem UI-Faktor skaliert.
+//
+// Eckenradius: reguläre Text- und Icon-Buttons verwenden einheitlich
+// radiusRollen.standard (6, skaliert). Runde Schließknöpfe und echte
+// Sonderformen dürfen den Radius an der Verwendungsstelle begründet
+// überschreiben.
+//
 // Verwendung: `const buttonRollen = useButtonRollen();` am Anfang der
 // Komponente, dann `style={buttonRollen.primaer(deaktiviert)}` bzw.
 // `style={{ ...buttonRollen.sekundaer(deaktiviert), marginLeft: 8 }}` – wie
@@ -30,7 +51,7 @@
 // die das im Code direkt kommentieren:
 // - LinuxTitelleistenAbfrage.tsx: zwei große, gleichwertige Auswahl-Buttons
 //   (keine Primär/Sekundär-Hierarchie, daher auch Hintergrund/Gewicht lokal
-//   überschrieben)
+//   überschrieben; Radius bleibt der Standardradius)
 // - EinfuehrungsOverlay.tsx: Sprechblasen-Button auf dunklerem
 //   Eingabefeld-Hintergrund (daher `sekundaerKompakt` lokal mit
 //   `background: var(--bg-eingabe)` überschrieben)
@@ -49,6 +70,9 @@
 import type { Properties } from 'csstype';
 import type { TextRolle } from '@/lib/stil/textRollen';
 import type { RadiusRollen } from '@/lib/stil/radiusRollen';
+import type { Plattformart } from '@/lib/plattform/plattformart';
+import { mindestBedienflaeche } from '@/lib/stil/bedienflaeche';
+import { pxSkaliert } from '@/lib/stil/paddingRollen';
 
 // Gleicher Typ wie React-`CSSProperties`; Werte bleiben direkt an `style` übergebbar.
 type CSSProperties = Properties<string | number>;
@@ -61,6 +85,8 @@ type CSSProperties = Properties<string | number>;
 // zwei Rohwerten heraus, in einem einzigen Schritt.
 const BASIS_ROH = { vertikal: 6, horizontal: 16 };
 const BASIS_KOMPAKT_ROH = { vertikal: 5, horizontal: 14 };
+// Innenabstand rahmenloser Icon-Buttons am Desktop (ohne feste Seitenlänge).
+const ICON_BUTTON_PADDING_ROH = 4;
 
 function paddingString(roh: { vertikal: number; horizontal: number }, faktor: number): string {
   return `${Math.round(roh.vertikal * faktor)}px ${Math.round(roh.horizontal * faktor)}px`;
@@ -70,11 +96,14 @@ export function erzeugeButtonRollen(
   faktor: number,
   textRollen: Record<TextRolle, CSSProperties>,
   radiusRollen: RadiusRollen,
+  plattformart: Plattformart,
 ) {
+  const mindestflaeche = plattformart === 'mobile' ? mindestBedienflaeche(faktor) : undefined;
   const BASIS: CSSProperties = {
     padding: paddingString(BASIS_ROH, faktor),
     borderRadius: radiusRollen.standard,
     whiteSpace: 'nowrap',
+    ...(mindestflaeche === undefined ? {} : { minHeight: mindestflaeche }),
   };
   const BASIS_KOMPAKT: CSSProperties = {
     ...BASIS,
@@ -128,6 +157,44 @@ export function erzeugeButtonRollen(
     return { ...sekundaer(deaktiviert), ...BASIS_KOMPAKT };
   }
 
+  /** Rahmenloser Textbutton (transparenter Grund) – für nachrangige
+   *  Aktionen ohne eigene Fläche. */
+  function textbutton(deaktiviert = false): CSSProperties {
+    return {
+      ...textRollen.standardtext,
+      ...BASIS,
+      border: 'none',
+      background: 'transparent',
+      cursor: deaktiviert ? 'not-allowed' : 'pointer',
+      opacity: deaktiviert ? 0.4 : 1,
+    };
+  }
+
+  /** textbutton() in der Warnfarbe – für Löschen/Entfernen. Beschriftung aus
+   *  destruktiverAktionstext, nicht aus der Fehlerrolle. */
+  function destruktiv(deaktiviert = false): CSSProperties {
+    return { ...textbutton(deaktiviert), ...textRollen.destruktiverAktionstext };
+  }
+
+  /** Quadratischer rahmenloser Icon-Button. seitenlaenge: tatsächliche,
+   *  bereits fertig berechnete Kantenlänge in CSS-px (adaptive Flächen);
+   *  wird nicht nochmals skaliert. Ohne Angabe auf Mobile die
+   *  Mindestbedienfläche, am Desktop Icon plus kleinem Innenabstand. */
+  function iconButton(deaktiviert = false, seitenlaenge?: number): CSSProperties {
+    const seite = seitenlaenge ?? mindestflaeche;
+    return {
+      ...textbutton(deaktiviert),
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      color: 'var(--text-primaer)',
+      ...(seite === undefined
+        ? { padding: pxSkaliert(ICON_BUTTON_PADDING_ROH, faktor) }
+        : { padding: 0, width: seite, height: seite, minHeight: seite }),
+    };
+  }
+
   /** Für die benannten Padding-Overrides (siehe Kommentar oben,
    *  "AUSSER an benannten..."): Verhältnis zum jeweiligen BASIS-Padding
    *  statt einer festen Zielgröße bei faktor=1 – bleibt dadurch dauerhaft
@@ -157,6 +224,9 @@ export function erzeugeButtonRollen(
     sekundaer,
     primaerKompakt,
     sekundaerKompakt,
+    textbutton,
+    destruktiv,
+    iconButton,
     paddingFaktor,
     paddingFaktorKompakt,
   };

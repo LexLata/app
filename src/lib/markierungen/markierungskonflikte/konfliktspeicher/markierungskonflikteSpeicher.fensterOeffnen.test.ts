@@ -21,9 +21,13 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: (...args: unknown[]) => invoke(...args),
 }));
 
+import { holePlattform } from '@/lib/plattform/tauriHelpers';
+vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'linux' }));
+
 import { planeFensterOeffnen } from './markierungskonflikteSpeicher.fensterOeffnen';
 
-beforeEach(() => {
+beforeEach(async () => {
+  await holePlattform();
   vi.useFakeTimers();
   istSpeicherBatchRuhig.mockReset();
   invoke.mockReset();

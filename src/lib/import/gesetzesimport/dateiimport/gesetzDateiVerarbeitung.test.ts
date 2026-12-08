@@ -54,9 +54,10 @@ const versucheGesetzSperreZuErhalten = vi.fn<(gesetz: Gesetzesreferenz) => Promi
 const gibGesetzSperreFrei = vi.fn<(gesetz: Gesetzesreferenz) => Promise<void>>();
 vi.mock('@/lib/import/gesetzesimport/importvorgang/importvorgang.index', () => ({
   mitManuellemImportVorgang: (arbeit: () => Promise<unknown>) => arbeit(),
-  versucheGesetzSperreZuErhalten: (kurztitel: Gesetzesreferenz) =>
-    versucheGesetzSperreZuErhalten(kurztitel),
-  gibGesetzSperreFrei: (kurztitel: Gesetzesreferenz) => gibGesetzSperreFrei(kurztitel),
+}));
+vi.mock('@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index', () => ({
+  versucheGesetzSperreZuErhalten: async (referenz: Gesetzesreferenz) =>
+    (await versucheGesetzSperreZuErhalten(referenz)) ? () => gibGesetzSperreFrei(referenz) : null,
 }));
 
 const nachbereiteGesetzesXML =
@@ -192,6 +193,23 @@ describe('Einzeldatei im Datei-Import', () => {
     expect(gibGesetzSperreFrei).toHaveBeenCalledWith({ kurztitel: 'BGB', normgeber: 'de-bund' });
   });
 
+  it('meldet eine fehlgeschlagene Sperrfreigabe neben dem bestätigten neuen Gesetz', async () => {
+    leseGesetzInfos.mockReturnValue({ kurztitel: 'BGB', normgeber: 'de-bund' });
+    ladeGesetzesXML.mockResolvedValue(null);
+    gibGesetzSperreFrei.mockRejectedValueOnce(new Error('Sperrfreigabe gescheitert'));
+    const meldungEmpfangen = vi.fn();
+
+    await expect(
+      importiereGesetzDatei('kanonisch-xml', '<gesetz/>', { meldungEmpfangen }),
+    ).resolves.toEqual({ art: 'neu', kurztitel: 'BGB' });
+    expect(meldungEmpfangen).toHaveBeenCalledWith(
+      expect.objectContaining({
+        aenderungsstand: 'vollstaendig',
+        text: expect.stringContaining('Sperrfreigabe gescheitert'),
+      }),
+    );
+  });
+
   it('liefert bei geändertem Bestand einen Konflikt ohne zu speichern', async () => {
     leseGesetzInfos.mockReturnValue({ kurztitel: 'BGB', normgeber: 'de-bund' });
     ladeGesetzesXML.mockResolvedValue('<gesetz normgeber="de-bund">alt</gesetz>');
@@ -279,7 +297,7 @@ describe('verarbeiteGesetzDatei: kanonisch-xml', () => {
 
       expect(nachbereiteGesetzesXML).toHaveBeenCalledWith(
         '<gesetz/>',
-        expect.objectContaining({ referenzenFuer: expect.any(Function) }),
+        expect.objectContaining({ gesetzesbezeichnungenFuer: expect.any(Function) }),
         modus,
         expect.any(Function),
       );

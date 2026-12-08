@@ -33,12 +33,12 @@ const regeln = modulRegeln(MODULE, DIREKTIMPORTE);
 
 describe('präzise Modulgrenzen-Ausnahmen', () => {
   it('schützt Markierungen auch gegenüber App.tsx ohne Direktimport-Ausnahme', () => {
-    expect(DIREKTIMPORTE.filter((eintrag) => eintrag.von === 'src/App.tsx')).toEqual([]);
+    expect(DIREKTIMPORTE.filter((eintrag) => eintrag.von === 'src/desktop/App.tsx')).toEqual([]);
     const markierungsRegel = fachbereichRegeln(['src/lib/markierungen'], DIREKTIMPORTE).find(
       (regel) => regel.name === 'intern-nur-im-fachbereich-src-lib-markierungen',
     );
     expect(markierungsRegel).toBeDefined();
-    expect(markierungsRegel!.from.pathNot).not.toContain('^src/App\\.tsx$');
+    expect(markierungsRegel!.from.pathNot).not.toContain('^src/desktop/App\\.tsx$');
     expect(markierungsRegel!.to.path).toEqual(['^src/lib/markierungen/intern/']);
   });
 
@@ -184,7 +184,7 @@ describe('Menügrenze', () => {
     const { mkdtemp, mkdir, writeFile, realpath, rm } = await import('node:fs/promises');
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');
-    const basis = 'src/lib/plattform/menu';
+    const basis = 'src/desktop/lib/plattform/menu';
     expect(MODULE.some((modul) => modul.pfad === basis)).toBe(true);
     expect(DIREKTIMPORTE.filter(({ nach }) => nach.startsWith(`${basis}/`))).toEqual([]);
     const regel = regeln.find(
@@ -199,11 +199,11 @@ describe('Menügrenze', () => {
         [`${basis}/menueZustandSync.ts`]:
           "import { istAktiv } from './menuAktivZustandStore'; export const status = istAktiv();",
         'src/statisch.ts':
-          "import { istAktiv } from './lib/plattform/menu/menuAktivZustandStore'; export const status = istAktiv();",
+          "import { istAktiv } from './desktop/lib/plattform/menu/menuAktivZustandStore'; export const status = istAktiv();",
         'src/dynamisch.ts':
-          "export const lade = () => import('./lib/plattform/menu/menuAktivZustandStore');",
+          "export const lade = () => import('./desktop/lib/plattform/menu/menuAktivZustandStore');",
         'src/fassade.ts':
-          "import { istAktiv } from './lib/plattform/menu/menu.index'; export const status = istAktiv();",
+          "import { istAktiv } from './desktop/lib/plattform/menu/menu.index'; export const status = istAktiv();",
       };
       for (const [pfad, inhalt] of Object.entries(dateien)) {
         await writeFile(join(temporaer, pfad), inhalt);
@@ -237,7 +237,7 @@ describe('verschachtelte Hilfsfenstergrenzen', () => {
     const { mkdtemp, mkdir, writeFile, realpath, rm } = await import('node:fs/promises');
     const { tmpdir } = await import('node:os');
     const { join } = await import('node:path');
-    const basis = 'src/components/hilfsfenster';
+    const basis = 'src/desktop/components/hilfsfenster';
     const innen = `${basis}/einstellungsfenster`;
     const grenzen = [basis, innen].map((pfad) => {
       expect(MODULE.some((modul) => modul.pfad === pfad)).toBe(true);
@@ -251,16 +251,7 @@ describe('verschachtelte Hilfsfenstergrenzen', () => {
         von,
         nach,
       })),
-    ).toEqual([
-      {
-        von: 'scripts/pruefungen/fachlogik/markierungskonflikte-beispiele.test.ts',
-        nach: `${basis}/markierungskonflikte/MarkierungskonfliktFenster.helpers.ts`,
-      },
-      {
-        von: 'scripts/pruefungen/fachlogik/markierungskonflikte-beispiele.test.ts',
-        nach: `${basis}/markierungskonflikte/konfliktTexte.ts`,
-      },
-    ]);
+    ).toEqual([]);
     const temporaer = await mkdtemp(join(tmpdir(), 'lexlata-hilfsfenster-grenze-'));
     try {
       await mkdir(join(temporaer, innen), { recursive: true });
@@ -278,15 +269,15 @@ describe('verschachtelte Hilfsfenstergrenzen', () => {
         [`${basis}/intern-dynamisch.ts`]:
           "export const lade = () => import('./einstellungsfenster/EinstellungenFenster');",
         'src/statisch.ts':
-          "import { Wurzel } from './components/hilfsfenster/VerweismarkierungFenster'; export const wurzel = Wurzel;",
+          "import { Wurzel } from './desktop/components/hilfsfenster/VerweismarkierungFenster'; export const wurzel = Wurzel;",
         'src/dynamisch.ts':
-          "export const lade = () => import('./components/hilfsfenster/VerweismarkierungFenster');",
+          "export const lade = () => import('./desktop/components/hilfsfenster/VerweismarkierungFenster');",
         'src/fassade.ts':
-          "export const lade = () => import('./components/hilfsfenster/hilfsfenster.index');",
+          "export const lade = () => import('./desktop/components/hilfsfenster/hilfsfenster.index');",
         'src/innere-fassade-statisch.ts':
-          "import { EinstellungenFenster } from './components/hilfsfenster/einstellungsfenster/einstellungsfenster.index'; export const wurzel = EinstellungenFenster;",
+          "import { EinstellungenFenster } from './desktop/components/hilfsfenster/einstellungsfenster/einstellungsfenster.index'; export const wurzel = EinstellungenFenster;",
         'src/innere-fassade-dynamisch.ts':
-          "export const lade = () => import('./components/hilfsfenster/einstellungsfenster/einstellungsfenster.index');",
+          "export const lade = () => import('./desktop/components/hilfsfenster/einstellungsfenster/einstellungsfenster.index');",
       };
       for (const [pfad, inhalt] of Object.entries(dateien))
         await writeFile(join(temporaer, pfad), inhalt);
@@ -389,41 +380,48 @@ describe('Bannergrenze', () => {
     const bannerregeln = require('./dependency-cruiser.cjs').forbidden.filter(
       (eintrag: { name: string }) => eintrag.name.startsWith('bannerhost-'),
     );
-    expect(bannerregeln).toHaveLength(2);
+    expect(bannerregeln).toHaveLength(4);
     const temporaer = await mkdtemp(join(tmpdir(), 'lexlata-bannergrenze-'));
     try {
       const dateien = {
-        'src/components/hauptfenster/meldungsanzeige/BannerHost.tsx':
+        'src/desktop/components/hauptfenster/meldungsanzeige/BannerHost.tsx':
           'export const BannerHost = () => null;',
-        'src/components/hauptfenster/meldungsanzeige/meldungsanzeige.index.ts':
-          "export { BannerHost } from './BannerHost'; export const MeldungsgliederungAnzeige = () => null;",
-        'src/components/hauptfenster/dateiaustausch-bedienung/DateiImportOverlayInhalt.tsx':
-          "import { MeldungsgliederungAnzeige } from '../meldungsanzeige/meldungsanzeige.index'; export const Overlay = MeldungsgliederungAnzeige;",
-        'src/components/hilfsfenster/Privat.tsx':
+        'src/desktop/components/hauptfenster/meldungsanzeige/meldungsanzeige.index.ts':
+          "export { BannerHost } from './BannerHost';",
+        'src/components/banner-bausteine/banner-bausteine.index.ts':
+          'export const MeldungsgliederungAnzeige = () => null; export const BannerInhaltAnzeige = () => null;',
+        'src/components/dateiaustausch-bedienung/DateiImportOverlayInhalt.tsx':
+          "import { MeldungsgliederungAnzeige } from '../banner-bausteine/banner-bausteine.index'; export const Overlay = MeldungsgliederungAnzeige;",
+        'src/desktop/components/hilfsfenster/Privat.tsx':
           "import { BannerHost } from '../hauptfenster/meldungsanzeige/BannerHost'; export const Fenster = BannerHost;",
-        'src/components/hauptfenster/meldungsanzeige/Privat.tsx':
+        'src/desktop/components/hauptfenster/meldungsanzeige/Privat.tsx':
           "import { BannerHost } from './BannerHost'; export const Zwischen = BannerHost;",
-        'src/App.tsx':
+        'src/desktop/App.tsx':
           "import { BannerHost } from './components/hauptfenster/meldungsanzeige/meldungsanzeige.index'; export const App = BannerHost;",
         'src/mobile/MobileApp.tsx':
-          "import { BannerHost } from '../components/hauptfenster/meldungsanzeige/meldungsanzeige.index'; export const MobileApp = BannerHost;",
+          "import { MobileBannerHost } from './banner/MobileBannerHost'; export const MobileApp = MobileBannerHost;",
+        'src/components/banner-bausteine/Zwischen.tsx':
+          "export { MobileBannerHost } from '../../mobile/banner/MobileBannerHost';",
+        'src/mobile/screens/Indirekt.tsx': "export { App } from '../../desktop/App';",
+        'src/mobile/banner/MobileBannerHost.tsx':
+          "import { BannerInhaltAnzeige } from '../../components/banner-bausteine/banner-bausteine.index'; export const MobileBannerHost = BannerInhaltAnzeige;",
         'src/mobile/screens/Beliebig.tsx':
-          "import { BannerHost } from '../../components/hauptfenster/meldungsanzeige/meldungsanzeige.index'; export const Screen = BannerHost;",
-        'src/components/hauptfenster/meldungsanzeige/BannerHost.test.tsx':
+          "import { BannerHost } from '../../desktop/components/hauptfenster/meldungsanzeige/meldungsanzeige.index'; export const Screen = BannerHost;",
+        'src/desktop/components/hauptfenster/meldungsanzeige/BannerHost.test.tsx':
           "import { BannerHost } from './meldungsanzeige.index'; export const pruefung = BannerHost;",
-        'src/components/hauptfenster/meldungsanzeige/BannerHost.grenze.test.tsx':
+        'src/desktop/components/hauptfenster/meldungsanzeige/BannerHost.grenze.test.tsx':
           "import { BannerHost } from './meldungsanzeige.index'; export const pruefung = BannerHost;",
-        'src/components/hilfsfenster/Direkt.tsx':
+        'src/desktop/components/hilfsfenster/Direkt.tsx':
           "import { BannerHost } from '../hauptfenster/meldungsanzeige/meldungsanzeige.index'; export const Fenster = BannerHost;",
-        'src/components/hilfsfenster/Dynamisch.tsx':
+        'src/desktop/components/hilfsfenster/Dynamisch.tsx':
           "export const lade = () => import('../hauptfenster/meldungsanzeige/meldungsanzeige.index');",
-        'src/components/hauptfenster/weiterexport.ts':
+        'src/desktop/components/hauptfenster/weiterexport.ts':
           "export { BannerHost } from './meldungsanzeige/meldungsanzeige.index';",
-        'src/components/hauptfenster/Zwischen.tsx':
+        'src/desktop/components/hauptfenster/Zwischen.tsx':
           "import { BannerHost } from './meldungsanzeige/meldungsanzeige.index'; export const Zwischen = BannerHost;",
-        'src/components/hilfsfenster/Indirekt.tsx':
+        'src/desktop/components/hilfsfenster/Indirekt.tsx':
           "import { Zwischen } from '../hauptfenster/Zwischen'; export const Fenster = Zwischen;",
-        'src/components/hauptfenster/Beliebig.test.tsx':
+        'src/desktop/components/hauptfenster/Beliebig.test.tsx':
           "import { BannerHost } from './meldungsanzeige/meldungsanzeige.index'; export const pruefung = BannerHost;",
       };
       for (const [pfad, inhalt] of Object.entries(dateien)) {
@@ -440,33 +438,34 @@ describe('Bannergrenze', () => {
       const bericht = JSON.parse(String(ergebnis.output));
       expect(bericht.summary.violations.map((v: { from: string }) => v.from).sort()).toEqual(
         [
-          'src/components/hauptfenster/Beliebig.test.tsx',
-          'src/components/hauptfenster/Zwischen.tsx',
-          'src/components/hauptfenster/weiterexport.ts',
-          'src/components/hauptfenster/meldungsanzeige/Privat.tsx',
-          'src/components/hilfsfenster/Direkt.tsx',
-          'src/components/hilfsfenster/Dynamisch.tsx',
-          'src/components/hilfsfenster/Privat.tsx',
+          'src/desktop/components/hauptfenster/Beliebig.test.tsx',
+          'src/desktop/components/hauptfenster/Zwischen.tsx',
+          'src/desktop/components/hauptfenster/weiterexport.ts',
+          'src/desktop/components/hauptfenster/meldungsanzeige/Privat.tsx',
+          'src/desktop/components/hilfsfenster/Direkt.tsx',
+          'src/desktop/components/hilfsfenster/Dynamisch.tsx',
+          'src/desktop/components/hilfsfenster/Privat.tsx',
+          'src/components/banner-bausteine/Zwischen.tsx',
+          'src/mobile/screens/Indirekt.tsx',
           'src/mobile/screens/Beliebig.tsx',
         ].sort(),
       );
 
       expect(pruefeBannergrenze(bericht.modules, temporaer)).toEqual([]);
-      const dateiImport =
-        'src/components/hauptfenster/dateiaustausch-bedienung/DateiImportOverlayInhalt.tsx';
-      const pfad = '../meldungsanzeige/meldungsanzeige.index';
+      const datei = 'src/components/dateiaustausch-bedienung/DateiImportOverlayInhalt.tsx';
+      const pfad = '../banner-bausteine/banner-bausteine.index';
       for (const umgehung of [
-        `import { BannerHost } from '${pfad}';`,
-        `import { MeldungsgliederungAnzeige, BannerHost as Host } from '${pfad}';`,
+        `import { BannerInhaltAnzeige } from '${pfad}';`,
+        `import { MeldungsgliederungAnzeige, BannerInhaltAnzeige as Inhalt } from '${pfad}';`,
         `import * as meldungen from '${pfad}';`,
         `import '${pfad}';`,
-        `export { BannerHost } from '${pfad}';`,
+        `export { BannerInhaltAnzeige } from '${pfad}';`,
         `export * from '${pfad}';`,
         `void import('${pfad}');`,
       ]) {
-        await writeFile(join(temporaer, dateiImport), dateien[dateiImport] + '\n' + umgehung);
+        await writeFile(join(temporaer, datei), dateien[datei] + '\n' + umgehung);
         expect(pruefeBannergrenze(bericht.modules, temporaer)).toEqual([
-          expect.stringContaining(`${dateiImport}:2:`),
+          expect.stringContaining(`${datei}:2:`),
         ]);
       }
     } finally {
@@ -522,14 +521,6 @@ it('begrenzt Direktimporte auf die einzeln freigegebenen Dateien', () => {
       nach: 'src/lib/import-export/datei-import/formatErkennung.ts',
     },
     {
-      von: 'scripts/pruefungen/fachlogik/markierungskonflikte-beispiele.test.ts',
-      nach: 'src/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers.ts',
-    },
-    {
-      von: 'scripts/pruefungen/fachlogik/markierungskonflikte-beispiele.test.ts',
-      nach: 'src/components/hilfsfenster/markierungskonflikte/konfliktTexte.ts',
-    },
-    {
       von: 'scripts/werkzeuge/ressourcen/praefixdiagnoseAuswertung.ts',
       nach: 'src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts',
     },
@@ -564,6 +555,10 @@ it('begrenzt Direktimporte auf die einzeln freigegebenen Dateien', () => {
     {
       von: 'scripts/werkzeuge/ressourcen/grundbestand.ts',
       nach: 'src/lib/import/intern/importindexbestand/europaKuratiert.ts',
+    },
+    {
+      von: 'scripts/werkzeuge/ressourcen/verweisdiagnoseAblauf.ts',
+      nach: 'src/lib/import/entwicklerlauf/entwicklerlaufReferenzen.ts',
     },
   ]);
 });

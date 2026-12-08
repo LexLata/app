@@ -5,6 +5,7 @@ import { act, StrictMode, useEffect } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
+import { useAktualisierungssteuerung } from './aktualisierung/aktualisierung.index';
 import { useHintergrundAktualisierung } from './useHintergrundAktualisierung';
 
 const nativ = vi.hoisted(() => ({ invoke: vi.fn(), listener: new Map<string, () => void>() }));
@@ -29,16 +30,23 @@ function Ansicht({
   abgeschlossen,
   gesetze = [gesetz],
   bestandAbgeglichen,
+  mobil,
 }: {
   abgeschlossen: boolean;
   gesetze?: GesetzDarstellung[];
   bestandAbgeglichen?: boolean;
+  mobil?: boolean;
 }) {
+  const steuerung = useAktualisierungssteuerung({
+    istAnsichtSichtbar: () => false,
+    onInfoAktualisiert: () => {},
+  });
   const beendet = useHintergrundAktualisierung({
     startAbgeschlossen: abgeschlossen,
     bestandAbgeglichen,
     gesetze: alsSuchverzeichniseintraege(gesetze),
-    onInfoAktualisiert: () => {},
+    steuerung,
+    mobil,
   });
   useEffect(() => {
     ersterDurchlaufBeendet = beendet;
@@ -152,4 +160,31 @@ it('meldet bei leerem Bestand erst nach dem Suchverzeichnisabgleich „nicht fä
   await act(async () => dom.root.render(<Ansicht abgeschlossen gesetze={[]} bestandAbgeglichen />));
   expect(ersterDurchlaufBeendet).toBe(true);
   expect(laeufe()).toBe(0);
+});
+
+it('prüft mobil erst nach Bestandsbereitschaft und erneut bei tatsächlicher Vordergrundrückkehr', async () => {
+  const sichtbarkeit = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+  async function sichtbarkeitMelden(zustand: DocumentVisibilityState) {
+    sichtbarkeit.mockReturnValue(zustand);
+    await act(async () => void document.dispatchEvent(new Event('visibilitychange')));
+  }
+  try {
+    await act(async () => dom.root.render(<Ansicht abgeschlossen mobil />));
+    await sichtbarkeitMelden('hidden');
+    await zeit(3_600_000);
+    await sichtbarkeitMelden('visible');
+    expect(laeufe()).toBe(0);
+    await act(async () => dom.root.render(<Ansicht abgeschlossen mobil bestandAbgeglichen />));
+    expect(laeufe()).toBe(1);
+    await sichtbarkeitMelden('visible');
+    expect(laeufe()).toBe(1);
+    await zeit(1);
+    await sichtbarkeitMelden('hidden');
+    await sichtbarkeitMelden('visible');
+    expect(laeufe()).toBe(2);
+    await zeit(3_599_999);
+    expect(laeufe()).toBe(3);
+  } finally {
+    sichtbarkeit.mockRestore();
+  }
 });

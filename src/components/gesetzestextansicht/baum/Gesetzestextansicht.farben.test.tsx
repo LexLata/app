@@ -44,7 +44,7 @@ function Ansicht({ minimal, weggefallen }: { minimal: boolean; weggefallen: bool
       <EinklappCtx.Provider
         value={{
           ...basis,
-          minimalistischerModus: minimal,
+          klappChevronsSichtbar: !minimal,
           aktivesElementId,
           onNormKlick: setAktivesElementId,
           onUeberschriftKlick: setAktivesElementId,

@@ -7,9 +7,9 @@ import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { GesetzInfoOverlay } from '@/components/hauptfenster/gesetze/gesetzesinformation/gesetzesinformation.index';
-import { ImportindexOverlay } from '@/components/hauptfenster/importindex-overlay/importindex-overlay.index';
-import { VerlaufOverlay } from '@/components/hauptfenster/verlauf/verlauf.index';
+import { GesetzInfoOverlay } from '@/desktop/components/hauptfenster/gesetze/gesetzesinformation-overlay/GesetzInfoOverlay';
+import { ImportindexOverlay } from '@/desktop/components/hauptfenster/importindex-overlay/importindex-overlay.index';
+import { VerlaufOverlay } from '@/desktop/components/hauptfenster/verlauf-overlay/verlauf-overlay.index';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
 const { aktualisieren, wiederherstellen, vorschau } = vi.hoisted(() => ({
@@ -17,7 +17,10 @@ const { aktualisieren, wiederherstellen, vorschau } = vi.hoisted(() => ({
   wiederherstellen: vi.fn(async () => undefined),
   vorschau: vi.fn(),
 }));
-vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({ useUiSkalierungsFaktor: () => 1 }));
+vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({
+  useUiSkalierungsFaktor: () => 1,
+  useStilPlattformart: () => 'desktop',
+}));
 vi.mock('@/lib/utils/datumFormat', () => ({
   formatDatumLang: () => 'Art. 1 Abs. 1',
   formatAusfertigung: () => 'Art. 1 Abs. 1',

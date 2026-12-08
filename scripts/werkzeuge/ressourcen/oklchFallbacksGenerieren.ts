@@ -6,15 +6,15 @@
 //   npx tsx scripts/werkzeuge/ressourcen/oklchFallbacksGenerieren.ts
 //
 // Berechnet die statischen Hex-/rgba()-Werte im
-// "@supports not (color: oklch(0% 0 0))"-Fallback-Block in src/index.css neu
+// "@supports not (color: oklch(0% 0 0))"-Fallback-Block in src/design-tokens.css neu
 // – aus genau denselben OKLCH-Quelldefinitionen, aus denen dieser Block
 // ursprünglich von Hand abgeleitet wurde (das manuelle Nachziehen bei
 // Änderungen übernimmt jetzt dieses Skript, siehe Kopfkommentar dort).
 // Betrifft NUR die zwei Fallback-Blöcke selbst (Hell/Dunkel); die
-// oklch()-Definitionen weiter oben in index.css sind die alleinige Quelle
+// oklch()-Definitionen weiter oben in design-tokens.css sind die alleinige Quelle
 // der Wahrheit und werden hier nur gelesen, nie verändert.
 //
-// Bewusst KEIN generischer CSS-/var()/calc()-Parser: index.css hat für genau
+// Bewusst KEIN generischer CSS-/var()/calc()-Parser: design-tokens.css hat für genau
 // die hier relevanten Variablen eine feste, bekannte Struktur (siehe
 // FORMELN unten). Ändert sich diese Struktur grundlegend (neue Variablen,
 // andere Referenzen), muss dieses Skript entsprechend nachgezogen werden –
@@ -23,7 +23,7 @@
 //
 // Deckt identisch zum bestehenden Fallback-Block NUR "blau" ab (die
 // [data-*]-Paletten-Overrides greifen ohne OKLCH-Unterstützung ohnehin nicht,
-// siehe Kommentar in index.css).
+// siehe Kommentar in design-tokens.css).
 
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -31,7 +31,7 @@ import { fileURLToPath } from 'node:url';
 import { converter, formatHex } from 'culori';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const CSS_PFAD = join(__dirname, '..', '..', '..', 'src', 'index.css');
+const CSS_PFAD = join(__dirname, '..', '..', '..', 'src', 'design-tokens.css');
 
 const nachRgb = converter('rgb');
 
@@ -57,15 +57,15 @@ function oklchZuRgba(l: number, c: number, h: number, alphaProzent: number): str
   return `rgba(${r}, ${g}, ${b}, ${alpha})`;
 }
 
-// ---------- Globale, themenunabhängige Konstanten (:root oben in index.css) ----------
+// ---------- Globale, themenunabhängige Konstanten (erster [data-farbbereich]-Block in design-tokens.css) ----------
 // Enthält jetzt auch die gemeinsamen Deltas (--delta-*) und Alpha-Werte
 // (--trenner-ebene-alpha etc.) – seit der Grauton-/Lightness-Vereinheitlichung
 // (Absprache) sind bg-*/text-*/l-strong/l-pale keine Pro-Theme-Literale mehr,
 // sondern werden aus den Theme-Ankern (s.u.) + diesen globalen Deltas
-// berechnet, genau wie in index.css selbst.
+// berechnet, genau wie in design-tokens.css selbst.
 
 function leseGlobaleZahl(css: string, name: string): number {
-  // Nur EINMAL im Dokument erwartet, im allerersten ":root{...}"-Block –
+  // Nur EINMAL im Dokument erwartet, im allerersten "[data-farbbereich]{...}"-Block –
   // als einfache "--name: 12.34;" bzw. "--name: 12.34%;"-Deklaration.
   const treffer = css.match(new RegExp(`--${name}:\\s*([\\d.]+)%?\\s*;`));
   if (!treffer) throw new Error(`Globale Variable --${name} nicht gefunden`);
@@ -80,20 +80,21 @@ interface ThemeAnker {
   lRahmen: number;
   richtungAbstufung: number;
   /** --delta-bg-panel: global 4.18 (Dunkel), in Hell auf 0 überschrieben
-   *  (siehe Kommentar in index.css) – daher pro Theme statt global gelesen. */
+   *  (siehe Kommentar in design-tokens.css) – daher pro Theme statt global gelesen. */
   deltaBgPanel: number;
   /** Literal im Hell-Block, "var(--bg-haupt)" im Dunkel-Block (siehe
-   *  Kommentar in index.css) – hier bereits als fertige Zahl aufgelöst. */
+   *  Kommentar in design-tokens.css) – hier bereits als fertige Zahl aufgelöst. */
   tastaturHintergrundBg: number;
   hervorhebenKaestchenBg: number;
   strukturkontextleisteSchattenAlpha: number;
 }
 
-/** Extrahiert den Inhalt eines ":root[data-farbschema='...']{ ... }"-Blocks
+/** Extrahiert den Inhalt eines "[data-farbbereich][data-farbschema='...']{ ... }"-Blocks
  *  als reinen Text (für die nachfolgenden Einzel-Regexe). */
 function leseFarbschemaBlock(css: string, schema: 'hell' | 'dunkel'): string {
-  const start = css.indexOf(`:root[data-farbschema='${schema}']`);
-  if (start === -1) throw new Error(`Block :root[data-farbschema='${schema}'] nicht gefunden`);
+  const start = css.indexOf(`[data-farbbereich][data-farbschema='${schema}']`);
+  if (start === -1)
+    throw new Error(`Block [data-farbbereich][data-farbschema='${schema}'] nicht gefunden`);
   const klammerStart = css.indexOf('{', start);
   const klammerEnde = css.indexOf('\n}', klammerStart);
   if (klammerStart === -1 || klammerEnde === -1) {
@@ -180,7 +181,7 @@ interface ThemeWerte {
   lPale: number;
 }
 
-/** Wendet dieselben Formeln an wie index.css selbst (siehe dortiger
+/** Wendet dieselben Formeln an wie design-tokens.css selbst (siehe dortiger
  *  Kommentar "Aus den Theme-Ankern + globalen Deltas abgeleitet"): Anker
  *  (pro Theme) + globale Deltas + Vorzeichen (--richtung-abstufung) ergeben
  *  die abgeleiteten Grau-/Lightness-Stufen. */
@@ -250,7 +251,7 @@ const hell = leiteThemeWerteAb(ankerHell, deltas);
 const dunkel = leiteThemeWerteAb(ankerDunkel, deltas);
 
 /** Berechnet alle Fallback-Werte für ein Theme. Die FORMELN hier bilden 1:1
- *  die Definitionen weiter unten in index.css ab (--akzent, --akzent-blass,
+ *  die Definitionen weiter unten in design-tokens.css ab (--akzent, --akzent-blass,
  *  --akzent-warnung, --ueberschrift-rot(-blass), --aktiv-element(-blass),
  *  --aktiv-ueberschrift(-blass), --markierungsfarbe(-blass),
  *  --akzent-einheitlich) – siehe Kopfkommentar zu diesem Skript. */
@@ -283,7 +284,7 @@ function berechneFallbackWerte(t: ThemeWerte) {
     markierungsfarbe: oklchZuHex(t.lAccent, g.cBlue, g.hBlue),
     markierungsfarbeBlass: oklchZuHex(t.lPale, g.cBlue * g.chromaBlassFaktor, g.hBlue),
     // --auswahl-text: oklch(100% 0 0) – fixes Weiß, theme-unabhängig (siehe
-    // index.css), daher hier ohne Bezug zu t/g berechnet.
+    // design-tokens.css), daher hier ohne Bezug zu t/g berechnet.
     auswahlText: oklchZuHex(100, 0, 0),
     // --auswahl-text-sekundaer: color-mix(in oklch, var(--auswahl-text) 75%,
     // transparent) – da --auswahl-text fixes Weiß ist, entspricht das einem
@@ -357,13 +358,14 @@ function wendeAlleWerteAn(
 // ---------- Fallback-Abschnitt in zwei Blöcken ersetzen ----------
 // @supports enthält seit der Media-Query-Bereinigung (data-farbschema wird
 // von index.html jetzt IMMER gesetzt, siehe dortiger Kommentar) nur noch die
-// zwei :root[data-farbschema=…]-Blöcke, keinen @media-Zweig mehr.
+// zwei [data-farbbereich][data-farbschema=…]-Blöcke, keinen @media-Zweig mehr.
 
 const supportsStart = css.indexOf('@supports not (color: oklch(0% 0 0))');
-const supportsEndeSuchStart = css.indexOf('\n}\n\n/* ---------- Reset ---------- */');
+// Erste schließende Klammer am Zeilenanfang nach dem Start beendet den @supports-Block.
+const supportsEndeSuchStart = supportsStart === -1 ? -1 : css.indexOf('\n}', supportsStart);
 if (supportsStart === -1 || supportsEndeSuchStart === -1) {
   throw new Error(
-    '@supports-Fallback-Block nicht gefunden – Skript nicht mehr synchron zu index.css?',
+    '@supports-Fallback-Block nicht gefunden – Skript nicht mehr synchron zu design-tokens.css?',
   );
 }
 const supportsEnde = supportsEndeSuchStart + '\n}'.length;
@@ -392,10 +394,14 @@ function ersetzeTeilblock(
   return ganzerBlock.slice(0, klammerStart) + neuerTeil + ganzerBlock.slice(klammerEnde);
 }
 
-supportsBlock = ersetzeTeilblock(supportsBlock, /:root\[data-farbschema='hell'\]\s*{/, werteHell);
 supportsBlock = ersetzeTeilblock(
   supportsBlock,
-  /:root\[data-farbschema='dunkel'\]\s*{/,
+  /\[data-farbbereich\]\[data-farbschema='hell'\]\s*{/,
+  werteHell,
+);
+supportsBlock = ersetzeTeilblock(
+  supportsBlock,
+  /\[data-farbbereich\]\[data-farbschema='dunkel'\]\s*{/,
   werteDunkel,
 );
 
@@ -406,6 +412,6 @@ if (neuesCss === css) {
 } else {
   writeFileSync(CSS_PFAD, neuesCss, 'utf-8');
   console.log(
-    'src/index.css aktualisiert: Fallback-Werte neu aus den OKLCH-Definitionen berechnet.',
+    'src/design-tokens.css aktualisiert: Fallback-Werte neu aus den OKLCH-Definitionen berechnet.',
   );
 }

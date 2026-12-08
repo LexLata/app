@@ -79,14 +79,21 @@ export function legeKuratierteListeUeber(
 
 let erfolg: VerzeichnisErgebnis | undefined;
 /** Nur erfolgreiche Ressourcenlesungen werden im aktuellen Fenster zwischengespeichert. */
-export async function leseKuratierteListe(): Promise<VerzeichnisErgebnis> {
-  if (erfolg) return erfolg;
+export async function leseKuratierteListe(
+  leseRessource?: (pfad: string) => Promise<string>,
+): Promise<VerzeichnisErgebnis> {
+  if (!leseRessource && erfolg) return erfolg;
   try {
-    const liste = parseKuratierteListe(
-      await readTextFile(await ressourcenPfad('resources/europa/europaKuratiert.json')),
-    );
-    erfolg = { eintraege: legeKuratierteListeUeber([], liste), fehler: [] };
-    return erfolg;
+    const pfad = 'resources/europa/europaKuratiert.json';
+    const xml = leseRessource
+      ? await leseRessource(pfad)
+      : await readTextFile(await ressourcenPfad(pfad));
+    const ergebnis = {
+      eintraege: legeKuratierteListeUeber([], parseKuratierteListe(xml)),
+      fehler: [],
+    };
+    if (!leseRessource) erfolg = ergebnis;
+    return ergebnis;
   } catch (e) {
     return {
       eintraege: [],

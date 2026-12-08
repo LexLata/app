@@ -141,9 +141,10 @@ describe('Kandidatenrangfolge', () => {
     'belässt übrige Normgeber für %s gemeinsam mehrdeutig',
     (ausgang) => {
       const rest = kandidaten.filter((g) => !['de-bund', 'eu'].includes(g.normgeber));
-      expect(waehleGesetzeskandidat('TestG', ausgang, rest)).toEqual({ mehrdeutig: true });
-      expect(waehleGesetzeskandidat('TestG', ausgang, [...rest].reverse())).toEqual({
+      expect(waehleGesetzeskandidat('TestG', ausgang, rest)).toMatchObject({ mehrdeutig: true });
+      expect(waehleGesetzeskandidat('TestG', ausgang, [...rest].reverse())).toMatchObject({
         mehrdeutig: true,
+        kandidaten: expect.arrayContaining(rest),
       });
     },
   );
@@ -155,7 +156,7 @@ describe('Kandidatenrangfolge', () => {
           { kurztitel: 'G', normgeber: 'unbekannt' },
           { kurztitel: 'G', normgeber: 'kirche' },
         ]),
-      ).toEqual({ mehrdeutig: true });
+      ).toMatchObject({ mehrdeutig: true });
     },
   );
   it('erfindet keinen fehlenden Kandidaten', () => {
@@ -219,11 +220,16 @@ describe('Kurztiteleingaben', () => {
       { kurztitel: 'SGB\u00a0IV', normgeber: 'de-bund' },
       { kurztitel: 'SGB\u202fIV', normgeber: 'de-bund' },
     ];
-    expect(waehleGesetzeskandidat('SGB IV', 'de-bund', kandidaten)).toEqual({ mehrdeutig: true });
-    expect(waehleGesetzeskandidat('SGB IV', 'de-bund', [...kandidaten].reverse())).toEqual({
+    expect(waehleGesetzeskandidat('SGB IV', 'de-bund', kandidaten)).toMatchObject({
       mehrdeutig: true,
     });
-    expect(waehleGesetzeskandidat('SGB IV.', 'de-bund', kandidaten)).toEqual({ mehrdeutig: true });
+    expect(waehleGesetzeskandidat('SGB IV', 'de-bund', [...kandidaten].reverse())).toMatchObject({
+      mehrdeutig: true,
+      kandidaten: expect.arrayContaining(kandidaten),
+    });
+    expect(waehleGesetzeskandidat('SGB IV.', 'de-bund', kandidaten)).toMatchObject({
+      mehrdeutig: true,
+    });
   });
 });
 

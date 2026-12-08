@@ -1,4 +1,5 @@
 // Sammel-Export übernimmt fertige Nutzerdatendateien ohne deren Speicherpfade.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { beforeEach, expect, it, vi } from 'vitest';
 import { strFromU8, unzipSync } from 'fflate';
 const favoriten = vi.fn(async () => [{ name: 'BGB-favoriten.xml', inhalt: 'Favoriten roh' }]);
@@ -17,9 +18,12 @@ vi.mock('@tauri-apps/plugin-fs', async (original) => ({
   readTextFile: (...args: unknown[]) => rohLesen(...args),
   readDir: (...args: unknown[]) => ordnerLesen(...args),
 }));
+vi.mock('@tauri-apps/api/core', async (original) => {
+  const kern = await original<typeof import('@tauri-apps/api/core')>();
+  return { ...kern, invoke: mitDatenordner(kern.invoke) };
+});
 vi.mock('@tauri-apps/api/path', () => ({
   join: async (...teile: string[]) => teile.join('/'),
-  localDataDir: async () => '/daten',
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
   ladeAlleGesetze: vi.fn(),

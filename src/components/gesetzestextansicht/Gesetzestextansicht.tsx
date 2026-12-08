@@ -1,5 +1,6 @@
 // Gesetzestextansicht.tsx
 // Rendert das Steuerungsmodell und verbindet Auswahl, Markierungen und Favoriten.
+import { useMobileMarkierungsauswahl } from './useMobileMarkierungsauswahl';
 import { messeSichtbareDarstellung } from '@/lib/utils/perfMessung';
 import { meldeSpeicherauskunft } from '@/lib/utils/speicherMessung';
 import { meldeScrollMessziel } from '@/lib/utils/scrollMesslaufAnmeldung';
@@ -9,11 +10,21 @@ import {
   TextDarstellungsRahmen,
   type TextDarstellungsModell,
 } from '@/components/gesetzestextansicht/text-darstellung/text-darstellung.index';
-import { Profiler, useEffect, useLayoutEffect, useRef, useMemo, useCallback, useId } from 'react';
+import {
+  Profiler,
+  type ReactElement,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useMemo,
+  useCallback,
+  useId,
+} from 'react';
 import {
   useAnsichtssteuerung,
   StrukturKontextLeiste,
 } from './ansichtssteuerung/ansichtssteuerung.index';
+import { useStilPlattformart } from '@/hooks/einstellungen/useUiGroesse';
 import { EinklappCtx } from '@/components/gesetzestextansicht/Gesetzestextansicht.context';
 import type { EinklappState } from '@/components/gesetzestextansicht/Gesetzestextansicht.context';
 import { MarkierungCtx } from '@/components/gesetzestextansicht/markierung/markierung.index';
@@ -22,6 +33,8 @@ import {
   useAuswahlleiste,
   useZitatKopieren,
   Auswahlleiste,
+  erfassteAuswahl,
+  useAuswahlkuerzel,
 } from '@/components/gesetzestextansicht/auswahl/auswahl.index';
 import {
   TEXT_SPALTE_BREITE,
@@ -29,10 +42,10 @@ import {
   berechneTitelEinzug,
 } from './Gesetzestextansicht.layout';
 import { VirtualisierteListe } from './baum/baum.index';
-import { useFavoritenleiste } from '@/components/seitenleisten/seitenleisten.index';
+import { useFavoritenleiste } from '@/hooks/favoriten/useFavoritenleiste';
 import type { GesetzestextansichtProps } from '@/components/gesetzestextansicht/Gesetzestextansicht.types';
 import { useMarkierungCtxValue } from '@/components/gesetzestextansicht/markierung/markierung.index';
-import { pruefeKurzform, vollstaendigeBezeichnung } from '@/lib/domain/norm/norm.index';
+import { pruefeSpeicherbarkeit } from '@/lib/domain/aktives-element/aktives-element.index';
 import {
   SCHRIFTGROESSE_DEFAULT,
   SCHRIFTART_DEFAULT,
@@ -50,6 +63,7 @@ import {
 export function Gesetzestextansicht({
   gesetz,
   initialNorm,
+  initialNormKennung,
   initialScrollIndex,
   initialScrollOffsetInItem = 0,
   onScrollIndexChange,
@@ -60,19 +74,10 @@ export function Gesetzestextansicht({
   onAktivierung,
   onBedienung,
   onEinklappZustandChange,
-  schriftgroesse = SCHRIFTGROESSE_DEFAULT,
-  schriftart = SCHRIFTART_DEFAULT,
-  zeilenabstand = ZEILENABSTAND_DEFAULT,
-  blocksatz,
-  silbentrennungAktiviert = SILBENTRENNUNG_DEFAULT,
-  strukturKontextLeisteGroesse = STRUKTURKONTEXTLEISTE_GROESSE_WERTE[
-    STRUKTURKONTEXTLEISTE_GROESSE_DEFAULT
-  ],
-  lesbareZeilenlaenge = LESBARE_ZEILENLAENGE_DEFAULT,
-  maxTextSpalteBreite = TEXT_SPALTE_BREITE,
-  randInline = STANDARD_RAND_INLINE,
-  satzNeuZeile = true,
+  darstellung = {},
   markierungenDeaktiviert = false,
+  auswahlBedienbar = true,
+  onAuswahlAbbruchAendern,
   onTabBezeichnung,
   favoritenVersion = 0,
   seitenleistenTastenkuerzel = false,
@@ -86,12 +91,35 @@ export function Gesetzestextansicht({
   onHervorheben,
   onVerweismarkierungAnfrage,
   onKommentarAnfrage,
+  onMobilerVerweisAnfrage,
+  onMobilerKommentarAnfrage,
   minimalistischerModus = false,
   onFavoritenStatusAendern,
   onSpeicherbareNormAendern,
   onKlappstufenStatusAendern,
+  mobilePfeilbedienung,
+  mobileMarkierungskuerzel,
   einfuehrungSperren,
 }: GesetzestextansichtProps) {
+  const {
+    schriftgroesse = SCHRIFTGROESSE_DEFAULT,
+    schriftart = SCHRIFTART_DEFAULT,
+    zeilenabstand = ZEILENABSTAND_DEFAULT,
+    blocksatz,
+    silbentrennungAktiviert = SILBENTRENNUNG_DEFAULT,
+    strukturKontextLeisteGroesse = STRUKTURKONTEXTLEISTE_GROESSE_WERTE[
+      STRUKTURKONTEXTLEISTE_GROESSE_DEFAULT
+    ],
+    lesbareZeilenlaenge = LESBARE_ZEILENLAENGE_DEFAULT,
+    maxTextSpalteBreite = TEXT_SPALTE_BREITE,
+    randInline = STANDARD_RAND_INLINE,
+    satzNeuZeile = true,
+  } = darstellung;
+  // Darstellung der Klapp-Chevrons samt reservierter Spalte: Desktop aus der
+  // Einstellung Minimalistischer Modus, Mobile grundsätzlich ohne (auch bei Maus
+  // am Tablet). Klappen per Antippen und Aktivzeiger bleiben unberührt.
+  const plattformart = useStilPlattformart();
+  const klappChevronsSichtbar = plattformart !== 'mobile' && !minimalistischerModus;
   const textDarstellung: TextDarstellungsModell = useTextDarstellungsModell({
     schriftart,
     zeilenabstand,
@@ -125,6 +153,7 @@ export function Gesetzestextansicht({
       lesezeichenGeladen &&
       (seitenleistenFavoriten === undefined || seitenleistenFavoriten === favoritenEintraege),
     initialNorm,
+    initialNormKennung,
     initialScrollIndex,
     initialScrollOffsetInItem,
     onScrollIndexChange,
@@ -143,13 +172,14 @@ export function Gesetzestextansicht({
     randInline,
     onTabBezeichnung,
     onKlappstufenStatusAendern,
+    mobilePfeilbedienung,
     einfuehrungSperren,
     messung: textDarstellung.messung,
     lang: textDarstellung.lang,
     hyphens: textDarstellung.hyphens,
     textAlign: textDarstellung.textAlign,
     satzNeuZeile,
-    inhaltEinzug: berechneTitelEinzug(minimalistischerModus, schriftgroesse),
+    inhaltEinzug: berechneTitelEinzug(klappChevronsSichtbar, schriftgroesse),
     strukturKontextLeisteGroesse,
   });
   const { containerRef, bereit } = steuerung;
@@ -203,13 +233,13 @@ export function Gesetzestextansicht({
   // Wichtig: favoritenEintraege[].xmlId ist data.xmlId (stabil), aktivesElementId
   // aber data.id (zufällig pro Parse-Lauf, siehe useStrukturZustand.ts) – ein
   // direkter Vergleich der beiden träfe nie zu. Stattdessen wird, wie beim
-  // Speichern selbst (aktivesElementBezeichnungErmitteln in
-  // useLesezeichenUndFavoriten.ts), über die bezeichnung verglichen.
-  const aktuelleBezeichnung = useMemo(() => {
+  // Speichern selbst (pruefeSpeicherbarkeit), über die bezeichnung verglichen.
+  const speicherbarkeit = useMemo(() => {
     const el = elemente.find((e) => e.data.id === aktivesElementId);
-    const pruefung = el ? pruefeKurzform(gesetz, el) : null;
-    return el && pruefung?.ok ? vollstaendigeBezeichnung(gesetz, el.data.xmlId) : null;
+    return el ? pruefeSpeicherbarkeit(gesetz, el) : null;
   }, [elemente, gesetz, aktivesElementId]);
+  const aktuelleBezeichnung = speicherbarkeit?.speicherbar ? speicherbarkeit.bezeichnung : null;
+  const nichtSpeicherbar = speicherbarkeit?.speicherbar === false ? speicherbarkeit : null;
   const istAktuellFavorit = useMemo(
     () =>
       !!aktuelleBezeichnung &&
@@ -225,8 +255,9 @@ export function Gesetzestextansicht({
       aktuelleBezeichnung
         ? { gesetz, bezeichnung: aktuelleBezeichnung, istFavorit: istAktuellFavorit }
         : null,
+      nichtSpeicherbar,
     );
-  }, [gesetz, aktuelleBezeichnung, istAktuellFavorit]);
+  }, [gesetz, aktuelleBezeichnung, istAktuellFavorit, nichtSpeicherbar]);
   useLayoutEffect(
     () => () => {
       normMeldungRef.current?.(null);
@@ -274,21 +305,34 @@ export function Gesetzestextansicht({
   // Mehrfenster-Sync aktuell halten – siehe useMarkierungenAnzeige.ts.
   const { markierungenNachXmlId } = useMarkierungenAnzeige(gesetz, markierungenDeaktiviert);
 
-  // Schwebende Auswahlleiste bei Pointer-Drag-Textauswahl – siehe
-  // useAuswahlleiste.ts. Zweiter Eintrittspunkt für dieselben
-  // Aktionen wie Tastenkürzel/Menü, daher rein additiv (onUnterstreichen usw.
-  // bleiben optional – ohne sie zeigt die Leiste nichts an, siehe Rendering
-  // unten).
+  // Schwebende Auswahlleiste bei Textauswahl – siehe useAuswahlleiste.ts.
+  // Zweiter Eintrittspunkt für dieselben Aktionen wie Tastenkürzel/Menü, daher
+  // rein additiv: onUnterstreichen usw. bleiben optional – die Leiste zeigt
+  // nur angebundene Aktionen; "Zitat kopieren" ist immer verfügbar.
   const {
     leiste,
     ausblenden: leisteAusblenden,
+    abbrechen: auswahlAbbrechen,
     setKopierenLaeuft,
   } = useAuswahlleiste({
     containerRef,
     gesetz,
     markierungenNachXmlId,
     markierungenDeaktiviert,
+    plattform: plattformart,
+    bedienbar: auswahlBedienbar,
   });
+  const auswahlAktiv = leiste !== null;
+  const auswahlAbbruchMeldungRef = useRef(onAuswahlAbbruchAendern);
+  useLayoutEffect(() => {
+    auswahlAbbruchMeldungRef.current = onAuswahlAbbruchAendern;
+  });
+  useEffect(() => {
+    const melden = auswahlAbbruchMeldungRef.current;
+    if (!melden || !auswahlAktiv) return;
+    melden(auswahlAbbrechen);
+    return () => melden(null);
+  }, [auswahlAktiv, auswahlAbbrechen]);
 
   // "Zitat kopieren" in derselben Leiste – siehe useZitatKopieren.ts
   // (kolokiert, nur hier gebraucht, kein App.tsx-Prop nötig).
@@ -300,12 +344,74 @@ export function Gesetzestextansicht({
     onVerweisBearbeiten,
     onKommentarKlick,
     onMarkierungLoeschen,
+    // Mobile: kein Desktop-Kontextmenü; Langdruck bleibt native Textauswahl.
+    kontextmenue: plattformart !== 'mobile',
+    nurVerlinkteVerweisziele: plattformart === 'mobile',
   });
 
   const einklappValue = useMemo<EinklappState>(
-    () => ({ ...steuerung.baum, minimalistischerModus }),
-    [steuerung.baum, minimalistischerModus],
+    () => ({ ...steuerung.baum, klappChevronsSichtbar }),
+    [steuerung.baum, klappChevronsSichtbar],
   );
+
+  // Symbole U/H und ihre Kürzel lösen denselben Handler aus.
+  const unterstreichen =
+    leiste && onUnterstreichen && (() => onUnterstreichen(erfassteAuswahl(leiste)));
+  const hervorheben = leiste && onHervorheben && (() => onHervorheben(erfassteAuswahl(leiste)));
+  const anfrageOptionen = {
+    containerRef,
+    leiste,
+    gesetz,
+    markierungenNachXmlId,
+    auswahlBedienbar: auswahlBedienbar && !markierungenDeaktiviert,
+    initialNormKennung,
+    aktivesElementId,
+  };
+  const kommentar = useMobileMarkierungsauswahl({
+    ...anfrageOptionen,
+    anfrage: onMobilerKommentarAnfrage,
+  });
+  const verweis = useMobileMarkierungsauswahl({
+    ...anfrageOptionen,
+    anfrage: onMobilerVerweisAnfrage,
+  });
+  useAuswahlkuerzel({
+    leisteSichtbar: leiste !== null,
+    erkenne: mobileMarkierungskuerzel,
+    aktionen: {
+      unterstreichung: unterstreichen || undefined,
+      hervorhebung: hervorheben || undefined,
+      kommentar: kommentar.perKuerzel,
+      verweismarkierung: verweis.perKuerzel,
+    },
+    onAusgefuehrt: leisteAusblenden,
+  });
+
+  // Nur tatsächlich angebundene Aktionen erscheinen in der Leiste.
+  const auswahlleiste = leiste && (
+    <Auswahlleiste
+      leiste={leiste}
+      darstellung={plattformart === 'mobile' ? 'mobile' : 'desktop'}
+      onUnterstreichen={unterstreichen || undefined}
+      onHervorheben={hervorheben || undefined}
+      onVerweismarkierungAnfrage={verweis.perAuswahlleiste ?? onVerweismarkierungAnfrage}
+      onVerweisBearbeiten={onVerweisBearbeiten}
+      onKommentarAnfrage={kommentar.perAuswahlleiste ?? onKommentarAnfrage}
+      onEntfernen={
+        onMarkierungLoeschen &&
+        ((eintraege) => {
+          if (!leiste.xmlId) return;
+          for (const eintrag of eintraege) onMarkierungLoeschen(leiste.xmlId, eintrag);
+        })
+      }
+      onZitatKopieren={zitatKopieren}
+      onKopierenLaeuftAendern={setKopierenLaeuft}
+      onAusgefuehrt={leisteAusblenden}
+    />
+  );
+
+  const leisteInTextspalte: ReactElement | null = plattformart === 'mobile' ? auswahlleiste : null;
+  const leisteSchwebend: ReactElement | null = plattformart === 'mobile' ? null : auswahlleiste;
 
   const inhalt = (
     <MarkierungCtx.Provider value={markierungValue}>
@@ -332,7 +438,7 @@ export function Gesetzestextansicht({
               skalierungsFaktor={strukturKontextLeisteGroesse}
               maxBreite={steuerung.textListe.maxTextBreite}
               randInline={randInline}
-              minimalistischerModus={minimalistischerModus}
+              klappChevronsSichtbar={klappChevronsSichtbar}
             />
             <UeberlagerterScrollbereich
               ref={containerRef}
@@ -350,30 +456,11 @@ export function Gesetzestextansicht({
                 randInline={randInline}
               />
             </UeberlagerterScrollbereich>
+            {/* Mobile: unten mittig im Textspaltenbereich (dieser Rahmen). */}
+            <>{leisteInTextspalte}</>
           </TextDarstellungsRahmen>
         </div>
-        {!!leiste &&
-          !!(
-            onUnterstreichen ||
-            onHervorheben ||
-            onVerweismarkierungAnfrage ||
-            onKommentarAnfrage
-          ) && (
-            <Auswahlleiste
-              leiste={leiste}
-              onUnterstreichen={() => onUnterstreichen?.()}
-              onHervorheben={() => onHervorheben?.()}
-              onVerweismarkierungAnfrage={() => onVerweismarkierungAnfrage?.()}
-              onKommentarAnfrage={() => onKommentarAnfrage?.()}
-              onEntfernen={(eintraege) => {
-                if (!leiste.xmlId || !onMarkierungLoeschen) return;
-                for (const eintrag of eintraege) onMarkierungLoeschen(leiste.xmlId, eintrag);
-              }}
-              onZitatKopieren={zitatKopieren}
-              onKopierenLaeuftAendern={setKopierenLaeuft}
-              onAusgefuehrt={leisteAusblenden}
-            />
-          )}
+        {leisteSchwebend}
       </EinklappCtx.Provider>
     </MarkierungCtx.Provider>
   );

@@ -11,7 +11,7 @@ import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
 // speichereVerweismarkierung – Charakterisierungstests VOR dem Cognitive-Complexity-
 // Refactor (siehe Kopfkommentar der Datei). Nur die drei tatsächlich
 // seiteneffektbehafteten Module werden gemockt (I/O bzw. Tauri-IPC); alle
-// reinen Domain-Funktionen (parseZitat, pruefeZusatzangabe,
+// reinen Domain-Funktionen (analysiereVerweistext, pruefeZusatzangabe,
 // findeElementZuBezeichnung, aktuellerTextAnPfad, …) laufen ECHT gegen von
 // Hand aufgebaute GesetzDarstellung-Fixtures – robuster als das Verhalten
 // dieser Funktionen ebenfalls zu mocken (siehe normAufloesung.test.ts für das
@@ -42,7 +42,7 @@ import {
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
 import { emitTo } from '@tauri-apps/api/event';
-import * as zitatModul from '@/lib/markierungen/intern/zitat/zitat.index';
+import * as verweiserkennung from '@/lib/domain/verweiserkennung/verweiserkennung.index';
 
 import { normAusgangsstelle } from '@/test/markierungen/ausgangsstelleFabrik';
 import { markierungsEinzelzugriffFuerTest } from '@/test/markierungen/markierungsEinzelzugriffFuerTest';
@@ -82,7 +82,8 @@ const importiereGesetze = vi.fn<
     fehlgeschlagene: { kurztitel: string; fehler: { grund: 'nichtImIndex'; meldung: string } }[];
   }>
 >();
-const ladeGesetzeskandidaten = vi.fn<() => Promise<Gesetzesreferenz[]>>();
+const ladeGesetzeskandidaten =
+  vi.fn<typeof import('@/lib/import/gesetzesimport/gesetzesimport.index').ladeGesetzeskandidaten>();
 const importiereGesetzesreferenz = vi.fn(async (ref: Gesetzesreferenz) => {
   const ergebnis = await importiereGesetze([ref.kurztitel]);
   return ergebnis.erfolgreiche[0]
@@ -177,6 +178,8 @@ describe('versucheFehlendeGesetzeImportieren', () => {
     const ergebnis = await versucheFehlendeGesetzeImportieren(
       [{ kurztitel: 'G', normgeber: 'de-bw' }],
       markierungsEinzelzugriffFuerTest,
+      undefined,
+      [{ kurztitel: 'G', normgeber: 'de-bw' }],
     );
     expect(ergebnis.mindestensEinErfolg).toBe(false);
     expect(ergebnis.neuFehlgeschlagen).toEqual([
@@ -198,6 +201,8 @@ describe('versucheFehlendeGesetzeImportieren', () => {
     const ergebnis = await versucheFehlendeGesetzeImportieren(
       [gesetzesreferenz({ kurztitel: 'ZPO' })],
       markierungsEinzelzugriffFuerTest,
+      undefined,
+      [gesetzesreferenz({ kurztitel: 'ZPO' })],
     );
 
     expect(aktualisiereGesetz).toHaveBeenCalledTimes(1);
@@ -232,6 +237,8 @@ describe('versucheFehlendeGesetzeImportieren', () => {
     const ergebnis = await versucheFehlendeGesetzeImportieren(
       [gesetzesreferenz({ kurztitel: 'ZPO' })],
       markierungsEinzelzugriffFuerTest,
+      undefined,
+      [gesetzesreferenz({ kurztitel: 'ZPO' })],
     );
 
     expect(ergebnis.mindestensEinErfolg).toBe(false);
@@ -272,6 +279,8 @@ describe('versucheFehlendeGesetzeImportieren', () => {
     await versucheFehlendeGesetzeImportieren(
       [gesetzesreferenz({ kurztitel: 'ZPO' }), gesetzesreferenz({ kurztitel: 'StPO' })],
       markierungsEinzelzugriffFuerTest,
+      undefined,
+      [gesetzesreferenz({ kurztitel: 'ZPO' })],
     );
 
     expect(aktualisiereGesetz).toHaveBeenCalledTimes(1);
@@ -468,14 +477,41 @@ describe('speichereVerweismarkierung', () => {
     expect(bestand).toEqual([referenz]);
   });
 
+  it('speichert einen mitgelieferten Alias mit seiner vollständigen kanonischen Referenz', async () => {
+    const referenz = { kurztitel: 'KWG', normgeber: 'de-bund' };
+    ladeGesetzeskandidaten.mockResolvedValue([
+      { ...referenz, langtitel: 'Gesetz über das Kreditwesen' },
+    ]);
+    vi.mocked(ladeAlleGesetze).mockResolvedValue([
+      gesetz('TestG'),
+      gesetz('KWG', undefined, [norm('5', '§ 5')]),
+    ]);
+    vi.mocked(hinzufuegenMarkierung).mockResolvedValue({ erfolgreich: true });
+    const text = '§ 5 des Kreditwesengesetzes';
+    await speichereVerweismarkierung(
+      verweismarkierungKontext(),
+      markierungsEinzelzugriffFuerTest,
+      text,
+      false,
+      false,
+      KEIN_FEHLGESCHLAGENER_IMPORT,
+    );
+    expect(vi.mocked(hinzufuegenMarkierung).mock.calls[0]?.[1].verweisinhalt).toMatchObject({
+      verweistext: text,
+      verweisziele: [
+        { gesetz: referenz, bezeichnung: '§ 5', verweistextZeichenbereich: [0, text.length] },
+      ],
+    });
+  });
+
   it('übergibt denselben unveränderten Bestand vorläufiger Analyse und endgültigem Parse', async () => {
     const bestand = [{ kurztitel: 'VO zu § 18 LHO', normgeber: 'de-bund' }];
     Object.freeze(bestand[0]);
     Object.freeze(bestand);
     ladeGesetzeskandidaten.mockClear().mockResolvedValue(bestand);
     vi.mocked(ladeAlleGesetze).mockResolvedValue([gesetz('TestG')]);
-    const analyse = vi.spyOn(zitatModul, 'analysiereZitatZiele');
-    const parse = vi.spyOn(zitatModul, 'parseZitat');
+    const analyse = vi.spyOn(verweiserkennung, 'analysiereVerweistextZielgesetze');
+    const parse = vi.spyOn(verweiserkennung, 'analysiereVerweistext');
     try {
       await speichereVerweismarkierung(
         verweismarkierungKontext(),
@@ -485,8 +521,8 @@ describe('speichereVerweismarkierung', () => {
         false,
         KEIN_FEHLGESCHLAGENER_IMPORT,
       );
-      expect(analyse).toHaveBeenCalledWith('§ 5 VO zu § 18 LHO', bestand);
-      expect(parse.mock.calls[0]?.[2]).toBe(bestand);
+      expect(analyse).toHaveBeenCalledWith('§ 5 VO zu § 18 LHO', expect.any(Object), 'de-bund');
+      expect(parse.mock.calls[0]?.[2]).toBe(analyse.mock.calls[0]?.[1]);
       expect(ladeGesetzeskandidaten).toHaveBeenCalledOnce();
       expect(ladeGesetzeskandidaten.mock.invocationCallOrder[0]).toBeLessThan(
         analyse.mock.invocationCallOrder[0]!,
@@ -910,6 +946,37 @@ describe('speichereVerweismarkierung', () => {
     },
   );
 
+  it.each([
+    ['§§ 280 Abs. 1, 281 Abs. 2 BGB', ['§ 280', '§ 281']],
+    ['§§ 280 bis 283 BGB', ['§ 280', '§ 283']],
+    ['§ 433a BGB', ['§ 433a']],
+  ] as const)('speichert genau die genannten BGB-Normen aus %s', async (text, bezeichnungen) => {
+    const bgb = gesetz('BGB', undefined, [
+      norm('280', '§ 280', [absatz('1')]),
+      norm('281', '§ 281', [absatz('2')]),
+      norm('282', '§ 282'),
+      norm('283', '§ 283'),
+      norm('433a', '§ 433a'),
+    ]);
+    vi.mocked(ladeAlleGesetze).mockResolvedValue([gesetz('TestG'), bgb]);
+    vi.mocked(hinzufuegenMarkierung).mockResolvedValue({ erfolgreich: true });
+    await speichereVerweismarkierung(
+      verweismarkierungKontext(),
+      markierungsEinzelzugriffFuerTest,
+      text,
+      false,
+      false,
+      KEIN_FEHLGESCHLAGENER_IMPORT,
+    );
+    expect(vi.mocked(hinzufuegenMarkierung).mock.calls[0]?.[1].verweisinhalt).toMatchObject({
+      verweistext: text,
+      verweisziele: bezeichnungen.map((bezeichnung) => ({
+        bezeichnung,
+        gesetz: { normgeber: bgb.normgeber, kurztitel: 'BGB' },
+      })),
+    });
+  });
+
   it('speichert §§ 5, 7 mit zwei kanonischen Einzelpräfixen', async () => {
     vi.mocked(ladeAlleGesetze).mockResolvedValue([
       gesetz('TestG', undefined, [
@@ -972,9 +1039,20 @@ describe('speichereVerweismarkierung', () => {
     },
   );
 
-  it.each(['Art 229 § 3, Art 229 § 4 EGBGB', 'Art 229 § 3, 4 EGBGB'])(
-    'speichert %s mit beiden Zielnormen und vollständigen Präfixen',
-    async (text) => {
+  it.each([
+    [
+      'Art 229 § 3, Art 229 § 4 EGBGB',
+      ['Art. 229', 'Art. 229 § 3', 'Art. 229', 'Art. 229 § 4'],
+      ['229', '229-3', '229', '229-4'],
+    ],
+    [
+      'Art 229 § 3, 4 EGBGB',
+      ['Art. 229', 'Art. 229 § 3', 'Art. 229 § 4'],
+      ['229', '229-3', '229-4'],
+    ],
+  ] as const)(
+    'speichert %s mit eigenen Zielen für Artikel und Binnenparagraphen',
+    async (text, bezeichnungen, ids) => {
       const artikel = norm('229', 'Art. 229');
       if (artikel.typ === 'norm')
         artikel.data = gliederungsartikel({
@@ -1004,22 +1082,16 @@ describe('speichereVerweismarkierung', () => {
       expect(hinzufuegenMarkierung).toHaveBeenCalledOnce();
       const verweisziele =
         vi.mocked(hinzufuegenMarkierung).mock.calls[0]![1].verweisinhalt?.verweisziele;
-      expect(verweisziele).toMatchObject([
-        {
+      expect(verweisziele).toMatchObject(
+        bezeichnungen.map((bezeichnung) => ({
           gesetz: gesetzesreferenz({ kurztitel: 'EGBGB' }),
-          bezeichnung: 'Art. 229 § 3',
-        },
-        {
-          gesetz: gesetzesreferenz({ kurztitel: 'EGBGB' }),
-          bezeichnung: 'Art. 229 § 4',
-        },
-      ]);
+          bezeichnung,
+          typ: 'zielnorm',
+          elementstand: expect.anything(),
+        })),
+      );
       const { verweisZuXmlId } = await import('@/lib/domain/norm/norm.index');
-      for (const ziel of verweisziele!) {
-        expect(verweisZuXmlId(g, ziel.bezeichnung ?? '')).toBe(
-          `229-${(ziel.bezeichnung ?? '').slice(-1)}`,
-        );
-      }
+      expect(verweisziele?.map((ziel) => verweisZuXmlId(g, ziel.bezeichnung ?? ''))).toEqual(ids);
     },
   );
 
@@ -1220,7 +1292,7 @@ describe('speichereVerweismarkierung', () => {
     ).toEqual({ kurztitel: 'SGB\u00a0IV', normgeber: 'de-bund' });
   });
 
-  it('bindet ein einmal gewähltes fehlendes Ziel über weitere Speicherversuche hinweg', async () => {
+  it('speichert nach dem Import die im laufenden Vorgang bestimmte Gesetzesreferenz', async () => {
     vi.mocked(ladeAlleGesetze).mockResolvedValue([]);
     const bund = { kurztitel: 'ZPO', normgeber: 'de-bund' };
     ladeGesetzeskandidaten.mockResolvedValue([bund]);
@@ -1256,17 +1328,42 @@ describe('speichereVerweismarkierung', () => {
     expect(zweites).toEqual(erstes);
     expect(gewaehlt).toEqual(new Map([['0', bund]]));
     expect(hinzufuegenMarkierung).not.toHaveBeenCalled();
+
+    const importiert = { ...gesetz('ZPO', undefined, [norm('1', '§ 1')]), ...bund };
+    const ausgang = { ...gesetz('TestG'), normgeber: 'de-bw' };
+    vi.mocked(ladeAlleGesetze).mockResolvedValue([ausgang, bw, importiert]);
+    ladeGesetzeskandidaten.mockResolvedValue([bw, importiert]);
+    vi.mocked(hinzufuegenMarkierung).mockResolvedValue({ erfolgreich: true });
+    await speichereVerweismarkierung(
+      kontext,
+      markierungsEinzelzugriffFuerTest,
+      '§ 1 ZPO',
+      false,
+      false,
+      KEIN_FEHLGESCHLAGENER_IMPORT,
+      gewaehlt,
+    );
+    expect(
+      vi.mocked(hinzufuegenMarkierung).mock.calls[0]?.[1].verweisinhalt?.verweisziele,
+    ).toMatchObject([{ gesetz: bund, bezeichnung: '§ 1' }]);
   });
 
-  it('bewahrt das gespeicherte Ziel beim unveränderten Bearbeiten eines Verweises', async () => {
-    const bw = { ...gesetz('ZPO'), normgeber: 'de-bw' };
+  it.each([
+    ['§ 1 ZPO', '§ 1'],
+    ['§ 2 ZPO', '§ 2'],
+  ])('erkennt beim Bearbeiten mit Eingabe %s alle Ziele neu', async (text, bezeichnung) => {
+    const bw = {
+      ...gesetz('ZPO', undefined, [norm('1', '§ 1'), norm('2', '§ 2')]),
+      normgeber: 'de-bw',
+    };
+    vi.mocked(aktualisiereZielnorm).mockResolvedValue('geaendert');
     vi.mocked(ladeAlleGesetze).mockResolvedValue([bw]);
     ladeGesetzeskandidaten.mockResolvedValue([bw]);
     const bund = { kurztitel: 'ZPO', normgeber: 'de-bund' };
     const kontext = verweismarkierungKontext({
       gesetz: { kurztitel: 'TestG', normgeber: 'de-bw' },
       bearbeiten: {
-        zitatText: '§ 1 ZPO',
+        verweistext: '§ 1 ZPO',
         vorher: {
           elementstand: testElementstand(),
           verweisinhalt: {
@@ -1287,16 +1384,24 @@ describe('speichereVerweismarkierung', () => {
       await speichereVerweismarkierung(
         kontext,
         markierungsEinzelzugriffFuerTest,
-        '§ 1 ZPO',
+        text,
         false,
         false,
         KEIN_FEHLGESCHLAGENER_IMPORT,
       ),
-    ).toEqual({
-      art: 'fehler',
-      fehler: [{ art: 'gesetz', text: 'ZPO ist nicht auf dem Gerät.', gesetz: bund }],
+    ).toEqual({ art: 'erfolg' });
+    expect(aktualisiereZielnorm).toHaveBeenCalledOnce();
+    expect(vi.mocked(aktualisiereZielnorm).mock.calls[0]?.[2]).toMatchObject({
+      verweistext: text,
+      verweisziele: [
+        {
+          typ: 'zielnorm',
+          gesetz: { kurztitel: 'ZPO', normgeber: 'de-bw' },
+          bezeichnung,
+          verweistextZeichenbereich: [0, text.length],
+        },
+      ],
     });
-    expect(aktualisiereZielnorm).not.toHaveBeenCalled();
   });
 
   it.each(['   ', 'und', ',', '/'])('meldet fehlende Norm bei %j', async (text) => {
@@ -1498,7 +1603,7 @@ describe('speichereVerweismarkierung', () => {
     });
   });
 
-  describe('Ambiguität (Komma-Grenze nach Abs., siehe zitatParser.ts)', () => {
+  describe('Ambiguität (Komma-Grenze nach Abs., siehe verweistextParser.ts)', () => {
     it('verwirft den Kandidaten, wenn die vorherige Norm den genannten Absatz tatsächlich hat', async () => {
       // "§ 280 Abs. 1, 3, 281": "3" ist mehrdeutig (Abs. 3 von § 280 ODER
       // eigenständige Norm "3") – § 280 hat hier tatsächlich einen Abs. 3,
@@ -1539,7 +1644,7 @@ describe('speichereVerweismarkierung', () => {
     });
 
     it('behandelt den Kandidaten als eigenständige Norm, wenn die vorherige Norm den Absatz NICHT hat', async () => {
-      // Gleicher Zitat-Text, aber § 280 hat diesmal KEINEN Abs. 3 – die
+      // Gleicher Verweistext, aber § 280 hat diesmal KEINEN Abs. 3 – die
       // Mehrdeutigkeit löst sich also zugunsten von "eigenständige Norm 3"
       // auf, die hier mangels Norm "3" im Gesetz als Fehler landet.
       const testG = gesetz('TestG', undefined, [
@@ -1574,7 +1679,7 @@ describe('speichereVerweismarkierung', () => {
     function bearbeitenKontext(): VerweismarkierungKontext {
       return verweismarkierungKontext({
         bearbeiten: {
-          zitatText: '§ 1',
+          verweistext: '§ 1',
           vorher: {
             elementstand: testElementstand(),
             verweisinhalt: { verweistext: '§ 1', verweisziele: [] },

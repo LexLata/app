@@ -45,8 +45,8 @@ export function geschuetzterBlatttext(original: string): GeschuetzterDarstellung
   return kennzeichne(schuetzeLeerzeichen(original));
 }
 
-/** Schützt das vollständige Zitat einschließlich verkürzter Normangaben. */
-export function geschuetzterZitattext(original: string): GeschuetzterDarstellungstext {
+/** Schützt den vollständigen Verweistext einschließlich verkürzter Normangaben. */
+export function geschuetzterVerweistext(original: string): GeschuetzterDarstellungstext {
   return kennzeichne(schuetzeLeerzeichenZitat(original));
 }
 

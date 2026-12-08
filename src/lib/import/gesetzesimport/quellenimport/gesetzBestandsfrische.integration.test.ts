@@ -69,19 +69,23 @@ vi.mock('@tauri-apps/api/event', () => ({
   },
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: async (befehl: string, args?: { kurztitel: string }) => {
+  invoke: async (
+    befehl: string,
+    args?: { gesetzesreferenzSchluessel: string; vorgangskennung?: string },
+  ) => {
     umgebung.nativeAufrufe.push(befehl);
     if (befehl === 'gesetz_dateistempel_lesen') return gesetzDateistempelAttrappe(umgebung.dateien);
-    if (befehl === 'gesetz_import_sperre_versuchen_zu_erhalten') {
+    if (befehl === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') {
       const davor = umgebung.vorSperre;
       umgebung.vorSperre = undefined;
       await davor?.();
-      if (umgebung.sperren.has(args!.kurztitel)) return false;
-      umgebung.sperren.add(args!.kurztitel);
+      if (umgebung.sperren.has(args!.gesetzesreferenzSchluessel)) return false;
+      umgebung.sperren.add(args!.gesetzesreferenzSchluessel);
       return true;
     }
-    if (befehl === 'gesetz_import_sperre_freigeben') umgebung.sperren.delete(args!.kurztitel);
-    return 'vorgang';
+    if (befehl === 'gesetz_vorgangs_sperre_freigeben')
+      umgebung.sperren.delete(args!.gesetzesreferenzSchluessel);
+    if (befehl === 'import_aktualisierung_starten') return args?.vorgangskennung;
   },
 }));
 vi.mock('@tauri-apps/api/path', () => ({ resolveResource: async (pfad: string) => pfad }));
@@ -164,7 +168,7 @@ describe('Bestandsfrische unter der Gesetz-Sperre', () => {
     expect(ergebnis.fehlgeschlagene[0]?.fehler.grund).toBe('bereitsVorhanden');
     expect(internet).not.toHaveBeenCalled();
     expect(umgebung.sperren.size).toBe(0);
-    expect(umgebung.nativeAufrufe).toContain('gesetz_import_sperre_freigeben');
+    expect(umgebung.nativeAufrufe).toContain('gesetz_vorgangs_sperre_freigeben');
   });
 
   it.each(['letzteNeuerung', 'verarbeitungszeit'] as const)(

@@ -1,4 +1,5 @@
 // Native Dateigrenzen für durchgängige Einstellungenimportproben. Fachliche Module bleiben echt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { vi } from 'vitest';
 const einstellungenImportNativ = vi.hoisted(() => ({
   dateien: new Map<string, string>(),
@@ -8,7 +9,7 @@ const einstellungenImportNativ = vi.hoisted(() => ({
   dialog: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: einstellungenImportNativ.invoke,
+  invoke: mitDatenordner(einstellungenImportNativ.invoke),
   isTauri: () => true,
 }));
 vi.mock('@tauri-apps/api/event', () => ({
@@ -16,7 +17,6 @@ vi.mock('@tauri-apps/api/event', () => ({
   listen: async () => () => {},
 }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ open: einstellungenImportNativ.dialog }));
@@ -71,7 +71,11 @@ export async function richteEinstellungenImportProbeEin() {
     },
   });
   einstellungenImportNativ.invoke.mockImplementation(
-    async (name: string, args: { relativerPfad: string; inhalt: string }) => {
+    async (
+      name: string,
+      args: { relativerPfad: string; inhalt: string; vorgangskennung?: string },
+    ) => {
+      if (name === 'import_aktualisierung_starten') return args?.vorgangskennung;
       if (name === 'datei_sperre_erwerben') return 'token';
       if (name === 'datei_sperre_freigeben') return;
       if (name === 'atomar_datei_schreiben') {

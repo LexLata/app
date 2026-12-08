@@ -10,23 +10,28 @@ export type { Suchanfrage } from './oeffnenAnfrage';
 /** Zerlegt eine Eingabe ohne Laden, Import, Navigation oder Änderung der Eingabedaten. */
 export { parseSuchanfrage } from './oeffnenAnfrage';
 
+/** Deutet einen vollständigen Kurztitel oder Alternativnamen im Originaltext.
+ * Berücksichtigt eine im Suchauftrag bereits zugeordnete exakte EG-Variante.
+ * Liefert null, wenn die Eingabe keinen zulässigen Namen am Ende enthält. */
+export { anfrageFuerKurztitel } from './oeffnenAnfrage';
+
 /** Ein installiertes Gesetz oder ein noch nicht installiertes Importangebot. */
 export type { SucheTreffer } from './oeffnen';
 
 /** Anzeigetext je Quelle für den Hinweis bei Importangeboten. */
 export { IMPORTINDEX_QUELLE_TEXT } from './oeffnen';
 
-/** Bisherige Suche für Suchlink-Navigation und sonstige Aufrufer außerhalb der
- * Öffnen-Oberflächen; ohne Import oder Navigation, höchstens 30 Treffer. Anzeigezeitpunkte
- * ordnen nach letzter Anzeige, bei gleichen oder fehlenden Zeitpunkten bleibt die bisherige
- * Rangfolge. aktivesElementId gibt den Artikelkontext nur im gemeinten aktiven Gesetz vor
- * (Darstellungs-ID). Leere Eingabe: installierte Gesetze, zuletzt angezeigte zuerst. */
+/** Gemeinsame Gesetzes- und Normsuche ohne Import oder Navigation, höchstens 30 Treffer.
+ * Reine Normeingabe: aktives Gesetz, dann übrige nach Anzeige. Normale Importangebote
+ * gleicher Titelrelevanz folgen der Gesetzesrangliste. `aktivesElementId` (Darstellungs-ID)
+ * gibt den Artikelkontext im gemeinten aktiven Gesetz vor. Leere Eingabe liefert lesbare
+ * installierte Gesetze, zuletzt angezeigte zuerst. */
 export { berechneTreffer } from './oeffnen';
 
 /** Vorschlagsvertrag der Öffnen-Oberflächen in zwei Schritten.
  * 1. berechneVorlaeufigeVorschlaege(suchtext, eintraege, aktivesGesetz, anzeigezeitpunkte?,
- *    aktivesElementId?) liefert ohne Importindex installierteTreffer und brauchtImportindex;
- *    je Anfrage und Bestand einmal berechnen und beim Eintreffen des Index wiederverwenden.
+ *    aktivesElementId?) liefert die zerlegte Anfrage, den Indexbedarf und bei Bedarf installierte Treffer;
+ *    je Anfrage und Bestand einmal aufrufen und beim Eintreffen des Index wiederverwenden.
  * 2. vervollstaendigeVorschlaege(vorlaeufig, importindexEintraege | null, euDurchfuehrungsaktSuche?)
  *    liefert die endgültige Trefferliste (höchstens 30); ohne Indexbedarf oder Index die
  *    installierten Treffer.
@@ -34,7 +39,7 @@ export { berechneTreffer } from './oeffnen';
  * der Gesetzesrangliste, dann deren Importangebote; Indexbedarf nur unter 30 Vorschlägen.
  * Reine Normeingabe: aktives Gesetz, dann übrige nach Anzeige; nur ohne Treffer Indexbedarf
  * und Importangebote aus der Gesetzesrangliste. Gesetzeseingabe und mögliche Zahlentitel:
- * bisherige Suche mit Indexbedarf; Importangebote gleicher Relevanz nach der Rangliste.
+ * gemeinsame Trefferberechnung mit Indexbedarf.
  * Importangebote zeigen nie eine Normnummer. */
 export { berechneVorlaeufigeVorschlaege, vervollstaendigeVorschlaege } from './oeffnenVorschlaege';
 
@@ -55,3 +60,19 @@ export type {
   Dateistempel,
 } from './suchbestand/suchverzeichnis';
 export { leiteSuchverzeichniseintragAb } from './suchbestand/suchverzeichnis';
+
+/** Bereitet normalisierte Kurztitel aus den jeweils bekannten lesbaren Einträgen vor.
+ * EU-Alternativnamen von Durchführungsakten erfordern die entsprechende Sucheinstellung. */
+export { bereiteKurztitelFuerWechselangebotVor } from './oeffnenWechselangebot';
+
+/** Prüft normtypischen Beginn oder einen exakten vorbereiteten Kurztitel, ohne ein Ziel aufzulösen. */
+export { istEingabeFuerOeffnen } from './oeffnenWechselangebot';
+
+/** Leitet die Suchdaten eines effektiven Importbestands im Arbeitsspeicher ab.
+ * Wiederholte Aufrufe mit denselben Quellarrays verwenden deren Vorbereitung erneut.
+ * Bei einer Änderung neue Quellarrays übergeben. Schreibt keine Dateien. */
+export { bereiteImportindexOeffnenSuchdatenVor } from './suchbestand/oeffnenVorberechnung';
+
+/** Hält die Suchdaten zur gültigen Momentaufnahme lesbarer installierter Gesetze bereit.
+ * Dieselbe unveränderte Eintragsliste verwendet dieselbe Vorbereitung. Schreibt keine Dateien. */
+export { bereiteInstallierteOeffnenSuchdatenVor } from './suchbestand/oeffnenInstallierte';

@@ -52,7 +52,18 @@ fn icon_fuer(id: &str, dunkel: bool, aktiv: bool) -> Option<Image<'static>> {
         "favoriten-hinzufuegen" => menu_icon_bytes!(dunkel, aktiv, "favoriten_hinzufuegen.png"),
         "fenster-schliessen" => menu_icon_bytes!(dunkel, aktiv, "fenster_schliessen.png"),
         "gesetz-info" => menu_icon_bytes!(dunkel, aktiv, "gesetz_info.png"),
-        "gesetze-aktualisieren" => menu_icon_bytes!(dunkel, aktiv, "gesetze_aktualisieren.png"),
+        "gesetzesschrift-vergroessern" => {
+            menu_icon_bytes!(dunkel, aktiv, "gesetzesschrift_vergroessern.png")
+        }
+        "gesetzesschrift-verkleinern" => {
+            menu_icon_bytes!(dunkel, aktiv, "gesetzesschrift_verkleinern.png")
+        }
+        "gesetzesschrift-zuruecksetzen" => {
+            menu_icon_bytes!(dunkel, aktiv, "gesetzesschrift_zuruecksetzen.png")
+        }
+        "geoeffnetes-gesetz-aktualisieren" | "gesetze-aktualisieren" => {
+            menu_icon_bytes!(dunkel, aktiv, "gesetze_aktualisieren.png")
+        }
         "gesetzesindizes-aktualisieren" => {
             menu_icon_bytes!(dunkel, aktiv, "gesetzesindizes_aktualisieren.png")
         }
@@ -127,24 +138,78 @@ pub(super) fn menu_icons_sichtbar_machen<'a>(
     app: &tauri::AppHandle,
     items: impl IntoIterator<Item = (&'a str, &'a IconMenuItem<tauri::Wry>)>,
 ) {
+    mit_nativen_menu_items(
+        app,
+        items
+            .into_iter()
+            .filter(|(id, _)| traegt_icon(id))
+            .map(|(id, item)| (id, item, ())),
+        "Menüicon",
+        |id, eintrag, ()| {
+            use objc2::{msg_send, sel};
+
+            // SAFETY: Lebendes NSMenuItem auf dem Hauptthread; NSObject kennt respondsToSelector:.
+            let setzbar: bool = unsafe {
+                msg_send![eintrag, respondsToSelector: sel!(setPreferredImageVisibility:)]
+            };
+            // SAFETY: Dasselbe lebende NSMenuItem; respondsToSelector: liefert BOOL.
+            let lesbar: bool =
+                unsafe { msg_send![eintrag, respondsToSelector: sel!(preferredImageVisibility)] };
+            if !setzbar && !lesbar {
+                return;
+            }
+            if !setzbar || !lesbar {
+                eprintln!("Menüicon: Sichtbarkeits-API für {id} ist nur teilweise verfügbar.");
+                return;
+            }
+            if eintrag.image().is_none() {
+                eprintln!("Menüicon: {id} hat im nativen Menü kein Bild.");
+                return;
+            }
+            const SICHTBAR: isize = 1;
+            // SAFETY: Lebendes NSMenuItem am Hauptthread; Setter geprüft, 1 = NSMenuItemImageVisibilityVisible (NSInteger).
+            let _: () = unsafe { msg_send![eintrag, setPreferredImageVisibility: SICHTBAR] };
+            // SAFETY: Derselbe Empfänger; Getter oben geprüft, Rückgabetyp ist NSInteger.
+            let sichtbarkeit: isize = unsafe { msg_send![eintrag, preferredImageVisibility] };
+            if sichtbarkeit != SICHTBAR {
+                eprintln!(
+                    "Menüicon: Sichtbarkeitspräferenz für {id} bleibt {sichtbarkeit}, erwartet 1."
+                );
+            }
+        },
+    );
+}
+
+/// Gemeinsame native Registry-/Titel-Zuordnung auf dem Hauptthread samt
+/// Eindeutigkeits- und `customAction:`-Prüfung.
+pub(super) fn mit_nativen_menu_items<'a, T: Send + 'static>(
+    app: &tauri::AppHandle,
+    items: impl IntoIterator<Item = (&'a str, &'a IconMenuItem<tauri::Wry>, T)>,
+    kontext: &'static str,
+    anwenden: impl FnMut(&str, &objc2_app_kit::NSMenuItem, T) + Send + 'static,
+) {
     let mut zuordnungen = Vec::new();
-    for (id, item) in items.into_iter().filter(|(id, _)| traegt_icon(id)) {
+    for (id, item, daten) in items {
         match item.text() {
-            Ok(titel) => zuordnungen.push((id.to_owned(), titel)),
-            Err(fehler) => eprintln!("Menüicon: Titel für {id} nicht lesbar: {fehler}"),
+            Ok(titel) => zuordnungen.push((id.to_owned(), titel, daten)),
+            Err(fehler) => eprintln!("{kontext}: Titel für {id} nicht lesbar: {fehler}"),
         }
     }
     if objc2_foundation::MainThreadMarker::new().is_some() {
-        native_menu_icons_sichtbar_machen(zuordnungen);
+        native_menu_items_bearbeiten(zuordnungen, kontext, anwenden);
     } else if let Err(fehler) =
-        app.run_on_main_thread(move || native_menu_icons_sichtbar_machen(zuordnungen))
+        app.run_on_main_thread(move || native_menu_items_bearbeiten(zuordnungen, kontext, anwenden))
     {
-        eprintln!("Menüicon: Hauptthread-Anpassung konnte nicht gestartet werden: {fehler}");
+        eprintln!("{kontext}: Hauptthread-Anpassung konnte nicht gestartet werden: {fehler}");
     }
 }
 
-fn native_menu_icons_sichtbar_machen(zuordnungen: Vec<(String, String)>) {
-    use objc2::{msg_send, rc::Retained, sel};
+fn native_menu_items_bearbeiten<T>(
+    zuordnungen: Vec<(String, String, T)>,
+    kontext: &str,
+    mut anwenden: impl FnMut(&str, &objc2_app_kit::NSMenuItem, T),
+) {
+    use objc2::{rc::Retained, sel};
     use objc2_app_kit::{NSApplication, NSMenu, NSMenuItem};
     use objc2_foundation::MainThreadMarker;
 
@@ -159,11 +224,11 @@ fn native_menu_icons_sichtbar_machen(zuordnungen: Vec<(String, String)>) {
     }
 
     let Some(hauptthread) = MainThreadMarker::new() else {
-        eprintln!("Menüicon: Native Anpassung ist nicht auf dem Hauptthread.");
+        eprintln!("{kontext}: Native Anpassung ist nicht auf dem Hauptthread.");
         return;
     };
     let Some(menue) = NSApplication::sharedApplication(hauptthread).mainMenu() else {
-        eprintln!("Menüicon: Kein natives Hauptmenü gefunden.");
+        eprintln!("{kontext}: Kein natives Hauptmenü gefunden.");
         return;
     };
     let mut eintraege = Vec::new();
@@ -172,9 +237,9 @@ fn native_menu_icons_sichtbar_machen(zuordnungen: Vec<(String, String)>) {
         .iter()
         .map(|item| item.title().to_string())
         .collect();
-    for (id, gesucht) in zuordnungen {
+    for (id, gesucht, daten) in zuordnungen {
         let Some(position) = eindeutige_menu_item_position(&titel, &gesucht) else {
-            eprintln!("Menüicon: {id} ({gesucht}) fehlt oder ist im nativen Menü mehrdeutig.");
+            eprintln!("{kontext}: {id} ({gesucht}) fehlt oder ist im nativen Menü mehrdeutig.");
             continue;
         };
         let eintrag = &eintraege[position];
@@ -182,37 +247,10 @@ fn native_menu_icons_sichtbar_machen(zuordnungen: Vec<(String, String)>) {
         // gleichnamiges Systemitem darf bei einer falschen Zuordnung nie
         // angepasst werden (auch dann nicht, wenn es selbst ein Bild hat).
         if eintrag.action() != Some(sel!(customAction:)) {
-            eprintln!("Menüicon: {id} ist kein natives eigenes Menüitem.");
+            eprintln!("{kontext}: {id} ist kein natives eigenes Menüitem.");
             continue;
         }
-        // SAFETY: Lebendes NSMenuItem auf dem Hauptthread; NSObject kennt respondsToSelector:.
-        let setzbar: bool = unsafe {
-            msg_send![&**eintrag, respondsToSelector: sel!(setPreferredImageVisibility:)]
-        };
-        // SAFETY: Dasselbe lebende NSMenuItem; respondsToSelector: liefert BOOL.
-        let lesbar: bool =
-            unsafe { msg_send![&**eintrag, respondsToSelector: sel!(preferredImageVisibility)] };
-        if !setzbar && !lesbar {
-            continue;
-        }
-        if !setzbar || !lesbar {
-            eprintln!("Menüicon: Sichtbarkeits-API für {id} ist nur teilweise verfügbar.");
-            continue;
-        }
-        if eintrag.image().is_none() {
-            eprintln!("Menüicon: {id} hat im nativen Menü kein Bild.");
-            continue;
-        }
-        const SICHTBAR: isize = 1;
-        // SAFETY: Lebendes NSMenuItem am Hauptthread; Setter geprüft, 1 = NSMenuItemImageVisibilityVisible (NSInteger).
-        let _: () = unsafe { msg_send![&**eintrag, setPreferredImageVisibility: SICHTBAR] };
-        // SAFETY: Derselbe Empfänger; Getter oben geprüft, Rückgabetyp ist NSInteger.
-        let sichtbarkeit: isize = unsafe { msg_send![&**eintrag, preferredImageVisibility] };
-        if sichtbarkeit != SICHTBAR {
-            eprintln!(
-                "Menüicon: Sichtbarkeitspräferenz für {id} bleibt {sichtbarkeit}, erwartet 1."
-            );
-        }
+        anwenden(&id, eintrag, daten);
     }
 }
 

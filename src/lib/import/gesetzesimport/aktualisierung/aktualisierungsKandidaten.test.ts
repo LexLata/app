@@ -1,3 +1,4 @@
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { alsSuchverzeichniseintrag } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // aktualisierungsKandidaten.test.ts
 // Öffentliche Auswahlverträge mit echten Importindizes und externen Dateiattrappen.
@@ -11,8 +12,11 @@ import {
 
 const io = vi.hoisted(() => ({ lesen: vi.fn(), ressourcen: vi.fn() }));
 vi.mock('@tauri-apps/plugin-fs', () => ({ readTextFile: io.lesen }));
+vi.mock('@tauri-apps/api/core', async (original) => {
+  const kern = await original<typeof import('@tauri-apps/api/core')>();
+  return { ...kern, invoke: mitDatenordner(kern.invoke) };
+});
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
   resolveResource: io.ressourcen,
 }));

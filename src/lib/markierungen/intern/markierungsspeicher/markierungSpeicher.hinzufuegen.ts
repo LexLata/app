@@ -153,8 +153,9 @@ export function istIdentischeAllgemeineMarkierung(
  * angezeigt (siehe dortige Fehleranzeige, Absprache), daher kein Parameter/
  * kein Eintrag für 'duplikat' hier.
  */
-export async function zeigeUeberlappungsBanner(): Promise<void> {
+export async function zeigeUeberlappungsBanner(istAktuell?: () => boolean): Promise<void> {
   const { zeigeBanner } = await import('@/lib/banner/banner.index');
+  if (istAktuell?.() === false) return;
   zeigeBanner({
     art: 'bedienhinweis',
     text: 'Es kann nicht mehrere Markierungen an der gleichen Stelle geben.',

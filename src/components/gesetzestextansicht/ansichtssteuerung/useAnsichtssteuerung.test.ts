@@ -239,7 +239,7 @@ async function render(
             skalierungsFaktor: 0.85,
             maxBreite: 720,
             randInline: 52,
-            minimalistischerModus: false,
+            klappChevronsSichtbar: true,
           }),
         )
       : text;
@@ -1447,24 +1447,13 @@ it.each([0, 1, 2, 3, 4, 5, 6, 7, 8, null])(
   'Einführung: Pfeile erhalten Navigation, Überschriftenziele und erlaubte Klappwirkung (%s)',
   async (teilaktion) => {
     const { istErlaubt } = await import('@/lib/domain/einfuehrung/einfuehrung.index');
-    const { EinfuehrungsOverlay } = await import('@/components/einfuehrung/EinfuehrungsOverlay');
     const erlaubt = (aktion: Parameters<typeof istErlaubt>[1]) =>
       teilaktion === null || istErlaubt(teilaktion, aktion);
-    const markerRoot = createRoot(document.body.appendChild(document.createElement('div')));
+    // Vertrag des Einführungsoverlays: data-overlay-aktiv, solange der Normwechsel
+    // gesperrt ist (Plattformseite: desktop/components/einfuehrung/EinfuehrungsOverlay.test.tsx).
+    const marker = document.body.appendChild(document.createElement('div'));
     try {
-      if (teilaktion !== null)
-        await act(async () =>
-          markerRoot.render(
-            createElement(EinfuehrungsOverlay, {
-              teilaktion,
-              fertig: teilaktion === 8,
-              appName: 'LexLata',
-              istAktuellFavorit: false,
-              onUeberspringen: () => {},
-              onFertig: () => {},
-            }),
-          ),
-        );
+      if (!erlaubt('norm-wechseln')) marker.setAttribute('data-overlay-aktiv', 'true');
       const h = await render({
         initialAktivesElementId: 'norm-0',
         initialEingeklappteNormen: new Set(['norm-0', 'norm-1']),
@@ -1497,7 +1486,7 @@ it.each([0, 1, 2, 3, 4, 5, 6, 7, 8, null])(
         [2, 4, 5, 6, 7, 8, null].includes(teilaktion) ? 'norm-1' : 'norm-0',
       );
     } finally {
-      await act(async () => markerRoot.unmount());
+      marker.remove();
     }
   },
 );
@@ -1550,6 +1539,22 @@ it('wartet vor der ersten Zielposition auf die übernommenen Seitenleisten und g
   await h.update({ initialLayoutBereit: false, initialNorm: 'xml-1' });
   await settle();
   expect(fertig).toHaveBeenCalledTimes(2);
+});
+
+it('übernimmt dieselbe Initialnorm bei einer neuen Zielkennung erneut', async () => {
+  const h = await render({ initialNorm: 'xml-3', initialNormKennung: 1 });
+  await settle();
+  expect(h.s.baum.aktivesElementId).toBe('norm-3');
+
+  await act(async () => {
+    h.s.springeZuXmlId('xml-1', 'sprung');
+  });
+  await settle();
+  expect(h.s.baum.aktivesElementId).toBe('norm-1');
+
+  await h.update({ initialNormKennung: 2 });
+  await settle();
+  expect(h.s.baum.aktivesElementId).toBe('norm-3');
 });
 
 it('eine neue Navigation während des Leistenladens verdrängt das ausstehende Anfangsziel', async () => {

@@ -15,6 +15,8 @@ import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.ty
 export interface MarkierungState {
   /** xmlId → Liste der Unterstreichungen dieser Norm/Überschrift. */
   markierungenNachXmlId: Map<string, MarkierungsEintrag[]>;
+  /** Mobile folgt nur den verlinkten Teilen des Verweistexts. */
+  nurVerlinkteVerweisziele?: boolean;
   /**
    * Klick auf ein 'verweismarkierung'-Segment (manuelle Verweismarkierung-Markierung ODER
    * getaggter Verweis aus dem Quell-XML, siehe TextBlatt in

@@ -1,264 +1,476 @@
-// commands/import.rs
-// Koordiniert Import- und Aktualisierungsvorgänge fensterübergreifend.
-// Enthält die Vorgangsregistrierung und die Sperre je Gesetz.
+// Koordiniert Import und Aktualisierung appweit einschließlich der Sperre je Gesetz.
+use std::collections::{BTreeMap, HashMap};
+use std::sync::Mutex;
 
-// Fensterübergreifender Lock für laufende Import-/Aktualisierungsvorgänge
-// (Internet-Import neuer Gesetze, Aktualisierung bestehender Gesetze, sowohl
-// manuell – AktualisierenOverlay.tsx, OeffnenOverlay.tsx,
-// OeffnenOverlay.tsx, VerweismarkierungFenster.tsx, useGesetzOeffnen.ts – als
-// auch automatisch, siehe useHintergrundAktualisierung.ts). Ursprünglich nur
-// für die automatische Hintergrund-Aktualisierung gedacht (mehrere Fenster
-// können beim App-Start nahezu gleichzeitig mounten und ohne Koordination
-// gleichzeitig dieselben Gesetze herunterladen/vergleichen), auf Wunsch
-// erweitert: JEDER der genannten Vorgänge setzt den Lock beim Start und gibt
-// ihn beim Ende frei; nur die automatische Aktualisierung PRÜFT ihn und
-// weicht zurück, falls gerade ein anderer Vorgang läuft – die manuellen
-// Vorgänge blockieren sich untereinander bewusst NICHT gegenseitig (siehe
-// Absprache), sie setzen das Flag nur, damit der Auto-Updater es sehen kann.
-//
-// Anders als bei LetzterTabAnfrage (reines bool) wird hier zusätzlich der
-// Startzeitpunkt gehalten: stürzt ein Fenster mitten in seinem Vorgang ab,
-// würde ein reines bool für den Rest der Sitzung blockiert bleiben – ein als
-// "veraltet" geltender Lock (älter als STALE_SCHWELLE_MS) darf daher von
-// einem anderen Fenster übernommen werden. Zeitstempel als Millisekunden
-// seit UNIX_EPOCH, damit kein zusätzlicher Trait/Serde-Typ für SystemTime
-// nötig ist.
-const IMPORT_AKTUALISIERUNG_STALE_SCHWELLE_MS: u128 = 60 * 60 * 1000; // 1 Stunde
-
-#[derive(Default)]
-pub struct ImportAktualisierungVorgaenge(
-    pub std::sync::Mutex<std::collections::HashMap<String, u128>>,
-);
-
-static IMPORT_VORGANG_NUMMER: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-
-fn jetzt_ms() -> u128 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0)
+#[derive(Clone, Debug, serde::Deserialize, PartialEq, Eq)]
+#[serde(tag = "art", rename_all = "camelCase")]
+pub enum ManuellerImportVorgang {
+    ImportOderReparatur,
+    Einzelaktualisierung {
+        #[serde(rename = "gesetzesreferenzSchluessel")]
+        gesetzesreferenz_schluessel: String,
+    },
+    Sammelaktualisierung,
 }
 
-fn entferne_veraltete_import_vorgaenge(
-    vorgaenge: &mut std::collections::HashMap<String, u128>,
-    jetzt: u128,
-) {
-    vorgaenge.retain(|_, gestartet| {
-        jetzt.saturating_sub(*gestartet) <= IMPORT_AKTUALISIERUNG_STALE_SCHWELLE_MS
-    });
+#[derive(Debug, serde::Deserialize, PartialEq, Eq)]
+#[serde(untagged)]
+pub enum Vorgangsart {
+    Manuell(ManuellerImportVorgang),
+    Automatisch(AutomatischerImportVorgang),
 }
 
-fn neue_import_vorgangskennung(jetzt: u128) -> String {
-    let nummer = IMPORT_VORGANG_NUMMER.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    format!("{jetzt}-{nummer}")
+#[derive(Debug, serde::Deserialize, PartialEq, Eq)]
+#[serde(tag = "art", rename_all = "camelCase")]
+pub enum AutomatischerImportVorgang {
+    Automatisch,
 }
 
-fn registriere_import_vorgang(
-    vorgaenge: &mut std::collections::HashMap<String, u128>,
-    jetzt: u128,
-) -> String {
-    entferne_veraltete_import_vorgaenge(vorgaenge, jetzt);
-    let kennung = neue_import_vorgangskennung(jetzt);
-    vorgaenge.insert(kennung.clone(), jetzt);
-    kennung
+struct Vorgang {
+    art: Vorgangsart,
+    webview: String,
 }
 
-fn registriere_automatischen_import_vorgang(
-    vorgaenge: &mut std::collections::HashMap<String, u128>,
-    jetzt: u128,
-) -> Option<String> {
-    entferne_veraltete_import_vorgaenge(vorgaenge, jetzt);
-    if !vorgaenge.is_empty() {
-        return None;
+struct Sitzung {
+    webview: String,
+    // Erledigte, abgelehnte und zurückgenommene Nummern bleiben bis Prozessende
+    // ungültig. Aufeinanderfolgende Nummern belegen gemeinsam einen Eintrag.
+    erledigt: BTreeMap<u32, u32>,
+}
+
+impl Sitzung {
+    fn ist_erledigt(&self, nummer: u32) -> bool {
+        self.erledigt
+            .range(..=nummer)
+            .next_back()
+            .is_some_and(|(_, ende)| *ende >= nummer)
     }
-    Some(registriere_import_vorgang(vorgaenge, jetzt))
-}
 
-/// Registriert einen manuellen Import-/Aktualisierungsvorgang. Manuelle
-/// Vorgänge dürfen parallel laufen; die Kennung sorgt dafür, dass das Ende
-/// nur die eigene Registrierung entfernt.
-#[tauri::command]
-pub fn import_aktualisierung_starten(state: tauri::State<ImportAktualisierungVorgaenge>) -> String {
-    let mut vorgaenge = crate::sperren::sperren(&state.0);
-    let jetzt = jetzt_ms();
-    registriere_import_vorgang(&mut vorgaenge, jetzt)
-}
-
-/// Registriert einen automatischen Vorgang nur dann, wenn nach Bereinigung
-/// veralteter Einträge kein anderer Vorgang läuft. Prüfung und Eintragung
-/// erfolgen unter demselben Mutex.
-#[tauri::command]
-pub fn import_aktualisierung_automatisch_starten(
-    state: tauri::State<ImportAktualisierungVorgaenge>,
-) -> Option<String> {
-    let mut vorgaenge = crate::sperren::sperren(&state.0);
-    registriere_automatischen_import_vorgang(&mut vorgaenge, jetzt_ms())
-}
-
-/// Entfernt ausschließlich die übergebene Registrierung. Doppelte oder
-/// verspätete Freigaben bleiben ohne Wirkung.
-#[tauri::command]
-pub fn import_aktualisierung_beenden(
-    state: tauri::State<ImportAktualisierungVorgaenge>,
-    vorgangskennung: String,
-) {
-    crate::sperren::sperren(&state.0).remove(&vorgangskennung);
-}
-
-// ---------------------------------------------------------------------------
-// Gesetz-Import-/Aktualisierungs-Sperre (pro Kurztitel)
-// ---------------------------------------------------------------------------
-//
-// Ergänzung zu den ImportAktualisierungVorgaengen oben: deren Registrierungen
-// halten nur automatische Vorgänge zurück und blockieren manuelle Vorgänge
-// nicht. Diese Sperre hier BLOCKIERT tatsächlich, aber nur pro einzelnem
-// Gesetz (Kurztitel, case-insensitiv): verhindert, dass dasselbe Gesetz
-// gleichzeitig zweimal importiert bzw. aktualisiert wird – egal ob beide
-// Versuche aus demselben Fenster stammen (z.B. Hintergrund-Aktualisierung
-// + manueller Aufruf aus dem Verweismarkierungfenster) oder aus verschiedenen
-// Fenstern. Siehe gesetzImportDispatch.ts/gesetzAktualisierungDispatch.ts.
-
-#[derive(Default)]
-pub struct GesetzImportSperre(pub std::sync::Mutex<std::collections::HashMap<String, u128>>);
-
-/// Versucht, die Sperre für einen einzelnen Kurztitel zu erhalten. Liefert
-/// true (und trägt den aktuellen Zeitpunkt ein), wenn für diesen Kurztitel
-/// keine Sperre besteht oder eine bestehende veraltet ist (gleiche
-/// Stale-Schwelle wie beim Batch-Lock oben, z.B. nach einem Absturz mitten
-/// im Vorgang), sonst false.
-#[tauri::command]
-pub fn gesetz_import_sperre_versuchen_zu_erhalten(
-    state: tauri::State<GesetzImportSperre>,
-    kurztitel: String,
-) -> bool {
-    let schluessel = kurztitel.to_lowercase();
-    let mut sperren = crate::sperren::sperren(&state.0);
-    let jetzt = jetzt_ms();
-    let frei = match sperren.get(&schluessel) {
-        None => true,
-        Some(&gestartet) => {
-            jetzt.saturating_sub(gestartet) > IMPORT_AKTUALISIERUNG_STALE_SCHWELLE_MS
+    fn erledigen(&mut self, nummer: u32) {
+        if self.ist_erledigt(nummer) {
+            return;
         }
-    };
-    if frei {
-        sperren.insert(schluessel, jetzt);
+        let mut anfang = nummer;
+        let mut ende = nummer;
+        if let Some((&start, &schluss)) = self.erledigt.range(..nummer).next_back() {
+            if schluss + 1 == nummer {
+                anfang = start;
+                self.erledigt.remove(&start);
+            }
+        }
+        if let Some(folgende) = nummer.checked_add(1) {
+            if let Some(schluss) = self.erledigt.remove(&folgende) {
+                ende = schluss;
+            }
+        }
+        self.erledigt.insert(anfang, ende);
     }
-    frei
 }
 
-/// Gibt die Sperre für einen Kurztitel wieder frei. Wird vom aufrufenden
-/// Vorgang in einem finally-Block aufgerufen, sobald er (erfolgreich oder
-/// nicht) abgeschlossen ist.
+#[derive(Default)]
+struct Sitzungen(HashMap<String, Sitzung>);
+
+impl Sitzungen {
+    fn sitzung(&mut self, name: &str, webview: &str) -> &mut Sitzung {
+        self.0.entry(name.into()).or_insert_with(|| Sitzung {
+            webview: webview.into(),
+            erledigt: BTreeMap::new(),
+        })
+    }
+}
+
+#[derive(Default)]
+struct Vorgangsbestand {
+    aktiv: HashMap<String, Vorgang>,
+    sitzungen: Sitzungen,
+}
+
+#[derive(Default)]
+pub struct ImportAktualisierungVorgaenge(Mutex<Vorgangsbestand>);
+
+fn zerlege_kennung(kennung: &str) -> Option<(&str, u32)> {
+    let (sitzung, zahl) = kennung.split_once(':')?;
+    let nummer = zahl.parse::<u32>().ok()?;
+    (sitzung.len() == 36 && nummer > 0 && zahl == nummer.to_string()).then_some((sitzung, nummer))
+}
+
+impl Vorgangsbestand {
+    fn darf_starten(&self, art: &Vorgangsart) -> bool {
+        use ManuellerImportVorgang::*;
+        use Vorgangsart::*;
+        match art {
+            Automatisch(_) => self.aktiv.is_empty(),
+            Manuell(ImportOderReparatur) => true,
+            Manuell(Sammelaktualisierung) => self
+                .aktiv
+                .values()
+                .all(|v| matches!(&v.art, Manuell(ImportOderReparatur))),
+            Manuell(Einzelaktualisierung {
+                gesetzesreferenz_schluessel,
+            }) => self.aktiv.values().all(|v| match &v.art {
+                Manuell(ImportOderReparatur) => true,
+                Manuell(Einzelaktualisierung {
+                    gesetzesreferenz_schluessel: belegt,
+                }) => belegt != gesetzesreferenz_schluessel,
+                Manuell(Sammelaktualisierung) | Automatisch(_) => false,
+            }),
+        }
+    }
+}
+
+impl ImportAktualisierungVorgaenge {
+    fn starten(&self, kennung: String, art: Vorgangsart, webview: &str) -> Option<String> {
+        let (name, nummer) = zerlege_kennung(&kennung)?;
+        let mut bestand = crate::sperren::sperren(&self.0);
+        let sitzung = bestand.sitzungen.sitzung(name, webview);
+        if sitzung.webview != webview || sitzung.ist_erledigt(nummer) {
+            return None;
+        }
+        if let Some(vorgang) = bestand.aktiv.get(&kennung) {
+            return (vorgang.art == art && vorgang.webview == webview).then_some(kennung);
+        }
+        if !bestand.darf_starten(&art) {
+            bestand.sitzungen.sitzung(name, webview).erledigen(nummer);
+            return None;
+        }
+        bestand.aktiv.insert(
+            kennung.clone(),
+            Vorgang {
+                art,
+                webview: webview.into(),
+            },
+        );
+        Some(kennung)
+    }
+
+    fn beenden(&self, kennung: &str, art: Vorgangsart, webview: &str) {
+        let Some((name, nummer)) = zerlege_kennung(kennung) else {
+            return;
+        };
+        let mut bestand = crate::sperren::sperren(&self.0);
+        if bestand.sitzungen.sitzung(name, webview).webview != webview
+            || bestand
+                .aktiv
+                .get(kennung)
+                .is_some_and(|v| v.webview != webview || v.art != art)
+        {
+            return;
+        }
+        bestand.aktiv.remove(kennung);
+        bestand.sitzungen.sitzung(name, webview).erledigen(nummer);
+    }
+}
+
+/// Prüft und registriert einen manuellen Vorgang atomar.
 #[tauri::command]
-pub fn gesetz_import_sperre_freigeben(state: tauri::State<GesetzImportSperre>, kurztitel: String) {
-    crate::sperren::sperren(&state.0).remove(&kurztitel.to_lowercase());
+pub fn import_aktualisierung_starten<R: tauri::Runtime>(
+    state: tauri::State<ImportAktualisierungVorgaenge>,
+    webview: tauri::Webview<R>,
+    vorgangskennung: String,
+    vorgang: ManuellerImportVorgang,
+) -> Option<String> {
+    state.starten(
+        vorgangskennung,
+        Vorgangsart::Manuell(vorgang),
+        webview.label(),
+    )
+}
+
+/// Automatik startet nur bei freiem Vorgangsbestand.
+#[tauri::command]
+pub fn import_aktualisierung_automatisch_starten<R: tauri::Runtime>(
+    state: tauri::State<ImportAktualisierungVorgaenge>,
+    webview: tauri::Webview<R>,
+    vorgangskennung: String,
+) -> Option<String> {
+    state.starten(
+        vorgangskennung,
+        Vorgangsart::Automatisch(AutomatischerImportVorgang::Automatisch),
+        webview.label(),
+    )
+}
+
+/// Beendet fachlich abgeschlossene oder zieht unbestätigte Starts zurück.
+/// WebView, Kennung und Vorgangsart einschließlich Gesetzesreferenz müssen zusammenpassen.
+#[tauri::command]
+pub fn import_aktualisierung_beenden<R: tauri::Runtime>(
+    state: tauri::State<ImportAktualisierungVorgaenge>,
+    webview: tauri::Webview<R>,
+    vorgangskennung: String,
+    vorgang: Vorgangsart,
+) {
+    state.beenden(&vorgangskennung, vorgang, webview.label());
+}
+
+// ---------------------------------------------------------------------------
+// Gesetzesvorgangssperre pro vollständiger Referenz
+// ---------------------------------------------------------------------------
+//
+#[derive(Default)]
+struct Gesetzessperren {
+    // Besitznachweis → Gesetzesreferenz. Nur laufende Vorgänge belegen einen Eintrag.
+    aktiv: HashMap<String, String>,
+    sitzungen: Sitzungen,
+}
+
+/// Appweite Sperre pro kanonischer Gesetzesreferenz.
+#[derive(Default)]
+pub struct GesetzVorgangsSperre(Mutex<Gesetzessperren>);
+
+impl GesetzVorgangsSperre {
+    fn versuche_zu_erhalten(&self, schluessel: &str, besitznachweis: &str, webview: &str) -> bool {
+        let Some((name, nummer)) = zerlege_kennung(besitznachweis) else {
+            return false;
+        };
+        let mut sperren = crate::sperren::sperren(&self.0);
+        let sitzung = sperren.sitzungen.sitzung(name, webview);
+        if sitzung.webview != webview || sitzung.ist_erledigt(nummer) {
+            return false;
+        }
+        if let Some(belegt) = sperren.aktiv.get(besitznachweis) {
+            return belegt == schluessel;
+        }
+        if sperren.aktiv.values().any(|belegt| belegt == schluessel) {
+            sperren.sitzungen.sitzung(name, webview).erledigen(nummer);
+            return false;
+        }
+        sperren
+            .aktiv
+            .insert(besitznachweis.into(), schluessel.into());
+        true
+    }
+
+    fn freigeben(&self, schluessel: &str, besitznachweis: &str, webview: &str) {
+        let Some((name, nummer)) = zerlege_kennung(besitznachweis) else {
+            return;
+        };
+        let mut sperren = crate::sperren::sperren(&self.0);
+        if sperren.sitzungen.sitzung(name, webview).webview != webview
+            || sperren
+                .aktiv
+                .get(besitznachweis)
+                .is_some_and(|belegt| belegt != schluessel)
+        {
+            return;
+        }
+        sperren.aktiv.remove(besitznachweis);
+        // Gilt auch, wenn die Erwerbsanfrage erst nach der Rücknahme eintrifft.
+        sperren.sitzungen.sitzung(name, webview).erledigen(nummer);
+    }
+}
+
+/// Bestätigt einen wiederholten Erwerbsversuch desselben Besitzers.
+#[tauri::command]
+pub fn gesetz_vorgangs_sperre_versuchen_zu_erhalten<R: tauri::Runtime>(
+    state: tauri::State<GesetzVorgangsSperre>,
+    webview: tauri::Webview<R>,
+    gesetzesreferenz_schluessel: String,
+    besitznachweis: String,
+) -> bool {
+    state.versuche_zu_erhalten(
+        &gesetzesreferenz_schluessel,
+        &besitznachweis,
+        webview.label(),
+    )
+}
+
+/// Gibt die Sperre frei oder nimmt einen noch unbestätigten Erwerb zurück.
+#[tauri::command]
+pub fn gesetz_vorgangs_sperre_freigeben<R: tauri::Runtime>(
+    state: tauri::State<GesetzVorgangsSperre>,
+    webview: tauri::Webview<R>,
+    gesetzesreferenz_schluessel: String,
+    besitznachweis: String,
+) {
+    state.freigeben(
+        &gesetzesreferenz_schluessel,
+        &besitznachweis,
+        webview.label(),
+    );
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
     #[test]
-    fn manuelle_import_vorgaenge_beenden_nur_eigene_registrierung() {
-        let mut vorgaenge = std::collections::HashMap::new();
-        let a = registriere_import_vorgang(&mut vorgaenge, 100);
-        let b = registriere_import_vorgang(&mut vorgaenge, 101);
-
-        vorgaenge.remove(&b);
-        assert!(vorgaenge.contains_key(&a));
-        assert!(registriere_automatischen_import_vorgang(&mut vorgaenge, 102).is_none());
-
-        vorgaenge.remove(&a);
-        assert!(registriere_automatischen_import_vorgang(&mut vorgaenge, 103).is_some());
+    fn gesetzesvorgang_sperrt_nur_seine_referenz_und_nur_besitzer_gibt_frei() {
+        let sperre = GesetzVorgangsSperre::default();
+        let bund = r#"["de-bund","bgb"]"#;
+        let land = r#"["de-bw","bgb"]"#;
+        let inhaber = kennung(1, 1);
+        assert!(sperre.versuche_zu_erhalten(bund, &inhaber, "hauptfenster-1"));
+        assert!(sperre.versuche_zu_erhalten(land, &kennung(2, 1), "hauptfenster-2"));
+        assert!(!sperre.versuche_zu_erhalten(bund, &inhaber, "hauptfenster-2"));
+        sperre.freigeben(bund, &inhaber, "hauptfenster-2");
+        sperre.freigeben(land, &inhaber, "hauptfenster-1");
+        assert!(sperre.versuche_zu_erhalten(bund, &inhaber, "hauptfenster-1"));
+        assert!(!sperre.versuche_zu_erhalten(land, &inhaber, "hauptfenster-1"));
+        assert!(!sperre.versuche_zu_erhalten(bund, &kennung(2, 2), "hauptfenster-2"));
+        sperre.freigeben(bund, &inhaber, "hauptfenster-1");
+        let nachfolger = kennung(2, 3);
+        assert!(sperre.versuche_zu_erhalten(bund, &nachfolger, "hauptfenster-2"));
+        sperre.freigeben(bund, &inhaber, "hauptfenster-1");
+        assert!(!sperre.versuche_zu_erhalten(bund, &kennung(1, 2), "hauptfenster-1"));
     }
 
     #[test]
-    fn doppelte_und_verspaetete_freigabe_entfernen_keinen_fremden_vorgang() {
-        let mut vorgaenge = std::collections::HashMap::new();
-        let alt = registriere_import_vorgang(&mut vorgaenge, 100);
-        vorgaenge.remove(&alt);
-        let neu = registriere_import_vorgang(&mut vorgaenge, 101);
-
-        vorgaenge.remove(&alt);
-        vorgaenge.remove(&alt);
-        assert!(vorgaenge.contains_key(&neu));
+    fn gesetzessperre_bestaetigt_wiederholung_bis_zur_freigabe() {
+        let sperre = GesetzVorgangsSperre::default();
+        let bund = r#"["de-bund","bgb"]"#;
+        let inhaber = kennung(1, 1);
+        assert!(sperre.versuche_zu_erhalten(bund, &inhaber, "hauptfenster-1"));
+        let abgelehnt = kennung(1, 2);
+        assert!(!sperre.versuche_zu_erhalten(bund, &abgelehnt, "hauptfenster-1"));
+        assert!(sperre.versuche_zu_erhalten(bund, &inhaber, "hauptfenster-1"));
+        sperre.freigeben(bund, &inhaber, "hauptfenster-1");
+        assert!(!sperre.versuche_zu_erhalten(bund, &inhaber, "hauptfenster-1"));
+        assert!(!sperre.versuche_zu_erhalten(bund, &abgelehnt, "hauptfenster-1"));
+        assert!(sperre.versuche_zu_erhalten(bund, &kennung(1, 3), "hauptfenster-1"));
     }
 
     #[test]
-    fn automatischer_start_bereinigt_veraltete_registrierungen() {
-        let mut vorgaenge = std::collections::HashMap::from([("veraltet".to_string(), 1)]);
-        let jetzt = IMPORT_AKTUALISIERUNG_STALE_SCHWELLE_MS + 2;
+    fn gesetzessperre_weist_verspaeteten_erwerb_nach_ruecknahme_ab() {
+        let sperre = GesetzVorgangsSperre::default();
+        let bund = r#"["de-bund","bgb"]"#;
+        let zurueckgenommen = kennung(1, 1);
+        sperre.freigeben(bund, &zurueckgenommen, "hauptfenster-1");
+        assert!(!sperre.versuche_zu_erhalten(bund, &zurueckgenommen, "hauptfenster-1"));
+        assert!(sperre.versuche_zu_erhalten(bund, &kennung(1, 2), "hauptfenster-1"));
+    }
 
-        let kennung = registriere_automatischen_import_vorgang(&mut vorgaenge, jetzt);
-        assert!(kennung.is_some());
-        assert!(!vorgaenge.contains_key("veraltet"));
-        assert_eq!(vorgaenge.len(), 1);
+    fn einzel(referenz: &str) -> Vorgangsart {
+        Vorgangsart::Manuell(ManuellerImportVorgang::Einzelaktualisierung {
+            gesetzesreferenz_schluessel: referenz.into(),
+        })
+    }
+
+    fn automatisch() -> Vorgangsart {
+        Vorgangsart::Automatisch(AutomatischerImportVorgang::Automatisch)
+    }
+
+    fn kennung(sitzung: u32, nummer: u32) -> String {
+        format!("00000000-0000-0000-0000-{sitzung:012}:{nummer}")
+    }
+
+    #[test]
+    fn startregeln_gelten_appweit_fuer_alle_kombinationen() {
+        let arten = || {
+            [
+                Vorgangsart::Manuell(ManuellerImportVorgang::ImportOderReparatur),
+                einzel(r#"["de-bund","bgb"]"#),
+                einzel(r#"["de-bw","bgb"]"#),
+                Vorgangsart::Manuell(ManuellerImportVorgang::Sammelaktualisierung),
+                automatisch(),
+            ]
+        };
+        let erwartet = [
+            [true, true, true, true, false],
+            [true, false, true, false, false],
+            [true, true, false, false, false],
+            [true, false, false, false, false],
+            [true, false, false, false, false],
+        ];
+        for (laufend, ergebnisse) in erwartet.into_iter().enumerate() {
+            for ((zweiter, frei), erster) in
+                arten()
+                    .into_iter()
+                    .zip(ergebnisse)
+                    .zip(std::iter::repeat_with(|| {
+                        arten().into_iter().nth(laufend).unwrap()
+                    }))
+            {
+                let vorgaenge = ImportAktualisierungVorgaenge::default();
+                assert!(vorgaenge
+                    .starten(kennung(1, 1), erster, "fenster-a")
+                    .is_some());
+                assert_eq!(
+                    vorgaenge
+                        .starten(kennung(2, 1), zweiter, "fenster-b")
+                        .is_some(),
+                    frei
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn wiederholter_start_bleibt_idempotent_auch_nach_abschluss() {
+        let vorgaenge = ImportAktualisierungVorgaenge::default();
+        let erste = kennung(1, 1);
+        assert!(vorgaenge
+            .starten(erste.clone(), einzel("bgb"), "a")
+            .is_some());
+        assert_eq!(
+            vorgaenge.starten(erste.clone(), einzel("bgb"), "a"),
+            Some(erste.clone())
+        );
+        assert!(vorgaenge
+            .starten(erste.clone(), einzel("bgb"), "b")
+            .is_none());
+        assert!(vorgaenge
+            .starten(erste.clone(), einzel("gg"), "a")
+            .is_none());
+
+        vorgaenge.beenden(&erste, einzel("bgb"), "b");
+        vorgaenge.beenden(&erste, einzel("gg"), "a");
+        assert!(vorgaenge
+            .starten(kennung(2, 1), automatisch(), "b")
+            .is_none());
+        vorgaenge.beenden(&erste, einzel("bgb"), "a");
+        assert!(vorgaenge
+            .starten(erste.clone(), einzel("bgb"), "a")
+            .is_none());
+        assert!(vorgaenge
+            .starten(kennung(2, 2), automatisch(), "b")
+            .is_some());
+    }
+
+    #[test]
+    fn ruecknahme_sperrt_verspaetete_anfragen_und_fasst_erledigte_nummern_zusammen() {
+        let vorgaenge = ImportAktualisierungVorgaenge::default();
+        for nummer in [3, 5, 4, 1, 2, 3] {
+            vorgaenge.beenden(&kennung(1, nummer), automatisch(), "a");
+        }
+        for nummer in 1..=5 {
+            assert!(vorgaenge
+                .starten(kennung(1, nummer), automatisch(), "a")
+                .is_none());
+        }
+        {
+            let bestand = vorgaenge.0.lock().unwrap();
+            let sitzung = bestand.sitzungen.0.values().next().unwrap();
+            assert_eq!(sitzung.erledigt, BTreeMap::from([(1, 5)]));
+        }
+        assert!(vorgaenge
+            .starten(kennung(1, 6), automatisch(), "a")
+            .is_some());
     }
 
     #[test]
     fn konkurrierende_automatische_starts_registrieren_genau_einen_vorgang() {
-        let vorgaenge =
-            std::sync::Arc::new(std::sync::Mutex::new(std::collections::HashMap::new()));
-        let barrier = std::sync::Arc::new(std::sync::Barrier::new(3));
+        use std::sync::{Arc, Barrier};
+        let vorgaenge = Arc::new(ImportAktualisierungVorgaenge::default());
+        let barriere = Arc::new(Barrier::new(2));
         let threads: Vec<_> = (0..2)
-            .map(|_| {
-                let vorgaenge = vorgaenge.clone();
-                let barrier = barrier.clone();
+            .map(|nummer| {
+                let vorgaenge = Arc::clone(&vorgaenge);
+                let barriere = Arc::clone(&barriere);
                 std::thread::spawn(move || {
-                    barrier.wait();
-                    registriere_automatischen_import_vorgang(&mut vorgaenge.lock().unwrap(), 100)
+                    barriere.wait();
+                    vorgaenge
+                        .starten(kennung(nummer, 1), automatisch(), &nummer.to_string())
                         .is_some()
                 })
             })
             .collect();
-        barrier.wait();
-        let gestartet = threads
-            .into_iter()
-            .map(|thread| thread.join().unwrap())
-            .filter(|gestartet| *gestartet)
-            .count();
-        assert_eq!(gestartet, 1);
-        assert_eq!(vorgaenge.lock().unwrap().len(), 1);
-    }
-
-    #[test]
-    fn manueller_und_automatischer_start_behalten_ihre_unterschiedlichen_regeln() {
-        use std::sync::{mpsc, Arc, Mutex};
-
-        // Ein laufender manueller Vorgang verhindert einen automatischen Start.
-        let vorgaenge = Arc::new(Mutex::new(std::collections::HashMap::new()));
-        let (manuell_gestartet, start_empfangen) = mpsc::channel();
-        let (manuell_beenden, ende_empfangen) = mpsc::channel();
-        let manuelle_vorgaenge = Arc::clone(&vorgaenge);
-        let manuell = std::thread::spawn(move || {
-            let kennung = registriere_import_vorgang(&mut manuelle_vorgaenge.lock().unwrap(), 100);
-            manuell_gestartet.send(kennung.clone()).unwrap();
-            ende_empfangen.recv().unwrap();
-            manuelle_vorgaenge.lock().unwrap().remove(&kennung);
-        });
-        let manuelle_kennung = start_empfangen.recv().unwrap();
-        let automatische_vorgaenge = Arc::clone(&vorgaenge);
-        let automatisch = std::thread::spawn(move || {
-            registriere_automatischen_import_vorgang(
-                &mut automatische_vorgaenge.lock().unwrap(),
-                101,
-            )
-        });
-        assert!(automatisch.join().unwrap().is_none());
-        assert!(vorgaenge.lock().unwrap().contains_key(&manuelle_kennung));
-        manuell_beenden.send(()).unwrap();
-        manuell.join().unwrap();
-
-        // Ein laufender automatischer Vorgang hindert manuelle Starts nicht.
-        let automatische_kennung =
-            registriere_automatischen_import_vorgang(&mut vorgaenge.lock().unwrap(), 102).unwrap();
-        let manuelle_vorgaenge = Arc::clone(&vorgaenge);
-        let manuell = std::thread::spawn(move || {
-            registriere_import_vorgang(&mut manuelle_vorgaenge.lock().unwrap(), 103)
-        });
-        let manuelle_kennung = manuell.join().unwrap();
-        let registrierungen = vorgaenge.lock().unwrap();
-        assert!(registrierungen.contains_key(&automatische_kennung));
-        assert!(registrierungen.contains_key(&manuelle_kennung));
-        assert_eq!(registrierungen.len(), 2);
+        assert_eq!(
+            threads
+                .into_iter()
+                .map(|t| t.join().unwrap())
+                .filter(|b| *b)
+                .count(),
+            1
+        );
     }
 }

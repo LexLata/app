@@ -2,13 +2,19 @@
 // Startablauf mit echter React-Root, sichtbarer Fehleransicht und erst nach
 // erfolgreichem Laden montierter Fachwurzel. Native Grenzen bleiben Attrappen.
 import { act, useEffect } from 'react';
+import { readFileSync } from 'node:fs';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Root } from 'react-dom/client';
 
 const start = vi.hoisted(() => ({
   label: '',
-  invoke: vi.fn().mockResolvedValue(undefined),
+  plattform: 'linux',
+  osFehler: false,
+  center: vi.fn().mockResolvedValue(undefined),
+  invoke: vi.fn(async (befehl: string): Promise<string | undefined> =>
+    befehl === 'datenordner_pfad' ? '/daten/LexLata' : undefined,
+  ),
   laden: vi.fn(),
   kontext: vi.fn(),
   initialisieren: vi.fn(),
@@ -30,27 +36,32 @@ vi.mock('react-dom/client', async (original) => {
     },
   };
 });
-vi.mock('@/components/hilfsfenster/hilfsfenster.index', async (original) => ({
-  ...(await original<typeof import('@/components/hilfsfenster/hilfsfenster.index')>()),
+vi.mock('@/desktop/components/hilfsfenster/hilfsfenster.index', async (original) => ({
+  ...(await original<typeof import('@/desktop/components/hilfsfenster/hilfsfenster.index')>()),
   ladeHilfsfensterWurzel: start.laden,
 }));
 vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', () => ({
   initialisiereMarkierungen: start.initialisieren,
   bereiteMarkierungsStartPruefungVor: start.vorbereiten,
 }));
-vi.mock('@/App', () => ({
-  default: () => {
-    throw new Error('Ersatz-Hauptansicht');
+vi.mock('@/desktop/App', () => ({ default: () => <div>Hauptfenster bereit</div> }));
+vi.mock('@/mobile/MobileApp', () => ({ default: () => <div>Mobile Hauptansicht bereit</div> }));
+vi.mock('@tauri-apps/plugin-os', () => ({
+  platform: () => {
+    if (start.osFehler) throw new Error('OS-Plugin ist nicht verfügbar');
+    return start.plattform;
   },
 }));
-vi.mock('@/lib/plattform/tauriHelpers', () => ({
-  holePlattform: async () => {},
-  istMobilePlattform: async () => false,
-}));
 vi.mock('@tauri-apps/api/window', () => ({
-  getCurrentWindow: () => ({ label: start.label, show: start.show, close: start.close }),
+  getCurrentWindow: () => ({
+    label: start.label,
+    center: start.center,
+    show: start.show,
+    close: start.close,
+  }),
 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: start.invoke, isTauri: () => true }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: async () => () => {} }));
 vi.mock('@/hooks/einstellungen/useAppAkzentfarbe', () => ({ useAppAkzentfarbe: () => {} }));
 vi.mock('@/lib/plattform/fensterkommunikation/fensterkommunikation.index', () => ({
   hoereImEigenenFenster: () => ({ bereit: Promise.resolve(), abmelden: () => {} }),
@@ -62,7 +73,9 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
 }));
 
 beforeEach(() => {
-  const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
+  start.plattform = 'linux';
+  start.osFehler = false;
+  const { window } = parseHTML(readFileSync('index.html', 'utf8'));
   window.matchMedia = (media) => ({
     media,
     onchange: null,
@@ -84,6 +97,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.resetModules();
   vi.clearAllMocks();
+  start.invoke.mockReset();
 });
 
 it.each(['kommentar-1', 'verweismarkierung-1', 'einstellungen', 'markierungskonflikte'])(
@@ -160,6 +174,7 @@ it.each(['kommentar-1', 'verweismarkierung-1', 'einstellungen', 'markierungskonf
     });
     await vi.waitFor(() => expect(document.body.textContent).toContain('Hilfsfenster bereit'));
     expect(start.invoke.mock.calls.map(([befehl]) => befehl)).toEqual([
+      'datenordner_pfad',
       'fenster_farbschema_anwenden',
       'system_theme_melden',
     ]);
@@ -168,6 +183,141 @@ it.each(['kommentar-1', 'verweismarkierung-1', 'einstellungen', 'markierungskonf
   },
 );
 
+it('beginnt fachliche Startarbeiten erst nach bereitgestelltem Datenordner', async () => {
+  start.label = 'einstellungen';
+  start.invoke.mockRejectedValueOnce('Datenordner nicht ermittelbar');
+  start.laden.mockResolvedValueOnce(() => <div>Hilfsfenster bereit</div>);
+  await act(async () => {
+    await import('./main');
+  });
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+  // Vor der Fehleransicht nur die Datenordneranfrage, keine fachlichen Befehle.
+  expect(start.invoke.mock.calls[0]?.[0]).toBe('datenordner_pfad');
+  expect(start.initialisieren).not.toHaveBeenCalled();
+  expect(start.vorbereiten).not.toHaveBeenCalled();
+  expect(start.laden).not.toHaveBeenCalled();
+  expect(start.center).not.toHaveBeenCalled();
+
+  await act(async () => document.querySelector('button')?.click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Hilfsfenster bereit'));
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(start.invoke.mock.calls.filter(([b]) => b === 'datenordner_pfad')).toHaveLength(2);
+  expect(start.initialisieren).toHaveBeenCalledTimes(1);
+  expect(start.vorbereiten).toHaveBeenCalledTimes(1);
+  expect(start.createRoot).toHaveBeenCalledTimes(1);
+});
+
+it('zeigt den Pfadfehler auf iOS ohne Neupositionierung', async () => {
+  start.label = 'main';
+  start.plattform = 'ios';
+  start.invoke.mockRejectedValueOnce('Datenordner nicht ermittelbar');
+  await act(async () => {
+    await import('./main');
+  });
+  await vi.waitFor(() => expect(start.show).toHaveBeenCalled());
+  expect(document.querySelector('[role="alert"]')).not.toBeNull();
+  expect(start.center).not.toHaveBeenCalled();
+  expect(start.initialisieren).not.toHaveBeenCalled();
+  expect(fruehdarstellung()).toBeNull();
+});
+
+it('platziert das Desktop-Hauptfenster vor der Anzeige und bleibt nach einem erneuten Pfadfehler bedienbar', async () => {
+  start.label = 'main';
+  let pfadversuche = 0;
+  start.invoke.mockImplementation(async (befehl) => {
+    if (befehl !== 'datenordner_pfad') return undefined;
+    if (++pfadversuche <= 2) throw new Error('Datenordner nicht ermittelbar');
+    return '/daten/LexLata';
+  });
+  let positioniert!: () => void;
+  start.center.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        positioniert = resolve;
+      }),
+  );
+  start.laden.mockResolvedValueOnce(null);
+  await act(async () => {
+    await import('./main');
+  });
+  await vi.waitFor(() => expect(start.center).toHaveBeenCalledTimes(1));
+  expect(start.show).not.toHaveBeenCalled();
+  expect(start.invoke.mock.calls).toEqual([['datenordner_pfad']]);
+  expect(start.initialisieren).not.toHaveBeenCalled();
+
+  await act(async () => positioniert());
+  await vi.waitFor(() => expect(start.show).toHaveBeenCalled());
+  expect(document.querySelector('[role="alert"]')).not.toBeNull();
+
+  const wiederholen = document.querySelector('button');
+  if (!wiederholen) throw new Error('Wiederholung wird nicht angeboten');
+  await act(async () => wiederholen.click());
+  expect(document.querySelector('[role="alert"]')).not.toBeNull();
+  expect(wiederholen.disabled).toBe(false);
+  expect(start.center).toHaveBeenCalledTimes(1);
+  expect(start.initialisieren).not.toHaveBeenCalled();
+  expect(start.vorbereiten).not.toHaveBeenCalled();
+  expect(start.laden).not.toHaveBeenCalled();
+
+  await act(async () => wiederholen.click());
+  await vi.waitFor(() => expect(document.body.textContent).toContain('Hauptfenster bereit'));
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  expect(start.invoke.mock.calls.filter(([b]) => b === 'datenordner_pfad')).toHaveLength(3);
+  expect(start.initialisieren).toHaveBeenCalledTimes(1);
+  expect(start.vorbereiten).toHaveBeenCalledTimes(1);
+  expect(start.createRoot).toHaveBeenCalledTimes(1);
+});
+
 vi.mock('@/lib/plattform/entwicklerlaufAuftrag', () => ({
   holeEntwicklerlaufAuftrag: async () => null,
 }));
+
+const fruehdarstellung = () => document.querySelector<HTMLElement>('#mobiler-fruehstart');
+
+it.each([
+  { label: 'main', plattform: 'android', sichtbar: true, ansicht: 'Mobile Hauptansicht bereit' },
+  { label: 'main', plattform: 'linux', sichtbar: false, ansicht: 'Hauptfenster bereit' },
+  { label: 'main', plattform: 'os-fehler', sichtbar: false, ansicht: 'Hauptfenster bereit' },
+  { label: 'einstellungen', plattform: 'ios', sichtbar: false, ansicht: 'Hilfsfenster bereit' },
+])(
+  'zeigt die Frühdarstellung nach sicherer Zuordnung ($plattform, $label)',
+  async ({ label, plattform, sichtbar, ansicht }) => {
+    start.label = label;
+    start.plattform = plattform;
+    if (label !== 'main') start.laden.mockResolvedValueOnce(() => <div>Hilfsfenster bereit</div>);
+    expect(fruehdarstellung()?.hasAttribute('hidden')).toBe(true);
+    let weiter!: (pfad: string) => void;
+    start.invoke.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          weiter = resolve;
+        }),
+    );
+
+    await act(async () => {
+      await import('./main');
+    });
+    await vi.waitFor(() => expect(start.invoke).toHaveBeenCalledWith('datenordner_pfad'));
+    expect(fruehdarstellung()?.hasAttribute('hidden')).toBe(!sichtbar);
+    expect(start.initialisieren).not.toHaveBeenCalled();
+    await act(async () => weiter('/daten/LexLata'));
+    await vi.waitFor(() => expect(document.querySelector('#root')?.textContent).toContain(ansicht));
+    expect(fruehdarstellung()).toBeNull();
+  },
+);
+
+it('ersetzt die sichtbare Frühdarstellung bei einem sonstigen mobilen Startfehler', async () => {
+  start.label = 'main';
+  start.plattform = 'ios';
+  start.invoke.mockResolvedValueOnce('/daten/LexLata');
+  start.initialisieren.mockImplementationOnce(() => {
+    throw new Error('Start abgebrochen');
+  });
+  await act(async () => {
+    await import('./main');
+  });
+  await vi.waitFor(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+  expect(fruehdarstellung()).toBeNull();
+  expect(start.vorbereiten).not.toHaveBeenCalled();
+  expect(start.laden).not.toHaveBeenCalled();
+});

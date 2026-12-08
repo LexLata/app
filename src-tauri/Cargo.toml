@@ -1,6 +1,6 @@
 [package]
 name = "lexlata"
-version = "0.1.1"
+version = "0.1.2"
 description = "Desktop-App zur Darstellung und Annotation deutscher Rechtstexte"
 authors = ["LexLata <lexlata@mailbox.org>"]
 edition = "2021"
@@ -17,6 +17,7 @@ name = "lexlata_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
+cc = "1"
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
@@ -39,6 +40,18 @@ tauri-plugin-dialog = "2"
 tauri-plugin-os = "2"
 tokio = { version = "1", features = ["time", "sync"] }
 tauri-plugin-opener = "2"
+
+# Nur auf iOS/Android: natives Plugin der unsichtbaren Browseransicht für den
+# Landesrecht-Import (siehe landesrecht_import/mobil.rs). Die Tauri-CLI bindet
+# dessen Swift-Paket bzw. Android-Modul über tauri-plugin ein.
+[target.'cfg(any(target_os = "ios", target_os = "android"))'.dependencies]
+landesrecht-mobil = { package = "tauri-plugin-lexlata-landesrecht", path = "landesrecht-mobil" }
+tempfile = "3"
+
+# Nur auf iOS: Geräteklasse direkt über UIKit abfragen.
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "UIDevice"] }
 
 # Nur auf macOS: direkter Zugriff auf AppKit (siehe fenster.rs) sowie
 # WKWebView (native JS-Auswertung im Landesrecht-Import, siehe
@@ -77,8 +90,11 @@ windows = { version = "0.62.2", features = ["Win32_Foundation", "Win32_System_Co
 tauri-plugin-updater = "2"
 
 [dev-dependencies]
+tempfile = "3"
 # Tatsächliche IPC-Commandgrenzen ohne Desktop-WebView prüfen.
 tauri = { version = "2", features = ["test"] }
+# Kontrollierte Uhr (start_paused) für Fristen im Landesrecht-Abruf.
+tokio = { version = "1", features = ["test-util", "macros", "rt"] }
 
 [profile.dev]
 debug = 1

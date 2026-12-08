@@ -238,10 +238,10 @@ it.each([false, true])(
     await n.kontext('main');
     const { act, createElement } = await import('react');
     const { createRoot } = await import('react-dom/client');
-    const { useAppTabs } = await import('@/hooks/tabs/useAppTabs');
-    const { useFensterRestore } = await import('@/hooks/fenster/useFensterRestore');
+    const { useAppTabs } = await import('@/desktop/hooks/tabs/useAppTabs');
+    const { useFensterRestore } = await import('@/desktop/hooks/fenster/useFensterRestore');
     const { useFensterstartInitialisierung } =
-      await import('@/hooks/useFensterstartInitialisierung');
+      await import('@/desktop/hooks/useFensterstartInitialisierung');
     function Fenster() {
       const tabs = useAppTabs();
       const fensterRestore = useFensterRestore(
@@ -258,8 +258,11 @@ it.each([false, true])(
         // Dieser Start fordert keine Tabwiederöffnung an.
         tabWiederherstellen: () => {},
         fensterRestore,
-        leseAppStartZiel: async () => null,
-        oeffneTiefenLinkZiel: () => {},
+        tiefenLinks: {
+          leseAppStartZiel: async () => null,
+          oeffneTiefenLinkZiel: () => {},
+          appStartAbschliessen: () => {},
+        },
       });
       return null;
     }

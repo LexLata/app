@@ -16,36 +16,82 @@ beforeEach(() => {
   vi.resetAllMocks();
   kuratiert.mockResolvedValue({ eintraege: [], fehler: [] });
 });
+beforeEach(() => {
+  // Android: Ressourcenordner sind nicht auflistbar, Einzeldateien schon.
+  readDir.mockRejectedValue(new Error('forbidden path: resources/europa'));
+});
+
 describe('Europa-Verzeichnis', () => {
-  it('unterscheidet fehlenden Ordner von lesbarer leerer Liste', async () => {
-    readDir.mockRejectedValueOnce(new Error('Ordner fehlt'));
-    expect((await leseEuropaVerzeichnisMitDiagnosen()).fehler).toHaveLength(1);
-    readDir.mockResolvedValueOnce([]);
-    expect(await leseEuropaVerzeichnisMitDiagnosen()).toEqual({ eintraege: [], fehler: [] });
+  it('lädt die mitgelieferten Dateien vollständig ohne Ordnerauflistung', async () => {
+    readTextFile.mockImplementation(async (pfad: string) => {
+      if (pfad === 'resources/europa/EMRK_europarat.xml') return emrkFixture;
+      throw new Error(`unbekannt: ${pfad}`);
+    });
+    expect(await leseEuropaVerzeichnisMitDiagnosen()).toEqual({
+      eintraege: [
+        {
+          kurztitel: 'EMRK',
+          langtitel: 'Konvention',
+          normgeber: 'europarat',
+          abrufkennung: 'EMRK_europarat.xml',
+        },
+      ],
+      fehler: [],
+    });
+    expect(readDir).not.toHaveBeenCalled();
   });
-  it('liest nur XML-Dateien und erhält gute Einträge trotz Teilfehlern', async () => {
-    readDir.mockResolvedValue([
-      { name: 'gut.XML', isFile: true },
-      { name: 'defekt.xml', isFile: true },
-      { name: 'fremd.xml', isFile: true },
-      { name: 'ordner.xml', isFile: false },
-      { name: 'bild.png', isFile: true },
-    ]);
-    readTextFile
-      .mockResolvedValueOnce(xml)
-      .mockResolvedValueOnce(xml.slice(0, -9))
-      .mockResolvedValueOnce('<fremd/>');
+
+  it('meldet eine unlesbare Datei als Diagnose und erhält kuratierte Angebote', async () => {
+    readTextFile.mockRejectedValue(new Error('Datei fehlt'));
+    kuratiert.mockResolvedValue({
+      eintraege: [{ kurztitel: 'K', langtitel: '', abrufkennung: 'c', normgeber: 'eu' }],
+      fehler: [],
+    });
     const ergebnis = await leseEuropaVerzeichnisMitDiagnosen();
-    expect(ergebnis.eintraege).toEqual([
-      { kurztitel: 'A & B §', langtitel: 'Titel ä', abrufkennung: 'gut.XML', normgeber: 'de-bund' },
-    ]);
-    expect(ergebnis.fehler).toHaveLength(2);
-    expect(readTextFile).toHaveBeenCalledTimes(3);
+    expect(ergebnis.eintraege.map((e) => e.kurztitel)).toEqual(['K']);
+    expect(ergebnis.fehler).toHaveLength(1);
+    expect(ergebnis.fehler[0]?.meldung).toContain('EMRK_europarat.xml');
+    expect(ergebnis.fehler[0]?.meldung).toContain('Datei fehlt');
   });
+
+  it('dekodiert Entities und lässt den optionalen Langtitel weg', async () => {
+    readTextFile.mockResolvedValueOnce(xml);
+    expect((await leseEuropaVerzeichnisMitDiagnosen()).eintraege).toEqual([
+      {
+        kurztitel: 'A & B §',
+        langtitel: 'Titel ä',
+        abrufkennung: 'EMRK_europarat.xml',
+        normgeber: 'de-bund',
+      },
+    ]);
+    readTextFile.mockResolvedValueOnce(
+      '<gesetz><infos><normgeber>de-bund</normgeber><kurztitel>Test</kurztitel></infos></gesetz>',
+    );
+    expect(await leseEuropaVerzeichnisMitDiagnosen()).toEqual({
+      eintraege: [
+        {
+          kurztitel: 'Test',
+          langtitel: '',
+          abrufkennung: 'EMRK_europarat.xml',
+          normgeber: 'de-bund',
+        },
+      ],
+      fehler: [],
+    });
+  });
+
+  it.each([xml.slice(0, -9), '<fremd/>'])(
+    'meldet unverwendbares XML als Diagnose',
+    async (inhalt) => {
+      readTextFile.mockResolvedValue(inhalt);
+      const ergebnis = await leseEuropaVerzeichnisMitDiagnosen();
+      expect(ergebnis.eintraege).toEqual([]);
+      expect(ergebnis.fehler).toHaveLength(1);
+    },
+  );
 });
 
 it('liefert je kuratiertem Eintrag einen Kandidaten und erhält EMRK', async () => {
-  readDir.mockResolvedValue([{ name: 'EMRK_europarat.xml', isFile: true }]);
   readTextFile.mockResolvedValue(emrkFixture);
   const eintraege = kuratierteEuropaFixture.map(({ celex, ...titel }) => ({
     ...titel,
@@ -56,47 +102,17 @@ it('liefert je kuratiertem Eintrag einen Kandidaten und erhält EMRK', async () 
   const ergebnis = await leseEuropaVerzeichnisMitDiagnosen();
   expect(ergebnis.fehler).toEqual([]);
   expect(ergebnis.eintraege.filter((e) => e.normgeber === 'eu')).toEqual(eintraege);
-  expect(ergebnis.eintraege.filter((e) => e.kurztitel === 'EMRK')).toEqual([
-    {
-      kurztitel: 'EMRK',
-      langtitel: 'Konvention',
-      normgeber: 'europarat',
-      abrufkennung: 'EMRK_europarat.xml',
-    },
-  ]);
-});
-
-it('lässt den optionalen Langtitel weg, ohne einen Teilfehler zu melden', async () => {
-  readDir.mockResolvedValue([{ name: 'ohne-titel.xml', isFile: true }]);
-  readTextFile.mockResolvedValue(
-    '<gesetz><infos><normgeber>de-bund</normgeber><kurztitel>Test</kurztitel></infos></gesetz>',
-  );
-  expect(await leseEuropaVerzeichnisMitDiagnosen()).toEqual({
-    eintraege: [
-      { kurztitel: 'Test', langtitel: '', abrufkennung: 'ohne-titel.xml', normgeber: 'de-bund' },
-    ],
-    fehler: [],
-  });
+  expect(ergebnis.eintraege.filter((e) => e.kurztitel === 'EMRK')).toHaveLength(1);
 });
 
 it.each([' europarat', 'europarat ', '\neuroparat', 'europarat\n'])(
-  'meldet ungültigen Ressourcen-Normgeber %j als Dateidiagnose und erhält gültige EMRK',
+  'meldet ungültigen Ressourcen-Normgeber %j als Dateidiagnose',
   async (code) => {
-    readDir.mockResolvedValue([
-      { name: 'defekt.xml', isFile: true },
-      { name: 'EMRK_europarat.xml', isFile: true },
-    ]);
-    readTextFile
-      .mockResolvedValueOnce(emrkFixture.replace('>europarat<', `>${code}<`))
-      .mockResolvedValueOnce(emrkFixture);
+    readTextFile.mockResolvedValue(emrkFixture.replace('>europarat<', `>${code}<`));
     const ergebnis = await leseEuropaVerzeichnisMitDiagnosen();
-    expect(ergebnis.eintraege).toHaveLength(1);
-    expect(ergebnis.eintraege[0]).toMatchObject({
-      normgeber: 'europarat',
-      abrufkennung: 'EMRK_europarat.xml',
-    });
+    expect(ergebnis.eintraege).toEqual([]);
     expect(ergebnis.fehler).toHaveLength(1);
-    expect(ergebnis.fehler[0]?.meldung).toContain('defekt.xml');
+    expect(ergebnis.fehler[0]?.meldung).toContain('EMRK_europarat.xml');
     expect(ergebnis.fehler[0]?.meldung).toContain('de-bund');
   },
 );

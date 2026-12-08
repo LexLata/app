@@ -10,6 +10,7 @@ import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { GespeicherteGesetzKonflikte } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import { erstelleGespeicherteGesetzKonflikte } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import {
+  findeElementZuBezeichnung,
   identitaetsSchluessel,
   pruefeNichtamtlicheTitelXmlFehlt,
 } from '@/lib/markierungen/intern/markierungskonfliktpruefung/markierungskonfliktpruefung.index';
@@ -73,6 +74,7 @@ export type KonfliktDetailErgebnis =
       /** Vollständige Vorschau mit Detailangaben; undefined, wenn kein Konflikt mehr besteht oder das Gesetz fehlt. */
       eintrag?: AnzeigeKonfliktEintrag;
       angebote: Verknuepfungsangebote;
+      ausgangXmlId?: string;
     };
 
 const KEINE_ANGEBOTE: Verknuepfungsangebote = { ausgang: false, ziele: [] };
@@ -87,16 +89,25 @@ const KEINE_ANGEBOTE: Verknuepfungsangebote = { ausgang: false, ziele: [] };
  * Fensteröffnung wie bei anderen Prüfungen); der gezielte Abschluss hebt weder
  * Vollbedarf noch Fehlerstatus auf. Wirft bei Quell- oder Schreibfehlern
  * (Fehlerstatus und Meldungen wie bei anderen Prüfungen).
+ * `nur-lesen` bestätigt eine Einzelmarkierung im aktuellen Prüfstand für
+ * die Navigation, ohne Teilstand zu speichern oder eine Vollprüfung zu starten.
  */
 export async function pruefeKonfliktDetail(
   auswahl: MarkierungsAuswahl,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  nurLesen?: 'nur-lesen',
 ): Promise<KonfliktDetailErgebnis> {
   const fehlerMeldungen: AktionsMeldung[] = [];
   const einreihen = () =>
     reiheInPruefungsKetteEin(
-      (token, empfangen) =>
-        fuehrePruefungMitFehlerabschluss(
+      async (token, empfangen) => {
+        if (nurLesen) {
+          const stand = await ladePruefstand(token, empfangen);
+          if (auswahl.art !== 'markierung' || stand.pruefstatus !== 'aktuell')
+            throw new Error('Das Konfliktdetail ist nicht mehr aktuell.');
+          return pruefeMarkierungsdetail(token, stand, auswahl, empfangen, nurLesen);
+        }
+        return fuehrePruefungMitFehlerabschluss(
           token,
           async (stand) => {
             if (await istVollpruefungErforderlich(token, stand)) {
@@ -106,9 +117,10 @@ export async function pruefeKonfliktDetail(
             return pruefeDetail(token, stand, auswahl, empfangen);
           },
           empfangen,
-        ),
+        );
+      },
       true,
-      'bei-vollbedarf',
+      nurLesen ? false : 'bei-vollbedarf',
       false,
       false,
       meldungEmpfangen,
@@ -120,7 +132,7 @@ export async function pruefeKonfliktDetail(
     if (!ergebnis) throw new Error('Die Detailprüfung konnte nicht abgeschlossen werden.');
     return ergebnis;
   } catch (fehler) {
-    await pruefeEinmaligeVollwiederholung(fehler, meldungEmpfangen, fehlerMeldungen);
+    if (!nurLesen) await pruefeEinmaligeVollwiederholung(fehler, meldungEmpfangen, fehlerMeldungen);
     throw fehler;
   }
 }
@@ -146,6 +158,7 @@ async function pruefeMarkierungsdetail(
   stand: GeladenerPruefstand,
   auswahl: Extract<MarkierungsAuswahl, { art: 'markierung' }>,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  nurLesen?: 'nur-lesen',
 ): Promise<KonfliktDetailErgebnis> {
   const { gesetz, schluessel } = auswahl;
   const befund = await pruefeEinzelmarkierung(token, stand, gesetz, schluessel, meldungEmpfangen);
@@ -153,9 +166,22 @@ async function pruefeMarkierungsdetail(
   // nicht; den Befund „Gesetz fehlt“ ermittelt die Prüfung nach der Löschung.
   if (!befund.eigenesGesetz)
     return { art: 'markierung', gesetz, schluessel, angebote: KEINE_ANGEBOTE };
-  if (befund.geaendert)
+  if (!nurLesen && befund.geaendert)
     await speichereTeilstand(token, stand, gesetz, befund.nachher, meldungEmpfangen);
-  const markierung = befund.eintraege.find((e) => identitaetsSchluessel(e) === schluessel);
+  if (nurLesen) {
+    const { offeneQuellen, offenePruefungen, vollbedarf } = await pruefvorgangsAktion(
+      'abfragen',
+      token,
+    );
+    if (stand.pruefstatus !== 'aktuell' || offeneQuellen || offenePruefungen || vollbedarf)
+      throw new Error('Das Konfliktdetail ist nicht mehr aktuell.');
+  }
+  const markierungen = befund.eintraege.filter((e) => identitaetsSchluessel(e) === schluessel);
+  const markierung = markierungen[0];
+  const ausgangXmlId =
+    markierung && markierungen.length === 1
+      ? findeElementZuBezeichnung(befund.eigenesGesetz, markierung.ausgangsstelle)?.xmlId
+      : undefined;
   const gespeichert = befund.nachher?.eintraege.find((e) => e.schluessel === schluessel);
   const eintrag =
     markierung && gespeichert
@@ -172,6 +198,7 @@ async function pruefeMarkierungsdetail(
     schluessel,
     ...(markierung ? { markierung } : {}),
     ...(eintrag ? { eintrag } : {}),
+    ...(ausgangXmlId ? { ausgangXmlId } : {}),
     angebote:
       markierung && eintrag
         ? ermittleVerknuepfungsangebote(gesetz, markierung, befund.alleGesetze)

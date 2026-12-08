@@ -31,8 +31,8 @@ export function erzeugePraefixlaufEntwickleradapter(
     meldeEinschraenkung: (quelle, meldung) => {
       void meldeLaufErgebnis(umgebung, `${quelle}: ${meldung}`);
     },
-    referenzenFuer: (normgeber) =>
-      mitReferenzKontext((k) => k.referenzenFuer(normgeber), empfangen, 'importindizes'),
+    gesetzesbezeichnungenFuer: (normgeber) =>
+      mitReferenzKontext((k) => k.gesetzesbezeichnungenFuer(normgeber), empfangen, 'importindizes'),
   };
   const umgebung: PraefixlaufUmgebung = {
     leseListe: () => rufeBefehl('entwicklerlauf_datei_lesen'),

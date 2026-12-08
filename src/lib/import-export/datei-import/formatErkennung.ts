@@ -26,6 +26,7 @@ export type DateiFormat =
   | 'favoriten-xml'
   | 'lesezeichen-xml'
   | 'gesetzeskurzbefehle-xml'
+  | 'ausgewaehlteGesetze-xml'
   | 'markierung-xml'
   | 'nichtamtlicheTitel-xml'
   | 'einstellungen-xml'
@@ -44,6 +45,7 @@ const ROOT_TAG_ZU_FORMAT: Record<string, DateiFormat> = {
   favoriten: 'favoriten-xml',
   lesezeichen: 'lesezeichen-xml',
   gesetzeskurzbefehle: 'gesetzeskurzbefehle-xml',
+  ausgewaehltegesetze: 'ausgewaehlteGesetze-xml',
   markierungen: 'markierung-xml',
   nichtamtlichetitel: 'nichtamtlicheTitel-xml',
   einstellungen: 'einstellungen-xml',

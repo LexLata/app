@@ -1,4 +1,4 @@
-// Baut Navigation und Markierungen samt ihren Registry-Einträgen.
+// Baut Navigation, Suche und Markierungen samt ihren Registry-Einträgen.
 use super::icons::icon;
 use tauri::menu::{IconMenuItem, PredefinedMenuItem, Submenu};
 
@@ -12,23 +12,12 @@ pub(super) fn navigation(
     let alle_lesezeichen_entfernen_item = IconMenuItem::with_id(
         handle,
         "alle-lesezeichen-entfernen",
-        "Alle Lesezeichen löschen",
+        "Alle Lesezeichen löschen…",
         true,
         Some(icon("alle-lesezeichen-entfernen", dunkel, true)),
         crate::tastenkuerzel::accelerator("alle-lesezeichen-entfernen"),
     )?;
 
-    // Grau, wenn im aktiven Tab kein Gesetz offen ist – TS-seitig
-    // synchronisiert über menueZustandSync.ts (inkl. Fokuswechsel-Sync,
-    // siehe dort für den Grund).
-    let volltext_suche_item = IconMenuItem::with_id(
-        handle,
-        "volltext-suche",
-        "Suche im geöffneten Gesetz",
-        true,
-        Some(icon("volltext-suche", dunkel, true)),
-        crate::tastenkuerzel::accelerator("volltext-suche"),
-    )?;
     let verlauf_anzeigen_item = IconMenuItem::with_id(
         handle,
         "verlauf-anzeigen",
@@ -53,7 +42,7 @@ pub(super) fn navigation(
     let favoriten_hinzufuegen_item = IconMenuItem::with_id(
         handle,
         "favoriten-hinzufuegen",
-        "Mehrere Favoriten hinzufügen",
+        "Mehrere Favoriten hinzufügen…",
         true,
         Some(icon("favoriten-hinzufuegen", dunkel, true)),
         None::<&str>,
@@ -67,13 +56,6 @@ pub(super) fn navigation(
         crate::tastenkuerzel::accelerator("lesezeichen-speichern"),
     )?;
 
-    // War kurzzeitig "Gesetz" – nach Rückmeldung wieder "Navigation": Suche
-    // und Info navigieren zwar selbst nicht, aber "Navigation" ist der
-    // etabliertere, abstraktere Oberbegriff für "sich innerhalb/zwischen
-    // Gesetzen zurechtfinden" (Suche, Verlauf, Favoriten/Lesezeichen als
-    // Sprungziele). "Informationen zum geöffneten Gesetz" ist dafür jetzt
-    // (siehe oben) bei "Gesetze verwalten" in Ablage einsortiert, da es
-    // inhaltlich näher an der Gesetzesverwaltung als an der Navigation ist.
     let oeffnen_item = IconMenuItem::with_id(
         handle,
         "oeffnen",
@@ -82,26 +64,17 @@ pub(super) fn navigation(
         Some(icon("oeffnen", dunkel, true)),
         crate::tastenkuerzel::accelerator("oeffnen"),
     )?;
-    let volltext_alle_item = IconMenuItem::with_id(
-        handle,
-        "volltext-alle",
-        "Suche in allen Gesetzen",
-        true,
-        Some(icon("volltext-alle", dunkel, true)),
-        crate::tastenkuerzel::accelerator("volltext-alle"),
-    )?;
     let navigation_menu = Submenu::with_items(
         handle,
         "Navigation",
         true,
         &[
             &oeffnen_item,
-            &volltext_suche_item,
-            &volltext_alle_item,
             &verlauf_anzeigen_item,
             &PredefinedMenuItem::separator(handle)?,
             &favorit_speichern_item,
             &favoriten_hinzufuegen_item,
+            &PredefinedMenuItem::separator(handle)?,
             &lesezeichen_speichern_item,
             &alle_lesezeichen_entfernen_item,
         ],
@@ -111,14 +84,45 @@ pub(super) fn navigation(
         "alle-lesezeichen-entfernen",
         alle_lesezeichen_entfernen_item,
     );
-    menu_item_registry.insert("volltext-suche", volltext_suche_item);
     menu_item_registry.insert("verlauf-anzeigen", verlauf_anzeigen_item);
     menu_item_registry.insert("favorit-speichern", favorit_speichern_item);
     menu_item_registry.insert("favoriten-hinzufuegen", favoriten_hinzufuegen_item);
     menu_item_registry.insert("lesezeichen-speichern", lesezeichen_speichern_item);
     menu_item_registry.insert("oeffnen", oeffnen_item);
-    menu_item_registry.insert("volltext-alle", volltext_alle_item);
     Ok(navigation_menu)
+}
+
+pub(super) fn suche(
+    handle: &tauri::AppHandle,
+    dunkel: bool,
+    menu_item_registry: &mut std::collections::HashMap<&'static str, IconMenuItem<tauri::Wry>>,
+) -> tauri::Result<Submenu<tauri::Wry>> {
+    let volltext_suche_item = IconMenuItem::with_id(
+        handle,
+        "volltext-suche",
+        "Volltextsuche",
+        true,
+        Some(icon("volltext-suche", dunkel, true)),
+        crate::tastenkuerzel::accelerator("volltext-suche"),
+    )?;
+    let volltext_alle_item = IconMenuItem::with_id(
+        handle,
+        "volltext-alle",
+        "Suche in allen Gesetzen",
+        true,
+        Some(icon("volltext-alle", dunkel, true)),
+        crate::tastenkuerzel::accelerator("volltext-alle"),
+    )?;
+    let suche_menu = Submenu::with_items(
+        handle,
+        "Suche",
+        true,
+        &[&volltext_suche_item, &volltext_alle_item],
+    )?;
+
+    menu_item_registry.insert("volltext-suche", volltext_suche_item);
+    menu_item_registry.insert("volltext-alle", volltext_alle_item);
+    Ok(suche_menu)
 }
 
 pub(super) fn markierungen(

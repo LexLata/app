@@ -21,7 +21,7 @@ it('blendet nur unscharfe Durchführungsakte standardmäßig aus', () => {
     berechneTreffer('datenschutz', alsSuchverzeichniseintraege([]), null, bestand).map(
       (t) => t.art === 'index' && t.eintrag.kurztitel,
     ),
-  ).toEqual(['BDSG', 'DSGVO']);
+  ).toEqual(['DSGVO', 'BDSG']);
 });
 it('zeigt bei eingeschalteter Einstellung auch Durchführungsakte', () => {
   expect(

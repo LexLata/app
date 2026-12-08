@@ -78,7 +78,7 @@ export interface AuswahlErgebnis {
   bezugstext: string;
 }
 
-export type AuswahlFehler = { fehler: 'leer' | 'ueberspannt-mehrere' };
+export type AuswahlFehler = { fehler: 'leer' | 'ueberspannt-mehrere' | 'markierungsanhang' };
 
 /** Fehlende Zahl ist undefined, eine vorhandene ungültige Zahl ist null. */
 function liesDomZahl(blatt: Element, attribut: string): number | null | undefined {
@@ -139,6 +139,7 @@ export function blattPfad(blatt: Element): Textpfad | undefined {
  * Range einer Browser-Selektion im gerenderten Gesetzestext. Erwartet die
  * Browser-Selection-/Range-APIs und gültige interne data-leaf-Attribute mit
  * einem zugeordneten data-xml-id-Vorfahren; ungültige Pfadangaben werden abgelehnt.
+ * Ausgewählte Zeichen eines Markierungsanhangs liefern „markierungsanhang“.
  * Fehlende Range oder leerer Auswahltext liefern „leer“. Kein eindeutig
  * berührtes Blatt, mehrere Blätter oder fehlende XML-ID liefern
  * „ueberspannt-mehrere“. Sätze in Listeneinträgen sind eigene Blätter.
@@ -151,6 +152,9 @@ export function ermittleAuswahl(selection: Selection | null): AuswahlErgebnis | 
 
   const range = selection.getRangeAt(0);
 
+  if (enthaeltZeichenMitAttribut(range, '[data-anzeigeanhang]')) {
+    return { fehler: 'markierungsanhang' };
+  }
   if (enthaeltNichtMarkierbarenText(range)) return { fehler: 'ueberspannt-mehrere' };
 
   const blatt = ermittleBlatt(range);
@@ -195,11 +199,15 @@ export function ermittleAuswahl(selection: Selection | null): AuswahlErgebnis | 
 
 /** Tatsächliche Zeichen zählen; leere Grenzberührungen bleiben erlaubt. */
 export function enthaeltNichtMarkierbarenText(range: Range): boolean {
+  return enthaeltZeichenMitAttribut(range, '[data-nicht-markierbar]');
+}
+
+function enthaeltZeichenMitAttribut(range: Range, selektor: string): boolean {
   const vorfahr = range.commonAncestorContainer;
   const wurzel = vorfahr instanceof Element ? vorfahr : vorfahr.parentElement;
   if (!wurzel) return false;
-  if (wurzel.closest('[data-nicht-markierbar]')) return range.toString().length > 0;
-  return Array.from(wurzel.querySelectorAll('[data-nicht-markierbar]')).some((el) =>
+  if (wurzel.closest(selektor)) return range.toString().length > 0;
+  return Array.from(wurzel.querySelectorAll(selektor)).some((el) =>
     enthaeltAusgewaehlteZeichen(range, el),
   );
 }
@@ -271,8 +279,8 @@ function ermittleBlatt(range: Range): Element | null {
 // Unterstreichungen ist das Blatt aber in mehrere Segmente (Kind-Knoten)
 // aufgeteilt, deren jeweils eigene Zeichen davor sonst nicht mitgezählt würden.
 //
-// Zitatanhänge (ZitatText, data-zitatanhang – der an einen Verweis mit
-// Textbezug angehängte Normzitat-Text, z.B. "Art. 1 GG" in "Würde Art. 1 GG")
+// Anzeigeanhänge (data-anzeigeanhang: Kommentarsymbol oder der an einen Verweis mit
+// Textbezug angehängte Verweistext, z.B. "Art. 1 GG" in "Würde Art. 1 GG")
 // sitzen als Geschwister-Text INNERHALB desselben Blatts, gehören aber nicht
 // zum eigentlichen Gesetzestext. Sie werden daher aus dem geklonten Fragment
 // entfernt, bevor gezählt wird – sonst würden ihre Zeichen bei jeder Selektion
@@ -283,6 +291,6 @@ function absoluterOffsetImBlatt(blatt: Element, knoten: Node, offset: number): n
   hilfsRange.selectNodeContents(blatt);
   hilfsRange.setEnd(knoten, offset);
   const fragment = hilfsRange.cloneContents();
-  fragment.querySelectorAll('[data-zitatanhang]').forEach((el) => el.remove());
+  fragment.querySelectorAll('[data-anzeigeanhang]').forEach((el) => el.remove());
   return fragment.textContent?.length ?? 0;
 }

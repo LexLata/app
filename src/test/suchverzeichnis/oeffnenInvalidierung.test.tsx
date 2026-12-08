@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
 // Offene Desktop-/mobile Suche über echte Ansichten und Importmodule aktualisieren.
-import { suchverzeichnisTestdatei, DREISSIG_RANGLISTENREFERENZEN } from './suchverzeichnisFabriken';
+import {
+  alsSuchverzeichniseintraege,
+  suchverzeichnisTestdatei,
+  DREISSIG_RANGLISTENREFERENZEN,
+} from './suchverzeichnisFabriken';
 import {
   importindexAnsichtNativ,
   bereiteImportindexDateienVor,
@@ -8,9 +12,9 @@ import {
 import { act, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { OeffnenOverlay } from '@/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
 import { OeffnenScreenFixture } from '@/test/suchverzeichnis/OeffnenScreenFixture';
-import { useImportindizesBereithalten } from '@/hooks/useImportindizesBereithalten';
+import { useSuchverzeichnis } from '@/hooks/useSuchverzeichnis';
+import { useImportindizesBereithalten } from '@/desktop/hooks/useImportindizesBereithalten';
 import {
   leseImportindexZwischenspeicher,
   uebernehmeImportindexDatei,
@@ -21,6 +25,7 @@ import { importindexFixture } from '@/test/import/europaImportFixtures';
 import { suchtrefferOeffnenFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
 import { erstelleSpeicherbericht } from '@/lib/utils/speicherMessung';
 import { gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
+import { OeffnenOverlayProbe } from '@/test/suchverzeichnis/OeffnenOverlayProbe';
 
 let root: Root;
 const oeffnen = vi.fn();
@@ -64,7 +69,7 @@ async function anzeigen(mobil: boolean) {
       mobil ? (
         <OeffnenScreenFixture onGesetzGewaehlt={oeffnen} />
       ) : (
-        <OeffnenOverlay
+        <OeffnenOverlayProbe
           gesetze={[]}
           aktivesGesetz={null}
           onSchliessen={() => {}}
@@ -240,20 +245,22 @@ it('lädt ohne Indexbedarf nach einem Signal erst beim späteren Bedarf', async 
   await suche();
   await warteAuf('AltGesetz');
 });
-it('behält mobil ausschließlich Bund-Angebote auch nach Invalidierung', async () => {
+it('aktualisiert die gemeinsamen Quellangebote auch in der mobilen Suche', async () => {
   await anzeigen(true);
   await suche('PolG');
-  await act(async () => {
-    await sucheKandidatenAlleQuellen();
-  });
-  expect(document.body.textContent).not.toContain('Polizeigesetz');
+  await warteAuf('Polizeigesetz');
+  importindexAnsichtNativ.lokal.set(
+    'importindizes/de-bw.xml',
+    importindexFixture(
+      'de-bw',
+      '<gesetz><kurztitel>PolG</kurztitel><langtitel>Neues Polizeirecht</langtitel><abrufkennung>polg</abrufkennung></gesetz>',
+    ),
+  );
   await act(async () => fremd());
-  await act(async () => {
-    await sucheKandidatenAlleQuellen();
-  });
-  expect(document.querySelector('[data-idx]')).toBeNull();
+  await warteAuf('Neues Polizeirecht');
+  expect(document.body.textContent).not.toContain('Polizeigesetz');
   await suche('DSGVO');
-  expect(document.querySelector('[data-idx]')).toBeNull();
+  await warteAuf('DSGVO');
 });
 
 function Bereithalten({
@@ -348,7 +355,7 @@ it('erkennt auch ein Signal zwischen erstem Rendern und Anmeldung der Ansicht', 
     root.render(
       <>
         <FruehesSignal />
-        <OeffnenOverlay
+        <OeffnenOverlayProbe
           gesetze={[]}
           aktivesGesetz={null}
           initialInput="Gesetz"
@@ -397,7 +404,7 @@ it('verbindet schnelle Eingabe, Trefferregeln und warme Zweitöffnung im echten 
     );
   }
   const overlay = (
-    <OeffnenOverlay
+    <OeffnenOverlayProbe
       gesetze={bestand.gesetze}
       aktivesGesetz={null}
       onSchliessen={() => {}}
@@ -443,6 +450,134 @@ it('verbindet schnelle Eingabe, Trefferregeln und warme Zweitöffnung im echten 
   expect(indexLesungen().length + importindexAnsichtNativ.ressourcen.mock.calls.length).toBe(
     lesungen,
   );
+});
+
+it('übernimmt Installation, Änderung, Lesbarkeit und Löschung bei offenem Overlay und hält den Fensterbestand beim Wiederöffnen', async () => {
+  const bgb = gesetzMitNormen(['§ 433'], {
+    kurztitel: 'BGB',
+    langtitel: 'Installiertes Bürgerliches Gesetzbuch',
+  });
+  const bgg = gesetzMitNormen(['§ 433'], {
+    kurztitel: 'BGG',
+    langtitel: 'Installiertes Gleichstellungsgesetz',
+  });
+  const cachepfad = 'cache/suchverzeichnis.json';
+  const datei = (gesetze: (typeof bgb)[]) => suchverzeichnisTestdatei(gesetze);
+  const index = (langtitel: string) =>
+    importindexFixture(
+      'de-bund',
+      `<gesetz><kurztitel>BGB</kurztitel><langtitel>${langtitel}</langtitel><abrufkennung>bgb.xml</abrufkennung></gesetz>`,
+    );
+  importindexAnsichtNativ.lokal.set(cachepfad, datei([bgg]));
+  importindexAnsichtNativ.lokal.set(
+    'importindizes/de-bund.xml',
+    index('Angebotenes Bürgerliches Gesetzbuch'),
+  );
+  const installieren = vi.fn();
+  function Fenster({ offen }: { offen: boolean }) {
+    const suchverzeichnis = useSuchverzeichnis();
+    return offen ? (
+      <OeffnenOverlayProbe
+        suchverzeichnis={suchverzeichnis}
+        gesetze={[]}
+        aktivesGesetz={null}
+        onSchliessen={() => {}}
+        onInstalliertOeffnen={installieren}
+      />
+    ) : null;
+  }
+  async function bestaetigeStand(dateiinhalt: string) {
+    importindexAnsichtNativ.lokal.set(cachepfad, dateiinhalt);
+    const handler = importindexAnsichtNativ.listener.get('gesetze-geaendert');
+    if (!handler) throw Error('Ereignisanmeldung fehlt');
+    await act(async () => handler({ payload: { kategorie: '', absender: 'fenster-a' } }));
+  }
+  function entern() {
+    return act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })));
+  }
+
+  await act(async () => root.render(<Fenster offen />));
+  await suche('b');
+  await warteAuf('Angebotenes Bürgerliches Gesetzbuch');
+  await suche('bg');
+  await suche('bgb');
+  expect(document.querySelectorAll('[data-idx]')).toHaveLength(1);
+  const importbestand = leseImportindexZwischenspeicher();
+  expect(importbestand).toBeDefined();
+  const indexlesungen = indexLesungen().length;
+
+  await bestaetigeStand(datei([bgg, bgb]));
+  expect(angebot().textContent).toContain('Installiertes Bürgerliches Gesetzbuch');
+  expect(document.querySelectorAll('[data-idx]')).toHaveLength(1);
+
+  await suche('bg');
+  await suche('bgg');
+  await act(async () => {
+    eingeben('bgb');
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+  });
+  expect(installieren.mock.calls.every(([referenz]) => referenz.kurztitel === 'BGB')).toBe(true);
+  installieren.mockClear();
+  await suche('bgg');
+  await entern();
+  await suche('bgb');
+  await entern();
+  expect(installieren.mock.calls).toEqual([
+    [{ kurztitel: 'BGG', normgeber: 'de-bund' }, undefined, false],
+    [{ kurztitel: 'BGB', normgeber: 'de-bund' }, undefined, false],
+  ]);
+
+  const umbenannt = { ...bgb, kurztitel: 'BGX', langtitel: 'Umbenanntes Gesetz' };
+  await bestaetigeStand(datei([bgg, umbenannt]));
+  expect(angebot().textContent).toContain('Angebotenes Bürgerliches Gesetzbuch');
+  await suche('bgx');
+  expect(angebot().textContent).toContain('Umbenanntes Gesetz');
+  await bestaetigeStand(datei([bgg, bgb]));
+  expect(document.querySelectorAll('[data-idx]')).toHaveLength(0);
+  await suche('bgb');
+  expect(angebot().textContent).toContain('Installiertes Bürgerliches Gesetzbuch');
+  const unlesbar = {
+    status: 'nicht-lesbar',
+    kurztitel: bgb.kurztitel,
+    normgeber: bgb.normgeber,
+    dateistempel: { groesse: '1', aenderungszeit: '2' },
+  };
+  await bestaetigeStand(
+    JSON.stringify({
+      version: 1,
+      abgeglichen: true,
+      eintraege: [...alsSuchverzeichniseintraege([bgg]), unlesbar],
+    }),
+  );
+  expect(angebot().textContent).toContain('Angebotenes Bürgerliches Gesetzbuch');
+  await bestaetigeStand(datei([bgg, bgb]));
+  expect(angebot().textContent).toContain('Installiertes Bürgerliches Gesetzbuch');
+  await bestaetigeStand(datei([bgg]));
+  expect(angebot().textContent).toContain('Angebotenes Bürgerliches Gesetzbuch');
+  expect(leseImportindexZwischenspeicher()).toBe(importbestand);
+  expect(indexLesungen()).toHaveLength(indexlesungen);
+
+  importindexAnsichtNativ.lokal.set(
+    'importindizes/de-bund.xml',
+    index('Aktualisiertes Importangebot'),
+  );
+  await act(async () => fremd());
+  await warteAuf('Aktualisiertes Importangebot');
+  expect(document.body.textContent).not.toContain('Angebotenes Bürgerliches Gesetzbuch');
+
+  await act(async () => root.render(<Fenster offen={false} />));
+  const lesungen = importindexAnsichtNativ.lesen.mock.calls.length;
+  await act(async () => root.render(<Fenster offen />));
+  await suche('bgb');
+  expect(angebot().textContent).toContain('Aktualisiertes Importangebot');
+  expect(importindexAnsichtNativ.lesen).toHaveBeenCalledTimes(lesungen);
+
+  await act(async () => root.render(null));
+  fremd();
+  await act(async () => root.render(<Fenster offen />));
+  await suche('bgb');
+  await warteAuf('Aktualisiertes Importangebot');
+  expect(importindexAnsichtNativ.lesen.mock.calls.length).toBeGreaterThan(lesungen);
 });
 
 it.each([false, true])(

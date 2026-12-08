@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Manifest des Landesrecht-Plugins: keine eigenen Berechtigungen; Internet
+     bringt die App mit. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+</manifest>

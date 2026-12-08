@@ -15,6 +15,8 @@ export interface GeladeneGesetzeOptionen {
   fenstertyp?: 'hauptfenster' | 'hilfsfenster';
   haltegrenze?: number;
   vorladegrenze?: number;
+  /** Zeigt Ladebefunde und die Reparaturaktion auch bei vorgangsbezogenen Meldungen. */
+  dateibefundeAuchBeiEmpfaengerMelden?: boolean;
 }
 /**
  * Zustand eines geladenen Gesetzes; vorgeladen: im Hintergrund geladen und seither nicht benutzt;
@@ -173,7 +175,8 @@ export function erzeugeGeladeneGesetze(optionen: GeladeneGesetzeOptionen = {}) {
       // Nicht lesbare Dateien behalten den letzten brauchbaren Stand für offene Tabs.
       else if (ergebnis.status === 'fehlt') eintrag.gesetz = undefined;
       meldungen.meldeStandard();
-      if (!meldungen.hatEmpfaenger()) meldeGesetzLadeBefunde(ergebnis.befunde, reparaturen);
+      if (optionen.dateibefundeAuchBeiEmpfaengerMelden || !meldungen.hatEmpfaenger())
+        meldeGesetzLadeBefunde(ergebnis.befunde, reparaturen);
       begrenzen(eintrag);
       melden(ergebnis.status === 'geladen' ? { geladen: ergebnis.gesetz } : undefined);
       return ergebnis;

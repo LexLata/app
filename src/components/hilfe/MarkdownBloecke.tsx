@@ -2,22 +2,32 @@
 // Markdown-Knoten werden als geschützte React-Textblätter ausgegeben, niemals als HTML.
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import type { parseMiniMarkdown } from '@/lib/utils/miniMarkdown';
-import { OVERLAY_BREITE_GROSS } from '@/components/hauptfenster/overlay-rahmen/overlay-rahmen.index';
+import { OVERLAY_BREITE_GROSS } from '@/components/overlay-rahmen/overlay-rahmen.index';
 import { useTextRollen } from '@/hooks/stil/useTextRollen';
 import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
-import type { CSSProperties, ReactElement } from 'react';
+import { type ComponentType, type CSSProperties, type ReactElement } from 'react';
 import { OVERLAY_AUSSEN_ROH, pxSkaliert } from '@/lib/stil/paddingRollen';
 
 export type MarkdownBlock = ReturnType<typeof parseMiniMarkdown>[number];
 type Block = MarkdownBlock;
 type Inline = Extract<Block, { art: 'absatz' }>['inhalt'];
+type CodeKomponente = ComponentType<{ text: string }>;
 
 const UEBERSCHRIFTEN = ['h1', 'h2', 'h3', 'h4', 'h5', 'h6'] as const;
 
-function InlineDarstellung({ inhalt }: { inhalt: Inline }) {
+function InlineDarstellung({
+  inhalt,
+  CodeDarstellung,
+}: {
+  inhalt: Inline;
+  CodeDarstellung?: CodeKomponente;
+}) {
   const textRollen = useTextRollen();
   return inhalt.map((knoten, index) => {
     if (typeof knoten.inhalt === 'string') {
+      if (knoten.art === 'code' && CodeDarstellung) {
+        return <CodeDarstellung key={index} text={knoten.inhalt} />;
+      }
       return (
         <TextAnzeige
           key={index}
@@ -29,19 +39,25 @@ function InlineDarstellung({ inhalt }: { inhalt: Inline }) {
     if (knoten.art === 'fett') {
       return (
         <strong key={index} style={textRollen.standardtextBetont}>
-          <InlineDarstellung inhalt={knoten.inhalt} />
+          <InlineDarstellung inhalt={knoten.inhalt} CodeDarstellung={CodeDarstellung} />
         </strong>
       );
     }
     return (
       <em key={index}>
-        <InlineDarstellung inhalt={knoten.inhalt} />
+        <InlineDarstellung inhalt={knoten.inhalt} CodeDarstellung={CodeDarstellung} />
       </em>
     );
   });
 }
 
-function BlockDarstellung({ block }: { block: Block }) {
+function BlockDarstellung({
+  block,
+  CodeDarstellung,
+}: {
+  block: Block;
+  CodeDarstellung?: CodeKomponente;
+}) {
   const textRollen = useTextRollen();
   const uiFaktor = useUiSkalierungsFaktor();
   const abstand = pxSkaliert(12, uiFaktor);
@@ -49,14 +65,14 @@ function BlockDarstellung({ block }: { block: Block }) {
     const Ueberschrift = UEBERSCHRIFTEN[block.ebene - 1] ?? 'h6';
     return (
       <Ueberschrift style={{ ...textRollen.abschnittsUeberschrift, margin: `${abstand}px 0` }}>
-        <InlineDarstellung inhalt={block.inhalt} />
+        <InlineDarstellung inhalt={block.inhalt} CodeDarstellung={CodeDarstellung} />
       </Ueberschrift>
     );
   }
   if (block.art === 'absatz') {
     return (
       <p style={{ ...textRollen.standardtext, margin: `${abstand}px 0` }}>
-        <InlineDarstellung inhalt={block.inhalt} />
+        <InlineDarstellung inhalt={block.inhalt} CodeDarstellung={CodeDarstellung} />
       </p>
     );
   }
@@ -72,7 +88,7 @@ function BlockDarstellung({ block }: { block: Block }) {
       >
         {eintraege.map((inhalt, index) => (
           <li key={index} style={{ marginBottom: pxSkaliert(4, uiFaktor) }}>
-            <InlineDarstellung inhalt={inhalt} />
+            <InlineDarstellung inhalt={inhalt} CodeDarstellung={CodeDarstellung} />
           </li>
         ))}
       </ul>
@@ -112,7 +128,7 @@ function BlockDarstellung({ block }: { block: Block }) {
                 scope="col"
                 style={{ ...zellenStil, ...spaltenStil(index), ...textRollen.standardtextBetont }}
               >
-                <InlineDarstellung inhalt={inhalt} />
+                <InlineDarstellung inhalt={inhalt} CodeDarstellung={CodeDarstellung} />
               </th>
             ))}
           </tr>
@@ -122,7 +138,7 @@ function BlockDarstellung({ block }: { block: Block }) {
             <tr key={index}>
               {zeile.map((inhalt, spalte) => (
                 <td key={spalte} style={{ ...zellenStil, ...spaltenStil(spalte) }}>
-                  <InlineDarstellung inhalt={inhalt} />
+                  <InlineDarstellung inhalt={inhalt} CodeDarstellung={CodeDarstellung} />
                 </td>
               ))}
             </tr>
@@ -134,8 +150,16 @@ function BlockDarstellung({ block }: { block: Block }) {
 }
 
 /** Stellt die Blöcke eines geparsten Mini-Markdown-Textes nacheinander dar. */
-export function MarkdownBloecke({ bloecke }: { bloecke: MarkdownBlock[] }) {
-  return bloecke.map((block, index) => <BlockDarstellung key={index} block={block} />);
+export function MarkdownBloecke({
+  bloecke,
+  CodeDarstellung,
+}: {
+  bloecke: MarkdownBlock[];
+  CodeDarstellung?: CodeKomponente;
+}) {
+  return bloecke.map((block, index) => (
+    <BlockDarstellung key={index} block={block} CodeDarstellung={CodeDarstellung} />
+  ));
 }
 
 /** Scrollbarer Inhaltsbereich unter der Kopfzeile der Lesetext-Overlays. */

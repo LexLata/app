@@ -11,6 +11,7 @@ export type MeldungsGrund =
   | 'titelNichtErgaenzt'
   | 'verweiserkennungEingeschraenkt'
   | 'normNichtGefunden'
+  | 'sucheNichtVorbereitet'
   | 'abschlussFehlgeschlagen'
   | 'konfliktpruefungOffen'
   | 'schemaversionAbweichend'
@@ -50,6 +51,7 @@ export const MELDUNGSGRUND_HINWEIS: Record<MeldungsGrund, string> = {
   titelNichtErgaenzt: 'ohne nichtamtliche Titel',
   verweiserkennungEingeschraenkt: 'Verweise möglicherweise unvollständig erkannt',
   normNichtGefunden: 'gewünschte Norm nicht gefunden',
+  sucheNichtVorbereitet: 'Suche noch nicht vorbereitet',
   abschlussFehlgeschlagen: 'gespeichert, Abschluss fehlgeschlagen',
   konfliktpruefungOffen: 'Prüfung auf Markierungskonflikte nicht abgeschlossen',
   schemaversionAbweichend: 'Schemaversion abweichend',
@@ -185,18 +187,19 @@ export function erzeugeAktionsMeldungsSammlung(meldungen: AktionsMeldung[] = [])
     },
     hatOffeneFolgelaeufe: () => folgelaeufe.size > 0,
     meldungen: (): readonly AktionsMeldung[] => [...meldungen],
-    async warteAufAbschluss(wartefristMs: number): Promise<'abgeschlossen' | 'wartefrist'> {
+    async warteAufAbschluss(wartefristMs?: number): Promise<'abgeschlossen' | 'wartefrist'> {
+      const abschluss = async (): Promise<'abgeschlossen'> => {
+        // Ein Lauf kann vor seinem Ende weitere Folgeläufe registrieren.
+        while (folgelaeufe.size > 0) await Promise.all([...folgelaeufe]);
+        return 'abgeschlossen';
+      };
+      if (wartefristMs === undefined) return abschluss();
       if (!Number.isFinite(wartefristMs) || wartefristMs < 0)
         throw new Error('Die Abschlusswartefrist muss endlich und nicht negativ sein.');
       let timer: ReturnType<typeof setTimeout> | undefined;
       const wartefrist = new Promise<'wartefrist'>((resolve) => {
         timer = setTimeout(() => resolve('wartefrist'), wartefristMs);
       });
-      const abschluss = async (): Promise<'abgeschlossen'> => {
-        // Ein Lauf kann vor seinem Ende weitere Folgeläufe registrieren.
-        while (folgelaeufe.size > 0) await Promise.all([...folgelaeufe]);
-        return 'abgeschlossen';
-      };
       try {
         return await Promise.race([abschluss(), wartefrist]);
       } finally {

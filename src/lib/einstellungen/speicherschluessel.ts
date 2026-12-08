@@ -5,7 +5,7 @@ export const AUTO_AKTUALISIERUNGS_INTERVALL_KEY = 'lexlata.autoAktualisierungInt
 export const LETZTER_EXPORT_ORDNER_KEY = 'lexlata.letzterExportOrdner';
 export const FARBSCHEMA_KEY = 'lexlata.farbschema';
 export const GESETZESTEXT_AKZENTFARBE_KEY = 'lexlata.gesetzestextAkzentfarbe';
-export const HERVORHEBUNGSFARBE_KEY = 'lexlata.hervorhebungsfarbe';
+export const MARKIERUNGSFARBE_KEY = 'lexlata.markierungsfarbe';
 export const LINUX_TITELLEISTEN_KEY = 'lexlata.linuxTitelleistenPraeferenz';
 export const MARKIERUNGEN_DEAKTIVIERT_KEY = 'lexlata.markierungenDeaktiviert';
 export const MINIMALISTISCHER_MODUS_KEY = 'lexlata.minimalistischerModus';
@@ -37,3 +37,7 @@ export const MARKIERUNGSKONFLIKT_ERKLAERUNG_GELESEN_KEY =
 export const LEISTEN_TAUSCHEN_KEY = 'lexlata.leistenTauschen';
 
 export const APP_UPDATES_AUTOMATISCH_SUCHEN_KEY = 'lexlata.appUpdatesAutomatischSuchen';
+
+export const MOBILE_SEITENLEISTEN_GROESSE_KEY = 'lexlata.mobile.seitenleistenGroesse';
+export const MOBILE_SEITENLEISTE_LINKS_KEY = 'lexlata.mobile.seitenleisteLinks';
+export const MOBILE_TASTATUR_MODUS_KEY = 'lexlata.mobile.tastaturModus';

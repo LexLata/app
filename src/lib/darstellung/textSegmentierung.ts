@@ -64,7 +64,7 @@ function zielSchluessel(b: {
  * (GetaggterVerweis.zielBezeichnung), ergänzt um das optionale Zielgesetz.
  * Der Text wird nicht gerendert: Er dient als Zusammenführungsschlüssel
  * `getaggt:${verweistext}` in segmentiere. Angezeigt wird
- * der Wortlaut der Quelle; Quellenverweise erhalten keinen Zitatanhang.
+ * der Wortlaut der Quelle; Quellenverweise erhalten keinen Verweistext-Anhang.
  * Manuelle Verweismarkierungen verwenden dagegen den eingegebenen
  * verweistext für die Anzeige.
  */

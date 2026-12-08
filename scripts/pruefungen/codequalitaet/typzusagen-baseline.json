@@ -1,6 +1,6 @@
 {
   "produktion": {
-    "src/components/einfuehrung/EinfuehrungsOverlay.tsx": {
+    "src/desktop/components/einfuehrung/EinfuehrungsOverlay.tsx": {
       "nichtNull": 6,
       "cast": 0,
       "doppelCast": 0
@@ -95,7 +95,7 @@
       "cast": 2,
       "doppelCast": 0
     },
-    "src/components/seitenleisten/favoriten/useFavoritenleiste.ts": {
+    "src/hooks/favoriten/useFavoritenleiste.ts": {
       "nichtNull": 0,
       "cast": 1,
       "doppelCast": 0
@@ -110,157 +110,82 @@
       "cast": 1,
       "doppelCast": 0
     },
-    "src/components/hilfsfenster/gemeinsam/hilfsfensterGroesse.ts": {
+    "src/desktop/components/hilfsfenster/gemeinsam/hilfsfensterGroesse.ts": {
       "nichtNull": 0,
       "cast": 1,
       "doppelCast": 0
     },
-    "src/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers.ts": {
+    "src/components/markierungskonfliktansicht/MarkierungskonfliktFenster.helpers.ts": {
       "nichtNull": 1,
       "cast": 0,
       "doppelCast": 0
     },
-    "src/components/hilfsfenster/markierungskonflikte/KonfliktseitenleisteAuswahl.tsx": {
+    "src/components/markierungskonfliktansicht/KonfliktseitenleisteAuswahl.tsx": {
       "nichtNull": 3,
       "cast": 0,
       "doppelCast": 0
     },
-    "src/components/hilfsfenster/markierungskonflikte/konfliktTexte.ts": {
+    "src/components/markierungskonfliktansicht/konfliktTexte.ts": {
       "nichtNull": 6,
       "cast": 0,
       "doppelCast": 0
     },
-    "src/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.tsx": {
+    "src/components/overlay-rahmen/OverlayRahmen.tsx": {
       "nichtNull": 0,
       "cast": 1,
       "doppelCast": 0
     },
-    "src/components/hilfsfenster/verweismarkierung/VerweismarkierungFormular.tsx": {
-      "nichtNull": 2,
+    "src/desktop/components/seitenleisten/favoriten/FavoritenHinzufuegenOverlay.tsx": {
+      "nichtNull": 1,
+      "cast": 1,
+      "doppelCast": 0
+    },
+    "src/desktop/components/hauptfenster/gesetze/gesetzesuebersicht/Gesetzesuebersicht.tastatur.ts": {
+      "nichtNull": 1,
       "cast": 0,
       "doppelCast": 0
     },
-    "src/components/hilfsfenster/verweismarkierung/verweisImportMeldungen.ts": {
+    "src/desktop/components/tableiste/Tableiste.hoehe.ts": {
       "nichtNull": 0,
       "cast": 1,
       "doppelCast": 0
     },
-    "src/components/hilfsfenster/einstellungsfenster/AllgemeinAbschnitt.tsx": {
-      "nichtNull": 0,
-      "cast": 2,
-      "doppelCast": 0
-    },
-    "src/components/hilfsfenster/einstellungsfenster/ErweitertAbschnitt.tsx": {
-      "nichtNull": 0,
-      "cast": 3,
-      "doppelCast": 0
-    },
-    "src/components/hilfsfenster/einstellungsfenster/FarbAuswahlDropdown.tsx": {
-      "nichtNull": 0,
-      "cast": 1,
-      "doppelCast": 0
-    },
-    "src/components/hilfsfenster/einstellungsfenster/GesetzestextAbschnitt.tsx": {
+    "src/desktop/components/tableiste/Tableiste.tsx": {
       "nichtNull": 0,
       "cast": 4,
       "doppelCast": 0
     },
-    "src/components/hilfsfenster/einstellungsfenster/WerkzeugeAbschnitt.tsx": {
-      "nichtNull": 0,
-      "cast": 1,
-      "doppelCast": 0
-    },
-    "src/components/hauptfenster/overlay-rahmen/OverlayRahmen.tsx": {
-      "nichtNull": 0,
-      "cast": 1,
-      "doppelCast": 0
-    },
-    "src/components/hauptfenster/dateiaustausch-bedienung/ExportOverlay.tsx": {
+    "src/desktop/components/tableiste/hooks/useTabDragUeberFenster.ts": {
       "nichtNull": 1,
       "cast": 0,
       "doppelCast": 0
     },
-    "src/components/seitenleisten/favoriten/FavoritenHinzufuegenOverlay.tsx": {
-      "nichtNull": 1,
-      "cast": 1,
-      "doppelCast": 0
-    },
-    "src/components/hauptfenster/gesetze/gesetzesinformation/GesetzInfoOverlay.tsx": {
+    "src/desktop/components/tableiste/hooks/useTabDragUndReihenfolge.ts": {
       "nichtNull": 1,
       "cast": 0,
       "doppelCast": 0
     },
-    "src/components/hauptfenster/gesetze/gesetzesuebersicht/Gesetzesuebersicht.tastatur.ts": {
-      "nichtNull": 1,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/components/hilfe/TastenkuerzelOverlay.tsx": {
-      "nichtNull": 1,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/components/hauptfenster/volltextsuche/VolltextSucheOverlay.helpers.ts": {
-      "nichtNull": 1,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/components/hauptfenster/volltextsuche/VolltextSucheOverlay.tsx": {
-      "nichtNull": 0,
-      "cast": 1,
-      "doppelCast": 0
-    },
-    "src/components/tableiste/Tableiste.hoehe.ts": {
-      "nichtNull": 0,
-      "cast": 1,
-      "doppelCast": 0
-    },
-    "src/components/tableiste/Tableiste.tsx": {
-      "nichtNull": 0,
-      "cast": 4,
-      "doppelCast": 0
-    },
-    "src/components/tableiste/hooks/useTabDragUeberFenster.ts": {
-      "nichtNull": 1,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/components/tableiste/hooks/useTabDragUndReihenfolge.ts": {
-      "nichtNull": 1,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/hooks/eingabe/useTastenkuerzel.helpers.ts": {
+    "src/desktop/hooks/eingabe/useTastenkuerzel.helpers.ts": {
       "nichtNull": 2,
       "cast": 1,
       "doppelCast": 0
     },
-    "src/hooks/eingabe/useTastenkuerzel.ts": {
-      "nichtNull": 1,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/hooks/einstellungen/useAktiverEinstellungenAbschnitt.ts": {
+    "src/desktop/hooks/einstellungen/useAktiverEinstellungenAbschnitt.ts": {
       "nichtNull": 1,
       "cast": 1,
       "doppelCast": 0
     },
-    "src/hooks/fenster/useFensterRestore.ts": {
+    "src/desktop/hooks/fenster/useFensterRestore.ts": {
       "nichtNull": 1,
       "cast": 0,
       "doppelCast": 0
     },
-    "src/hooks/markierungen/useVerweismarkierungUndKommentarHilfsfenster.ts": {
-      "nichtNull": 2,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/hooks/tabs/useAppTabs.ts": {
+    "src/desktop/hooks/tabs/useAppTabs.ts": {
       "nichtNull": 1,
       "cast": 0,
       "doppelCast": 0
     },
-    "src/hooks/tabs/useTabSchliessen.ts": {
+    "src/desktop/hooks/tabs/useTabSchliessen.ts": {
       "nichtNull": 2,
       "cast": 0,
       "doppelCast": 0
@@ -290,7 +215,7 @@
       "cast": 0,
       "doppelCast": 0
     },
-    "src/lib/domain/app/tabAktivierung.ts": {
+    "src/desktop/lib/domain/app/tabAktivierung.ts": {
       "nichtNull": 1,
       "cast": 0,
       "doppelCast": 0
@@ -343,7 +268,7 @@
     },
     "src/lib/einstellungen/einstellungszugriffe.ts": {
       "nichtNull": 0,
-      "cast": 5,
+      "cast": 4,
       "doppelCast": 0,
       "begruendung": "Aus den bisherigen Einstellungs-Hooks übernommen: Die unveränderte Deutung gespeicherter Text- und UI-Größenwerte erhält den bestehenden Umgang mit unbekannten Rohwerten."
     },
@@ -365,11 +290,6 @@
     "src/lib/import-export/datei-import/gesetzDateiImport.ts": {
       "nichtNull": 0,
       "cast": 1,
-      "doppelCast": 0
-    },
-    "src/lib/einstellungen/einstellungenBackup.ts": {
-      "nichtNull": 2,
-      "cast": 0,
       "doppelCast": 0
     },
     "src/lib/import-export/exportSpeicher.ts": {
@@ -394,21 +314,6 @@
     },
     "src/lib/import/intern/gesetzesxml-erzeugung/satzTokenizer.ts": {
       "nichtNull": 3,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/lib/import/intern/gesetzesxml-nachbereitung/verweisTagger.gesetzerkennung.ts": {
-      "nichtNull": 5,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/lib/import/intern/gesetzesxml-nachbereitung/verweisTagger.normkette.ts": {
-      "nichtNull": 3,
-      "cast": 0,
-      "doppelCast": 2
-    },
-    "src/lib/import/intern/gesetzesxml-nachbereitung/verweisTagger.ts": {
-      "nichtNull": 2,
       "cast": 0,
       "doppelCast": 0
     },
@@ -562,43 +467,13 @@
       "cast": 0,
       "doppelCast": 0
     },
-    "src/lib/markierungen/intern/eintragsbearbeitung/verweismarkierungAktionen.zitatAufloesung.ts": {
+    "src/lib/markierungen/intern/eintragsbearbeitung/verweismarkierungAktionen.zielaufloesung.ts": {
       "nichtNull": 4,
       "cast": 0,
       "doppelCast": 0
     },
     "src/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.pruefdurchlauf.ts": {
       "nichtNull": 2,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/lib/markierungen/intern/zitat/zitatParser.canon.ts": {
-      "nichtNull": 4,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/lib/markierungen/intern/zitat/zitatParser.helpers.ts": {
-      "nichtNull": 5,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/lib/markierungen/intern/zitat/zitatParser.normgrenzen.komma.ts": {
-      "nichtNull": 8,
-      "cast": 2,
-      "doppelCast": 0
-    },
-    "src/lib/markierungen/intern/zitat/zitatParser.normgrenzen.ts": {
-      "nichtNull": 15,
-      "cast": 1,
-      "doppelCast": 0
-    },
-    "src/lib/markierungen/intern/zitat/zitatParser.normzustand.ts": {
-      "nichtNull": 3,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/lib/markierungen/intern/zitat/zitatParser.ts": {
-      "nichtNull": 5,
       "cast": 0,
       "doppelCast": 0
     },
@@ -609,11 +484,6 @@
     },
     "src/lib/persistenz/gesetz/gesetzspeicher/gesetzSpeicher.sicherung.ts": {
       "nichtNull": 6,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/lib/persistenz/gesetz/nichtamtliche-titel/nichtamtlicheTitelSpeicher.synchronisieren.ts": {
-      "nichtNull": 1,
       "cast": 0,
       "doppelCast": 0
     },
@@ -677,22 +547,17 @@
       "cast": 1,
       "doppelCast": 0
     },
-    "src/mobile/components/CustomTastatur.Taste.tsx": {
+    "src/mobile/components/tastatur/LexLataTastatur.Taste.tsx": {
       "nichtNull": 2,
       "cast": 0,
       "doppelCast": 0
     },
-    "src/mobile/components/CustomTastatur.tsx": {
+    "src/mobile/components/tastatur/LexLataTastatur.tsx": {
       "nichtNull": 0,
       "cast": 1,
       "doppelCast": 0
     },
-    "src/mobile/screens/OeffnenScreen.tsx": {
-      "nichtNull": 2,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/mobile/useCustomTastatur.ts": {
+    "src/mobile/useLexLataTastatur.ts": {
       "nichtNull": 1,
       "cast": 0,
       "doppelCast": 0
@@ -702,11 +567,61 @@
       "cast": 0,
       "doppelCast": 0,
       "begruendung": "Unveränderte Zusage aus useAnsichtssteuerung.ts nach usePfeilbedienung.ts verschoben; Schlüssel durch istPfeilbedienung geprüft. Gesamtbudget unverändert."
+    },
+    "src/components/bedienbausteine/einstellungsbausteine/FarbAuswahlDropdown.tsx": {
+      "nichtNull": 0,
+      "cast": 1,
+      "doppelCast": 0
+    },
+    "src/components/einstellungsinhalte/AllgemeinAbschnitt.tsx": {
+      "nichtNull": 0,
+      "cast": 2,
+      "doppelCast": 0
+    },
+    "src/components/einstellungsinhalte/GesetzestextAbschnitt.tsx": {
+      "nichtNull": 0,
+      "cast": 4,
+      "doppelCast": 0
+    },
+    "src/components/einstellungsinhalte/ErweitertAbschnitt.tsx": {
+      "nichtNull": 0,
+      "cast": 2,
+      "doppelCast": 0
+    },
+    "src/lib/domain/verweiserkennung/normgrammatik.canon.ts": {
+      "nichtNull": 4,
+      "cast": 0,
+      "doppelCast": 0
+    },
+    "src/lib/domain/verweiserkennung/normgrammatik.normgrenzen.komma.ts": {
+      "nichtNull": 4,
+      "cast": 2,
+      "doppelCast": 0
+    },
+    "src/lib/domain/verweiserkennung/normgrammatik.normgrenzen.ts": {
+      "nichtNull": 13,
+      "cast": 1,
+      "doppelCast": 0
+    },
+    "src/lib/domain/verweiserkennung/normgrammatik.normzustand.ts": {
+      "nichtNull": 3,
+      "cast": 0,
+      "doppelCast": 0
+    },
+    "src/lib/domain/verweiserkennung/normgrammatik.syntax.ts": {
+      "nichtNull": 5,
+      "cast": 0,
+      "doppelCast": 0
+    },
+    "src/lib/domain/verweiserkennung/verweistextParser.ts": {
+      "nichtNull": 4,
+      "cast": 0,
+      "doppelCast": 0
     }
   },
   "tests": {
-    "nichtNull": 2341,
-    "cast": 397,
-    "doppelCast": 38
+    "nichtNull": 2296,
+    "cast": 385,
+    "doppelCast": 37
   }
 }

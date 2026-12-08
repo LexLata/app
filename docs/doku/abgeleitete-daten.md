@@ -33,7 +33,7 @@ Jede Suchnorm enthält `xmlId`, `bezeichnung`, `art` (`normal`,
 (`paragraph`, `artikel`, `canon`), `bereich` (zwei nichtnegative ganze Zahlen
 oder `null`) und `nebennormzahl` (Text oder `null`).
 Der Eintrag enthält keine Darstellungselemente, Normtexte oder Gliederung.
-Der Artikelkontext des Öffnen-Overlays auf Desktop stammt aus dem aktiven geladenen Gesetz.
+Der Artikelkontext des Öffnen-Overlays und des Öffnen-Vollbildoverlays stammt aus dem aktiven geladenen Gesetz.
 Ein `nicht-lesbar`-Eintrag enthält ausschließlich Status, Dateistempel und
 gegebenenfalls die Referenz, keine Kopfangaben und keine Normliste.
 
@@ -82,6 +82,31 @@ führt ihre Änderungen mit dem frisch gesperrt gelesenen Stand zusammen.
 `gesetze-geaendert` und `gesetze-geloescht` veranlassen andere Fenster zum
 Auffrischen. Eine leere Änderungsliste signalisiert nur Verzeichnisfortschritt;
 sie entwertet keine geladenen Gesetzesdarstellungen.
+
+## Volltextsuche
+
+Die Volltextsuche durchsucht Normbezeichnungen, Normtitel, Normtexte und
+zugeordnete Überschriftentexte. Nichtamtliche Titel stehen einschließlich der
+eckigen Klammern im Suchtext; Kontext und Hervorhebung stammen aus diesem Text
+([Indexaufbau](../../src/lib/domain/volltextsuche/volltextsucheLogik.ts)). Alle Suchwörter müssen als Teilzeichenketten in derselben
+Norm vorkommen. Groß- und Kleinschreibung spielt dabei keine Rolle. Die
+Ergebnisliste zeigt bis zu 200 Treffer in Bestandsreihenfolge und nennt bei
+weiteren Treffern deren Anzahl. Maus- und Tastaturauswahl verwenden dieselbe
+sichtbare Liste.
+
+Im Einzelmodus liefert das geöffnete Gesetz den Suchtext. Für den Gesamtmodus
+baut die Hauptansicht den Textindex ab erster Anforderung schrittweise aus dem
+Suchverzeichnis und dem gemeinsamen Gesetzlader auf. Sie hält ausschließlich
+Suchtext, Normangaben und Gesetzesreferenzen und behält diesen Stand bei
+geschlossenem Overlay. Änderungs- und Löschereignisse sowie Dateistempel
+entwerten betroffene Einträge. Bis zur vollständigen Suche zeigt die
+Oberfläche Fortschritt (als Statusmeldung) und verfügbare Treffer. Bei
+unvollständigem Bestand bleibt ein negatives Suchergebnis offen. Suchtext,
+Treffer, Markierung und Hinweise steuert auf Desktop und Mobil derselbe
+[Hook](../../src/hooks/volltextsuch-steuerung/volltextsuch-steuerung.index.ts); der Suchtext
+bleibt beim Wechsel des Suchbereichs erhalten, die Markierung beginnt dann
+wieder beim ersten Treffer. Ein Bereichswechsel entwertet eine laufende
+Trefferöffnung.
 
 ## Zuständigkeiten
 

@@ -4,6 +4,12 @@ import { sendeGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommuni
 export const importindexAbsender = crypto.randomUUID();
 // Erfolgreiche Schreibungen melden; Lesen und unveränderter Abgleich bleiben stumm.
 const empfaenger = new Set<() => void>();
+const schreibstaende = new Map<ImportindexKategorie, number>();
+
+/** Zählt erfolgreiche Schreibungen dieses Fensters je Kategorie seit Programmstart. */
+export function importindexSchreibstand(kategorie: ImportindexKategorie): number {
+  return schreibstaende.get(kategorie) ?? 0;
+}
 
 export function beiImportindexGeschrieben(empfangen: () => void): () => void {
   empfaenger.add(empfangen);
@@ -13,6 +19,7 @@ export function beiImportindexGeschrieben(empfangen: () => void): () => void {
 }
 
 export function meldeImportindexGeschrieben(kategorie: ImportindexKategorie): void {
+  schreibstaende.set(kategorie, importindexSchreibstand(kategorie) + 1);
   void sendeGlobal('importindex-geaendert', { kategorie, absender: importindexAbsender }).catch(
     (fehler: unknown) =>
       console.error('Importindex-Änderung konnte nicht gesendet werden:', fehler),

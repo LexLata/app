@@ -1,0 +1,33 @@
+<?xml version="1.0" ?>
+<!-- Redaktioneller Verweisaliasbestand; streng wie der Leser in src/lib/domain/verweiserkennung/verweisaliasXML.ts (keine Erweiterungen). -->
+<grammar xmlns="http://relaxng.org/ns/structure/1.0" datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes">
+  <start>
+    <element name="verweisaliase">
+      <attribute name="version">
+        <value>1</value>
+      </attribute>
+      <zeroOrMore>
+        <element name="gesetz">
+          <attribute name="kurztitel">
+            <data type="string">
+              <param name="pattern">\S(.*\S)?</param>
+            </data>
+          </attribute>
+          <attribute name="normgeber">
+            <data type="string">
+              <param name="pattern">[a-z0-9]+(-[a-z0-9]+)*</param>
+              <param name="maxLength">20</param>
+            </data>
+          </attribute>
+          <oneOrMore>
+            <element name="alias">
+              <data type="token">
+                <param name="minLength">1</param>
+              </data>
+            </element>
+          </oneOrMore>
+        </element>
+      </zeroOrMore>
+    </element>
+  </start>
+</grammar>

@@ -12,11 +12,19 @@ let nativeAnwendung: Promise<void> = Promise.resolve();
 // Spiegel der zuletzt angewendeten Einstellung für Sitzungen ohne localStorage.
 let angewendetesSchema: Farbschema = 'system';
 
+export const SYSTEM_DUNKEL_ABFRAGE = '(prefers-color-scheme: dark)';
+
+/** Löst die Einstellung gegen das aktuelle System-Farbschema auf. */
+export function istDunkel(farbschema: Farbschema): boolean {
+  return (
+    farbschema === 'dunkel' ||
+    (farbschema === 'system' && window.matchMedia(SYSTEM_DUNKEL_ABFRAGE).matches)
+  );
+}
+
 export function farbschemaAnwenden(farbschema: Farbschema): Promise<void> {
   angewendetesSchema = farbschema;
-  const dunkel =
-    farbschema === 'dunkel' ||
-    (farbschema === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  const dunkel = istDunkel(farbschema);
   document.documentElement.setAttribute('data-farbschema', dunkel ? 'dunkel' : 'hell');
   nativeAnwendung = nativeAnwendung
     .then(() => fensterFarbschemaAnwenden(farbschema, dunkel))
@@ -29,7 +37,7 @@ export function farbschemaAnwenden(farbschema: Farbschema): Promise<void> {
 /** Einmal pro Webview, auch für Hilfsfenster und deren Fehleransicht.
  * Das native Erscheinungsbild ist fertig, bevor main.tsx die Wurzel rendert. */
 export async function initialisiereFensterFarbschema(): Promise<() => void> {
-  const medienabfrage = window.matchMedia('(prefers-color-scheme: dark)');
+  const medienabfrage = window.matchMedia(SYSTEM_DUNKEL_ABFRAGE);
   const systemMelden = async () => {
     if (!isTauri() || (await istMobilePlattform())) return;
     try {

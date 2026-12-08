@@ -42,7 +42,7 @@ pub(super) fn lexlata(
     let nach_updates_suchen_item = IconMenuItem::with_id(
         handle,
         "nach-updates-suchen",
-        "Nach Updates suchen…",
+        "Nach App-Updates suchen…",
         true,
         Some(icon("nach-updates-suchen", dunkel, true)),
         None::<&str>,
@@ -112,43 +112,6 @@ pub(super) fn ablage(
         Some(icon("letzter-tab", dunkel, true)),
         crate::tastenkuerzel::accelerator("letzter-tab"),
     )?;
-    // Grau, wenn (noch) keine Gesetze importiert sind – dann gäbe es nichts
-    // zu aktualisieren. TS-seitig synchronisiert über useGesetzVerwaltung.ts
-    // (gesetze-State-Länge).
-    let gesetze_aktualisieren_item = IconMenuItem::with_id(
-        handle,
-        "gesetze-aktualisieren",
-        "Gesetze aktualisieren",
-        true,
-        Some(icon("gesetze-aktualisieren", dunkel, true)),
-        crate::tastenkuerzel::accelerator("gesetze-aktualisieren"),
-    )?;
-
-    // Gemeinsam mit letzter_tab_item/schliessen_tab_item/fenster_schliessen_item
-    // Variablen, weil sie unten in die MenuItemRegistry aufgenommen werden –
-    // grau, wenn kein Fenster offen ist (Ausnahme siehe Absprache: Neues
-    // Fenster/Neuer Tab/Zuletzt geschlossenen Tab öffnen funktionieren
-    // GERADE OHNE Fenster, bleiben also immer aktiv).
-    let gesetzesuebersicht_item = IconMenuItem::with_id(
-        handle,
-        "gesetzesuebersicht",
-        "Gesetze verwalten",
-        true,
-        Some(icon("gesetzesuebersicht", dunkel, true)),
-        crate::tastenkuerzel::accelerator("gesetzesuebersicht"),
-    )?;
-    // Bewusst HIER (statt im Navigation-Menü) – siehe Absprache: "Suche im
-    // geöffneten Gesetz" navigiert selbst nicht, "Informationen zum
-    // Gesetz" erst recht nicht; hier direkt bei "Gesetze verwalten"
-    // passt inhaltlich besser als im navigationslastigen Menü.
-    let gesetz_info_item = IconMenuItem::with_id(
-        handle,
-        "gesetz-info",
-        "Informationen zum geöffneten Gesetz",
-        true,
-        Some(icon("gesetz-info", dunkel, true)),
-        crate::tastenkuerzel::accelerator("gesetz-info"),
-    )?;
     let dateien_importieren_item = IconMenuItem::with_id(
         handle,
         "dateien-importieren",
@@ -157,18 +120,10 @@ pub(super) fn ablage(
         Some(icon("dateien-importieren", dunkel, true)),
         crate::tastenkuerzel::accelerator("dateien-importieren"),
     )?;
-    let importindizes_aktualisieren_item = IconMenuItem::with_id(
-        handle,
-        "gesetzesindizes-aktualisieren",
-        "Importindizes aktualisieren",
-        true,
-        Some(icon("gesetzesindizes-aktualisieren", dunkel, true)),
-        None::<&str>,
-    )?;
     let export_item = IconMenuItem::with_id(
         handle,
         "export",
-        "Export",
+        "Dateien exportieren…",
         true,
         Some(icon("export", dunkel, true)),
         crate::tastenkuerzel::accelerator("export"),
@@ -202,11 +157,7 @@ pub(super) fn ablage(
             &schliessen_tab_item,
             &fenster_schliessen_item,
             &PredefinedMenuItem::separator(handle)?,
-            &gesetzesuebersicht_item,
-            &gesetz_info_item,
             &dateien_importieren_item,
-            &gesetze_aktualisieren_item,
-            &importindizes_aktualisieren_item,
             &export_item,
         ],
     )?;
@@ -214,14 +165,7 @@ pub(super) fn ablage(
     menu_item_registry.insert("schliessen-tab", schliessen_tab_item);
     menu_item_registry.insert("fenster-schliessen", fenster_schliessen_item);
     menu_item_registry.insert("letzter-tab", letzter_tab_item);
-    menu_item_registry.insert("gesetze-aktualisieren", gesetze_aktualisieren_item);
-    menu_item_registry.insert("gesetzesuebersicht", gesetzesuebersicht_item);
-    menu_item_registry.insert("gesetz-info", gesetz_info_item);
     menu_item_registry.insert("dateien-importieren", dateien_importieren_item);
-    menu_item_registry.insert(
-        "gesetzesindizes-aktualisieren",
-        importindizes_aktualisieren_item,
-    );
     menu_item_registry.insert("export", export_item);
     menu_item_registry.insert("neues-fenster", neues_fenster_item);
     menu_item_registry.insert("neuer-tab", neuer_tab_item);

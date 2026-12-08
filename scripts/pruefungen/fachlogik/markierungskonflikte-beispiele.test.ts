@@ -1,8 +1,10 @@
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { dateiAttrappen, gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
+import { konfliktzeilenVonEintrag } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { baueAnzeigeEintrag } from '@/lib/markierungen/markierungskonflikte/markierungskonflikteAufbereitung';
 import { leseGesetz } from '@/lib/persistenz/gesetz/gesetz.index';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
-// Prüft importierbare Konfliktbeispiele gegen Formate, Prüfung und sichtbare Zeilentexte.
+// Prüft importierbare Konfliktbeispiele gegen Formate und fachliche Prüfung.
 import {
   beispielEigeneKonflikte as eigene,
   beispielZielkonflikte as ziele,
@@ -22,9 +24,6 @@ import { verarbeiteGesetzDatei } from '@/lib/import/gesetzesimport/dateiimport/g
 import { erkenneDateiFormat } from '@/lib/import-export/datei-import/formatErkennung';
 import { parseEintraege } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 
-import { zeilenVonEintrag } from '@/components/hilfsfenster/markierungskonflikte/MarkierungskonfliktFenster.helpers';
-import { verweisKopfzeile } from '@/components/hilfsfenster/markierungskonflikte/konfliktTexte';
-
 const ordner = new URL('../../../docs/doku/testdaten/', import.meta.url);
 const lesen = (name: string) => readFileSync(new URL(name, ordner), 'utf8');
 const referenz = (kurztitel: string) => ({ kurztitel, normgeber: 'de-bund' });
@@ -37,14 +36,13 @@ for (const [pfad, dateiname] of [
 ] as const)
   dateien.set(pfad, lesen(dateiname));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: async (befehl: string) => {
+  invoke: mitDatenordner(async (befehl: string) => {
     if (befehl === 'gesetz_dateistempel_lesen') return gesetzDateistempelAttrappe(dateien);
     throw new Error(`Unerwarteter nativer Befehl: ${befehl}`);
-  },
+  }),
 }));
 vi.mock('@tauri-apps/plugin-fs', () =>
   dateiAttrappen(dateien, async (pfad) => {
@@ -116,26 +114,11 @@ it('zeigt alle statischen Konfliktarten, Bereiche und Anzeigevarianten gleichzei
     expect(new Set(gruppe.live.map(identitaetsSchluessel)).size).toBe(gruppe.live.length);
   }
   expect(matrix[1]!.befund.nichtamtlicheTitelXmlFehlt).toBe(true);
-  expect(matrix[1]!.zeilen).toEqual([]);
   expect(matrix[2]!.befund.fehlendesGesetz).toBe(true);
   const haupt = matrix[0]!;
   expect(haupt.anzeigen).toHaveLength(63);
-  expect(haupt.zeilen).toHaveLength(68);
   expect(haupt.anzeigen.some((e) => bezeichnungAusgangsstelle(e.ausgangsstelle) === '§ 90')).toBe(
     false,
-  );
-  const arten = new Set(haupt.zeilen.map((z) => z.zeilenart));
-  expect(arten).toEqual(
-    new Set([
-      'bezugstextFehltOderUnpassend',
-      'pauschalerBezugFehlt',
-      'pauschalerBezugUnpassend',
-      'ausgangsstelleNichtEindeutig',
-      'zielGesetzFehlt',
-      'zielNormUnpassend',
-      'zielNormNichtEindeutig',
-      'zielNormFehlt',
-    ]),
   );
   for (const typ of ['unterstreichung', 'hervorhebung', 'kommentar', 'verweismarkierung']) {
     for (const bereich of [undefined, 'amtlicherTitel', 'nichtamtlicherTitel', 'bezeichnung'])
@@ -160,44 +143,6 @@ it('zeigt alle statischen Konfliktarten, Bereiche und Anzeigevarianten gleichzei
   expect(new Set(haupt.anzeigen.map((e) => e.nichtamtlicherTitelGrund).filter(Boolean))).toEqual(
     new Set(['normWeggefallen', 'normHatAmtlichenTitel', 'normNichtImGesetz']),
   );
-  const texte = haupt.zeilen.map((z) => z.vorschau + '\n' + z.erlaeuterung).join('\n');
-  for (const text of [
-    'Zielnorm verändert',
-    'Zielnormen verändert',
-    'Zielnorm nicht eindeutig',
-    'Zielnormen nicht eindeutig',
-    'Zielnorm fehlt',
-    'Zielnormen fehlen',
-    'Art. 229 § 2',
-    'Teil 101',
-    'Abs. 1 S. 1',
-    'Abs. 1 UAbs. 1 S. 1 Nr. 1a lit. aa',
-    'Abs. 2 S. 1 Nr. 3a S. 2',
-    'Überschrift:',
-  ])
-    expect(texte, text).toContain(text);
-  expect(
-    zeilenVonEintrag(
-      haupt.anzeigen.find((e) => bezeichnungAusgangsstelle(e.ausgangsstelle) === '§ 40')!,
-    ),
-  ).toHaveLength(1);
-  const langwort = haupt.anzeigen.find(
-    (e) => bezeichnungAusgangsstelle(e.ausgangsstelle) === '§ 91',
-  )!;
-  expect(zeilenVonEintrag(langwort)[0]!.vorschau).toContain(
-    `${langwort.bezugstext!.slice(0, 30)}…`,
-  );
-  const kombination = haupt.anzeigen.find(
-    (e) => bezeichnungAusgangsstelle(e.ausgangsstelle) === '§ 86',
-  )!;
-  expect(zeilenVonEintrag(kombination)).toHaveLength(5);
-  expect(verweisKopfzeile(kombination)).toContain('…');
-  expect(
-    haupt.zeilen.some(
-      (z) =>
-        z.vorschau.includes('…') && z.erlaeuterung.includes('mehreren Wörtern für die Kürzung'),
-    ),
-  ).toBe(true);
 });
 
 it('enthält pauschale Überschriften, Erwägungsgrund und die drei konfliktfreien Verweiskontrollen', () => {
@@ -282,7 +227,7 @@ function pruefeDokumentiertenFall(
   ];
   const sichtbar = [
     ...gesetzesweit,
-    ...(anzeige ? zeilenVonEintrag(anzeige).map((z) => z.zeilenart) : []),
+    ...(anzeige ? konfliktzeilenVonEintrag(anzeige).map((z) => z.zeilenart) : []),
   ];
   expect(new Set(spalten[5]?.split('; ')), id).toEqual(
     new Set(fachlich.length ? fachlich : ['kein Konflikt']),
@@ -325,7 +270,6 @@ async function ladeKonfliktBeispiele() {
       live,
       befund,
       anzeigen,
-      zeilen: anzeigen.flatMap(zeilenVonEintrag),
     };
   });
 }

@@ -8,6 +8,7 @@ import {
   markierungsFensterBedienung,
   markierungsFensterNativeAttrappe,
 } from '@/test/markierungen/markierungsFensterNativeAttrappe';
+import './desktopHilfsfensterAttrappen';
 import { act, type ComponentType } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
@@ -120,8 +121,8 @@ export function pruefeMarkierungsFensterFolgelauf(
       return nativ(befehl, args);
     });
     m.dateien.set(titelPfad, '<defekt');
-    await act(async () => knopf('Fertig').click());
-    // Die Zitatinterpretation wird beim ersten Speichern bei Bedarf geladen.
+    await act(async () => knopf('Speichern').click());
+    // Die Verweiserkennung wird beim ersten Speichern bei Bedarf geladen.
     await act(async () => vi.dynamicImportSettled());
     await quellenabschluss;
     expect(m.invoke).toHaveBeenCalledWith('pruefvorgang_quelle_abschliessen', expect.anything());
@@ -234,7 +235,7 @@ export function pruefeMarkierungsFensterFolgelauf(
         ? {
             ...gemeinsam,
             bearbeiten: {
-              zitatText: eingabe,
+              verweistext: eingabe,
               vorher: {
                 verweisinhalt: eintrag.verweisinhalt!,
                 elementstand: eintrag.bezug.elementstand,

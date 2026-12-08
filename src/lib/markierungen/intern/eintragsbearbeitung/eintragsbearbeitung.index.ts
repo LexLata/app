@@ -2,4 +2,4 @@
 export { bearbeiteKommentar, type KommentarBefund } from './kommentarBearbeiten';
 export { speichereVerweismarkierungsEintrag } from './verweismarkierungBearbeiten';
 export type { VerweismarkierungBefund } from './verweismarkierungAktionen.persistieren';
-export type { ZitatFehler } from './verweismarkierungAktionen.zitatAufloesung';
+export type { VerweistextFehler } from './verweismarkierungAktionen.zielaufloesung';

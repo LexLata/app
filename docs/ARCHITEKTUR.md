@@ -1,14 +1,16 @@
 # Architektur von LexLata
 
+Einstiegspunkte, Zuständigkeiten und maßgebliche Datenquellen.
+
 ## Einstieg und Zuständigkeiten
 
-[Start](../src/main.tsx) entscheidet zwischen Desktop, Mobil und Hilfsfenstern. [App](../src/App.tsx) verbindet auf dem Desktop Fenstersteuerung, Hauptansicht und [OverlayHost](../src/components/hauptfenster/OverlayHost.tsx). Dieser wählt die Overlays der zuständigen Module. Die [Tabsteuerung](../src/hooks/tabs/useAppTabs.ts) bindet Verlauf und Fensterbestand ein.
+[Start](../src/main.tsx) wählt Desktop, Mobile oder Hilfsfenster. [App](../src/desktop/App.tsx) verbindet Desktop-Fenster, Tabs und [OverlayHost](../src/desktop/components/hauptfenster/OverlayHost.tsx). [MobileApp](../src/mobile/MobileApp.tsx) verbindet eine Hauptansicht, den Overlay-Stack und die [Zielnavigation](../src/mobile/zielnavigation/useZielnavigation.ts).
 
-Schichten: Oberfläche (`components`), Zustand und Abläufe (`hooks`), Fachlogik und Plattform (`lib`). Hooks verwenden keine Oberflächen; `lib` verwendet weder Hooks noch Oberflächen. Domain enthält Modelle und Regeln. Domain, Darstellung und Helfer bleiben unabhängig von React, Tauri und Fachabläufen. Begriffe: [Glossar](GLOSSAR.md).
+Schichten: Oberfläche (`components`), Zustand und Abläufe (`hooks`), Fachlogik und Plattform (`lib`); Hooks nutzen keine Oberflächen, `lib` weder Hooks noch Oberflächen. Domain, Darstellung und Helfer bleiben unabhängig von React, Tauri und Fachabläufen. App-Eigenes liegt in `src/desktop/` und `src/mobile/`; Gemeinsames importiert nie daraus, Apps nie voneinander ([Regeln](doku/modulstruktur.md#ort-und-importrichtung)). [Glossar](GLOSSAR.md).
 
 - [Gemeinsame Suchlogik](../src/lib/domain/app/oeffnen/oeffnen.index.ts): Eingabe, Rangfolge und Normziele für Öffnen-Overlay, Mobile und Öffnen-Links.
-- [Fachbereich Import](../src/lib/import/) mit Gesetzesimport, [Entwicklerlauf](doku/entwicklerlauf.md) und Importindex. [Import/Export](../src/lib/import-export/import-export.index.ts) für Dateiaustausch mit Konfliktentscheidungen.
-- [Markierungen](../src/lib/markierungen/): Änderungen, Speicherung, Rückgängig/Wiederholen, Hilfsfensteraktionen und Zitate. `markierungs-xml` besitzt MarkierungsXML und MarkierungskonflikteXML. [Konfliktprüfung](doku/markierungskonflikte.md).
+- [Fachbereich Import](../src/lib/import/) mit Gesetzesimport, [Entwicklerlauf](doku/entwicklerlauf.md) und Importindex. Landesrecht BW lädt eine unsichtbare Browseransicht ([Rust](../src-tauri/src/landesrecht_import.rs), mobil Plugin-Crate [landesrecht-mobil](../src-tauri/landesrecht-mobil/)). [Import/Export](../src/lib/import-export/import-export.index.ts) für Dateiaustausch mit Konfliktentscheidungen.
+- [Markierungen](../src/lib/markierungen/): Änderungen, Speicherung, Rückgängig/Wiederholen und Hilfsfensteraktionen. `markierungs-xml` besitzt MarkierungsXML und MarkierungskonflikteXML. [Konfliktprüfung](doku/markierungskonflikte.md).
 - [Gesetzestextansicht](../src/components/gesetzestextansicht/gesetzestextansicht.index.ts): Struktur, Kontext, Auswahl und virtualisierte Textdarstellung mit abbrechbarer Navigation. Sichtbare Textausgaben bündelt `src/components/textanzeige/`; Darstellungsvorgaben: `src/lib/stil/`.
 
 ## Daten und Zustandsgrenzen
@@ -17,17 +19,17 @@ GesetzesXML und Nutzerdatendateien im App-Datenordner sind fensterübergreifend 
 
 - [Persistenzkern](../src/lib/persistenz/kern/kern.index.ts) bündelt Pfade, Dateizugriff und Sperren. Die [Gesetzespersistenz](../src/lib/persistenz/gesetz/gesetz.index.ts) koordiniert Schreiben und Löschen über Gesetzesspeicher, nichtamtliche Titel und Suchverzeichnis. `src/lib/persistenz/nutzerdaten/` speichert Favoriten, Lesezeichen, Gesetzeskurzbefehle und zuletzt aktive Elemente. [Datenverlustschutz](doku/schutz-vor-datenverlust.md).
 - [Fensterbestand](../src/lib/gesetz-laden/gesetz-laden.index.ts): geladene Darstellungsdaten je Gesetzesreferenz, gebündelte Ladezugriffe, Titelabgleich, Behalten und Vorladen. Die Haltegrenze entlädt keine Gesetze offener Tabs.
-- Tabs halten Gesetzesreferenz und Ladezustand; mehrere Tabs können dieselben Daten im Fensterbestand verwenden. Verlauf, Scroll- und Klappzustand gehören zum jeweiligen Tab. Markierungshistorie und Banner sind ebenfalls fensterlokal. [Tabs und Verlauf](doku/verlauf.md).
-- [Tab-Bereithaltung und Verlauf-Bereithaltung](../src/hooks/tabs/useTabBereithaltung.ts) halten bereits aufgebaute Gesetzestextansichten in React `Activity`. Ihr Budget betrifft aufgebaute Ansichten, getrennt von den Gesetzesdaten im Fensterbestand. Ansichten gelten nur für ihren Datenstand.
-- [Einstellungen](../src/lib/einstellungen/einstellungen.index.ts) liegen in localStorage mit Dateibackup. [Fenstersitzungen](../src/lib/persistenz/fenster/fenster.index.ts) verwenden localStorage; geschlossene Tabs bilden einen gemeinsamen Stapel.
+- Desktop-Tabs halten Gesetzesreferenz, Lade-, Scroll- und Klappzustand und teilen Daten im Fensterbestand. Das gemeinsame [Verlaufsmodul](../src/hooks/verlauf/verlauf.index.ts) führt den Verlauf auf Desktop je Tab und auf Mobile für die Hauptansicht. [Verlaufsregeln](doku/verlauf.md).
+- [Tab-Bereithaltung und Verlauf-Bereithaltung](../src/desktop/hooks/tabs/useTabBereithaltung.ts) halten aufgebaute Gesetzestextansichten in React `Activity`; ihr Budget ist von den Gesetzesdaten im Fensterbestand getrennt. Ansichten gelten nur für ihren Datenstand.
+- [Einstellungen](../src/lib/einstellungen/einstellungen.index.ts) liegen in localStorage mit Dateibackup. [Fenstersitzungen](../src/desktop/lib/persistenz/fenster/fenster.index.ts) verwenden localStorage; geschlossene Tabs bilden einen gemeinsamen Stapel.
 
 ## Vom Öffnen zur Anzeige
 
-1. Das Öffnen-Overlay berechnet mit der gemeinsamen Suchlogik Treffer aus Suchverzeichnis und Importindizes. Ein Importangebot wird zunächst importiert; sein Normziel wird danach aufgelöst.
-2. Die [Öffnungssteuerung](../src/hooks/tabs/useGesetzOeffnen.ts) lädt bzw. importiert zuerst; erst bei Erfolg wählt sie den Tab und schreibt den Verlauf fort. Fehler zeigen nur ein Banner. Neuere Öffnungen lösen ältere ab. Sie bedient auch Verweise, Favoriten, Lesezeichen und Links. Adressierung: [Normadressierung](doku/adressierungsformat-eingefroren.md).
-3. Der Fensterbestand lädt über den Gesetzspeicher. [Darstellung](../src/lib/darstellung/darstellung.index.ts) übersetzt GesetzesXML in Darstellungsdaten; beim Laden werden nichtamtliche Titel abgeglichen. Der Tab verweist auf den geladenen Stand; die Ansicht zeigt ihn und führt den Sprung aus.
+1. Öffnen-Overlay und mobile Öffnen-Ansichten berechnen Treffer aus Suchverzeichnis und Importindizes.
+2. Die gemeinsame [Öffnungssteuerung](../src/hooks/oeffnungssteuerung/oeffnungssteuerung.index.ts) koordiniert Bestandszugriff, Import, Zielauflösung und Abschluss. Neuere Aufträge lösen ältere ab. Desktop wählt den Zieltab; Mobile wechselt die Hauptansicht, schließt den Overlay-Stack. [Öffnungsregeln](doku/oeffnen.md#gemeinsame-öffnungssteuerung).
+3. Der Fensterbestand lädt über den Gesetzspeicher und gleicht nichtamtliche Titel ab. [Darstellung](../src/lib/darstellung/darstellung.index.ts) übersetzt GesetzesXML in Darstellungsdaten. Die Gesetzestextansicht zeigt die Daten und führt den Sprung aus.
 
-Beim [Fensterstart](doku/app-start.md) werden gespeicherte Tabs als Referenzen wiederhergestellt und der aktive Tab zuerst geladen. Rust vergibt den Besitz der gemeinsamen App-Start-Aufgaben, darunter die Vorbereitung von Suchverzeichnis und Importindizes.
+[Startregeln](doku/app-start.md): Datenordner, Desktop-Sitzung, mobile Wiederherstellung.
 
 ## Dateiänderungen und Fensterkommunikation
 
@@ -39,4 +41,4 @@ Menüstatus und -aktionen sind dem zuständigen Fenster zugeordnet; auf macOS is
 
 ## Modulgrenzen und Prüfung
 
-Module sind von außen nur über ihr Interface zugänglich; Laufzeitkreise sind verboten. Regeln: Skill [mod](../.agents/skills/mod/SKILL.md); Prüfungen: [Modulstruktur](doku/modulstruktur.md); Skripte: [Überblick](../scripts/ueberblick.md). `npm run pruefen` prüft Code und Dokumentation einschließlich der Grenze von 6.000 Zeichen für diese Übersicht.
+Module sind von außen nur über ihr Interface zugänglich; Laufzeitkreise sind verboten. Regeln: Skill [mod](../.agents/skills/mod/SKILL.md); Prüfungen: [Modulstruktur](doku/modulstruktur.md); Skripte: [Überblick](../scripts/ueberblick.md). `npm run pruefen` prüft Code und Doku (diese Übersicht ≤ 6.000 Zeichen).

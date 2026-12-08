@@ -1,4 +1,5 @@
 // Detailprüfung bei Auswahl: echte Prüfkette und Dateispeicher, nur native Grenzen ersetzt.
+const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { beforeEach, expect, it, vi } from 'vitest';
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
 import { markierungsEintrag } from '@/test/markierungen/markierungsFabriken';
@@ -13,10 +14,9 @@ const m = vi.hoisted(() => ({
   beimKonfliktschreiben: vi.fn(),
   vollbedarf: false,
 }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: m.invoke }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(m.invoke) }));
 vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: 'main' }) }));
 vi.mock('@tauri-apps/api/path', () => ({
-  localDataDir: async () => '/daten',
   join: async (...teile: string[]) => teile.join('/'),
 }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: m.ereignis }));

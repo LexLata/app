@@ -22,7 +22,7 @@ import type {
  *  eine evtl. bereits installierte Version. Läuft bewusst OHNE
  *  Satztokenisierung/Verweistagging (die mitgelieferten GesetzesXML-Dateien
  *  sind bereits vollständig verarbeitet) – die Option "Beim Import
- *  taggen" (ErweitertAbschnitt.tsx) wirkt ausschließlich im regulären
+ *  taggen" (components/einstellungsinhalte/ErweitertAbschnitt.tsx) wirkt ausschließlich im regulären
  *  Datei-Import (siehe gesetzDateiVerarbeitung.ts und den Datei-Import). */
 export async function importiereGesetzesXML(
   xmlString: string,

@@ -13,6 +13,13 @@
 // vor der Prüfung normalisiert (z. B. @/lib/../lib/x).
 // Gewöhnliche Importe prüft dependency-cruiser (npm run pruefen:modulgrenzen).
 //
+// Importrichtung gemeinsam → App: Tests unter src/components, src/hooks und
+// src/lib erreichen src/desktop/ und src/mobile/ weder über Attrappenziele,
+// importActual oder import() noch mittelbar über Testhilfen unter src/test
+// (deren Importe, dynamische Importe und Attrappenziele, transitiv). Zulässig
+// sind nur die benannten APP_TESTAUSNAHMEN aus modulgrenzen.cjs mit ihrem
+// einzigen Ziel und nur unmittelbar.
+//
 // Module und abgestimmte Direktimporte stammen aus dem Modulbestand der
 // geprüften Wurzel (ladeModulbestand in scripts/pruefungen/architektur/module/modulgrenzen.cjs);
 // es gibt keine eigene Liste. Die Logik entspricht der dortigen Basisregel: Für jedes Modul
@@ -35,7 +42,7 @@ import { join, posix, relative, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
-const { ladeModulbestand, MODULGRENZEN_DATEI } = createRequire(import.meta.url)(
+const { ladeModulbestand, MODULGRENZEN_DATEI, APP_TESTAUSNAHMEN } = createRequire(import.meta.url)(
   './modulgrenzen.cjs',
 );
 const VI_AUFRUFE = new Set(['mock', 'doMock', 'importActual', 'importMock']);
@@ -199,6 +206,106 @@ export function verletztesModul(
   return undefined;
 }
 
+const GEMEINSAMER_TEST = /^src\/(components|hooks|lib)\/.*\.test\.tsx?$/;
+const APP = /^src\/(desktop|mobile)\//;
+const TESTHILFE = /^src\/test\/.*\.tsx?$/;
+
+/** Statische Importe und Weitergaben (auch reine Typen) mit Zeile. */
+function findeStatischeImporte(quelltext, dateiname) {
+  const quelle = ts.createSourceFile(dateiname, quelltext, ts.ScriptTarget.Latest, true);
+  return quelle.statements.flatMap((anweisung) => {
+    const spez =
+      (ts.isImportDeclaration(anweisung) || ts.isExportDeclaration(anweisung)) &&
+      anweisung.moduleSpecifier &&
+      ts.isStringLiteral(anweisung.moduleSpecifier)
+        ? anweisung.moduleSpecifier
+        : undefined;
+    if (!spez) return [];
+    const zeile = quelle.getLineAndCharacterOfPosition(spez.getStart()).line + 1;
+    return [{ art: 'import', ziel: spez.text, zeile }];
+  });
+}
+
+/**
+ * Prüft die Importrichtung gemeinsam → App für Tests im gemeinsamen Bereich
+ * einschließlich der über Testhilfen erreichten Ziele.
+ * @returns {{datei: string, zeile: number, art: string, ziel: string, kette: string[]}[]}
+ *   kette: Weg über Testhilfen bis zur App-Datei (letztes Element)
+ */
+export function pruefeAppRichtung(wurzel, ausnahmen = APP_TESTAUSNAHMEN) {
+  const gibtEs = (p) => existsSync(join(wurzel, p)) && statSync(join(wurzel, p)).isFile();
+  const erlaubt = [[ausnahmen.MOBILE_TESTQUELLE, ausnahmen.MOBILE_TESTZIEL]].map(
+    ([quelle, ziel]) => [new RegExp(quelle), new RegExp(ziel)],
+  );
+  const zieleCache = new Map();
+  const zieleVon = (datei) => {
+    if (!zieleCache.has(datei)) {
+      const text = readFileSync(join(wurzel, datei), 'utf8');
+      const funde = [...findeStatischeImporte(text, datei), ...findeAttrappenziele(text, datei)];
+      zieleCache.set(
+        datei,
+        funde.flatMap((fund) => {
+          const nach = fund.fest === false ? undefined : loeseAuf(fund.ziel, datei, gibtEs);
+          return nach ? [{ ...fund, nach }] : [];
+        }),
+      );
+    }
+    return zieleCache.get(datei);
+  };
+  const ketten = new Map();
+  /** Weg von einer Testhilfe zu einer App-Datei oder null. */
+  const appWeg = (hilfe, besucht = new Set()) => {
+    if (ketten.has(hilfe)) return ketten.get(hilfe);
+    if (besucht.has(hilfe) || !gibtEs(hilfe)) return null;
+    besucht.add(hilfe);
+    let weg = null;
+    for (const { nach } of zieleVon(hilfe)) {
+      if (APP.test(nach)) weg = [nach];
+      else if (TESTHILFE.test(nach)) {
+        const rest = appWeg(nach, besucht);
+        if (rest) weg = [nach, ...rest];
+      }
+      if (weg) break;
+    }
+    ketten.set(hilfe, weg);
+    return weg;
+  };
+  return dateienUnter(wurzel, 'src')
+    .filter((datei) => GEMEINSAMER_TEST.test(datei))
+    .sort()
+    .flatMap((datei) =>
+      zieleVon(datei).flatMap(({ art, ziel, zeile, nach }) => {
+        if (APP.test(nach)) {
+          const ausnahme = erlaubt.some(([q, z]) => q.test(datei) && z.test(nach));
+          return ausnahme || art === 'import' ? [] : [{ datei, zeile, art, ziel, kette: [nach] }];
+        }
+        if (!TESTHILFE.test(nach)) return [];
+        const weg = appWeg(nach);
+        return weg ? [{ datei, zeile, art, ziel, kette: [nach, ...weg] }] : [];
+      }),
+    );
+}
+
+export function formatiereAppFund(f) {
+  const ueber = f.kette.length > 1 ? ` über ${f.kette.slice(0, -1).join(' → ')}` : '';
+  const zugriff = f.art === 'import' ? `import '${f.ziel}'` : `${f.art}('${f.ziel}')`;
+  return `${f.datei}:${f.zeile}  ${zugriff} erreicht${ueber} die App-Datei ${f.kette.at(-1)}; gemeinsamer Code (components/, hooks/, lib/) erreicht desktop/ und mobile/ auch in Tests nicht`;
+}
+
+export const APP_ERKLAERUNG = `
+Regel: Tests unter src/components, src/hooks und src/lib erreichen src/desktop/
+und src/mobile/ weder über Attrappenziele, importActual oder import() noch
+mittelbar über Testhilfen unter src/test. Zulässig sind nur die in
+${MODULGRENZEN_DATEI} unter APP_TESTAUSNAHMEN benannten Testausnahmen.
+
+Zulässige Lösungen:
+  1. Gemeinsame Logik ohne App-Code prüfen (nur über Interfaces des gemeinsamen
+     Moduls, Attrappen nur für externe Abhängigkeiten).
+  2. Das Zusammenspiel mit einer App als Test unter src/desktop/ bzw. src/mobile/
+     führen.
+  3. Eine Testhilfe ohne App-Bezug abspalten.
+  Neue Ausnahmen nur nach vorheriger Abstimmung mit dem Nutzer.`;
+
 function dateienUnter(wurzel, ordner) {
   const voll = join(wurzel, ordner);
   if (!existsSync(voll)) return [];
@@ -311,14 +418,18 @@ function main() {
   const zugaenge = findeAttrappenzugaenge(wurzel);
   const funde = pruefeAttrappen(wurzel, grenzen, zugaenge);
   const ueberholt = ueberholteAttrappenAusnahmen(grenzen, zugaenge);
-  if (funde.length === 0 && ueberholt.length === 0) {
+  const appFunde = pruefeAppRichtung(wurzel);
+  if (funde.length === 0 && ueberholt.length === 0 && appFunde.length === 0) {
     console.log('Modulgrenzen für Attrappen: keine Funde.');
     return;
   }
   for (const f of funde) console.error(`Modulgrenzen für Attrappen: ${formatiereFund(f)}`);
   for (const meldung of ueberholt) console.error(`Modulgrenzen für Attrappen: ${meldung}`);
+  for (const f of appFunde) console.error(`Modulgrenzen für Attrappen: ${formatiereAppFund(f)}`);
   if (funde.length) console.error(ERKLAERUNG);
-  console.error(`\nModulgrenzen für Attrappen: ${funde.length + ueberholt.length} Funde.`);
+  if (appFunde.length) console.error(APP_ERKLAERUNG);
+  const anzahl = funde.length + ueberholt.length + appFunde.length;
+  console.error(`\nModulgrenzen für Attrappen: ${anzahl} Funde.`);
   process.exitCode = 1;
 }
 

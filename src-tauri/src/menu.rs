@@ -1,17 +1,18 @@
 // Koordiniert das native macOS-Menü, seine Registry und die Menüaktionen.
 mod anwendung;
 mod bearbeiten;
+mod gesetze;
 mod icons;
 mod navigationsmenue;
 
 use crate::fenster::{
     einstellungen_fenster_oeffnen, fenster_abhaengige_menu_items_synchronisieren,
     markierungskonflikte_fenster_oeffnen, neues_fenster, neues_fenster_kaskadiert,
-    MenuItemRegistry,
+    MenuItemRegistry, MenueKategorie, MenueLeisteSubmenus,
 };
-use icons::menu_icons_sichtbar_machen;
 pub use icons::{menu_icon_aktualisieren, menu_icons_theme_aktualisieren};
-use tauri::menu::Menu;
+use icons::{menu_icons_sichtbar_machen, mit_nativen_menu_items};
+use tauri::menu::{IconMenuItem, Menu};
 use tauri::Emitter;
 use tauri::Manager;
 
@@ -31,6 +32,8 @@ pub fn einrichten(app: &tauri::App) -> tauri::Result<()> {
     let lexlata_menu = anwendung::lexlata(handle, dunkel, &mut menu_item_registry)?;
     let ablage_menu = anwendung::ablage(handle, dunkel, &mut menu_item_registry)?;
     let bearbeiten_menu = bearbeiten::bearbeiten(handle)?;
+    let gesetze_menu = gesetze::gesetze(handle, dunkel, &mut menu_item_registry)?;
+    let suche_menu = navigationsmenue::suche(handle, dunkel, &mut menu_item_registry)?;
     let navigation_menu = navigationsmenue::navigation(handle, dunkel, &mut menu_item_registry)?;
     let markierungen_menu =
         navigationsmenue::markierungen(handle, dunkel, &mut menu_item_registry)?;
@@ -43,7 +46,9 @@ pub fn einrichten(app: &tauri::App) -> tauri::Result<()> {
             &lexlata_menu,
             &ablage_menu,
             &bearbeiten_menu,
+            &gesetze_menu,
             &navigation_menu,
+            &suche_menu,
             &markierungen_menu,
             &fenster_menu,
             &hilfe_menu,
@@ -51,21 +56,16 @@ pub fn einrichten(app: &tauri::App) -> tauri::Result<()> {
     )?;
 
     app.set_menu(menu)?;
-    // ACHTUNG Reihenfolge: fenster_abhaengige_menu_items_synchronisieren
-    // (fenster.rs) greift auf Index 3 ("Navigation") und 4 ("Markierungen")
-    // dieses Vektors zu, um die kompletten Submenus grau zu schalten, statt
-    // (wie bei den einzelnen MenuItems unten) jeweils ein eigenes Handle in
-    // der MenuItemRegistry vorzuhalten – Submenu<Wry> ist hier absichtlich
-    // NICHT dupliziert/geklont, siehe Kommentar dort. Bei Änderung dieser
-    // Reihenfolge zwingend auch fenster.rs anpassen.
-    handle.manage(crate::fenster::MenueLeisteSubmenus(vec![
-        lexlata_menu,
-        ablage_menu,
-        bearbeiten_menu,
-        navigation_menu,
-        markierungen_menu,
-        fenster_menu,
-        hilfe_menu,
+    handle.manage(MenueLeisteSubmenus(vec![
+        (MenueKategorie::LexLata, lexlata_menu),
+        (MenueKategorie::Ablage, ablage_menu),
+        (MenueKategorie::Bearbeiten, bearbeiten_menu),
+        (MenueKategorie::Gesetze, gesetze_menu),
+        (MenueKategorie::Navigation, navigation_menu),
+        (MenueKategorie::Suche, suche_menu),
+        (MenueKategorie::Markierungen, markierungen_menu),
+        (MenueKategorie::Fenster, fenster_menu),
+        (MenueKategorie::Hilfe, hilfe_menu),
     ]));
 
     // Registry für alle Einzel-Menüpunkte, die je nach TS-seitigem Zustand
@@ -78,6 +78,7 @@ pub fn einrichten(app: &tauri::App) -> tauri::Result<()> {
         handle,
         menu_item_registry.iter().map(|(id, item)| (*id, item)),
     );
+    schriftkuerzel_im_nativen_menue_belegen(handle, &menu_item_registry);
     handle.manage(MenuItemRegistry(menu_item_registry));
     // Fensterlokale Snapshots und die zuletzt aktive Menüzuordnung.
     handle.manage(crate::fenster::FensterMenueZustaende::default());
@@ -176,11 +177,23 @@ pub fn einrichten(app: &tauri::App) -> tauri::Result<()> {
         "dateien-importieren" => {
             sende_an_menue_hauptfenster(app_handle, "dateien-importieren-anfrage", ());
         }
+        "geoeffnetes-gesetz-aktualisieren" => {
+            sende_an_menue_hauptfenster(app_handle, "geoeffnetes-gesetz-aktualisieren-anfrage", ());
+        }
         "gesetze-aktualisieren" => {
             sende_an_menue_hauptfenster(app_handle, "gesetze-aktualisieren-oeffnen", ());
         }
         "markierungskonflikte" => {
             markierungskonflikte_fenster_oeffnen(app_handle.clone());
+        }
+        "gesetzesschrift-vergroessern" => {
+            sende_an_menue_hauptfenster(app_handle, "gesetzesschrift-vergroessern-anfrage", ());
+        }
+        "gesetzesschrift-verkleinern" => {
+            sende_an_menue_hauptfenster(app_handle, "gesetzesschrift-verkleinern-anfrage", ());
+        }
+        "gesetzesschrift-zuruecksetzen" => {
+            sende_an_menue_hauptfenster(app_handle, "gesetzesschrift-zuruecksetzen-anfrage", ());
         }
         "gesetzesindizes-aktualisieren" => {
             sende_an_menue_hauptfenster(app_handle, "gesetzesindizes-oeffnen", ());
@@ -260,4 +273,40 @@ fn sende_schliessanfrage(app: &tauri::AppHandle, ganzes_fenster: bool) {
         };
         let _ = app.emit_to(label, name, ());
     }
+}
+
+fn schriftkuerzel_im_nativen_menue_belegen(
+    app: &tauri::AppHandle,
+    menu_item_registry: &std::collections::HashMap<&'static str, IconMenuItem<tauri::Wry>>,
+) {
+    const SCHRIFTKUERZEL_IDS: &[&str] = &[
+        "gesetzesschrift-vergroessern",
+        "gesetzesschrift-verkleinern",
+        "gesetzesschrift-zuruecksetzen",
+    ];
+    let mut belegungen = Vec::new();
+    for &id in SCHRIFTKUERZEL_IDS {
+        let Some(item) = menu_item_registry.get(id) else {
+            eprintln!("Schriftkürzel: Menüitem {id} fehlt in der Registry.");
+            continue;
+        };
+        let Some(zeichen) = crate::tastenkuerzel::schriftkuerzel_key_equivalent(id) else {
+            eprintln!("Schriftkürzel: Keine gültige Katalogbelegung für {id}.");
+            continue;
+        };
+        belegungen.push((id, item, zeichen));
+    }
+    mit_nativen_menu_items(app, belegungen, "Schriftkürzel", |id, eintrag, zeichen| {
+        use objc2_app_kit::NSEventModifierFlags;
+        use objc2_foundation::NSString;
+
+        let key_equivalent = NSString::from_str(zeichen);
+        eintrag.setKeyEquivalent(&key_equivalent);
+        eintrag.setKeyEquivalentModifierMask(NSEventModifierFlags::Command);
+        if eintrag.keyEquivalent().to_string() != zeichen
+            || eintrag.keyEquivalentModifierMask() != NSEventModifierFlags::Command
+        {
+            eprintln!("Schriftkürzel: Belegung für {id} konnte nicht gesetzt werden.");
+        }
+    });
 }
