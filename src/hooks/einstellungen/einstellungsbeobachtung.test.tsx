@@ -182,3 +182,27 @@ it('stößt das Backup nur für übernommene Werte an', async () => {
     vi.useRealTimers();
   }
 });
+
+it('P29-A1/A3: liefert Standards der Aktualisierungswerte und meldet Änderungen fensterübergreifend', () => {
+  localStorage.clear();
+  expect(einstellungen.datenbankVerwenden.lese()).toBe(true);
+  expect(einstellungen.datenbankAktualisierungsintervall.lese()).toBe('sechsstuendlich');
+  expect(einstellungen.direktAktualisierungsintervall.lese()).toBe('woechentlich');
+  const empfangen: unknown[] = [];
+  const abmelden = [
+    einstellungen.datenbankVerwenden.beobachte((wert) => empfangen.push(wert)),
+    einstellungen.datenbankAktualisierungsintervall.beobachte((wert) => empfangen.push(wert)),
+  ];
+  // Anderes Fenster schaltet aus und wählt ein Intervall; dieses Fenster schaltet wieder an.
+  for (const [key, newValue] of [
+    ['lexlata.datenbankVerwenden', 'false'],
+    ['lexlata.datenbankAktualisierungsintervall', 'stuendlich'],
+  ] as const) {
+    localStorage.setItem(key, newValue);
+    window.dispatchEvent(new StorageEvent('storage', { key, newValue }));
+  }
+  expect(einstellungen.datenbankVerwenden.schreibe(true)).toBe(true);
+  expect(empfangen).toEqual([false, 'stuendlich', true]);
+  expect(einstellungen.datenbankAktualisierungsintervall.lese()).toBe('stuendlich');
+  for (const ab of abmelden) ab();
+});

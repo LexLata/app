@@ -179,15 +179,19 @@ export async function pruefungenAusfuehren(
 /**
  * Wählt die vorgesehenen npm-Prüfungen in Paket-Reihenfolge. `vollpruefen:*`
  * läuft nur in der Vollprüfung (langsame Prüfungen), `pruefen:*` in beiden.
+ * Manuelle Nutzerabnahmen wie der BW-Browsertest laufen in keiner von beiden.
  */
 export function pruefskripteAuswaehlen(scripts, { voll = false } = {}) {
   // Der Hook-Lint wäre neben pruefen:lint-voll doppelt.
   return Object.keys(scripts).filter(
     (name) =>
-      (name.startsWith('pruefen:') && name !== 'pruefen:lint') ||
+      (name.startsWith('pruefen:') && name !== 'pruefen:lint' && !MANUELLE_PRUEFUNGEN.has(name)) ||
       (voll && name.startsWith('vollpruefen:')),
   );
 }
+
+// Benötigen einen lokal installierten Browser und werden nur von Hand gestartet.
+const MANUELLE_PRUEFUNGEN = new Set(['pruefen:bw-browser']);
 
 /**
  * Zustand der privaten Website für den Prüflauf: im öffentlichen Arbeitsbaum fehlt

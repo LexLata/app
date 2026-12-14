@@ -143,6 +143,9 @@ export function zeigeNormzielHinweis(tiefenlink?: true, text?: string) {
 export function useOeffnungssteuerung(
   ladeGesetz: GesetzLader | undefined,
   ladefortschritt = false,
+  /** Vor jedem Quellenimport abzuwartende Vorbereitung (z. B. Importindexabgleich);
+   * ihr Ergebnis oder Fehler hindert den Import nicht. */
+  importVorbereitung?: () => Promise<unknown>,
 ) {
   const laufend = useRef<Versuch | null>(null);
   const startlauf = useRef<Versuch | null>(null);
@@ -210,10 +213,14 @@ export function useOeffnungssteuerung(
       if (eintrag.fuerOeffnen) befunde.meldungEmpfangen(meldung);
       else meldePersistenzBefund(meldung);
     };
-    const lauf = importiereGesetzesreferenz(referenz, undefined, meldungEmpfangen, {
-      abrufkennung: auftrag.suche?.abrufkennung,
-      beiWartenAufSperre,
-    });
+    const importieren = () =>
+      importiereGesetzesreferenz(referenz, undefined, meldungEmpfangen, {
+        abrufkennung: auftrag.suche?.abrufkennung,
+        beiWartenAufSperre,
+      });
+    const lauf = importVorbereitung
+      ? importVorbereitung().then(importieren, importieren)
+      : importieren();
     const eintrag: GeteilterImport = {
       lauf,
       wartetAufSperre: false,
@@ -320,7 +327,10 @@ export function useOeffnungssteuerung(
           grund === 'keineVerbindung',
         );
       }
-      const geladen = await ladeGesetz(ziel.gesetzesreferenz);
+      // Der Import hat den Bestand bestätigt; das Änderungsereignis kann noch ausstehen.
+      const geladen = await ladeGesetz(ziel.gesetzesreferenz, undefined, {
+        bestaetigteAenderung: true,
+      });
       if (geladen.status === 'nicht-lesbar') return NICHT_LESBAR;
       if (
         geladen.status === 'geladen' &&

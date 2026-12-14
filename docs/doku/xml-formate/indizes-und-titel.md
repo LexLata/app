@@ -4,7 +4,7 @@ Teil der [XML-Formate](../xml-formate.md).
 
 ## Importindex
 
-Bau: [src/lib/import/intern/importindexbestand/importindexErstellung.ts](../../../src/lib/import/intern/importindexbestand/importindexErstellung.ts). Dateinamen:
+Bau: [src/lib/import/intern/importindexbestand/importindexSerialisierung.ts](../../../src/lib/import/intern/importindexbestand/importindexSerialisierung.ts). Dateinamen:
 `importindizes/de-bund.xml`, `importindizes/de-bw.xml`, `importindizes/eu.xml`.
 
 Ist eine Importindexdatei beim Lesen fehlend oder unbrauchbar, stellt der Zugriff
@@ -52,7 +52,7 @@ Liste sind auch ohne Beachtung von Groß-/Kleinschreibung und äußerem Leerraum
 paarweise verschieden. Ein Verstoß verwirft die ganze Liste mit Diagnose;
 unbekannte zusätzliche Felder werden ignoriert.
 
-Alternativbezeichnungen betreffen ausschließlich Trefferberechnung und -anzeige des Öffnen-Overlays;
+Alternativbezeichnungen betreffen ausschließlich Trefferberechnung und -anzeige der Suchansicht im Normmodus;
 Gesetzesreferenzen verwenden weiterhin nur den Kurztitel; die Verweiserkennung nutzt Kurz- und Langtitel sowie ihre eigenen Verweisaliase (`src/lib/domain/verweiserkennung/verweisaliase.xml`), nicht die Alternativbezeichnungen.
 Die Trefferberechnung gleicht Kurztitel, vollständige Alternativbezeichnungen und abgeleitete
 EU-Namen gleichrangig am Ende der Eingabe ab; der längste passende Name gewinnt.
@@ -63,7 +63,7 @@ Die manuelle Prüfung `node scripts/werkzeuge/ressourcen/pruefe-europa-kuratiert
 prüft Parser, Schema und Format des EU-Startindex, fehlende CELEX-Nummern und
 Namenskollisionen mit Bund/BW sowie abgeleiteten EU-Namen. Nach Überlagerung des
 echten Startindex prüft sie außerdem jeden Kurztitel und jede Alternative durch
-das Öffnen-Overlay auf eindeutigen Rechtsakt und passende Anzeige. Sie schreibt den Bericht
+die Suchansicht auf eindeutigen Rechtsakt und passende Anzeige. Sie schreibt den Bericht
 nach `.reports/europa-kuratiert-diagnose.txt` und gehört nicht zu `npm run pruefen`.
 Die Messung mit dem vollständigen Produktionsbestand bleibt separat aufrufbar:
 `node scripts/werkzeuge/messungen/messe-europa-suchzeit.mjs` (Bericht `.reports/eu-suchzeit.json`).
@@ -72,7 +72,8 @@ Die Messung mit dem vollständigen Produktionsbestand bleibt separat aufrufbar:
 <?xml version="1.0" encoding="UTF-8"?>
 <importindex version="1">
     <infos>
-        <verarbeitungszeit herkunft="nutzer">2026-08-05T09:52:35Z</verarbeitungszeit>
+        <quellabrufzeit>2026-08-05T09:52:35Z</quellabrufzeit>
+        <letzteNeuerung herkunft="nutzer">2026-08-04T08:20:00Z</letzteNeuerung>
         <normgeber>de-bund</normgeber>
         <datenquelle name="Gesetze im Internet"/>
     </infos>
@@ -99,20 +100,26 @@ Eintrag im Landesrecht BW (Quelle `landesrecht-bw.de`):
 ### Lesevertrag der App
 
 Die Wurzel trägt `version="1"`; `<inhalt>` enthält die Gesetzeseinträge.
-`<infos>` enthält genau je einen direkten `<verarbeitungszeit>`, `<normgeber>`
-und `<datenquelle>`. Der Normgeber muss zum Index passen. Das Schema erlaubt
+`<infos>` enthält als direkte Kinder je einmal `<quellabrufzeit>`, `<letzteNeuerung>`,
+`<normgeber>` und `<datenquelle>`. Der Normgeber muss zum Index passen. Das Schema erlaubt
 Codes aus Kleinbuchstaben und Ziffern mit einzelnen Bindestrichen zwischen
 Teilen (`[a-z0-9]+(-[a-z0-9]+)*`), höchstens 20 Zeichen, etwa `de-by`.
 Die App unterstützt Importindizes für `de-bund`, `de-bw` und `eu`.
 Die Datenquelle trägt den Anzeigenamen als `name` und optional eine bekannte `url`.
-Neue Zeitstempel stehen ausschließlich im Kopf.
+Beide Zeitstempel müssen gültige UTC-Werte mit `Z` sein. `<letzteNeuerung>`
+darf nicht nach `<quellabrufzeit>` liegen. Die Quellabrufzeit bezeichnet den Beginn
+des letzten erfolgreich abgeschlossenen Quellenabrufs. Bei einer Inhaltsänderung
+erhalten beide Felder diesen Wert. Bei unverändertem Inhalt wird nur die Quellabrufzeit
+erneuert. Standard-Abgleich und Datei-Import vergleichen die Quellabrufzeit.
+Ein vorhandener lokaler Index mit fehlenden oder ungültigen Zeitstempeln wird
+beim Standard-Abgleich durch den geprüften mitgelieferten Index ersetzt.
 
-Das optionale Attribut `herkunft` an `<verarbeitungszeit>` unterscheidet
-`nutzer` (durch einen Nutzerlauf erzeugt oder aktualisiert) und `standard`
-(unverändert aus dem Bundle vorinstalliert). Die mitgelieferten Dateien tragen
-`nutzer`; erst die Vorinstallation setzt beim Kopieren nach AppData `standard`.
-Auch ein inhaltlich unveränderter Nutzerlauf setzt wieder `nutzer`.
-Fehlt das Attribut, nimmt der Leser `nutzer` an.
+Das optionale Attribut `herkunft` an `<letzteNeuerung>` erlaubt `nutzer` für einen
+bestätigten direkten Quellenabruf, `standard` für eine Übernahme aus den
+mitgelieferten Ressourcen und `datenbank` für eine Übernahme aus der
+LexLata-Datenbank. Beim Kopieren nach AppData setzt die Vorinstallation `standard`.
+Ein erfolgreicher direkter Quellenabruf setzt auch bei unverändertem Inhalt
+`nutzer`. Fehlt das Attribut, nimmt der Leser `nutzer` an.
 
 | Angabe                | Bedeutung im Lesevertrag                                                                    |
 | --------------------- | ------------------------------------------------------------------------------------------- |
@@ -185,9 +192,13 @@ Speicheroperationen erhalten die vollständige Gesetzesreferenz.
 
 ## Datenbankindex
 
-Der Datenbankindex ist ein Entwurf und gehört nicht zu den Release-Verträgen.
-Schreiber und App-Leser sind nicht implementiert; Schema und folgende Beispiele
-beschreiben nur den vorgesehenen Aufbau von `datenbankindex.xml`.
+Der Datenbankindex verzeichnet veröffentlichte GesetzesXMLs und bestätigte Importindizes.
+Abgleichsregeln und Abläufe: [LexLata-Datenbank](../datenbank.md).
+Leser und Schreiber prüfen das Format im [Datenbankvertrag](../../../src/lib/import/intern/datenbankvertrag/datenbankvertrag.index.ts).
+Die im Datenrepository veröffentlichten Importindizes tragen nur `<letzteNeuerung>`
+ohne `herkunft` und keine `<quellabrufzeit>`; die bestätigte Q steht im Datenbankindex.
+Bei der Übernahme ergänzt die App Q und setzt `herkunft="datenbank"`
+([importindexErstellung.persistenz.ts](../../../src/lib/import/intern/importindexbestand/importindexErstellung.persistenz.ts)).
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -200,34 +211,52 @@ beschreiben nur den vorgesehenen Aufbau von `datenbankindex.xml`.
             <kurztitel>BGB</kurztitel>
             <normgeber>de-bund</normgeber>
             <letzteNeuerung>2026-08-14T09:00:00Z</letzteNeuerung>
+            <quellabrufzeit>2026-10-05T04:00:00Z</quellabrufzeit>
         </gesetz>
+        <gesetz>
+            <kurztitel>DSGVO</kurztitel>
+            <normgeber>eu</normgeber>
+            <angebot fassung="konsolidiert" stichtag="2025-01-01">
+                <letzteNeuerung>2026-09-10T09:00:00Z</letzteNeuerung>
+                <quellabrufzeit>2026-10-05T03:00:00Z</quellabrufzeit>
+            </angebot>
+        </gesetz>
+        <importindex>
+            <normgeber>de-bund</normgeber>
+            <letzteNeuerung>2026-10-04T09:00:00Z</letzteNeuerung>
+            <quellabrufzeit>2026-10-05T02:00:00Z</quellabrufzeit>
+        </importindex>
     </inhalt>
 </datenbankindex>
 ```
 
-- Pflicht: `version="1"`, `<infos>` mit `<verarbeitungszeit>` und `<inhalt>`.
-  `<inhalt>` enthält beliebig viele `<gesetz>`-Einträge (auch keinen); jeder
-  genau einen nichtleeren `<kurztitel>`, einen `<normgeber>` und eine
-  `<letzteNeuerung>`.
-- `<verarbeitungszeit>`: vorgesehener Erzeugungszeitpunkt der Datenbankindexdatei;
-  der Vertrag sieht ein Neuschreiben nur bei inhaltlicher Änderung vor, damit
-  bloßes Prüfen keine Änderungen in Git erzeugt. `<letzteNeuerung>`: letzte Inhaltsänderung des jeweiligen Gesetzes.
-- Beide Zeitstempel sind gültige ISO-8601-Werte in UTC mit `Z`, sekundengenau,
-  ohne Sekundenbruchteile (`YYYY-MM-DDTHH:mm:ssZ`); andere Zeitzonen und
-  zonenlose Werte sind unzulässig. Zeitstempel stehen als Kindelemente, damit
-  Änderungen in Git leichter erkennbar sind.
-- `<normgeber>` folgt der Regel des [Gesetz-XML](gesetz.md#normgeber-und-gesetzesreferenz)
-  (einschließlich `unbekannt`); Vergleiche folgen der dort beschriebenen Gesetzesreferenz.
-- Unbekannte Attribute und zusätzliche Metadatenelemente sind wie im Importindex
-  zulässig (`<infos>` ist der Platz für Zusatzangaben), ersetzen aber keine
-  Pflichtfelder und erlauben keine doppelten bekannten Einzelangaben.
+- Der Index hat `version="1"`, `<infos>` mit der `<verarbeitungszeit>` des Index und
+  `<inhalt>` mit den Einträgen. Die zulässigen Normgeber sind `de-bund`, `de-bw` und `eu`.
+- Ein Gesetz hat einen Eintrag je Gesetzesreferenz. Bei Bund und BW stehen
+  `<letzteNeuerung>` und `<quellabrufzeit>` direkt im Gesetzeseintrag. Bei EU-Recht
+  stehen sie in jedem `<angebot>`. Jede Fassungsart kann je Gesetz einmal angeboten
+  werden. Die zulässigen Werte sind `original`, `konsolidiert` und
+  `konsolidiert-mit-erwaegungsgruenden`. Die konsolidierten Angebote tragen
+  zusätzlich den Stichtag in der Form `YYYY-MM-DD`.
+- Ein bestätigter Importindex hat je Normgeber einen eigenen Eintrag mit beiden
+  Zeitstempeln. `<letzteNeuerung>` kennzeichnet die jüngste festgestellte
+  Inhaltsänderung. `<quellabrufzeit>` kennzeichnet den Beginn des jüngsten
+  erfolgreichen Originalquellenabrufs, der diesen Inhalt bestätigt. Beide Werte
+  sind sekundengenaue UTC-Zeitstempel (`YYYY-MM-DDTHH:mm:ssZ`). Die
+  Quellabrufzeit ist gleich oder später als die letzte Neuerung. Der Leser
+  weist zukünftige Angaben ab.
+- Der Gesetzespfad ergibt sich aus dem Normgeber und dem kodierten Kurztitel als
+  XML-Dateiname. Bei EU-Recht steht zwischen Normgeber und Dateiname zusätzlich
+  die Fassungsart. Die Importindizes liegen unter `importindizes/<normgeber>.xml`.
+  Beim Aufbau der URL werden die Segmente des Repository-Pfads einzeln kodiert.
 
 ## Grundbestand
 
 Kuratierte Liste der wichtigsten Gesetze je Normgeber für den
-[Entwicklerlauf](../entwicklerlauf.md); dem Datenbankindex nachgebildet. Leser und
-Abgleich (nur Entwicklerwerkzeug, nicht Teil der App): [scripts/werkzeuge/ressourcen/grundbestand.ts](../../../scripts/werkzeuge/ressourcen/grundbestand.ts).
-Ablageort frei wählbar; mitgeliefert: [docs/doku/testdaten/wichtigste-gesetze.xml](../testdaten/wichtigste-gesetze.xml).
+[Entwicklerlauf](../entwicklerlauf.md) und die Datenbank. Der [Leser](../../../src/lib/import/intern/datenbankvertrag/grundbestandLesen.ts)
+prüft die Liste. Der [Entwicklerlauf](../../../scripts/werkzeuge/entwicklerlauf/grundbestand.ts)
+gleicht sie mit den Importangeboten ab.
+Ablageort frei wählbar; mitgeliefert: [docs/doku/testdaten/grundbestand.xml](../testdaten/grundbestand.xml).
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -236,12 +265,12 @@ Ablageort frei wählbar; mitgeliefert: [docs/doku/testdaten/wichtigste-gesetze.x
         <geaendert>2026-11-18T12:00:00Z</geaendert>
     </infos>
     <inhalt>
-        <bund>
+        <de-bund>
             <gesetz>BGB</gesetz>
-        </bund>
-        <bw>
+        </de-bund>
+        <de-bw>
             <gesetz>LBO</gesetz>
-        </bw>
+        </de-bw>
         <eu>
             <gesetz>DSGVO</gesetz>
         </eu>
@@ -252,9 +281,9 @@ Ablageort frei wählbar; mitgeliefert: [docs/doku/testdaten/wichtigste-gesetze.x
 - Pflicht: `version="1"`, `<infos>` mit genau einem `<geaendert>` (von Hand gepflegter
   Zeitpunkt der letzten inhaltlichen Änderung der Liste; UTC mit `Z`, sekundengenau) und genau ein `<inhalt>`.
   Weitere Elemente in `<infos>` sind als Zusatzangaben zulässig.
-- `<inhalt>` enthält höchstens je einmal `<bund>` (`de-bund`), `<bw>` (`de-bw`) und
-  `<eu>` (`eu`); ein fehlendes Normgeberelement bedeutet, dass dieser Normgeber
-  nicht verarbeitet wird. Andere Elemente sind unzulässig.
+- `<inhalt>` enthält höchstens je einmal `<de-bund>`, `<de-bw>` und `<eu>`;
+  die Elementnamen entsprechen den Normgebercodes. Ein fehlendes Normgeberelement
+  bedeutet, dass dieser Normgeber nicht verarbeitet wird. Andere Elemente sind unzulässig.
 - Je Gesetz ein `<gesetz>` mit nichtleerem Kurztitel als Text. Innerhalb eines
   Normgebers sind die Kurztitel ohne Beachtung der Groß-/Kleinschreibung paarweise verschieden.
 - Der Leser ist streng: Jeder Verstoß verwirft die ganze Liste mit Diagnose.
@@ -265,7 +294,7 @@ Ablageort frei wählbar; mitgeliefert: [docs/doku/testdaten/wichtigste-gesetze.x
 
 ## PräfixstrukturXML
 
-Leser und Schreiber, nur für das Entwicklerwerkzeug (Präfixlauf, Präfixdiagnose):
+Leser und Schreiber, nur für den Entwicklerlauf (`praefixstrukturen`, `praefixdiagnose`):
 [src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts](../../../src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts).
 Die Dateien liegen unter `docs/daten/praefixstrukturen/de-bund.xml`
 beziehungsweise `de-bw.xml`. Die App nutzt sie derzeit nicht und bündelt sie
@@ -292,24 +321,22 @@ Normnummer; installierte Gesetze bestimmen ihre Präfixe aus dem Gesetzesinhalt.
 ```
 
 - Ein `<gesetz>` enthält den Kurztitel aus dem Importindex und entweder einen
-  Strukturbefund oder einen Ermittlungsstatus (`leer` oder `gescheitert`). Nur bei einem
-  Befund bedeutet fehlendes `praefixstruktur` den Wert `paragraph`. Werte,
-  Status- und Diagnoseattribute sowie ihre Suchwirkung beschreibt die
-  [zentrale Attributtabelle](../entwicklerlauf.md). BW darf keine
+  Strukturbefund oder den Ermittlungsstatus `leer`. Nur bei einem
+  Befund bedeutet fehlendes `praefixstruktur` den Wert `paragraph`; weitere
+  Werte: `artikel`, `gliederungsartikel`, `artikel-und-paragraphen`, `regel`,
+  `nummer`, `roemisch`, `arabisch`, `alphabetisch`, `ohne-praefix`, `unklar`.
+  Die Attribute haben keine Wirkung in der App. BW darf keine
   Gliederungsartikel enthalten.
 - Pflicht sind Version 1, je ein direktes `infos` und `inhalt`, im Kopf je
   ein `normgeber` und `verarbeitungszeit`. Das Schema erlaubt dieselben Normgeber-Codes wie der Importindex, etwa
   `de-by`. Die App unterstützt weiterhin ausschließlich `de-bund` und `de-bw`;
   ihr Leser verlangt den exakt zum erwarteten Dateinamen passenden Normgeber. Die Verarbeitungszeit ist
   UTC mit `Z`, sekundengenau; sie ändert sich nur bei inhaltlicher Änderung.
-- `ermittlungsstatus`, `fehlerart` und `diagnosegrund` sind Werkzeugstatus,
+- `ermittlungsstatus` und `diagnosegrund` sind Werkzeugstatus,
   keine Aussagen über die Gültigkeit oder Vollständigkeit des amtlichen Textes.
   `ermittlungsstatus="leer"` bedeutet ein erfolgreich gelesenes, vollständig
-  elementloses Darstellungsmodell; `gescheitert` einen fehlgeschlagenen Versuch.
-  Beide stehen ohne Präfixstruktur. Nur `gescheitert` trägt eine `fehlerart`:
-  `identifikation` (Zuordnung fehlgeschlagen), `tablink-zeitueberschreitung`
-  (Zeitlimit beim Tab-Link-Abruf), `keine-normen` (keine Normen gefunden) oder
-  `gesetz-laden` (sonstiger Fehler beim Laden).
+  elementloses Darstellungsmodell und steht ohne Präfixstruktur. Fehlgeschlagene
+  Ermittlungen werden nicht gespeichert; das Gesetz bleibt ohne Eintrag.
 - `diagnosegrund` steht optional bei `praefixstruktur="unklar"` und bezeichnet
   den automatisch festgestellten Befund: `keine-elemente`, `nur-ueberschriften`,
   `keine-zaehlbaren-normen`, `unbezeichnete-normen`,
@@ -330,15 +357,15 @@ Normnummer; installierte Gesetze bestimmen ihre Präfixe aus dem Gesetzesinhalt.
 - Das Schema prüft den gültigen Formatbestand; Ressourcenprüfungen prüfen
   zusätzlich Dateinamen, Normgeber, Duplikate und Sortierung; die
   Schemaversionsprüfung (`npm run pruefen:ressourcen-schemaversion`) prüft
-  `docs/daten/praefixstrukturen/`. Ein fehlendes Verzeichnis ist erlaubt. Begriffe und Bestimmung:
-  [Präfixstruktur](../entwicklerlauf.md).
+  `docs/daten/praefixstrukturen/`. Ein fehlendes Verzeichnis ist erlaubt. Begriff: [Glossar](../../GLOSSAR.md);
+  Bestimmung: [praefixstruktur.ts](../../../src/lib/domain/importindex/praefixstruktur.ts).
 
 ## Verweisaliase
 
 Redaktioneller, mit der App ausgelieferter Bestand zusätzlicher Gesetzesbezeichnungen
 nur für die Verweiserkennung: [src/lib/domain/verweiserkennung/verweisaliase.xml](../../../src/lib/domain/verweiserkennung/verweisaliase.xml).
 Formatbesitzer und Leser: [verweisaliasXML.ts](../../../src/lib/domain/verweiserkennung/verweisaliasXML.ts).
-Kein Bestandteil des Importindex und kein Suchbegriff des Öffnen-Overlays.
+Kein Bestandteil des Importindex und kein Suchbegriff der Suchansicht.
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>

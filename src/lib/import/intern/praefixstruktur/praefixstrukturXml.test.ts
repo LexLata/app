@@ -172,20 +172,6 @@ it('vergleicht Inhalte unabhängig von Eingabe- und Eigenschaftsreihenfolge', ()
   expect(neu).toBe(alt);
 });
 
-it('liest Fehlerstatus vor dem impliziten Paragraphenstandard und schreibt ihn ohne Befund', () => {
-  const fehler = {
-    kurztitel: 'G',
-    ermittlungsstatus: 'gescheitert' as const,
-    fehlerart: 'identifikation' as const,
-  };
-  const gespeichert = schreibePraefixstrukturXml('de-bund', [fehler], zeit);
-  expect(gespeichert).not.toContain('praefixstruktur=');
-  expect(liesPraefixstrukturXml(gespeichert, 'de-bund').eintraege).toEqual([fehler]);
-  expect(() =>
-    liesPraefixstrukturXml(xml('<gesetz ermittlungsstatus="gescheitert">G</gesetz>'), 'de-bund'),
-  ).toThrow();
-});
-
 it.each(['ohne-praefix', 'artikel-und-paragraphen'] as const)(
   'erhält %s beim Lesen und Schreiben',
   (praefixstruktur) => {
@@ -197,7 +183,7 @@ it.each(['ohne-praefix', 'artikel-und-paragraphen'] as const)(
   },
 );
 
-it('liest und schreibt den geprüften Leerbefund ohne Präfixstruktur oder Fehlerart', () => {
+it('liest und schreibt den geprüften Leerbefund ohne Präfixstruktur', () => {
   const eintraege = [{ kurztitel: 'Leer', ermittlungsstatus: 'leer' as const }];
   const ausgabe = schreibePraefixstrukturXml('de-bund', eintraege, zeit);
   expect(ausgabe).toContain('<gesetz ermittlungsstatus="leer">Leer</gesetz>');
@@ -230,6 +216,15 @@ it.each(['arabisch', 'alphabetisch'] as const)(
     }
   },
 );
+
+it.each([
+  '<gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">G</gesetz>',
+  '<gesetz ermittlungsstatus="gescheitert">G</gesetz>',
+  '<gesetz fehlerart="keine-normen">G</gesetz>',
+  '<gesetz praefixstruktur="artikel" fehlerart="gesetz-laden">G</gesetz>',
+])('lehnt den entfallenen Fehlerbefund ab: %s', (gesetz) => {
+  expect(() => liesPraefixstrukturXml(xml(gesetz), 'de-bund')).toThrow();
+});
 
 it('lehnt alten Normgeber in einer Präfixliste ab', () => {
   const xml =

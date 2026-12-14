@@ -317,7 +317,7 @@ it('hält Meldungen zweier gleichzeitig laufender Kommentaraktionen getrennt', a
   ]);
   expect(zweiteMeldungen).toEqual([
     expect.objectContaining({
-      text: 'Die Dateisperre konnte nicht erworben werden. Bitte erneut versuchen.',
+      text: 'Die Datei konnte nicht für die Bearbeitung gesperrt werden. Bitte erneut versuchen.',
     }),
   ]);
   expect(m.banner).not.toHaveBeenCalled();

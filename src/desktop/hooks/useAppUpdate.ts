@@ -16,6 +16,7 @@
 // technische Detail steht nur in der Konsole.
 //
 import { useEffect } from 'react';
+import { appUpdateSucheErlaubt, useAppUpdateZustaendigkeit } from './useAppUpdateZustaendigkeit';
 import {
   useAutomatischeUpdatepruefung,
   type UseAppUpdateParams,
@@ -168,9 +169,12 @@ function zeigeUpdatepruefungFehler(grund: AppUpdateFehlergrund | undefined) {
 }
 
 export function useAppUpdate(params: UseAppUpdateParams): void {
-  useAutomatischeUpdatepruefung(params);
+  const zustaendigkeit = useAppUpdateZustaendigkeit();
+  const suchenErlaubt = appUpdateSucheErlaubt(zustaendigkeit);
+  useAutomatischeUpdatepruefung(params, suchenErlaubt);
 
   useEffect(() => {
+    if (!suchenErlaubt) return;
     let bannerId: string | undefined;
     let aktiv = true;
     let vorherigerZustand: AppUpdateZustand['art'] | undefined;
@@ -240,5 +244,5 @@ export function useAppUpdate(params: UseAppUpdateParams): void {
       bannerId = undefined;
       if (id) bannerSchliessen(id);
     };
-  }, []);
+  }, [suchenErlaubt]);
 }

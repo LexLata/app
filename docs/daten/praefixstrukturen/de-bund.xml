@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <praefixstrukturen version="1">
     <infos>
-        <verarbeitungszeit>2026-10-18T18:52:07Z</verarbeitungszeit>
+        <verarbeitungszeit>2026-12-11T20:39:59Z</verarbeitungszeit>
         <normgeber>de-bund</normgeber>
     </infos>
     <inhalt>
@@ -211,7 +211,6 @@
         <gesetz>AdWirkG</gesetz>
         <gesetz>AdÜbAG</gesetz>
         <gesetz>AEAusglV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">AEG</gesetz>
         <gesetz>AELV 2013</gesetz>
         <gesetz>AELV 2014</gesetz>
         <gesetz>AELV 2015</gesetz>
@@ -233,7 +232,6 @@
         <gesetz>AFIV</gesetz>
         <gesetz>Aflatoxin VerbotsV</gesetz>
         <gesetz praefixstruktur="artikel">AfrEntwBkÜbkG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">AFRG</gesetz>
         <gesetz praefixstruktur="artikel">AFSG</gesetz>
         <gesetz>AFuG 1997</gesetz>
         <gesetz>AFuV</gesetz>
@@ -519,7 +517,6 @@
         <gesetz>AuslWBGDV 9</gesetz>
         <gesetz>AuslWoBauG</gesetz>
         <gesetz>AuslZuschlV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">AuslZustV</gesetz>
         <gesetz>AuswErlV</gesetz>
         <gesetz>AuswGebV</gesetz>
         <gesetz>AuswSG</gesetz>
@@ -715,7 +712,6 @@
         <gesetz praefixstruktur="ohne-praefix">BDGBIBBBMinBFAnO</gesetz>
         <gesetz>BDGBMASKDV</gesetz>
         <gesetz praefixstruktur="roemisch">BDGBMinGAnO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">BDGMinIAnO</gesetz>
         <gesetz>BDGPNEDV</gesetz>
         <gesetz praefixstruktur="ohne-praefix">BDGRVBundAnO</gesetz>
         <gesetz praefixstruktur="ohne-praefix">BDiGZustDBAnO</gesetz>
@@ -1029,7 +1025,6 @@
         <gesetz>BKrFQG</gesetz>
         <gesetz>BKrFQV</gesetz>
         <gesetz>BKRG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">BKV</gesetz>
         <gesetz praefixstruktur="roemisch">BKWid/BVtrAnO</gesetz>
         <gesetz praefixstruktur="roemisch">BKWid/VtrBRKGuaAnO</gesetz>
         <gesetz>BlauSchimmelV 1978</gesetz>
@@ -1060,7 +1055,6 @@
         <gesetz>BMeldDAV</gesetz>
         <gesetz>BMeldDigiV</gesetz>
         <gesetz>BMELWidVertrAnO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">BMFBDGAnO</gesetz>
         <gesetz praefixstruktur="roemisch">BMFJubAnO</gesetz>
         <gesetz praefixstruktur="roemisch">BMFlüJubAnO</gesetz>
         <gesetz praefixstruktur="roemisch">BMFNVAnO</gesetz>
@@ -1076,7 +1070,6 @@
         <gesetz>BMI-ArbSchGAnwV</gesetz>
         <gesetz>BMIBGebV</gesetz>
         <gesetz praefixstruktur="roemisch">BMIErnAnO 2005</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">BMinASBDGAnO</gesetz>
         <gesetz praefixstruktur="roemisch">BMinBF/BIBBWidAnO</gesetz>
         <gesetz praefixstruktur="roemisch">BMinBFBeihZustAnO 2010</gesetz>
         <gesetz praefixstruktur="roemisch">BMinBFZustAnO</gesetz>
@@ -1694,7 +1687,6 @@
         <gesetz praefixstruktur="ohne-praefix">EBPfSchG</gesetz>
         <gesetz>EBPV</gesetz>
         <gesetz>EBRG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">EBV</gesetz>
         <gesetz>EComFPrV</gesetz>
         <gesetz>EComKflAusbV</gesetz>
         <gesetz>EdelstGrMstrV</gesetz>
@@ -2312,7 +2304,6 @@
         <gesetz>GBO</gesetz>
         <gesetz>GBPolVDAufstV</gesetz>
         <gesetz>GBPolVDVDV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">GbV</gesetz>
         <gesetz>GBWiederhV</gesetz>
         <gesetz>GBZugV</gesetz>
         <gesetz>GDBNDVerfSchVDV</gesetz>
@@ -4465,8 +4456,6 @@
         <gesetz praefixstruktur="ohne-praefix">RheinMainDonSchStrGBek 1970-10-23</gesetz>
         <gesetz praefixstruktur="ohne-praefix">RheinMainDonSchStrGBek 1972-08</gesetz>
         <gesetz praefixstruktur="artikel">RheinPatVÄndInkrV 1</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">RheinSchPersEV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">RheinSchPersV</gesetz>
         <gesetz praefixstruktur="artikel">RheinSchPEV</gesetz>
         <gesetz>RheinSchPV 1994</gesetz>
         <gesetz>RHiErsDPAZustV</gesetz>
@@ -5157,7 +5146,6 @@
         <gesetz>TarifOAufhV</gesetz>
         <gesetz>TArztHAusbZustV</gesetz>
         <gesetz>TauchPrV 2000</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">TAV</gesetz>
         <gesetz>TBelV</gesetz>
         <gesetz>TBetrWPrV</gesetz>
         <gesetz>TDDDG</gesetz>

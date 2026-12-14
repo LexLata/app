@@ -98,7 +98,7 @@ unscharfen Fallback.
 
 ## Gesetzeskurzbefehle
 
-Bau/Parse: [src/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher.ts](../../../src/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher.ts).
+Aufbau und Lesen des Formats liegen in [gesetzeskurzbefehlDateiformat.ts](../../../src/lib/persistenz/nutzerdaten/gesetzeskurzbefehlDateiformat.ts). Der [Speicher](../../../src/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher.ts) prüft beim Import unter Dateisperre die Belegungen auf dem Zielsystem. Der Bericht weist abgelehnte Einträge aus. Sind alle Einträge unbrauchbar, bleibt die Bestandsdatei auch beim Ersetzen erhalten.
 Dateiname: `einstellungen/gesetzeskurzbefehle.xml`. Der alte Pfad
 `einstellungen/Kurzbefehle.xml` wird weder gelesen, verändert noch gelöscht.
 Ein ausschließlich alter Bestand ergibt einen leeren neuen Bestand; XML mit
@@ -113,7 +113,7 @@ Wurzel `kurzbefehle` wird beim Import nicht als Gesetzeskurzbefehlformat erkannt
     <inhalt>
         <gesetzeskurzbefehl>
             <gesetz normgeber="de-bund">BGB</gesetz>
-            <taste primaer="true">B</taste>
+            <taste primaer="true">b</taste>
         </gesetzeskurzbefehl>
     </inhalt>
 </gesetzeskurzbefehle>
@@ -126,7 +126,8 @@ Wurzel `kurzbefehle` wird beim Import nicht als Gesetzeskurzbefehlformat erkannt
 - `primaer`, `sekundaer`, `shift` und `alt` stehen nur als wahre Attribute an
   `<taste>`. Primär bedeutet auf macOS Command, auf Linux/Windows Strg;
   sekundär jeweils die andere Taste. Die Zuordnung bleibt beim Austausch
-  erhalten.
+  erhalten. Bei einer Zifferntaste bleibt die Ziffer auch mit Umschalt als
+  Tastenwert erhalten.
 
 ## Einstellungen-Export
 
@@ -189,42 +190,44 @@ Plattformarten, wird aber ausschließlich bei gleicher Plattformart übernommen.
 
 Export und Backup lassen ungültige Schriftgrößen, Randbreiten und mobile Einstellungswerte aus. Die angegebenen Wertebereiche für diese Einstellungen gelten auch beim Einlesen der XML. Fehlende Werte werden beim Export nicht durch Voreinstellungen ergänzt.
 
-| XML-Tag                        | Vorgesehener Rohwert                                                                                                 | Bedeutung von `true`                                                  |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `verarbeitungszeit`            | UTC-Zeitstempel der Erzeugung; kein Einstellungswert                                                                 | Nicht boolesch                                                        |
-| `farbschema`                   | `system`, `hell`, `dunkel`                                                                                           | Nicht boolesch                                                        |
-| `appAkzentfarbe`               | `blau`, `lila`, `pink`, `rot`, `orange`, `gelb`, `gruen`, `grau`                                                     | Nicht boolesch                                                        |
-| `gesetzestextAkzentfarbe`      | dieselben acht Farbwerte                                                                                             | Nicht boolesch                                                        |
-| `markierungsfarbe`             | dieselben acht Farbwerte                                                                                             | Nicht boolesch                                                        |
-| `schriftgroesse`               | Ganze Zahl in CSS-px, Desktop 11–24 und Mobile 10–24                                                                 | Nicht boolesch                                                        |
-| `leistenSchriftgroesse`        | Zahl als String, ohne Wertebereichsprüfung beim Lesen                                                                | Nicht boolesch                                                        |
-| `schriftart`                   | `sans`, `serif`                                                                                                      | Nicht boolesch                                                        |
-| `zeilenabstand`                | Zahl als String, ohne Wertebereichsprüfung beim Lesen                                                                | Nicht boolesch                                                        |
-| `satzNeuZeile`                 | `true`, `false`                                                                                                      | Jeden Satz in neuer Zeile beginnen (sonst fortlaufend)                |
-| `blocksatz`                    | `true`, `false`                                                                                                      | Blocksatz verwenden                                                   |
-| `silbentrennung`               | `true`, `false`                                                                                                      | Silbentrennung verwenden                                              |
-| `randbreite`                   | `schmal`, `normal`, `breit`                                                                                          | Nicht boolesch                                                        |
-| `strukturKontextLeisteGroesse` | `klein`, `normal`, `gross`                                                                                           | Nicht boolesch                                                        |
-| `lesbareZeilenlaenge`          | `true`, `false`                                                                                                      | Zeilenlänge begrenzen                                                 |
-| `lesbareZeilenlaengeBreite`    | `schmal`, `normal`, `breit`                                                                                          | Nicht boolesch                                                        |
-| `uiGroesse`                    | `klein`, `normal`, `gross`                                                                                           | Nicht boolesch                                                        |
-| `markierungenDeaktiviert`      | `true`, `false`                                                                                                      | Markierungen ausblenden und Anlegen sperren; Bestand erhalten         |
-| `minimalistischerModus`        | `true`, `false`                                                                                                      | Minimalistischen Modus verwenden                                      |
-| `euFassung`                    | `konsolidiert-mit-erwaegungsgruenden` (Standard), `konsolidiert`, `original`; betrifft Erstimport und Aktualisierung | Nicht boolesch                                                        |
-| `euDurchfuehrungsaktSuche`     | `true`, `false` (Standard); blendet unscharfe Durchführungsakte-Angebote ein                                         | Unscharfe Angebote von Durchführungsakten anzeigen                    |
-| `nachbereitungBeiImport`       | `aus`, `verweise`, `saetze`, `saetze-und-verweise`                                                                   | Nicht boolesch                                                        |
-| `seitenleistenTastenkuerzel`   | `true`, `false`                                                                                                      | Anzeige und Kürzel in den Seitenleisten aktivieren (Standard `false`) |
-| `autoAktualisierungIntervall`  | `taeglich`, `woechentlich`, `zweiwoechentlich`, `nie`                                                                | Nicht boolesch                                                        |
-| `linuxTitelleistenPraeferenz`  | `nativ`, `eigene`; leer oder ungültig bedeutet keine Entscheidung                                                    | Nicht boolesch                                                        |
-| `plattformfremdeUiAnzeigen`    | `true`, `false`                                                                                                      | Plattformfremde Oberflächenelemente anzeigen                          |
-| `zitatAbkuerzungenAktiv`       | `true`, `false`                                                                                                      | Abkürzungen beim Zitieren verwenden                                   |
-| `zitatOhnePunkt`               | `true`, `false`                                                                                                      | Schlusspunkt im Zitat weglassen                                       |
-| `zitatRoemischeAbsaetze`       | `true`, `false`                                                                                                      | Absätze im Zitat römisch schreiben                                    |
-| `leistenTauschen`              | `true`, `false`                                                                                                      | Seitenleisten tauschen                                                |
-| `appUpdatesAutomatischSuchen`  | `true` (Standard, auch bei fehlendem Element), `false`                                                               | Automatisch nach Updates suchen                                       |
-| `seitenleistenGroesse`         | `36`, `44`, `56` als Wunschgröße in CSS-px, Standard `44`                                                            | Nicht boolesch                                                        |
-| `seitenleisteLinks`            | `true`, `false`                                                                                                      | Seitenleiste links anzeigen                                           |
-| `tastaturModus`                | `system`, `normeingaben`, `lexlata`                                                                                  | Nicht boolesch                                                        |
+| XML-Tag                             | Vorgesehener Rohwert                                                                                                                               | Bedeutung von `true`                                                    |
+| ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `verarbeitungszeit`                 | UTC-Zeitstempel der Erzeugung; kein Einstellungswert                                                                                               | Nicht boolesch                                                          |
+| `farbschema`                        | `system`, `hell`, `dunkel`                                                                                                                         | Nicht boolesch                                                          |
+| `appAkzentfarbe`                    | `blau`, `lila`, `pink`, `rot`, `orange`, `gelb`, `gruen`, `grau`                                                                                   | Nicht boolesch                                                          |
+| `gesetzestextAkzentfarbe`           | dieselben acht Farbwerte                                                                                                                           | Nicht boolesch                                                          |
+| `markierungsfarbe`                  | dieselben acht Farbwerte                                                                                                                           | Nicht boolesch                                                          |
+| `schriftgroesse`                    | Ganze Zahl in CSS-px, Desktop 11–24 und Mobile 10–24                                                                                               | Nicht boolesch                                                          |
+| `leistenSchriftgroesse`             | Zahl als String, ohne Wertebereichsprüfung beim Lesen                                                                                              | Nicht boolesch                                                          |
+| `schriftart`                        | `sans`, `serif`                                                                                                                                    | Nicht boolesch                                                          |
+| `zeilenabstand`                     | Zahl als String, ohne Wertebereichsprüfung beim Lesen                                                                                              | Nicht boolesch                                                          |
+| `satzNeuZeile`                      | `true`, `false`                                                                                                                                    | Jeden Satz in neuer Zeile beginnen (sonst fortlaufend)                  |
+| `blocksatz`                         | `true`, `false`                                                                                                                                    | Blocksatz verwenden                                                     |
+| `silbentrennung`                    | `true`, `false`                                                                                                                                    | Silbentrennung verwenden                                                |
+| `randbreite`                        | `schmal`, `normal`, `breit`                                                                                                                        | Nicht boolesch                                                          |
+| `strukturKontextLeisteGroesse`      | `klein`, `normal`, `gross`                                                                                                                         | Nicht boolesch                                                          |
+| `lesbareZeilenlaenge`               | `true`, `false`                                                                                                                                    | Zeilenlänge begrenzen                                                   |
+| `lesbareZeilenlaengeBreite`         | `schmal`, `normal`, `breit`                                                                                                                        | Nicht boolesch                                                          |
+| `uiGroesse`                         | `klein`, `normal`, `gross`                                                                                                                         | Nicht boolesch                                                          |
+| `markierungenDeaktiviert`           | `true`, `false`                                                                                                                                    | Markierungen ausblenden und Anlegen sperren; Bestand erhalten           |
+| `minimalistischerModus`             | `true`, `false`                                                                                                                                    | Minimalistischen Modus verwenden                                        |
+| `euFassung`                         | `konsolidiert-mit-erwaegungsgruenden` (Standard), `konsolidiert`, `original`; betrifft Erstimport und Aktualisierung                               | Nicht boolesch                                                          |
+| `euDurchfuehrungsaktSuche`          | `true`, `false` (Standard); blendet unscharfe Durchführungsakte-Angebote ein                                                                       | Unscharfe Angebote von Durchführungsakten anzeigen                      |
+| `nachbereitungBeiImport`            | `aus`, `verweise`, `saetze`, `saetze-und-verweise`                                                                                                 | Nicht boolesch                                                          |
+| `seitenleistenTastenkuerzel`        | `true`, `false`                                                                                                                                    | Anzeige und Kürzel in den Seitenleisten aktivieren (Standard `false`)   |
+| `datenbankVerwenden`                | `true` (Standard), `false`; Schema prüft den Wert                                                                                                  | LexLata-Datenbank verwenden; `false` schließt jede Datenbanknutzung aus |
+| `datenbankAktualisierungsintervall` | `nie`, `stuendlich`, `sechsstuendlich` (Standard), `taeglich`, `woechentlich`; Schema prüft den Wert; bleibt bei abgeschalteter Datenbank erhalten | Nicht boolesch                                                          |
+| `direktAktualisierungsintervall`    | `taeglich`, `woechentlich` (Standard), `zweiwoechentlich`, `nie`; Intervall der automatischen Aktualisierung aus Originalquellen                   | Nicht boolesch                                                          |
+| `linuxTitelleistenPraeferenz`       | `nativ`, `eigene`; leer oder ungültig bedeutet keine Entscheidung                                                                                  | Nicht boolesch                                                          |
+| `plattformfremdeUiAnzeigen`         | `true`, `false`                                                                                                                                    | Plattformfremde Oberflächenelemente anzeigen                            |
+| `zitatAbkuerzungenAktiv`            | `true`, `false`                                                                                                                                    | Abkürzungen beim Zitieren verwenden                                     |
+| `zitatOhnePunkt`                    | `true`, `false`                                                                                                                                    | Schlusspunkt im Zitat weglassen                                         |
+| `zitatRoemischeAbsaetze`            | `true`, `false`                                                                                                                                    | Absätze im Zitat römisch schreiben                                      |
+| `leistenTauschen`                   | `true`, `false`                                                                                                                                    | Seitenleisten tauschen                                                  |
+| `appUpdatesAutomatischSuchen`       | `true` (Standard, auch bei fehlendem Element), `false`                                                                                             | Automatisch nach Updates suchen                                         |
+| `seitenleistenGroesse`              | `36`, `44`, `56` als Wunschgröße in CSS-px, Standard `44`                                                                                          | Nicht boolesch                                                          |
+| `seitenleisteLinks`                 | `true`, `false`                                                                                                                                    | Seitenleiste links anzeigen                                             |
+| `tastaturModus`                     | `system`, `normeingaben`, `lexlata`                                                                                                                | Nicht boolesch                                                          |
 
 Bei der Linux-Titelleistenpräferenz ist der frühere Wert `custom` ungültig und führt wie ein fehlender Wert zur Erstabfrage. Export und Import erhalten rohe Textwerte unverändert; auch nach einem solchen Austausch wird daraus keine Wahl der eigenen Titelleiste. Das Schema lässt weiterhin rohe Textwerte zu.
 

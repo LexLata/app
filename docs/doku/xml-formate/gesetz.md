@@ -46,8 +46,9 @@ geprüft, nicht beim Öffnen eines Gesetzes in der App.
         <!-- optional; kein Importer schreibt es, nur von Hand bei
              fremdsprachigen Texten: -->
         <sprache>de</sprache>
-        <verarbeitungszeit>2026-09-20T10:15:30Z</verarbeitungszeit>
+        <quellabrufzeit>2026-09-20T10:15:30Z</quellabrufzeit>
         <letzteNeuerung>2026-09-18T08:00:00Z</letzteNeuerung>
+        <importweg>direkt</importweg>
     </infos>
     <inhalt>
         <gliederung gliederungskennzahl="001">
@@ -115,23 +116,25 @@ Datensatz):
 | `stand/neugefasst`        | Amtliche Freitextangabe zum Neufassungsstand, kein Datumsfeld.                                                                                                                            |
 | `fassung`                 | EU-Fassungsangabe: `art="konsolidiert"` oder `art="original"`, optional `stichtag` als Datum und `erwaegungsgruendeErgaenzt="true"` nur bei Ergänzung; keine Ergänzung bei falsch.        |
 | `datenquelle`             | Fundort der digitalen Fassung; optionale Attribute `name` (Anzeigename) und `url` (Seite des Gesetzes bei der Quelle). URL nur, wo bekannt: EU und EMRK; Bund und BW schreiben keine URL. |
-| `verarbeitungszeit`       | Letzte Verarbeitung oder Aktualitätsprüfung, auch ohne Inhaltsänderung; UTC-Zeitstempel.                                                                                                  |
-| `letzteNeuerung`          | Letzte von der App gespeicherte Inhaltsänderung; UTC-Zeitstempel. Bei mitgelieferten Dateien wie EMRK zugleich Versionsmarke für das Ersetzen installierter Kopien.                       |
+| `quellabrufzeit`          | Q: Beginn des letzten erfolgreichen Originalquellenabrufs, der den Inhalt bestätigt; UTC-Zeitstempel.                                                                                     |
+| `letzteNeuerung`          | N: Beginn des Abrufs, bei dem eine Inhaltsänderung festgestellt wurde; UTC-Zeitstempel. Bei mitgelieferten Dateien wie EMRK zugleich Versionsmarke für das Ersetzen installierter Kopien. |
+| `importweg`               | `datenbank` oder `direkt`: Weg der letzten Übernahme neuen oder geänderten Inhalts.                                                                                                       |
 | `sprache`                 | Optionaler Sprachcode, nur von Hand gepflegt.                                                                                                                                             |
 | `normpraefix`             | Optionales Normpräfix-Profil, nur von Hand gepflegt; siehe [Normpraefix](#normpraefix).                                                                                                   |
 
 ### Zeitfelder
 
+Bedeutung, Abgleich und Schutz bei fehlenden Zeitfeldern: [LexLata-Datenbank](../datenbank.md#4-aktualität-und-zeitstempel).
 Ohne gültige Zeitangabe bleibt der Zeitpunkt unbekannt. Bei unveränderter
-Aktualisierung bleibt das vorhandene XML erhalten und nur `verarbeitungszeit`
-wird aufgefrischt. Der Inhaltsvergleich ignoriert beide Zeitfelder; geänderte
-Verweis-Taggung zählt als Inhaltsänderung. Manuell importiertes XML behält einen
+Aktualisierung bleibt das vorhandene XML erhalten und nur `quellabrufzeit`
+wird aufgefrischt. Der Inhaltsvergleich ignoriert beide Zeitfelder und `importweg`; geänderte
+Verweis-Taggung zählt als Inhaltsänderung. Dateien im Datenrepository tragen nur
+`letzteNeuerung`, weder `quellabrufzeit` noch `importweg`. Manuell importiertes XML behält einen
 vorhandenen gültigen Änderungszeitpunkt; die Richtigkeit wird nicht geprüft
-(ein falscher Zukunftswert kann spätere Aktualisierungen verzögern).
+(zukünftige Werte gelten als unbekannt).
 Beim Import mitgelieferter Gesetzesdateien entscheidet die in der Tabelle
-beschriebene Versionsmarke, wenn beide Dateien sie gültig tragen; sonst gilt
-`verarbeitungszeit` (fehlend = 0). Gleich aktuelle oder ältere Dateien werden
-nicht übernommen. Die mitgelieferte EMRK trägt `letzteNeuerung`.
+beschriebene Versionsmarke. Gleich aktuelle oder ältere Dateien sowie Dateien
+ohne gültige Versionsmarke ersetzen keine installierte Kopie. Die mitgelieferte EMRK trägt `letzteNeuerung`.
 
 ## Normgeber und Gesetzesreferenz
 

@@ -257,15 +257,13 @@ it.each(
   const ergebnis = await importierePfade(['/daten/LexLata/Import.xml']);
   const eintrag = ergebnis.berichtEintraege[0];
   expect(eintrag?.quelle).toBe('Import.xml');
-  const text = JSON.stringify(ergebnis);
-  expect(text).toContain(
-    fall === 'vormerken'
-      ? 'nicht vorgemerkt'
-      : fall === 'quellabschluss'
-        ? 'Prüfabschluss'
-        : fall === 'pruefstand'
-          ? 'nicht gespeichert'
-          : 'wurde gespeichert',
+  expect(eintrag?.meldungen).toContainEqual(
+    expect.objectContaining({
+      typ: 'fehler',
+      anlass: fall === 'vormerken' ? 'pruefbedarf' : 'pruefabschluss',
+      art: fall === 'vormerken' || fall === 'pruefstand' ? 'fehler' : 'hinweis',
+      aenderungsstand: fall === 'vormerken' || fall === 'pruefstand' ? 'keine' : 'vollstaendig',
+    }),
   );
   expect(eintrag?.aktion).toBe(fall === 'vormerken' ? 'nichtUebernommen' : 'neu');
   expect(io.dateien.has(pfad)).toBe(fall !== 'vormerken');

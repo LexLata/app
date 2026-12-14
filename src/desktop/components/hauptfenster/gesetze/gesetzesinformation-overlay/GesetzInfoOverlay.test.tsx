@@ -60,7 +60,8 @@ it.each([
     'Normen',
     'Zeichen',
     'Datenquelle',
-    'Importiert am',
+    'Zuletzt geprüft',
+    'Letzte Neuerung',
   ];
   const zeilen = [...document.querySelectorAll('span')].filter((el) =>
     labels.includes(el.textContent ?? ''),

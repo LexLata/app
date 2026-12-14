@@ -19,7 +19,7 @@ import { useLesezeichenUndFavoriten } from '@/desktop/hooks/useLesezeichenUndFav
 import { useTastenkuerzel } from '@/desktop/hooks/eingabe/useTastenkuerzel';
 import { menueUndTastenAktionenFuerTest } from '@/test/plattform/menueUndTastenAktionenFuerTest';
 import { useEinfuehrungsAblauf } from '@/desktop/hooks/einfuehrung/useEinfuehrungsAblauf';
-import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { Gesetzestextansicht } from '@/components/gesetzestextansicht/gesetzestextansicht.index';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
@@ -67,6 +67,8 @@ export function EinfuehrungBedienungProbe({
   const ablauf = useEinfuehrungsAblauf({
     ...tabsteuerung,
     aktivesOverlay: overlay,
+    // Die Probe öffnet die Suche nur in Norm öffnen.
+    suchziel: overlay === 'suche' ? { modus: 'normmodus' } : null,
     favoritenStatus,
     klappstufenStatus,
     klappstufenStatusRef,
@@ -117,7 +119,7 @@ export function EinfuehrungBedienungProbe({
             },
             setKlappstufenStatus,
           }}
-          onOeffnenOverlayUmschalten={() => aendereOverlay('oeffnen')}
+          onSucheUmschalten={() => aendereOverlay('suche')}
           verlaufSchrittUndOeffnen={() => {}}
           verlaufAktivierung={() => {}}
           verlaufBedienung={() => {}}
@@ -141,7 +143,7 @@ export function EinfuehrungBedienungProbe({
                 kannAufklappen={klappstufenStatus.kannAufklappen}
                 onZuklappenKlick={ablauf.zuklappenMitEinfuehrung}
                 onAufklappenKlick={ablauf.aufklappenMitEinfuehrung}
-                onSucheKlick={() => aendereOverlay('oeffnen')}
+                onSucheKlick={() => aendereOverlay('suche')}
                 einfuehrungErlaubt={ablauf.einfuehrungErlaubtFuerUI}
               />
             }
@@ -186,14 +188,13 @@ export function EinfuehrungBedienungProbe({
         <EinfuehrungsOverlay
           teilaktion={ablauf.einfuehrungTeilaktion}
           fertig={ablauf.einfuehrungFertig}
-          appName={ablauf.einfuehrungAppName}
           istAktuellFavorit={favoritenStatus.istAktuellFavorit}
           onUeberspringen={ablauf.einfuehrungBeenden}
           onFertig={ablauf.einfuehrungBeenden}
         />
       )}
       <BannerHost />
-      <AppOverlayHost
+      <OverlayHostMitSucheingabe
         einfuehrungTeilaktion={ablauf.einfuehrungTeilaktionFuerSuche}
         onKeineVerbindung={ablauf.onKeineVerbindung}
         {...appOverlayHostFixture({

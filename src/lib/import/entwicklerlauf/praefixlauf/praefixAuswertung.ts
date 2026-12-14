@@ -1,130 +1,22 @@
 // praefixAuswertung.ts
-// Offline-Auswertung vorhandener GesetzesXML mit bestätigten Schreibpaketen.
+// Aktion `praefixstrukturen`: Befunde aus vorhandenem GesetzesXML in bestätigten Schreibpaketen.
 import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW } from '@/lib/domain/gesetz/normgeber';
 import { meldeLaufErgebnis, meldeLaufFortschritt } from '@/lib/import/entwicklerlauf/laufMeldung';
 import type { LaufAusgabe, LaufFortschritt } from '@/lib/import/entwicklerlauf/laufMeldung';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { ermittlePraefixstruktur } from '@/lib/domain/importindex/praefixstruktur';
-import type { ImportindexSucheEintrag } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
 import type { LaufBericht } from '@/lib/import/entwicklerlauf/laufBericht';
 import type { EntwicklerlaufAuftrag } from '@/lib/plattform/entwicklerlaufAuftrag';
 import { erzeugePraefixlistenSchreiber } from './praefixlistenSchreiber';
 import type { PraefixstrukturEintrag } from '@/lib/import/intern/praefixstruktur/praefixstruktur.index';
 
-export interface PraefixAuswertungUmgebung extends LaufAusgabe {
-  leseListe(): Promise<string | null>;
-  schreibeListe(xml: string): Promise<void>;
-  leseDateistand(): Promise<{ gesetzesxml: string[] }>;
-  ladeKandidaten(
-    normgeber: typeof NORMGEBER_DE_BUND | typeof NORMGEBER_DE_BW,
-  ): Promise<ImportindexSucheEintrag[]>;
-  leseGesetzesXML(kurztitel: string): Promise<string>;
-  ausgabe(zeile: string): void | Promise<void>;
-}
-
-export async function werteVorhandeneGesetzesXMLAus(
-  auftrag: Extract<EntwicklerlaufAuftrag, { modus: 'auswerten' }>,
-  umgebung: PraefixAuswertungUmgebung,
-  meldeBericht?: (bericht: LaufBericht) => void,
-): Promise<LaufBericht> {
-  const schreiber = erzeugePraefixlistenSchreiber(
-    auftrag.normgeber,
-    await umgebung.leseListe(),
-    (xml) => umgebung.schreibeListe(xml),
-  );
-  const bericht: LaufBericht = {
-    gespeichert: 0,
-    teilerfolge: [],
-    fehlgeschlagen: [],
-    zusatzzeilen: [],
-  };
-  const werte = new Map<string, number>();
-  const paket: PraefixstrukturEintrag[] = [];
-  const stand: LaufFortschritt = {
-    erfolgreich: 0,
-    teilerfolge: 0,
-    fehlgeschlagen: 0,
-    uebersprungen: 0,
-    aktiv: 0,
-  };
-  const melden = () => fortschritt({ ...stand });
-  const fortschritt = meldeLaufFortschritt(umgebung);
-  async function speichern() {
-    if (!paket.length) return;
-    try {
-      await schreiber.speichern(paket);
-    } catch (fehler) {
-      stand.fehlgeschlagen += paket.length;
-      stand.aktiv = 0;
-      melden();
-      throw fehler;
-    }
-    for (const e of paket) {
-      const wert = e.ermittlungsstatus ?? e.praefixstruktur;
-      werte.set(wert, (werte.get(wert) ?? 0) + 1);
-      await meldeLaufErgebnis(umgebung, `${e.kurztitel}: ${wert}`);
-    }
-    bericht.gespeichert += paket.length;
-    stand.erfolgreich += paket.length;
-    paket.length = 0;
-    stand.aktiv = 0;
-    melden();
-  }
-  try {
-    const index = await umgebung.ladeKandidaten(auftrag.normgeber);
-    const dateistand = await umgebung.leseDateistand();
-    melden();
-    const benannt = auftrag.kurztitel?.map((k) => k.toLowerCase());
-    for (const kurztitel of dateistand.gesetzesxml) {
-      const k = kurztitel.toLowerCase();
-      if (benannt && !benannt.includes(k)) continue;
-      stand.aktiv = 1;
-      melden();
-      let ergebnis;
-      try {
-        ergebnis = await werteGesetzAus(kurztitel, index, auftrag.normgeber, umgebung);
-      } catch (fehler) {
-        stand.fehlgeschlagen++;
-        stand.aktiv = 0;
-        melden();
-        throw fehler;
-      }
-      const meldung = ergebnis.meldung;
-      if (ergebnis.eintrag) {
-        paket.push(ergebnis.eintrag);
-        if (paket.length === 200) await speichern();
-      }
-      if (meldung) {
-        bericht.fehlgeschlagen.push({ kurztitel, meldung });
-        await meldeLaufErgebnis(umgebung, `${kurztitel}: ausgelassen – ${meldung}`);
-        stand.fehlgeschlagen++;
-      }
-      stand.aktiv = 0;
-      melden();
-    }
-    await speichern();
-    return bericht;
-  } finally {
-    bericht.zusatzzeilen = [...werte].map(([wert, zahl]) => `${wert}: ${zahl}`);
-    bericht.zusatzzeilen.push(`Ausgelassen: ${bericht.fehlgeschlagen.length}`);
-    meldeBericht?.(bericht);
-    for (const zeile of bericht.zusatzzeilen) await umgebung.ausgabe(zeile);
-  }
-}
-
-async function werteGesetzAus(
+/** Präfixstruktur eines gelesenen GesetzesXML; Inhaltsfehler und abweichende Referenz als Meldung. */
+function ermittleEintrag(
   kurztitel: string,
-  index: ImportindexSucheEintrag[],
-  normgeber: typeof NORMGEBER_DE_BUND | typeof NORMGEBER_DE_BW,
-  umgebung: PraefixAuswertungUmgebung,
-): Promise<{ meldung?: string; eintrag?: PraefixstrukturEintrag }> {
+  xml: string,
+  normgeber: Praefixnormgeber,
+): { meldung?: string; eintrag?: PraefixstrukturEintrag } {
   const k = kurztitel.toLowerCase();
-  const treffer = index.filter((e) => e.kurztitel.toLowerCase() === k);
-  const [eintrag] = treffer;
-  if (!eintrag) return { meldung: 'Kein Importindexeintrag' };
-  if (treffer.length > 1) return { meldung: 'Kurztitel nicht eindeutig' };
-  // Dateifehler verlassen den Lauf; ausschließlich Inhaltsfehler werden ausgelassen.
-  const xml = await umgebung.leseGesetzesXML(kurztitel);
   let gesetz;
   try {
     gesetz = parseGesetzesXML(xml);
@@ -133,5 +25,91 @@ async function werteGesetzAus(
   }
   if (!gesetz || gesetz.kurztitel.toLowerCase() !== k || gesetz.normgeber !== normgeber)
     return { meldung: 'Ungültiger XML-Inhalt oder abweichende Gesetzesreferenz' };
-  return { eintrag: { kurztitel: eintrag.kurztitel, ...ermittlePraefixstruktur(gesetz) } };
+  return { eintrag: { kurztitel, ...ermittlePraefixstruktur(gesetz) } };
+}
+
+type Praefixnormgeber = typeof NORMGEBER_DE_BUND | typeof NORMGEBER_DE_BW;
+
+/** Umgebung der Aktion `praefixstrukturen`: Liste lesen/atomar schreiben, zugeordnetes XML lesen. */
+export interface PraefixstrukturenUmgebung extends LaufAusgabe {
+  /** Inhalt der PräfixstrukturXML oder null, wenn die Datei noch fehlt. */
+  leseListe(): Promise<string | null>;
+  /** Ersetzt die Liste atomar; wirft bei Fehler. */
+  schreibeListe(xml: string): Promise<void>;
+  leseGesetzesXML(kurztitel: string): Promise<string>;
+  ausgabe(zeile: string): void | Promise<void>;
+}
+
+/**
+ * Aktion `praefixstrukturen`: ermittelt genau für die von `npm run gesetze` geplanten Gesetze den
+ * Befund aus vorhandenem GesetzesXML und ersetzt ihn in der Liste (bestätigte Pakete, atomar).
+ * Auswahl, Vorrang vorhandener Befunde und Archivierung liegen bei der Planung. Nicht lesbares
+ * GesetzesXML oder ungültiger Inhalt schlägt für dieses Gesetz fehl und schreibt keinen Befund;
+ * ein Schreibfehler der Liste verlässt den Lauf.
+ */
+export async function ermittleGeplantePraefixstrukturen(
+  auftrag: Extract<EntwicklerlaufAuftrag, { modus: 'praefixstrukturen' }>,
+  umgebung: PraefixstrukturenUmgebung,
+  meldeBericht?: (bericht: LaufBericht) => void,
+): Promise<LaufBericht> {
+  const normgeber = auftrag.normgeber;
+  if (normgeber !== NORMGEBER_DE_BUND && normgeber !== NORMGEBER_DE_BW)
+    throw new Error(`Präfixstrukturen nur für de-bund und de-bw: ${normgeber}`);
+  const schreiber = erzeugePraefixlistenSchreiber(normgeber, await umgebung.leseListe(), (xml) =>
+    umgebung.schreibeListe(xml),
+  );
+  const bericht: LaufBericht = {
+    gespeichert: 0,
+    gespeicherteGesetze: [],
+    teilerfolge: [],
+    fehlgeschlagen: [],
+  };
+  const stand: LaufFortschritt = {
+    erfolgreich: 0,
+    teilerfolge: 0,
+    fehlgeschlagen: 0,
+    uebersprungen: 0,
+    aktiv: 0,
+  };
+  const fortschritt = meldeLaufFortschritt(umgebung);
+  const paket: PraefixstrukturEintrag[] = [];
+  async function speichern() {
+    if (!paket.length) return;
+    await schreiber.speichern(paket);
+    for (const e of paket) {
+      bericht.gespeicherteGesetze?.push(e.kurztitel);
+      await meldeLaufErgebnis(
+        umgebung,
+        `${e.kurztitel}: ${e.ermittlungsstatus ?? e.praefixstruktur}`,
+      );
+    }
+    bericht.gespeichert += paket.length;
+    stand.erfolgreich += paket.length;
+    paket.length = 0;
+    fortschritt({ ...stand });
+  }
+  try {
+    for (const { kurztitel } of auftrag.gesetze) {
+      let ergebnis: { meldung?: string; eintrag?: PraefixstrukturEintrag };
+      try {
+        ergebnis = ermittleEintrag(kurztitel, await umgebung.leseGesetzesXML(kurztitel), normgeber);
+      } catch (fehler) {
+        ergebnis = { meldung: `GesetzesXML nicht lesbar: ${String(fehler)}` };
+      }
+      if (ergebnis.eintrag) {
+        paket.push(ergebnis.eintrag);
+        if (paket.length === 200) await speichern();
+      } else {
+        const meldung = ergebnis.meldung ?? 'Kein Befund';
+        bericht.fehlgeschlagen.push({ kurztitel, meldung });
+        await meldeLaufErgebnis(umgebung, `${kurztitel}: ausgelassen – ${meldung}`);
+        stand.fehlgeschlagen++;
+        fortschritt({ ...stand });
+      }
+    }
+    await speichern();
+    return bericht;
+  } finally {
+    meldeBericht?.(bericht);
+  }
 }

@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 // Echter App-Start mit Wiederherstellung und Automatik; nur native Grenzen und Uhr sind ersetzt.
-const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
+const { mitDatenordner, mitFreierVollLaufSperre } = await vi.hoisted(
+  () => import('@/test/plattform/datenordnerAttrappe'),
+);
 import { emrkFixture } from '@/test/import/europaImportFixtures';
 import { ausstehendesPromise } from '@/test/plattform/ausstehendesPromise';
 import { startaufgabenBefehlsgrenze } from '@/test/start/startaufgabenBefehlsgrenze';
-import { STARTAUFGABEN_ANZAHL } from '@/desktop/hooks/app-start/startaufgaben';
+import { STARTAUFGABEN_ANZAHL } from '@/hooks/app-start/app-start.index';
 import { leseSuchverzeichnis } from '@/lib/persistenz/gesetz/gesetz.index';
 import { berechneTreffer } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { act } from 'react';
@@ -22,12 +24,11 @@ const nativ = vi.hoisted(() => ({
   weiter: () => {},
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: mitDatenordner(nativ.invoke),
+  invoke: mitDatenordner(mitFreierVollLaufSperre(nativ.invoke)),
   isTauri: () => true,
 }));
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
 vi.mock('@tauri-apps/plugin-deep-link', () => ({ getCurrent: async () => null }));
-vi.mock('@tauri-apps/api/app', () => ({ getName: async () => 'LexLata' }));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: async () => () => {},
   emitTo: async () => {},
@@ -84,7 +85,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   localStorage.clear();
   localStorage.setItem('einfuehrung.abgeschlossen', 'true');
-  localStorage.setItem('lexlata.autoAktualisierungIntervall', 'woechentlich');
+  localStorage.setItem('lexlata.direktAktualisierungsintervall', 'woechentlich');
   speichereFensterZustand('main', {
     tabs: [{ gesetzesreferenz: { normgeber: 'de-bund', kurztitel: 'TestG' } }],
     aktiverIndex: 0,
@@ -92,7 +93,7 @@ beforeEach(async () => {
   nativ.dateien.clear();
   nativ.dateien.set(
     'gesetze/TestG_de-bund.xml',
-    '<gesetz version="1"><infos><normgeber>de-bund</normgeber><kurztitel>TestG</kurztitel><langtitel>Starttestgesetz</langtitel><verarbeitungszeit>2026-10-01T12:00:00Z</verarbeitungszeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><titel>Anwendung</titel><text><absatz><satz>Wiederhergestellter Gesetzestext.</satz></absatz></text></norm></inhalt></gesetz>',
+    '<gesetz version="1"><infos><normgeber>de-bund</normgeber><kurztitel>TestG</kurztitel><langtitel>Starttestgesetz</langtitel><quellabrufzeit>2026-10-01T12:00:00Z</quellabrufzeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><titel>Anwendung</titel><text><absatz><satz>Wiederhergestellter Gesetzestext.</satz></absatz></text></norm></inhalt></gesetz>',
   );
   nativ.lesen.mockImplementation(async (pfad: string) => {
     if (pfad.endsWith('europaKuratiert.json')) return '[]';
@@ -118,12 +119,13 @@ beforeEach(async () => {
       name: string,
       args?: { relativerPfad: string; inhalt: string; vorgangskennung?: string },
     ) => {
-      if (name.startsWith('startaufgaben_')) return startaufgaben(name);
+      if (name.startsWith('startaufgaben_')) return startaufgaben(name, args);
       if (name.startsWith('pruefvorgang_'))
         return { offeneQuellen: 0, offenePruefungen: 0, vollbedarf: false };
       if (name === 'tab_uebertragung_abholen') return warten;
       const festeAntworten: Record<string, unknown> = {
         hauptfenster_hinweise_lesen: [],
+        app_update_zustaendigkeit: { zustaendigkeit: 'selbstupdate', storeProduktlink: null },
         app_update_zustand: { art: 'ruhe', folge: 0 },
         app_update_pruefen: { ergebnis: 'aktuell' },
       };

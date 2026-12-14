@@ -6,7 +6,7 @@
 // Speichern/Löschen eines Gesetzes). Hierher ausgelagert, weil ein zweiter,
 // unabhängiger Anwendungsfall hinzukam: der fensterübergreifende
 // 'gesetze-geaendert'-Broadcast (siehe unten), der bisher verstreut bei
-// jedem einzelnen Aufrufer (OeffnenOverlay.tsx, VerweismarkierungFenster.tsx,
+// jedem einzelnen Aufrufer (Suchoverlay, VerweismarkierungFenster.tsx,
 // useHintergrundAktualisierung.ts) manuell gesendet werden musste – und in
 // konfliktaktionen.ts schlicht VERGESSEN wurde, wodurch ein
 // dort importiertes Gesetz erst nach einem Neuladen der Gesetzesübersicht
@@ -294,7 +294,7 @@ async function warteAufSpeicherAbschluss(zusatzbedingung: () => boolean, signal?
  * korrekt wieder heruntergezählt wird.
  *
  * `inhaltGeaendert` = false bedeutet: der Vorgang selbst lief zwar (z.B. ein
- * reiner Prüf-Refresh, bei dem nur der verarbeitungszeit-Tag aufgefrischt wird),
+ * reiner Prüf-Refresh, bei dem nur der quellabrufzeit-Tag aufgefrischt wird),
  * hat aber INHALTLICH nichts verändert, das eine Benachrichtigung
  * rechtfertigen würde – die Gesetzesreferenz wird dann NICHT in die
  * Sammelmenge aufgenommen (siehe Absprache: nicht jede Aktualisierung

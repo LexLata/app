@@ -1,34 +1,40 @@
+// @vitest-environment jsdom
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // Gesetzesuebersicht.test.tsx
 // Drag&Drop-Registrierungen werden entfernt; Gesetzesnavigation erfolgt erst nach dem Schließen.
 import { gesetzesreferenz, gesetzDarstellung } from '@/test/gesetz/gesetzFabriken';
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseHTML } from 'linkedom';
-import { createRoot, type Root } from 'react-dom/client';
+import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { act } from 'react';
 import { Gesetzesuebersicht } from './Gesetzesuebersicht';
 import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
-const { registrieren, chips } = vi.hoisted(() => ({
-  registrieren: vi.fn(),
-  chips: new Map<
-    string,
-    {
-      rowHovered: boolean;
-      anyRecording: boolean;
-      onRecordingStart: (schluessel: string) => void;
-      onRecordingStop: (schluessel: string) => void;
-    }
-  >(),
+const registrieren = vi.hoisted(() => vi.fn());
+const dateizugriff = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/persistenz/kern/kern.index', async (original) => ({
+  ...(await original<typeof import('@/lib/persistenz/kern/kern.index')>()),
+  appDatenLesenGeschuetzt: dateizugriff,
+  mitDateiSperre: dateizugriff,
+  nutzerdatenSchreiben: dateizugriff,
+  appDatenLoeschen: dateizugriff,
+}));
+let plattform: 'macos' | 'windows';
+vi.mock('@/lib/plattform/tauriHelpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/plattform/tauriHelpers')>()),
+  holePlattform: async () => plattform,
+  plattformFallsBekannt: () => plattform,
 }));
 vi.mock('@tauri-apps/api/webview', () => ({
   getCurrentWebview: () => ({ onDragDropEvent: registrieren }),
 }));
-vi.mock('@/hooks/utils/usePlattform', () => ({ usePlattform: () => ({ istMac: false }) }));
 vi.mock('@/hooks/stil/useRadiusRollen', () => ({ useRadiusRollen: () => ({}) }));
 vi.mock('@/hooks/stil/useButtonRollen', () => ({
-  useButtonRollen: () => ({ sekundaerKompakt: () => ({}) }),
+  useButtonRollen: () => ({
+    sekundaerKompakt: (deaktiviert: boolean) => ({
+      cursor: deaktiviert ? 'not-allowed' : 'pointer',
+    }),
+  }),
 }));
 vi.mock('@/hooks/stil/useAbstandRollen', () => ({ useAbstandRollen: () => ({}) }));
 vi.mock('@/hooks/stil/useTextRollen', () => ({
@@ -39,19 +45,7 @@ vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({
   useUiSkalierungsFaktor: () => 1,
   useStilPlattformart: () => 'desktop',
 }));
-vi.mock('./Gesetzesuebersicht.kurzbefehlChip', () => ({
-  KurzbefehlChip: (props: {
-    schluessel: string;
-    rowHovered: boolean;
-    anyRecording: boolean;
-    onRecordingStart: (schluessel: string) => void;
-    onRecordingStop: (schluessel: string) => void;
-  }) => {
-    chips.set(props.schluessel, props);
-    return null;
-  },
-}));
-let root: Root;
+const dom = domTestWurzel();
 const props = {
   gesetze: [] as GesetzDarstellung[],
   gesetzeskurzbefehle: {},
@@ -65,20 +59,14 @@ const props = {
 };
 beforeEach(() => {
   registrieren.mockReset();
-  chips.clear();
-  const { window } = parseHTML('<html><body><div id="uebersicht"></div></body></html>');
-  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
-  vi.stubGlobal('window', window);
-  vi.stubGlobal('document', window.document);
-  root = createRoot(document.getElementById('uebersicht')!);
+  dateizugriff.mockReset();
+  plattform = 'windows';
+  document.body.append(dom.host);
 });
-afterEach(async () => {
-  await act(async () => root.unmount());
-  vi.unstubAllGlobals();
-});
+afterEach(() => dom.host.remove());
 async function anzeigen(offen: boolean, neueProps = props) {
   await act(async () =>
-    root.render(
+    dom.root.render(
       offen ? (
         <Gesetzesuebersicht
           {...neueProps}
@@ -99,7 +87,7 @@ it('benennt den leeren Gesetzesbestand auf dem Gerät', async () => {
     [...document.querySelectorAll('button')]
       .filter((b) => /Öffnen|Exportieren|Löschen/.test(b.textContent ?? ''))
       .map((b) => b.textContent),
-  ).toEqual(['Öffnen↵', 'ExportierenStrg+E', 'Löschen⌫']);
+  ).toEqual(['ÖffnenEnter', 'ExportierenStrg+E', 'LöschenRücktaste']);
   expect(
     [...document.querySelectorAll('button')].filter((b) =>
       /Öffnen|Exportieren|Löschen/.test(b.textContent ?? ''),
@@ -338,22 +326,26 @@ it.each([
   const index = gesetze.findIndex(
     (g) => gesetzesreferenzSchluessel(g) === gesetzesreferenzSchluessel(referenz),
   );
-  const zeilen = () =>
-    [...document.querySelectorAll('div')].filter((el) => el.style.cursor === 'pointer');
-  await act(async () => {
-    zeilen()[index]!.dispatchEvent(new window.Event('click', { bubbles: true }));
-  });
-  await act(async () => {
-    zeilen()[index]!.dispatchEvent(new window.Event('mouseover', { bubbles: true }));
-  });
-  const schluessel = gesetzesreferenzSchluessel(referenz);
-  expect(chips.get(schluessel)?.rowHovered).toBe(true);
-  for (const [andererSchluessel, chip] of chips) {
-    if (andererSchluessel !== schluessel) expect(chip.rowHovered).toBe(false);
-  }
-  await act(async () => {
-    chips.get(schluessel)!.onRecordingStart(schluessel);
-  });
+  const chips = [
+    ...document.querySelectorAll<HTMLElement>('[title="Klicken, um Kurzbefehl festzulegen"]'),
+  ];
+  const chip = chips[index]!;
+  const zeile = chip.parentElement!;
+  const andererChip = chips[(index + 1) % chips.length]!;
+  const ausloesen = async (element: EventTarget, typ: string) => {
+    await act(async () => element.dispatchEvent(new window.Event(typ, { bubbles: true })));
+  };
+  expect(chip.style.opacity).toBe('0');
+  await ausloesen(zeile, 'mouseover');
+  expect(chip.style.opacity).toBe('0.7');
+  expect(chip.style.color).toBe('var(--text-primaer)');
+  await ausloesen(zeile, 'click');
+  expect(chip.style.opacity).toBe('1');
+  expect(chip.style.color).toBe('var(--auswahl-text)');
+  expect(chip.style.border).toBe('1px dashed var(--auswahl-text)');
+  await ausloesen(chip, 'click');
+  await ausloesen(andererChip.parentElement!, 'mouseover');
+  expect(andererChip.style.opacity).toBe('0');
   expect(
     [...document.querySelectorAll('button')]
       .filter((b) => /Öffnen|Exportieren|Löschen/.test(b.textContent ?? ''))
@@ -363,10 +355,10 @@ it.each([
   assert(gesperrteExportAktion);
   gesperrteExportAktion();
   expect(exportieren).not.toHaveBeenCalled();
-  for (const [andererSchluessel, chip] of chips)
-    expect(chip.anyRecording).toBe(andererSchluessel !== schluessel);
   await act(async () => {
-    chips.get(schluessel)!.onRecordingStop(schluessel);
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }),
+    );
   });
   // Eine neu geladene Schreibweise behält dieselbe Auswahl.
   const neueGesetze = gesetze.map((g) => ({
@@ -379,7 +371,7 @@ it.each([
     await act(async () => {
       const e = new window.Event('keydown', { bubbles: true });
       Object.defineProperties(e, { key: { value: key }, ctrlKey: { value: ctrlKey } });
-      zeilen()[index]!.dispatchEvent(e);
+      zeile.dispatchEvent(e);
     });
   };
   const exportAktion = props.onExportAktionAnmelden.mock.lastCall?.[0];
@@ -398,6 +390,29 @@ it.each([
   expect(loeschen).toHaveBeenCalledExactlyOnceWith(referenzVon(neueGesetze[index]!));
 });
 
+it.each([
+  ['macos', '⌃\u202f⇧\u202fB'],
+  ['windows', 'Strg+Umschalt+B'],
+] as const)('zeigt einen gespeicherten Kurzbefehl auf %s im Chip', async (system, beschriftung) => {
+  plattform = system;
+  const gesetz = gesetzDarstellung({ kurztitel: 'BGB' });
+  await anzeigen(true, {
+    ...props,
+    gesetze: [gesetz],
+    gesetzeskurzbefehle: {
+      [gesetzesreferenzSchluessel(gesetz)]: {
+        taste: 'b',
+        ctrl: true,
+        shift: true,
+        meta: false,
+        alt: false,
+      },
+    },
+  });
+  const chip = document.querySelector('[title^="Klicken, um Kurzbefehl zu ändern"]');
+  expect(chip?.textContent).toBe(beschriftung);
+});
+
 it('zeigt keine Importbuttons und behält Drag-and-drop als Importweg', async () => {
   registrieren.mockResolvedValueOnce(vi.fn());
   await anzeigen(true);
@@ -413,10 +428,10 @@ it('zeigt den Drop-Hinweis und übergibt abgelegte Pfade ohne eigene Import- ode
   await anzeigen(true, { ...props, onDateienAbgelegt: abgelegt });
   const drop = (payload: object) => registrieren.mock.calls.at(-1)![0]({ payload });
   await act(async () => drop({ type: 'over' }));
-  expect(document.body.textContent).toContain('Datei(en) hier loslassen zum Importieren …');
+  expect(document.body.textContent).toContain('Dateien zum Importieren hier loslassen');
   await act(async () => drop({ type: 'drop', paths: ['/bgb.xml'] }));
   expect(abgelegt).toHaveBeenCalledExactlyOnceWith(['/bgb.xml']);
-  expect(document.body.textContent).not.toContain('Datei(en) hier loslassen');
+  expect(document.body.textContent).not.toContain('Dateien zum Importieren hier loslassen');
   expect(document.body.textContent).not.toContain('Lädt …');
   expect(document.body.textContent).not.toContain('importiert');
 });
@@ -518,12 +533,184 @@ it('beschriftet das Suchfeld und unterscheidet gleiche Kurztitel über den Normg
   const suchfeld = document.querySelector('input');
   assert(suchfeld);
   expect(suchfeld.getAttribute('aria-label')).toBe('Gesetze suchen');
-  const titel = [...document.querySelectorAll('div')]
-    .filter((el) => el.style.cursor === 'pointer')
-    .map((zeile) => zeile.textContent);
+  const titel = [...document.querySelectorAll('[title="Klicken, um Kurzbefehl festzulegen"]')].map(
+    (chip) => chip.parentElement?.firstElementChild?.textContent,
+  );
   expect(titel).toEqual([
     'BGB (Baden-Württemberg)Bürgerliches Gesetzbuch',
     'BGB (Bund)Bürgerliches Gesetzbuch',
     'ZPOBürgerliches Gesetzbuch',
   ]);
 });
+
+it.each([
+  ['macos', '⇧ ⌘ B'],
+  ['windows', 'Strg+Umschalt+B'],
+] as const)(
+  'zeigt auf %s beim Aufnahmestart ein Beispiel und berechnet es beim erneuten Start aus dem aktuellen Bestand',
+  async (system, beispiel) => {
+    plattform = system;
+    registrieren.mockResolvedValue(vi.fn());
+    const anderesGesetz = gesetzDarstellung({ kurztitel: 'GG' });
+    const gesetze = [gesetzDarstellung({ kurztitel: 'BGB' }), anderesGesetz];
+    const testProps = { ...props, gesetze };
+    await anzeigen(true, testProps);
+    const leer = () =>
+      document.querySelector<HTMLElement>('[title="Klicken, um Kurzbefehl festzulegen"]');
+    await act(async () => leer()?.click());
+    const aufnahme = document.activeElement;
+    assert(aufnahme instanceof HTMLElement);
+    expect(aufnahme.textContent).toBe(`Drücken Sie eine Tastenkombination, z. B. ${beispiel}`);
+    expect(aufnahme.parentElement?.style.flexWrap).toBe('wrap');
+    expect(aufnahme.lastElementChild?.getAttribute('style')).toContain('white-space: nowrap');
+    expect(leer()?.parentElement?.style.flexWrap).toBe('');
+
+    const mac = system === 'macos';
+    const gesetzeskurzbefehle = {
+      [gesetzesreferenzSchluessel(anderesGesetz)]: {
+        taste: 'B',
+        shift: true,
+        ctrl: !mac,
+        meta: mac,
+        alt: false,
+      },
+    };
+    await anzeigen(true, { ...testProps, gesetzeskurzbefehle });
+    expect(aufnahme.textContent).toContain(beispiel);
+    await act(async () => aufnahme.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })));
+    await act(async () => leer()?.click());
+    expect(document.activeElement?.textContent).toContain(mac ? '⇧ ⌘ G' : 'Strg+Umschalt+G');
+    expect(dateizugriff).not.toHaveBeenCalled();
+  },
+);
+
+it('zeigt bei vollständig belegter Vorschlagsmenge nur die Aufforderung', async () => {
+  registrieren.mockResolvedValue(vi.fn());
+  const gesetzeskurzbefehle = Object.fromEntries(
+    [...'abcdefghijklmnopqrstuvwxyz0123456789'].flatMap((taste) =>
+      [false, true].map((shift) => [
+        `${taste}-${shift}`,
+        { taste, shift, ctrl: true, meta: false, alt: false },
+      ]),
+    ),
+  );
+  await anzeigen(true, {
+    ...props,
+    gesetze: [gesetzDarstellung({ kurztitel: 'BGB' })],
+    gesetzeskurzbefehle,
+  });
+  const chip = document.querySelector<HTMLElement>('[title="Klicken, um Kurzbefehl festzulegen"]');
+  assert(chip);
+  await act(async () => chip.click());
+  expect(document.activeElement?.textContent).toBe('Drücken Sie eine Tastenkombination.');
+});
+
+it('gibt die Aufnahme nach dem Herausfiltern einer Zeile mit laufendem Auftrag frei', async () => {
+  registrieren.mockResolvedValue(vi.fn());
+  let abschliessen: (ergebnis: string) => void = () => {};
+  const auftrag = new Promise<string>((resolve) => {
+    abschliessen = resolve;
+  });
+  dateizugriff.mockReturnValueOnce(auftrag);
+  await anzeigen(true, {
+    ...props,
+    gesetze: [gesetzDarstellung({ kurztitel: 'BGB' }), gesetzDarstellung({ kurztitel: 'GG' })],
+  });
+  const ersterChip = () =>
+    document.querySelector<HTMLElement>('[title="Klicken, um Kurzbefehl festzulegen"]');
+  await act(async () => ersterChip()?.click());
+  expect(document.activeElement?.textContent).toContain('Strg+Umschalt+B');
+  await act(async () => {
+    document.activeElement?.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'B', code: 'KeyB', ctrlKey: true, shiftKey: true }),
+    );
+  });
+  expect(dateizugriff).toHaveBeenCalledOnce();
+
+  const suchfeld = document.querySelector('input');
+  assert(suchfeld);
+  const suche = async (text: string) => {
+    await act(async () => {
+      suchfeld.focus();
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set?.call(
+        suchfeld,
+        text,
+      );
+      suchfeld.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+  await suche('GG');
+  expect(dom.host.textContent).toContain('1 von 2 Gesetzen');
+  await suche('');
+  expect(dom.host.textContent).not.toContain('Drücken Sie eine Tastenkombination');
+  await act(async () => ersterChip()?.click());
+  expect(document.activeElement?.textContent).toContain('Strg+Umschalt+B');
+
+  await act(async () => abschliessen('ok'));
+  expect(document.activeElement?.textContent).toContain('Strg+Umschalt+B');
+  await act(async () => {
+    document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+  });
+  expect(dom.host.textContent).not.toContain('Drücken Sie eine Tastenkombination');
+});
+
+it.each([false, true])(
+  'bietet zur Aufnahme passende Fußzeilenaktionen an (vorhanden: %s)',
+  async (vorhanden) => {
+    registrieren.mockResolvedValue(vi.fn());
+    dateizugriff.mockResolvedValue(undefined);
+    const gesetz = gesetzDarstellung({ kurztitel: 'BGB' });
+    const geaendert = vi.fn();
+    await anzeigen(true, {
+      ...props,
+      gesetze: [gesetz],
+      onGesetzeskurzbefehleGeaendert: geaendert,
+      gesetzeskurzbefehle: vorhanden
+        ? {
+            [gesetzesreferenzSchluessel(referenzVon(gesetz))]: {
+              taste: 'b',
+              ctrl: true,
+              shift: true,
+              alt: false,
+              meta: false,
+            },
+          }
+        : {},
+    });
+    const chip = () => document.querySelector<HTMLElement>('[title^="Klicken, um Kurzbefehl"]');
+    const button = (text: string) =>
+      [...dom.host.querySelectorAll('button')].find((b) => b.textContent?.startsWith(text));
+    await act(async () => chip()?.click());
+    expect(button('Öffnen')).toBeUndefined();
+    expect(button('Exportieren')).toBeUndefined();
+    const abbrechen = button('Abbrechen');
+    assert(abbrechen);
+    expect(abbrechen.style.cursor).toBe('pointer');
+    expect(!!button('Kurzbefehl löschen')).toBe(vorhanden);
+    await act(async () => {
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Tab', cancelable: true }),
+      );
+      expect(document.activeElement).toBe(button('Kurzbefehl löschen') ?? abbrechen);
+      abbrechen.click();
+    });
+    expect(button('Öffnen')).toBeDefined();
+    expect(dateizugriff).not.toHaveBeenCalled();
+
+    if (vorhanden) {
+      await act(async () => chip()?.click());
+      const loeschen = button('Kurzbefehl löschen');
+      assert(loeschen);
+      expect(loeschen.style.cursor).toBe('pointer');
+      await act(async () => {
+        const mouseDown = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+        loeschen.dispatchEvent(mouseDown);
+        expect(mouseDown.defaultPrevented).toBe(true);
+        loeschen.click();
+      });
+      expect(dateizugriff).toHaveBeenCalledOnce();
+      expect(geaendert).toHaveBeenCalledOnce();
+      expect(button('Öffnen')).toBeDefined();
+    }
+  },
+);

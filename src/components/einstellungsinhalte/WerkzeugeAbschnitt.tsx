@@ -1,22 +1,28 @@
 // WerkzeugeAbschnitt.tsx
-// Kategorie „Werkzeuge“: automatische Aktualisierung, Untergruppe Markierungen
+// Kategorie „Werkzeuge“: Untergruppe Gesetze (LexLata-Datenbank, automatische Aktualisierung,
+// siehe GesetzeAktualisierungAbschnitt.tsx), Untergruppe Markierungen
 // (Markierungsfarbe, Markierungen deaktivieren), Untergruppe Seitenleiste(n)
 // (plattformbezogen, siehe SeitenleistenAbschnitt.tsx) und Kopieren von Zitaten.
 // Die Untergruppen sind rein visuell (keine eigenen Sprungmarken).
 
 import { useAbstandRollen } from '@/hooks/stil/useAbstandRollen';
 import type {
-  AutoAktualisierungsIntervall,
+  DirektAktualisierungsintervall,
+  DatenbankAktualisierungsintervall,
   Farbwahl,
 } from '@/lib/einstellungen/einstellungen.index';
-import { AutoAktualisierungsintervallZeile } from './AutoAktualisierungsintervallZeile';
+import { GesetzeAktualisierungAbschnitt } from './GesetzeAktualisierungAbschnitt';
 import { MarkierungenAbschnitt } from './MarkierungenAbschnitt';
 import { SeitenleistenAbschnitt, type SeitenleistenOptionen } from './SeitenleistenAbschnitt';
 import { ZitatKopierenAbschnitt } from './ZitatKopierenAbschnitt';
 
 interface WerkzeugeAbschnittProps {
-  autoAktualisierungsIntervall: AutoAktualisierungsIntervall;
-  onAutoAktualisierungsIntervallAendern: (wert: AutoAktualisierungsIntervall) => void;
+  datenbankVerwenden: boolean;
+  onDatenbankVerwendenAendern: (wert: boolean) => void;
+  datenbankAktualisierungsintervall: DatenbankAktualisierungsintervall;
+  onDatenbankAktualisierungsintervallAendern: (wert: DatenbankAktualisierungsintervall) => void;
+  direktAktualisierungsintervall: DirektAktualisierungsintervall;
+  onDirektAktualisierungsintervallAendern: (wert: DirektAktualisierungsintervall) => void;
   markierungenDeaktiviert: boolean;
   onMarkierungenDeaktiviertAendern: (wert: boolean) => void;
   markierungsfarbe: Farbwahl;
@@ -35,10 +41,13 @@ export function WerkzeugeAbschnitt(props: WerkzeugeAbschnittProps) {
   const abstandRollen = useAbstandRollen();
   return (
     <>
-      <AutoAktualisierungsintervallZeile
-        id="auto-aktualisierung-select"
-        wert={props.autoAktualisierungsIntervall}
-        onAendern={props.onAutoAktualisierungsIntervallAendern}
+      <GesetzeAktualisierungAbschnitt
+        datenbankVerwenden={props.datenbankVerwenden}
+        onDatenbankVerwendenAendern={props.onDatenbankVerwendenAendern}
+        datenbankIntervall={props.datenbankAktualisierungsintervall}
+        onDatenbankIntervallAendern={props.onDatenbankAktualisierungsintervallAendern}
+        direktIntervall={props.direktAktualisierungsintervall}
+        onDirektIntervallAendern={props.onDirektAktualisierungsintervallAendern}
       />
       <MarkierungenAbschnitt
         markierungenDeaktiviert={props.markierungenDeaktiviert}

@@ -18,6 +18,7 @@ const io = vi.hoisted(() => ({
   schreiben: vi.fn(),
 }));
 vi.mock('@/lib/persistenz/kern/kern.index', () => ({
+  mitDateiSperre: (_pfad: string, aktion: (token: string) => Promise<unknown>) => aktion('sperre'),
   appDatenLesen: io.lesen,
   appDatenSchreiben: io.schreiben,
   sicherstelleOrdner: vi.fn(),

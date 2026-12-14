@@ -13,7 +13,7 @@ import { useTiefenLinks } from '@/desktop/hooks/useTiefenLinks';
 import { useAppAktionen } from '@/desktop/hooks/useAppAktionen';
 import { useInterneNavigation } from '@/desktop/hooks/fenster/useInterneNavigation';
 import { geschlossenenTabPushen } from '@/desktop/lib/persistenz/fenster/fenster.index';
-import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { useSuchverzeichnis } from '@/hooks/useSuchverzeichnis';
 import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
@@ -97,9 +97,9 @@ function Probe() {
         verlaufAktivierung={t.verlaufAktivierung}
         verlaufBedienung={t.verlaufBedienung}
       />
-      <AppOverlayHost
+      <OverlayHostMitSucheingabe
         {...appOverlayHostFixture({
-          aktivesOverlay: suche ? 'oeffnen' : null,
+          aktivesOverlay: suche ? 'suche' : null,
           suchverzeichnis,
           gesetzesreferenzOeffnen: n.gesetzesreferenzOeffnen,
           onSchliessen: () => setSuche(false),

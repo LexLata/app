@@ -46,6 +46,18 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Store-Paket aus der Windows-Bauquelle erstellen und prüfen
+        shell: pwsh
+        run: ./scripts/werkzeuge/msix/windows-msix.ps1
+
+      - name: Unsigniertes Store-Paket hochladen
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lexlata-windows-store
+          path: src-tauri/target/release/msix-store/LexLata_*_x64-store-unsigned.msix
+          if-no-files-found: error
+          retention-days: 7
+
   linux:
     # Ältere glibc, damit die AppImage auf möglichst vielen Systemen läuft.
     runs-on: ubuntu-22.04

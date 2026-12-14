@@ -1,8 +1,8 @@
-# Öffnen-Overlay aus Nutzersicht
+# Suchansicht aus Nutzersicht
 
-Diese Übersicht fasst zusammen, wie das Öffnen-Overlay Eingaben deutet, Treffer ordnet und Importangebote macht. Fachbegriffe nach dem [Glossar](../GLOSSAR.md). Maßgeblich ist die [Trefferberechnung](../../src/lib/domain/app/oeffnen/oeffnen.index.ts); die Beispiele sind durch ihre Tests abgedeckt (`oeffnenBeispieltabellen.test.ts`, `oeffnenTrefferregeln.test.ts`, `oeffnenVorschlaege.test.ts`, `oeffnenReihenfolge.test.ts`).
+Diese Übersicht fasst zusammen, wie die Suchansicht im Normmodus Eingaben deutet, Treffer ordnet und Importangebote macht. Fachbegriffe nach dem [Glossar](../GLOSSAR.md). Maßgeblich ist die [Trefferberechnung](../../src/lib/domain/app/oeffnen/oeffnen.index.ts); die Beispiele sind durch ihre Tests abgedeckt (`oeffnenBeispieltabellen.test.ts`, `oeffnenTrefferregeln.test.ts`, `oeffnenVorschlaege.test.ts`, `oeffnenReihenfolge.test.ts`).
 
-Die Regeln gelten auch für die Öffnen-Hauptansicht und das Öffnen-Vollbildoverlay. Die Unterschiede der mobilen Bedienung stehen unter [Mobile](#mobile).
+Die Regeln gelten für das Suchoverlay und auf Mobile auch für die Suchansicht als Hauptansicht. Die Unterschiede der mobilen Bedienung stehen unter [Mobile](#mobile).
 
 **Gesetzesrangliste:** redaktionell festgelegte Liste wichtiger Gesetze ([gesetzesrangliste.json](../../src/lib/domain/app/oeffnen/gesetzesrangliste.json), beginnt mit BGB, GG, StGB, ZPO, VwGO). Jeder Eintrag ist eine vollständige Gesetzesreferenz (Kurztitel und Normgeber); die Position bestimmt den Rang. Sie bestimmt vor allem die Reihenfolge der Importangebote und füllt die Vorschläge bei leerer Eingabe.
 
@@ -52,7 +52,7 @@ Wie streng ein Gesetz durchsucht wird, hängt davon ab, ob es gemeint ist:
 
 In Gesetzen mit Gliederungsartikeln (zB EGBGB) findet eine reine Zahl als übriges Gesetz nur Artikel, nicht die §§ darunter; dafür gibt es `229 3`.
 
-**Artikelkontext:** Liest der Nutzer im aktiven Gesetz gerade in oder auf Art. 246a, findet `§ 4` den § 4 dieses Artikels (Art. 246a § 4) statt Art. 4. Das gilt nur bei Eingabe mit §, nur im gemeinten aktiven Gesetz und nur, wenn der § in diesem Artikel existiert; sonst gilt die normale Auflösung. Der Kontext wird beim Öffnen des Öffnen-Overlays bzw. Öffnen-Vollbildoverlays festgehalten.
+**Artikelkontext:** Liest der Nutzer im aktiven Gesetz gerade in oder auf Art. 246a, findet `§ 4` den § 4 dieses Artikels (Art. 246a § 4) statt Art. 4. Das gilt nur bei Eingabe mit §, nur im gemeinten aktiven Gesetz und nur, wenn der § in diesem Artikel existiert; sonst gilt die normale Auflösung. Der Kontext wird beim Öffnen des Suchoverlays festgehalten.
 
 ## Leere Eingabe
 
@@ -102,7 +102,7 @@ Teiltreffer ordnen sich nach Stufen:
 | Mit Norm?                    | Importangebote zeigen nie eine Normnummer, weil die Normstruktur erst nach dem Import bekannt ist. Die eingegebene Norm wird mitgenommen: Nach dem Import wird sie aufgelöst und geöffnet; fehlt sie, öffnet das Gesetz ohne Norm mit dem Hinweis, dass die gewünschte Norm nicht gefunden wurde                                                                       |
 | Auswahl?                     | Enter oder Klick importiert und öffnet im aktuellen Tab, Strg/⌘+Enter im neuen Tab (Desktop). Anzeige und Bedienung während des Imports: siehe [Import aus dem Öffnen](#import-aus-dem-öffnen)                                                                                                                                                                         |
 | Wann wird der Index geladen? | Nur bei Bedarf: bei Gesetzeseingabe und möglichem Zahlentitel, bei leerer Eingabe mit weniger als 30 installierten Vorschlägen und bei reiner Normeingabe ohne installierten Treffer. Sonst wird er nicht geladen und es kann sofort ausgewählt werden                                                                                                                 |
-| Index wird noch geladen?     | „Importangebote werden geladen …“; solange ist keine Auswahl möglich, auch nicht für installierte Treffer. Danach gilt die endgültige Reihenfolge einschließlich exakter Importangebote. Desktop lädt den Index kurz nach dem Start im Hintergrund vor (`useImportindizesBereithalten`)                                                                                |
+| Index wird noch geladen?     | „Importangebote werden geladen …“; solange ist keine Auswahl möglich, auch nicht für installierte Treffer. Danach gilt die endgültige Reihenfolge einschließlich exakter Importangebote. Desktop und Mobile laden den Index kurz nach dem Start im Hintergrund vor, bei sichtbarer Suchansicht ohne Verzögerung ([App-Start](app-start.md))                            |
 | Laden fehlgeschlagen?        | „Importangebote konnten nicht geladen werden.“ statt „Kein Treffer“; installierte Treffer und Angebote der erfolgreich geladenen Quellen bleiben wählbar                                                                                                                                                                                                               |
 
 ## Import aus dem Öffnen
@@ -117,17 +117,17 @@ Desktop und Mobile zeigen den Import eines gewählten Importangebots gleich an
 - Eine Statusmeldung (`role="status"`) kündigt Import, Sperrhinweis und Fehler für Bildschirmleser an.
 - Suchfeld, Trefferliste und Schließen bleiben bedienbar. Die Wahl eines anderen Treffers ersetzt die ausstehende Öffnung. Dasselbe gilt für dieselbe Trefferzeile mit geänderter Normeingabe: Das Ladesymbol bleibt stehen, der Abruf der Quelle wird geteilt, geöffnet wird die neue Norm. Eine unveränderte erneute Wahl während des Imports bleibt wirkungslos. Schließen oder Ablösung verwirft die Öffnung ohne Fehlermeldung; der Import läuft im Hintergrund zu Ende.
 - Befunde des Imports erscheinen als Banner „Importiert“, auch wenn die Öffnung inzwischen verworfen ist; das Gesetz wird dann nicht geöffnet. Lief derselbe Import schon vorher, etwa über einen Tiefenlink, erscheinen Befunde aus der Zeit vor der Wahl sofort im üblichen Banner und nur die späteren unter „Importiert“; jeder Befund wird genau einmal genannt.
-- Nach erfolgreicher Anzeige schließt das Öffnen-Overlay bzw. die Hauptansicht wechselt zum Gesetz. Der Desktop meldet einen Verbindungsfehler zusätzlich an die Einführung.
+- Nach erfolgreicher Anzeige schließt das Suchoverlay bzw. die Suchansicht als Hauptansicht wechselt zum Gesetz. Der Desktop meldet einen Verbindungsfehler zusätzlich an die Einführung.
 
 Die Steuerung des Imports übernimmt die [gemeinsame Öffnungssteuerung](#gemeinsame-öffnungssteuerung).
 
 ## Mobile
 
-Die [mobile Öffnen-Ansicht](../../src/mobile/screens/OeffnenScreen.tsx)
-verwendet das angezeigte Gesetz als aktives Gesetz, im Öffnen-Vollbildoverlay
+Der [mobile Normmodus](../../src/mobile/screens/MobileNormmodusErgebnisse.tsx)
+verwendet das angezeigte Gesetz als aktives Gesetz, im Suchoverlay
 dessen aktives Element als Artikelkontext, und dieselbe
 [Vorschlagsermittlung](../../src/hooks/oeffnen-treffer/oeffnen-treffer.index.ts)
-wie das Öffnen-Overlay (Treffer, Importindex bei Bedarf, Hinweise, Auswahlsperre).
+wie auf dem Desktop (Treffer, Importindex bei Bedarf, Hinweise, Auswahlsperre).
 Ob EU-Durchführungsrechtsakte in den Vorschlägen erscheinen, steuert die
 gemeinsame Einstellung **Durchführungsrechtsakte in „Gesetz oder Norm öffnen“ anzeigen**.
 Ein exakt eingegebener Kurztitel findet den Durchführungsrechtsakt auch bei
@@ -146,8 +146,9 @@ des Importindex bleibt dem Desktop vorbehalten.
 Die Treffer stehen jeweils in einer Zeile. Bei Platzmangel wird zuerst der
 Langtitel gekürzt. Tippen öffnet den angetippten Treffer. Die Hardware-Pfeile
 ↑ und ↓ markieren sichtbare Treffer, auch bei fokussierter Trefferzeile
-([gemeinsame Trefferlistenbedienung](../../src/mobile/components/useMobileTrefferlistenBedienung.ts)
-mit der mobilen Volltextsuche). Enter und die Fertig-Taste der
+([Tastenbedienung](../../src/mobile/components/useMobileTrefferlistenBedienung.ts);
+die [Markierung](../../src/hooks/suchsteuerung/useZeilenmarkierung.ts) teilen beide
+Suchmodi und Plattformen, die erste Zeile ist vorab markiert). Enter und die Fertig-Taste der
 LexLata-Tastatur öffnen den markierten oder den ersten Treffer; solange der
 benötigte Importindex lädt, bleiben Tippen, Enter und Fertig wie auf dem Desktop
 wirkungslos. Suche und Trefferliste bleiben auch während eines Imports bedienbar.
@@ -159,7 +160,7 @@ benötigt keine Normauflösung.
 
 ## Wechsel zur Volltextsuche
 
-Öffnen und Volltextsuche bleiben getrennte Funktionen. Außerhalb des Minimalistischen Modus wechselt die Modusleiste unter dem Suchfeld zwischen beiden; während der Einführung und eines Imports bleibt sie sichtbar, ist aber gesperrt. Tastenkürzel wechseln in jedem Modus. Der Suchtext bleibt dabei unverändert. Die Volltextsuche beginnt im angezeigten Gesetz, ohne Gesetz in allen installierten Gesetzen.
+Normmodus und Volltextmodus sind Suchmodi derselben Suchansicht; die Suchsitzung bleibt beim Moduswechsel bestehen. Außerhalb des Minimalistischen Modus wechselt die Modusleiste unter dem Suchfeld zwischen beiden; während der Einführung und eines Imports bleibt sie sichtbar, ist aber gesperrt. Tastenkürzel wechseln in jedem Modus. Der Suchtext bleibt dabei unverändert. Die Volltextsuche beginnt im angezeigten Gesetz, ohne Gesetz in allen installierten Gesetzen.
 
 Findet Öffnen nach abgeschlossener Suche nichts, folgt auf „Keine Gesetze oder Normen gefunden“ die Aktion „‹Suchtext› im Volltext suchen“. Umgekehrt bietet die Volltextsuche bei normtypischem Beginn (Ziffer, §, Art., Paragraf, Erwägungsgrund) oder exakt eingegebenem bekannten Kurztitel als erste Zeile „Gesetz oder Norm öffnen“ an. Die Aktion wechselt nur die Funktion; Zielwahl und Import geschehen erst im Öffnen. Kurztitel nicht installierter Gesetze erkennt sie über den lokalen Importindex ([Erkennung](../../src/lib/domain/app/oeffnen/oeffnenWechselangebot.ts)).
 
@@ -212,9 +213,9 @@ Den Umgang mit Zeiger und Lesefrist beschreibt der [Verlauf](verlauf.md).
 
 ## Öffnen-Links
 
-Der [öffentliche Öffnen-Link](adressierungsformat-eingefroren.md#öffentlicher-öffnen-link-additiv) nutzt dieselbe Trefferberechnung, aber ohne aktives Gesetz, ohne Reihenfolge nach zuletzt angezeigt und ohne die Einstellung zu Durchführungsrechtsakten: Normeingaben durchsuchen alle installierten Gesetze in Listenreihenfolge, geöffnet wird der erste Treffer (in beiden Apps, entschieden 07.12.2026, A6). Ein Importangebot wird über die gemeinsame Öffnungssteuerung importiert (mit Fortschrittsbanner). Ergänzende Vorschläge (leere Eingabe, `§` allein, Rangliste bei erfolgloser reiner Normeingabe) öffnet der Link nie. Ohne Treffer erscheint das Öffnen-Overlay (Mobile: Öffnen-Vollbildoverlay) mit der Linkeingabe und der Meldung „Kein Treffer für diesen Link.“, bei einem Importfehler mit demselben Text wie im Öffnen; die Meldung verschwindet, sobald die Eingabe geändert wird. Die Suche des Links ([gemeinsame Ausführung](../../src/hooks/useOeffnenLinkNavigation.ts)) gilt in beiden Apps. Getrennt sind nur Zustellung und Auftragsfolge: am Desktop über den nativen Empfänger mit Fensterwahl, auf Mobile über die [mobile Ausführung](../../src/mobile/useMobileOeffnenLinks.ts) in der Hauptansicht. Ein neuerer Öffnen-Link oder eine andere ausdrückliche Zielwahl löst den laufenden Öffnen-Link samt dessen Öffnung ab. Ein beim Start zugestellter Öffnen-Link läuft erst nach dem Startabschluss und überschreibt die Wiederherstellung nicht vorher; ein später zugestellter Gesetzes- oder Normlink hat Vorrang (zur Desktop-Ausnahme [FU-60](funktionsunterschiede.md#tiefenlinks-und-öffnen-links)).
+Der [öffentliche Öffnen-Link](adressierungsformat-eingefroren.md#öffentlicher-öffnen-link-additiv) nutzt dieselbe Trefferberechnung, aber ohne aktives Gesetz, ohne Reihenfolge nach zuletzt angezeigt und ohne die Einstellung zu Durchführungsrechtsakten: Normeingaben durchsuchen alle installierten Gesetze in Listenreihenfolge, geöffnet wird der erste Treffer (in beiden Apps, entschieden 07.12.2026, A6). Ein Importangebot wird über die gemeinsame Öffnungssteuerung importiert (mit Fortschrittsbanner). Ergänzende Vorschläge (leere Eingabe, `§` allein, Rangliste bei erfolgloser reiner Normeingabe) öffnet der Link nie. Ohne Treffer erscheint das Suchoverlay mit der Linkeingabe und der Meldung „Kein Treffer für diesen Link.“, bei einem Importfehler mit demselben Text wie im Öffnen; die Meldung verschwindet, sobald die Eingabe geändert wird. Die Suche des Links ([gemeinsame Ausführung](../../src/hooks/useOeffnenLinkNavigation.ts)) gilt in beiden Apps. Getrennt sind nur Zustellung und Auftragsfolge: am Desktop über den nativen Empfänger mit Fensterwahl, auf Mobile über die [mobile Ausführung](../../src/mobile/useMobileOeffnenLinks.ts) in der Hauptansicht. Ein neuerer Öffnen-Link oder eine andere ausdrückliche Zielwahl löst den laufenden Öffnen-Link samt dessen Öffnung ab. Ein beim Start zugestellter Öffnen-Link läuft erst nach dem Startabschluss und überschreibt die Wiederherstellung nicht vorher; ein später zugestellter Gesetzes- oder Normlink hat Vorrang (zur Desktop-Ausnahme [FU-60](funktionsunterschiede.md#tiefenlinks-und-öffnen-links)).
 
-Steht der Treffer noch nicht verlässlich fest, wartet der Link: Bleibt das Suchverzeichnis auch nach seiner Vorbereitung unlesbar, erscheint einmal das Öffnen-Overlay mit der Linkeingabe und der Meldung „Das Gesetz konnte nicht verlässlich geladen werden.“. Ist der Importindex für die Suche nicht aktuell oder wird während eines Imports der Bestand unlesbar, wartet der Link ohne Meldung. Nach dem nächsten erfolgreichen Suchverzeichnisabgleich versucht die App den Link höchstens einmal erneut, ohne die Meldung zu wiederholen; eine inzwischen getroffene neuere Zielwahl verwirft ihn. Ein echter Leertreffer und ein bereits verlässlich gewählter Treffer werden nicht wiederholt; für dessen Öffnung gelten fehlendes Normziel und Ladefehler wie bei den übrigen Öffnungswegen.
+Steht der Treffer noch nicht verlässlich fest, wartet der Link: Bleibt das Suchverzeichnis auch nach seiner Vorbereitung unlesbar, erscheint einmal das Suchoverlay mit der Linkeingabe und der Meldung „Das Gesetz konnte nicht verlässlich geladen werden.“. Ist der Importindex für die Suche nicht aktuell oder wird während eines Imports der Bestand unlesbar, wartet der Link ohne Meldung. Nach dem nächsten erfolgreichen Suchverzeichnisabgleich versucht die App den Link höchstens einmal erneut, ohne die Meldung zu wiederholen; eine inzwischen getroffene neuere Zielwahl verwirft ihn. Ein echter Leertreffer und ein bereits verlässlich gewählter Treffer werden nicht wiederholt; für dessen Öffnung gelten fehlendes Normziel und Ladefehler wie bei den übrigen Öffnungswegen.
 
 ## Gesetzesvorgangssperre und Normziel
 
@@ -233,7 +234,7 @@ Norm von einem noch nicht vorbereiteten Suchverzeichnis.
 
 ## Gesetze auf dem Desktop aktualisieren
 
-Die Ansicht „Gesetze aktualisieren“ prüft installierte Gesetze mit Eintrag im Importindex. Die Sammelaktion übernimmt beim Auslösen die aktuell angezeigten Suchtreffer. Weitere Eingaben ins Suchfeld ändern den laufenden Auftrag nicht. „Zuletzt aktualisiert“ zeigt den ältesten vorhandenen Prüfzeitpunkt aller aktualisierbaren Gesetze.
+Die Ansicht „Gesetze aktualisieren“ prüft installierte Gesetze mit Eintrag im Importindex. Die Sammelaktion übernimmt beim Auslösen die aktuell angezeigten Suchtreffer. Weitere Eingaben ins Suchfeld ändern den laufenden Auftrag nicht. „Zuletzt geprüft“ zeigt die älteste Quellabrufzeit aller ungeschützten aktualisierbaren Gesetze unabhängig von der Suche; fehlt einem davon eine gültige Quellabrufzeit, steht dort „–“. Bei eingeschalteter LexLata-Datenbank wählt der standardmäßig gesetzte Haken „Wenn möglich über die LexLata-Datenbank aktualisieren“ den Weg der Sammelaktion ([LexLata-Datenbank](datenbank.md#5-wann-aktualisiert-die-app)). Ohne Datenbankweg warnt die Ansicht ab 20 ungeschützten Treffern vor den Direktabrufen.
 
 Bei einem Sammelauftrag zeigt die Fußzeile die Zahl abgeschlossener Prüfversuche einschließlich fehlgeschlagener Versuche. Der Sammelbutton wird zur Abbruchaktion. Bei einer Einzelaktualisierung übernimmt der Button der betreffenden Zeile den Abbruch. Die Abbruchanforderung verhindert weitere Starts innerhalb des Auftrags. Laufende kritische Arbeiten schließen kontrolliert ab, bestätigte Ergebnisse bleiben erhalten. Enter im Suchfeld startet die verfügbare Sammelaktion. Abbrechen per Tastatur setzt den Fokus auf dem Abbruchbutton voraus.
 

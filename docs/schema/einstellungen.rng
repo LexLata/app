@@ -298,7 +298,21 @@
           </element>
         </optional>
         <optional>
-          <element name="autoAktualisierungIntervall">
+          <element name="datenbankVerwenden"><choice><value>true</value><value>false</value></choice></element>
+        </optional>
+        <optional>
+          <element name="datenbankAktualisierungsintervall">
+            <choice>
+              <value>nie</value>
+              <value>stuendlich</value>
+              <value>sechsstuendlich</value>
+              <value>taeglich</value>
+              <value>woechentlich</value>
+            </choice>
+          </element>
+        </optional>
+        <optional>
+          <element name="direktAktualisierungsintervall">
             <interleave>
               <zeroOrMore>
                 <attribute>
@@ -444,7 +458,9 @@
                 <name>euFassung</name>
                 <name>euDurchfuehrungsaktSuche</name>
                 <name>seitenleistenTastenkuerzel</name>
-                <name>autoAktualisierungIntervall</name>
+                <name>datenbankVerwenden</name>
+                <name>datenbankAktualisierungsintervall</name>
+                <name>direktAktualisierungsintervall</name>
                 <name>linuxTitelleistenPraeferenz</name>
                 <name>plattformfremdeUiAnzeigen</name>
                 <name>zitatAbkuerzungenAktiv</name>

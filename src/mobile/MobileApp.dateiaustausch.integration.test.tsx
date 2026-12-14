@@ -193,7 +193,7 @@ it('gibt Importindizes auf beiden Plattformen bytegleich als XML oder ZIP aus un
   const indizes = Object.fromEntries(
     ['de-bund', 'de-bw', 'eu'].map((normgeber) => [
       `${normgeber}.xml`,
-      `<importindex version="1"><infos><verarbeitungszeit>2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>${normgeber}</normgeber><datenquelle name="Behörde"/></infos><inhalt/></importindex>`,
+      `<importindex version="1"><infos><quellabrufzeit>2026-10-26T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-26T00:00:00Z</letzteNeuerung><normgeber>${normgeber}</normgeber><datenquelle name="Behörde"/></infos><inhalt/></importindex>`,
     ]),
   );
   const bund = indizes['de-bund.xml'];

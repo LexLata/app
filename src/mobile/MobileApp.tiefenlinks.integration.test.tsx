@@ -2,7 +2,12 @@
 // Echte Mobile-Wurzel, Parser, Dateilader und Anzeige; nur native Grenzen ersetzt.
 import { io } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { ausstehendesPromise } from '@/test/plattform/ausstehendesPromise';
-import { mobileAppTestumgebung, tippe } from '@/test/mobile/mobileAppTestumgebung';
+import {
+  mobileAppTestumgebung,
+  tippe,
+  kontrollierteUhr,
+  warteAufRuhendeTextansicht,
+} from '@/test/mobile/mobileAppTestumgebung';
 import { act } from 'react';
 import { assert, expect, it, vi } from 'vitest';
 import { leseBannerStand, zeigeBanner } from '@/lib/banner/banner.index';
@@ -190,7 +195,10 @@ it('erzeugt beim mobilen Start ohne Cachedatei das Suchverzeichnis im Hintergrun
   expect(io.dateien.has('cache/suchverzeichnis.json')).toBe(false);
   const abgleichLesen: string[] = [];
   io.vorLesen = (pfad) => {
-    if (pfad.includes('/gesetze/')) abgleichLesen.push(pfad.split('/').at(-1) ?? pfad);
+    // Bis einschließlich Suchverzeichnisabgleich (Schritt 1); danach lesen Titelabgleich
+    // und Markierungsprüfung beim Start.
+    if (pfad.includes('/gesetze/') && io.startschritte() <= 1)
+      abgleichLesen.push(pfad.split('/').at(-1) ?? pfad);
     return undefined;
   };
   await starten();
@@ -203,10 +211,12 @@ it('erzeugt beim mobilen Start ohne Cachedatei das Suchverzeichnis im Hintergrun
       expect(JSON.parse(datei).abgeglichen).toBe(true);
     });
   });
-  // Leere Eingabe: nur BGB (de-bund) aus der Gesetzesrangliste; das zweite installierte, nie
-  // angezeigte Gesetz steht nicht in der Rangliste und erscheint erst bei einer Suche.
-  expect(dom.host.querySelectorAll('[data-idx]')).toHaveLength(1);
-  expect(dom.host.textContent).toContain('BGB');
+  // Beide lesbaren BGB-Dateien erscheinen mit ihrer jeweiligen Gesetzesreferenz.
+  const zeilen = [...dom.host.querySelectorAll('[data-idx]')];
+  expect(zeilen.map((zeile) => zeile.textContent)).toEqual([
+    expect.stringContaining('BGB'),
+    expect.stringContaining('BGB'),
+  ]);
   expect(dom.host.textContent).not.toContain('Gesetzesliste wird vorbereitet');
 });
 
@@ -259,11 +269,12 @@ it('erhält beim fehlenden Fremdgesetz die bisherige Textstelle über den Ladezu
     'gesetze/A_de-bund.xml',
     `<gesetz><infos><kurztitel>A</kurztitel><normgeber>de-bund</normgeber></infos><inhalt>${Array.from({ length: 30 }, (_, index) => `<norm id="p${index + 1}"><bezeichnung>§ ${index + 1}</bezeichnung><text>Ausgang <verweis gesetz="Fehlt" normgeber="de-bund" norm="§ 2">Fremdziel</verweis></text></norm>`).join('')}</inhalt></gesetz>`,
   );
+  kontrollierteUhr();
   await starten();
   await waehleGesetzA();
+  await warteAufRuhendeTextansicht(dom.host);
   const textstelle = dom.host.querySelector<HTMLElement>('[aria-label="Gesetzestext"]');
   assert(textstelle);
-  await act(async () => vi.waitFor(() => expect(textstelle.style.visibility).toBe('visible')));
   await act(async () => {
     textstelle.scrollTop = 237;
     textstelle.dispatchEvent(new Event('scroll'));
@@ -294,19 +305,25 @@ it('erhält beim fehlenden Fremdgesetz die bisherige Textstelle über den Ladezu
   expect(dom.host.querySelector('[aria-label="Gesetzestext"]')).toBe(textstelle);
   expect(textstelle.scrollTop).toBe(237);
   expect(dom.host.textContent).toContain('Ausgang');
-  expect(dom.host.textContent).toContain('‚Fehlt‘ ist für den Import nicht verfügbar.');
+  expect(dom.host.textContent).toContain('„Fehlt“ ist für den Import nicht verfügbar.');
 });
 
-it('liest beim Start mit abgeglichenem Suchverzeichnis kein XML und beim Öffnen nur das gewählte Gesetz', async () => {
+it('liest mit abgeglichenem Suchverzeichnis vor der ersten Anzeige kein XML und beim Öffnen nur das gewählte Gesetz', async () => {
   const { gleicheSuchverzeichnisAb } = await import('@/lib/persistenz/gesetz/gesetz.index');
   await gleicheSuchverzeichnisAb();
   const gelesen: string[] = [];
+  const vorTitelabgleich: string[] = [];
   io.vorLesen = (pfad) => {
-    if (pfad.includes('/gesetze/')) gelesen.push(pfad.split('/').at(-1) ?? pfad);
+    if (!pfad.includes('/gesetze/')) return undefined;
+    gelesen.push(pfad.split('/').at(-1) ?? pfad);
+    // Vor der ersten Anzeige und im Suchverzeichnisabgleich (Schritte 0–1) kein XML; erst
+    // Titelabgleich und Markierungsprüfung beim Start (ab Schritt 2) dürfen lesen.
+    if (io.startschritte() <= 1) vorTitelabgleich.push(pfad);
     return undefined;
   };
   await starten();
-  expect(gelesen).toEqual([]);
+  expect(vorTitelabgleich).toEqual([]);
+  gelesen.length = 0;
   const zeile =
     [...dom.host.querySelectorAll<HTMLElement>('[data-idx]')].find((e) =>
       e.textContent?.includes('de-bund'),
@@ -346,39 +363,30 @@ it('skaliert gemeinsame Verbraucher in der Mobile-Wurzel mit UI-Größe und mobi
   expect(banner).toBeDefined();
 });
 
-it('eine Zustellung während des Indexabgleichs verdrängt die Wiederherstellung und die Start-URL', async () => {
-  const abgleich = ausstehendesPromise<void>();
-  const liestIndex = vi.fn();
-  io.vorLesen = (pfad) => {
-    if (pfad !== 'resources/importindizes/de-bund.xml') return;
-    liestIndex();
-    return abgleich.promise;
-  };
+it('eine Zustellung während der Startabfrage verdrängt die Wiederherstellung und die Start-URL', async () => {
+  const abfrage = ausstehendesPromise<string[]>();
+  native.getCurrent.mockReturnValue(abfrage.promise);
   localStorage.setItem('lexlata.zuletztAngezeigt', JSON.stringify({ '["bund","bgb"]': 1 }));
-  native.getCurrent.mockResolvedValue(['lexlata://bund/bgb/433']);
   await act(async () => dom.root.render(<MobileApp />));
-  await vi.waitFor(() => expect(liestIndex).toHaveBeenCalled());
+  await vi.waitFor(() => expect(native.getCurrent).toHaveBeenCalledTimes(1));
   await warm('lexlata://de-bund/bgb/433');
-  await act(async () => abgleich.resolve());
+  await act(async () => abfrage.resolve(['lexlata://bund/bgb/433']));
   await vi.waitFor(() => expect(dom.host.textContent).toContain('Ziel de-bund'));
   expect(dom.host.textContent).not.toContain('Ziel bund');
-  expect(native.getCurrent).not.toHaveBeenCalled();
 });
 
 it('ein ungültiger, früh zugestellter Link wird gemeldet und unterdrückt die Wiederherstellung nicht', async () => {
-  const abgleich = ausstehendesPromise<void>();
-  io.vorLesen = (pfad) =>
-    pfad === 'resources/importindizes/de-bund.xml' ? abgleich.promise : undefined;
+  const abfrage = ausstehendesPromise<string[]>();
+  native.getCurrent.mockReturnValue(abfrage.promise);
   localStorage.setItem('lexlata.zuletztAngezeigt', JSON.stringify({ '["de-bund","bgb"]': 1 }));
-  native.getCurrent.mockResolvedValue(['lexlata://bund/bgb/433']);
   await act(async () => dom.root.render(<MobileApp />));
+  await vi.waitFor(() => expect(native.getCurrent).toHaveBeenCalledTimes(1));
   await warm('lexlata://de_bund/bgb/433');
-  await act(async () => abgleich.resolve());
+  await act(async () => abfrage.resolve(['lexlata://bund/bgb/433']));
   await vi.waitFor(() => expect(dom.host.textContent).toContain('Ziel de-bund'));
   expect(leseBannerStand().map((b) => b.text)).toEqual([
-    'Der Link konnte nicht geöffnet werden. Das gültige Format ist: lexlata://[normgeber]/[gesetz]/[norm], z.B. lexlata://de-bund/bgb/433, oder lexlata://oeffnen/433%20BGB.',
+    'Der Link konnte nicht geöffnet werden. Das gültige Format ist: lexlata://[normgeber]/[gesetz]/[norm], z. B. lexlata://de-bund/bgb/433, oder lexlata://oeffnen/433%20BGB.',
   ]);
-  expect(native.getCurrent).not.toHaveBeenCalled();
 });
 
 it.each(['lexlata://bund/bgb/433', 'lexlata://ungültig'])(
@@ -483,4 +491,44 @@ it('meldet eine nicht lesbare Titeldatei und zeigt die gewählte Norm', async ()
   expect(dom.host.textContent).toContain(
     'BGB_de-bund-nichtamtliche-titel.xml konnte nicht gelesen werden.',
   );
+});
+
+// Phase 3a: Titelabgleich beim Start und Markierungsprüfung nach der ersten Anzeige.
+const MITGELIEFERT = 'resources/nichtamtliche-titel/de-bund/BGB.xml';
+const startTitel = `<nichtamtlicheTitel version="1"><infos><gesetz normgeber="de-bund">BGB</gesetz><geaendert>2026-05-26T00:00:00Z</geaendert></infos><inhalt><norm><bezeichnung>§ 433</bezeichnung><titel>Titel beim Start</titel></norm></inhalt></nichtamtlicheTitel>`;
+
+it('führt Titelabgleich beim Start und Markierungsprüfung erst nach der ersten Anzeige aus, ohne sie zu verzögern', async () => {
+  initialisiereMarkierungen();
+  io.dateien.set(MITGELIEFERT, startTitel);
+  let freigeben = () => {};
+  const freigabe = new Promise<void>((resolve) => (freigeben = resolve));
+  const schritteBeimLesen: { titel: number[]; markierungskonflikte: number[] } = {
+    titel: [],
+    markierungskonflikte: [],
+  };
+  io.vorLesen = (pfad) => {
+    if (pfad.endsWith(MITGELIEFERT)) {
+      schritteBeimLesen.titel.push(io.startschritte());
+      return freigabe;
+    }
+    if (pfad.includes('markierungskonflikte'))
+      schritteBeimLesen.markierungskonflikte.push(io.startschritte());
+    return undefined;
+  };
+  native.getCurrent.mockResolvedValue(null);
+  await act(async () => dom.root.render(<MobileApp />));
+  // Erste Anzeige, während der Titelabgleich beim Start in der Datei-I/O hängt.
+  await vi.waitFor(() => expect(schritteBeimLesen.titel).toEqual([2]));
+  await vi.waitFor(() => expect(dom.host.textContent).not.toContain('Lädt …'));
+  expect(dom.host.querySelector('[data-idx]')).not.toBeNull();
+  expect(io.startschritte()).toBe(2);
+  expect(io.dateien.has(TITELDATEI)).toBe(false);
+  expect(schritteBeimLesen.markierungskonflikte.filter((s) => s >= 2)).toEqual([]);
+
+  await act(async () => freigeben());
+  await vi.waitFor(() => expect(io.startaufgabenBeendet()).toBe(true));
+  expect(io.startschritte()).toBe(5);
+  // Titelkopie ohne Laden des Gesetzes; Markierungsprüfung als Schritt 3.
+  expect(io.dateien.get(TITELDATEI)).toContain('Titel beim Start');
+  expect(schritteBeimLesen.markierungskonflikte).toContain(3);
 });

@@ -14,7 +14,10 @@ import { useTextRollen } from '@/hooks/stil/useTextRollen';
 import { useAbstandRollen } from '@/hooks/stil/useAbstandRollen';
 import { Export } from '@phosphor-icons/react';
 import { usePlattform } from '@/hooks/utils/usePlattform';
-import { tastenkuerzelAnzeige } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
+import {
+  findeTastenkuerzel,
+  tastenkuerzelAnzeige,
+} from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
 import {
   ExportauswahlInhalt,
   useExportauswahl,
@@ -30,7 +33,7 @@ function tastenkuerzelPosition(kategorie: ExportKategorie) {
 }
 
 export function ExportOverlay({ aktuellesGesetz, onSchliessen }: ExportOverlayProps) {
-  const { istMac } = usePlattform();
+  const { istMac, plattform } = usePlattform();
   const uiFaktor = useUiSkalierungsFaktor();
   const abstandRollen = useAbstandRollen();
   const textRollen = useTextRollen();
@@ -49,12 +52,15 @@ export function ExportOverlay({ aktuellesGesetz, onSchliessen }: ExportOverlayPr
   }, []);
 
   function handleKeyDown(e: React.KeyboardEvent) {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+    if (e.key === 'Enter') {
+      const treffer = findeTastenkuerzel(e, ['export-sammlung', 'export-starten'], plattform);
+      // Auch mit Fokus auf der Exportschaltfläche zählt nur ein katalogisiertes Enter.
       e.preventDefault();
-      void steuerung.starteExport(new Set(['vollstaendigeSammlung']));
-    } else if (e.key === 'Enter') {
-      e.preventDefault();
-      void steuerung.starteExport();
+      if (treffer?.id === 'export-sammlung') {
+        void steuerung.starteExport(new Set(['vollstaendigeSammlung']));
+      } else if (treffer?.id === 'export-starten') {
+        void steuerung.starteExport();
+      }
     } else if (!steuerung.laeuft && !e.metaKey && !e.ctrlKey && !e.altKey) {
       const taste = e.key.toLowerCase();
       const eintrag = steuerung.eintraege.find(

@@ -33,13 +33,15 @@
  * Ausgabetyp err-long aus. */
 /* Module außerhalb von <fachbereich>/intern/, mit ihren besonderen Optionen. */
 const EXTERNE_MODULE = [
+  { pfad: 'src/hooks/app-start' },
   { pfad: 'src/hooks/oeffnungssteuerung' },
   { pfad: 'src/hooks/oeffnen-treffer' },
   { pfad: 'src/hooks/volltextsuch-steuerung' },
+  { pfad: 'src/hooks/suchsteuerung' },
   { pfad: 'src/hooks/aktualisierung' },
   { pfad: 'src/hooks/verlauf' },
   { pfad: 'src/hooks/markierungen/aktionskern' },
-  { pfad: 'src/desktop/components/hauptfenster/oeffnen-overlay' },
+  { pfad: 'src/desktop/components/hauptfenster/normmodus' },
   { pfad: 'src/desktop/components/hauptfenster/volltextsuche' },
   { pfad: 'src/components/volltextsuch-bausteine' },
   { pfad: 'src/components/dateiaustausch-bedienung' },
@@ -47,7 +49,7 @@ const EXTERNE_MODULE = [
   { pfad: 'src/desktop/components/hauptfenster/meldungsanzeige' },
   { pfad: 'src/components/oeffnen-bausteine' },
   { pfad: 'src/components/gesetzesuebersicht-bausteine' },
-  { pfad: 'src/components/suchanzeige' },
+  { pfad: 'src/components/suchansicht' },
   { pfad: 'src/lib/domain/aktives-element' },
   { pfad: 'src/lib/gesetz-laden' },
   { pfad: 'src/lib/darstellung' },
@@ -97,6 +99,8 @@ const EXTERNE_MODULE = [
   },
   { pfad: 'src/lib/import/gesetzesimport/importvorgang' },
   { pfad: 'src/lib/import/entwicklerlauf' },
+  { pfad: 'src/lib/import/cloud' },
+  { pfad: 'src/lib/import/cloud/bund-quelle' },
   {
     pfad: 'src/lib/import/importindex',
   },
@@ -249,12 +253,12 @@ const DIREKTIMPORTE = [
       'Die Gesamtabnahme prüft die Doku-Testdaten zu Markierungskonflikten durch Import, Prüfung und sichtbare Zeilentexte.',
   },
   {
-    von: 'scripts/werkzeuge/ressourcen/praefixdiagnoseAuswertung.ts',
+    von: 'scripts/werkzeuge/entwicklerlauf/praefixdiagnoseAuswertung.ts',
     nach: 'src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts',
     grund: 'Das Diagnosewerkzeug liest PräfixstrukturXML; ein eigenes Modul dafür ist Nicht-Ziel.',
   },
   {
-    von: 'scripts/werkzeuge/ressourcen/praefixdiagnoseAuswertung.test.ts',
+    von: 'scripts/werkzeuge/entwicklerlauf/praefixdiagnoseAuswertung.test.ts',
     nach: 'src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts',
     grund: 'Das Diagnosewerkzeug liest PräfixstrukturXML; ein eigenes Modul dafür ist Nicht-Ziel.',
   },
@@ -284,22 +288,34 @@ const DIREKTIMPORTE = [
     grund: 'Das Prüfwerkzeug prüft die kuratierte EU-Liste und den Importindex.',
   },
   {
-    von: 'scripts/werkzeuge/ressourcen/grundbestand.ts',
+    von: 'scripts/werkzeuge/entwicklerlauf/grundbestand.ts',
     nach: 'src/lib/import/intern/importindexbestand/importindexValidierung.ts',
     grund:
       'Der Grundbestand wird vor dem Entwicklerlauf mit dem Leser der App gegen den Importindex geprüft.',
   },
   {
-    von: 'scripts/werkzeuge/ressourcen/grundbestand.ts',
+    von: 'scripts/werkzeuge/entwicklerlauf/grundbestand.ts',
     nach: 'src/lib/import/intern/importindexbestand/europaKuratiert.ts',
     grund:
       'Der Grundbestand wird vor dem Entwicklerlauf mit dem Leser der App gegen die kuratierte EU-Liste geprüft.',
   },
   {
-    von: 'scripts/werkzeuge/ressourcen/verweisdiagnoseAblauf.ts',
+    von: 'scripts/werkzeuge/entwicklerlauf/verweisdiagnose/verweisdiagnoseAblauf.ts',
     nach: 'src/lib/import/entwicklerlauf/entwicklerlaufReferenzen.ts',
     grund:
       'Vom Nutzer genehmigt: Die Offline-Diagnose prüft mit derselben Referenzlogik wie der Entwicklerlauf; ein öffentlicher Zugang nur für das Werkzeug ist Nicht-Ziel.',
+  },
+  {
+    von: 'scripts/werkzeuge/entwicklerlauf/gesetzePlanung.ts',
+    nach: 'src/lib/import/entwicklerlauf/euHerkunft.ts',
+    grund:
+      'Vom Nutzer genehmigt: Planung braucht dieselbe fachliche EU-Herkunftsprüfung wie die App (Plan Entwicklerlauf vereinheitlichen, Phase 4).',
+  },
+  {
+    von: 'scripts/werkzeuge/entwicklerlauf/praefixstrukturenPlanung.ts',
+    nach: 'src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts',
+    grund:
+      'Vom Nutzer genehmigt: Planung und Listenarchivierung lesen bzw. bereinigen PräfixstrukturXML direkt mit dem Formatbesitzer der App (Plan Entwicklerlauf vereinheitlichen, Phase 5/7).',
   },
 ];
 

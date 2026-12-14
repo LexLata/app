@@ -19,7 +19,7 @@ import { useVolltextSuchtext, type VolltextSuchstand } from './useVolltextSuchte
 const dom = domTestWurzel();
 const a = { kurztitel: 'A', normgeber: 'de-bund' };
 const xml = (titel: string, text: string, zeit = '2026-01-01T00:00:00Z') =>
-  `<gesetz><infos><kurztitel>${titel}</kurztitel><normgeber>de-bund</normgeber><verarbeitungszeit>${zeit}</verarbeitungszeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><titel>Amtlich</titel><text><absatz>${text}</absatz></text></norm></inhalt></gesetz>`;
+  `<gesetz><infos><kurztitel>${titel}</kurztitel><normgeber>de-bund</normgeber><quellabrufzeit>${zeit}</quellabrufzeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><titel>Amtlich</titel><text><absatz>${text}</absatz></text></norm></inhalt></gesetz>`;
 it('erneuert nur A bei Inhalts- und Prüfzeitpflege und entfernt gelöschte Treffer', async () => {
   nativeAttrappeZuruecksetzen();
   initialisiereMarkierungen();
@@ -86,7 +86,7 @@ it('erneuert nur A bei Inhalts- und Prüfzeitpflege und entfernt gelöschte Tref
   function Fenster() {
     const verzeichnis = useSuchverzeichnis();
     const eintrag = verzeichnis.eintraege.find((e) => e.kurztitel === 'A');
-    zeit = eintrag?.status === 'in-ordnung' ? eintrag.verarbeitungszeit : undefined;
+    zeit = eintrag?.status === 'in-ordnung' ? eintrag.quellabrufzeit : undefined;
     stand = useVolltextSuchtext(
       verzeichnis.eintraege,
       verzeichnis.wirdVorbereitet,
@@ -111,6 +111,7 @@ it('erneuert nur A bei Inhalts- und Prüfzeitpflege und entfernt gelöschte Tref
     await act(async () => {
       await speichereGesetz(a, xml('A', 'Ausgangsfassung', '2026-02-03T00:00:00Z'), {
         inhaltGeaendert: false,
+        erwartetesXML: xml('A', 'Ausgangsfassung'),
       });
       await warteAufSpeicherBatchAbschluss();
     });

@@ -1,5 +1,5 @@
 // Gemeinsame Hinweise der Öffnen-Ansichten zu Vorbereitung und Importindex.
-import { SuchleisteKeinErgebnis } from '@/components/suchanzeige/suchanzeige.index';
+import { SuchleisteKeinErgebnis } from '@/components/suchansicht/suchansicht.index';
 import type { OeffnenHinweise } from '@/hooks/oeffnen-treffer/oeffnen-treffer.index';
 
 export function OeffnenSuchhinweise({ hinweise }: { hinweise: OeffnenHinweise }) {

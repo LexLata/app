@@ -15,7 +15,7 @@ export interface Tab {
   ladezustand?: 'ladend' | 'geladen' | 'fehlt' | 'nicht-lesbar';
   /** Übertragene XML-Stellen bis zum Laden im Zielfenster. */
   ausstehendeAnsicht?: Pick<TabUebertragung, 'scrollPosition' | 'einklappZustand' | 'verlauf'>;
-  /** xmlId eines expliziten Sprungziels (Treffer aus dem Öffnen-Overlay) – siehe Gesetzestextansicht.tsx: initialNorm. */
+  /** xmlId eines expliziten Sprungziels (Treffer aus dem Suchoverlay) – siehe Gesetzestextansicht.tsx: initialNorm. */
   initialNorm?: string;
   /** Erhöht bei Neuladung nach Aktualisierung – zwingt Gesetzestextansicht zum Remount. */
   reloadVersion?: number;
@@ -47,9 +47,8 @@ export type AktivesOverlay =
   | 'uebersicht'
   | 'aktualisieren'
   | 'gesetzInfo'
-  | 'oeffnen'
-  | 'volltextSuche'
-  | 'volltextAlle'
+  /** Suchansicht; Suchmodus und Suchbereich stehen in der Suchsitzung (Suchsteuerung). */
+  | 'suche'
   | 'favoritenHinzufuegen'
   | 'verlauf'
   | 'export'
@@ -70,10 +69,10 @@ export type AktivesOverlay =
  *
  * 'aktiver-tab': aktiver Tab bevorzugt → vorhandener Tab → aktiven ersetzen;
  *   erstellt NIE einen neuen Tab.
- *   → Öffnen-Overlay, Einzel-Volltextsuche, Lesezeichen, Gesetzeskurzbefehle
+ *   → Suchoverlay, Einzel-Volltextsuche, Lesezeichen, Gesetzeskurzbefehle
  *
  * 'immer-neu': immer neuer Tab.
- *   → Öffnen-Overlay ⌘+Enter
+ *   → Suchoverlay ⌘+Enter
  *
  * 'immer-aktiver-tab': ersetzt IMMER den aktiven Tab mit diesem Gesetz/dieser
  *   Norm – unabhängig davon, ob das Gesetz bereits in einem ANDEREN Tab

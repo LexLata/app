@@ -103,6 +103,14 @@ it('weist unbekannte Attributoptionen ausdrücklich zurück', () => {
   ).not.toEqual([]);
 });
 
+it('akzeptiert die Ausführungsoption async ohne Einfluss auf den Vertrag', () => {
+  expect(
+    vergleicheSignaturen(probeVerzeichnis(''), {
+      'probe.rs': '#[tauri::command(async)] pub fn probe() {}',
+    }),
+  ).toEqual([]);
+});
+
 it('gleicht alle Verzeichnissignaturen mit Rust ab', () => {
   expect(vergleicheSignaturen(verzeichnis, leseRustQuellen('src-tauri/src'))).toEqual([]);
 });

@@ -3,6 +3,7 @@ import { seitenleistenGroessenBeobachtung } from '@/test/hauptfenster/seitenleis
 // Verhalten an den echten Einführungs-, Ansichts- und Speicheranschlüssen.
 import { zeigeBanner, alleBannerSchliessen } from '@/lib/banner/banner.index';
 import { io } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
+import * as tauriPlattform from '@/lib/plattform/tauriHelpers';
 import { act } from 'react';
 import { assert, expect, it, vi } from 'vitest';
 import { umschaltenLesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
@@ -79,6 +80,9 @@ it('G1: zwei echte Durchläufe zeigen 1,2,3,3,4,5,5,5 und schalten auch beim Ent
 it.each(['metaKey', 'ctrlKey'] as const)(
   'globale Klapp-Aktionen per Tastenkürzel schalten die Einführung weiter (%s)',
   async (modifikator) => {
+    const plattform = vi
+      .spyOn(tauriPlattform, 'plattformFallsBekannt')
+      .mockReturnValue(modifikator === 'metaKey' ? 'macos' : 'windows');
     await hauptansichtBis(6);
     // Ein einzelnes weiteres Element zu klappen ist noch kein Erfolg.
     const normzeile = dom.host.querySelectorAll<HTMLElement>('.gt-klapp-zeile')[3];
@@ -95,6 +99,7 @@ it.each(['metaKey', 'ctrlKey'] as const)(
       ),
     );
     expect(einfuehrung.einfuehrungTeilaktion).toBe(8);
+    plattform.mockRestore();
   },
 );
 

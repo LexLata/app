@@ -32,7 +32,7 @@ const { dom, starten } = mobileAppTestumgebung(native);
 const bundabrufe = mobileImportTestvorbereitung(native, ['VersammlG']);
 
 /** Mitgeliefertes, bereits vorverarbeitetes GesetzesXML des EU-Importangebots. */
-const NEU_EU = `<gesetz><infos><kurztitel>NeuEU</kurztitel><langtitel>Neue Verordnung</langtitel><normgeber>eu</normgeber><verarbeitungszeit>2026-10-01T00:00:00Z</verarbeitungszeit></infos><inhalt><norm id="art1"><bezeichnung>Art. 1</bezeichnung><text>Anfang NeuEU</text></norm><norm id="art2"><bezeichnung>Art. 2</bezeichnung><text>Fundstelle Schlussbestimmung</text></norm></inhalt></gesetz>`;
+const NEU_EU = `<gesetz><infos><kurztitel>NeuEU</kurztitel><langtitel>Neue Verordnung</langtitel><normgeber>eu</normgeber><quellabrufzeit>2026-10-01T00:00:00Z</quellabrufzeit></infos><inhalt><norm id="art1"><bezeichnung>Art. 1</bezeichnung><text>Anfang NeuEU</text></norm><norm id="art2"><bezeichnung>Art. 2</bezeichnung><text>Fundstelle Schlussbestimmung</text></norm></inhalt></gesetz>`;
 
 beforeEach(() => {
   const eu = importindexFixture(
@@ -57,14 +57,14 @@ const eingabe = (bereich: string) => {
 };
 const verlaufspfeil = (name: 'Zurück' | 'Vorwärts') =>
   dom.host.querySelector<HTMLButtonElement>(`.mobile-seitenleiste [aria-label="${name}"]`);
-const oeffnen = '[data-overlay-art="oeffnen"]:not([inert])';
-const volltext = '[data-overlay-art="volltextsuche"]:not([inert])';
+const oeffnen = '[data-overlay-art="suche"]:not([inert])';
+const volltext = '[data-overlay-art="suche"]:not([inert])';
 
-async function menueVolltextsuche(bereich: string) {
-  await klicke(finde(`${bereich} [aria-label="Menü"]`));
+// Volltextsuche über die Modusleiste der vorhandenen Suche (das Menü bietet sie nicht mehr an).
+async function volltextmodus(bereich: string) {
   await klicke(
-    [...dom.host.querySelectorAll('[data-overlay-art="menue"]:not([inert]) [role="button"]')].find(
-      (eintrag) => text(eintrag) === 'Volltextsuche',
+    [...dom.host.querySelectorAll(`${bereich} [role="group"] button`)].find(
+      (knopf) => text(knopf) === 'Volltextsuche',
     ),
   );
 }
@@ -101,10 +101,10 @@ it('importiert ein fehlendes EU-Gesetz mit Normwunsch, findet es per Volltextsuc
   const fallbackNorm = liesSpeicherbareNorm()?.bezeichnung;
   expect(fallbackNorm).not.toBe('Art. 2');
 
-  // Volltextsuche aus dem Stapel Öffnen → Menü findet den neuen Bestand.
+  // Volltextsuche per Moduswechsel aus Öffnen findet den neuen Bestand.
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  await menueVolltextsuche(oeffnen);
-  expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen', 'menue', 'volltextsuche']);
+  await volltextmodus(oeffnen);
+  expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
   const suchbereich = () => finde(`${volltext} [role="group"] button:not([aria-pressed])`);
   // Die Gesamtsuche muss den neu importierten Bestand enthalten.
   expect(text(suchbereich())).toBe('Alle Gesetze');
@@ -152,7 +152,8 @@ it.each([
     const abrufe = () =>
       native.fetch.mock.calls.filter(([url]) => url !== 'https://www.landesrecht-bw.de/');
 
-    await menueVolltextsuche('.mobile-seitenleiste');
+    await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
+    await volltextmodus(oeffnen);
     await tippe(eingabe(volltext), suchtext);
     const wechsel = () => finde(`${volltext} [data-idx]`);
     await vi.waitFor(() => expect(text(wechsel())).toContain('Gesetz oder Norm öffnen'));

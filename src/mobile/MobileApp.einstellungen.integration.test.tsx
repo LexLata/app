@@ -11,6 +11,7 @@ import { holePlattform } from '@/lib/plattform/tauriHelpers';
 import { initialisiereFensterFarbschema } from '@/hooks/einstellungen/farbschemaAnwendung';
 import {
   drueckeMobileTaste,
+  verlasseEingabe,
   mobileAppTestumgebung,
   offeneOverlayArten,
 } from '@/test/mobile/mobileAppTestumgebung';
@@ -90,6 +91,9 @@ it('wirkt Farbschema, App-Akzentfarbe und UI-Größe sofort nur im Overlay und n
 it('öffnet per Cmd+, dieselbe Einstellungsansicht wie das Menü, ohne Doppelöffnung oder Fremdeingabe', async () => {
   document.body.append(umgebung.dom.host);
   await starte();
+  // Das fokussierte Suchfeld der Hauptansicht behält Cmd+,.
+  expect(await kommando()).toBe(false);
+  await verlasseEingabe();
   // Auf iOS gilt Command, nicht Strg.
   expect(await kommando({ ctrlKey: true })).toBe(false);
   expect(arten()).toEqual([]);

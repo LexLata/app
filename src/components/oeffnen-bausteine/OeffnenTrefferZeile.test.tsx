@@ -2,9 +2,13 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, expectTypeOf, it, vi } from 'vitest';
 import type { TrefferZeileProps } from './OeffnenTrefferZeile';
-import { TrefferZeile } from './oeffnen-bausteine.index';
+import { TrefferZeile } from './OeffnenTrefferZeile';
 import type { ComponentProps } from 'react';
-vi.mock('@/hooks/utils/usePlattform', () => ({ usePlattform: () => ({ istMac: false }) }));
+let plattform: 'macos' | 'windows' = 'windows';
+vi.mock('@/lib/plattform/tauriHelpers', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/plattform/tauriHelpers')>()),
+  plattformFallsBekannt: () => plattform,
+}));
 
 const text = (html: string) =>
   new DOMParser()
@@ -53,7 +57,7 @@ it('zeigt bei installierten Treffern die aufgelöste Norm mit Artikelkontext', (
 
 it.each([
   ['32016R0679', 'eur-lex.europa.eu'],
-  ['EMRK_europarat.xml', 'vorinstalliert'],
+  ['EMRK_europarat.xml', 'mitgeliefert'],
 ])('zeigt für das Europa-Angebot %s die Quelle %s', (link, quelle) => {
   const html = renderToStaticMarkup(
     <TrefferZeile
@@ -69,7 +73,6 @@ it.each([
     />,
   );
   expect(html).toContain(`↓ ${quelle}`);
-  expect(html).toContain(`Wird bei Auswahl von ${quelle} importiert`);
 });
 
 it('zeigt die gefundene Alternative statt des Kurztitels', () => {
@@ -117,4 +120,32 @@ it.each([
   const zeile = [...dokument.querySelectorAll('div')].find((d) => d.textContent === meldung);
   expect(zeile?.getAttribute('style')).toContain(`color:${farbe}`);
   expect(text(html).indexOf(meldung)).toBeGreaterThan(text(html).indexOf('Grundgesetz'));
+});
+
+it.each([
+  ['macos', '⌘\u202fB', '⌃\u202fB'],
+  ['windows', 'Windows-Taste+B', 'Strg+B'],
+] as const)('unterscheidet Meta und Control im Treffer auf %s', (system, meta, ctrl) => {
+  plattform = system;
+  for (const [hatMeta, erwartet] of [
+    [true, meta],
+    [false, ctrl],
+  ] as const) {
+    const html = renderToStaticMarkup(
+      <TrefferZeile
+        idx={0}
+        treffer={{
+          art: 'installiert',
+          gesetzesreferenz: { kurztitel: 'BGB', normgeber: 'de-bund' },
+          langtitel: 'Bürgerliches Gesetzbuch',
+        }}
+        markiert={false}
+        kurzbefehl={{ taste: 'b', meta: hatMeta, ctrl: !hatMeta, alt: false, shift: false }}
+        onClick={() => {}}
+      />,
+    );
+    expect(
+      new DOMParser().parseFromString(html, 'text/html').querySelector('kbd')?.textContent,
+    ).toBe(erwartet);
+  }
 });

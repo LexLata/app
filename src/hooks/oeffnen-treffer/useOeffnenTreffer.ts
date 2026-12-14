@@ -1,4 +1,4 @@
-// Gemeinsame Vorschlagsermittlung für Öffnen-Overlay, Öffnen-Hauptansicht und Öffnen-Vollbildoverlay.
+// Gemeinsame Vorschlagsermittlung für Suchoverlay, Suchansicht als Hauptansicht und Suchoverlay.
 import { useCallback, useMemo, useState } from 'react';
 import type { SuchverzeichnisAnzeige } from '@/hooks/useSuchverzeichnis';
 import { useEuDurchfuehrungsaktSuche } from '@/hooks/einstellungen/useEuDurchfuehrungsaktSuche';

@@ -8,7 +8,7 @@
 //
 // Teilaktionsnummerierung (0-indiziert, siehe EinfuehrungsOverlay.teilaktionen.ts
 // für die zugehörigen Texte):
-//   0  Öffnen-Overlay öffnen (Klick auf §)
+//   0  Suchoverlay öffnen (Klick auf §)
 //   1  Norm eingeben + Enter
 //   2  Favorit setzen
 //   3  Favorit entfernen
@@ -39,7 +39,6 @@ import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
 import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
 import { useCallback, useEffect, useState } from 'react';
 import { useLocalStorageState } from '@/hooks/utils/useLocalStorageState';
-import { getName } from '@tauri-apps/api/app';
 
 export function useEinfuehrung() {
   const [abgeschlossen, setAbgeschlossen] = useLocalStorageState(
@@ -48,25 +47,6 @@ export function useEinfuehrung() {
     { parse: (roh) => roh === 'true' },
   );
   const [teilaktion, setTeilaktion] = useState(0);
-
-  // Für den Abschlusstext ("Viel Freude mit {appName}.") – der Produktname
-  // steht zentral in src-tauri/tauri.conf.json (productName) und wird hier
-  // zur Laufzeit ausgelesen, statt ihn als Freitext zu duplizieren: ändert
-  // sich der Name künftig, muss nur die conf angepasst werden.
-  const [appName, setAppName] = useState('Gesetze');
-  useEffect(() => {
-    let abgebrochen = false;
-    getName()
-      .then((name) => {
-        if (!abgebrochen) setAppName(name);
-      })
-      // Kein Tauri-Kontext (z.B. reiner Browser-Dev-Modus) – Fallback bleibt
-      // der oben gesetzte Default.
-      .catch(() => {});
-    return () => {
-      abgebrochen = true;
-    };
-  }, []);
 
   const aktiv = !abgeschlossen;
   const fertig = teilaktion > LETZTE_TEILAKTION;
@@ -120,5 +100,5 @@ export function useEinfuehrung() {
     einklappenGesperrt: aktiv && !istErlaubt(teilaktion, 'titel-ein-ausklappen'),
   };
 
-  return { aktiv, teilaktion, fertig, appName, naechsteTeilaktion, beenden, neuStarten, sperren };
+  return { aktiv, teilaktion, fertig, naechsteTeilaktion, beenden, neuStarten, sperren };
 }

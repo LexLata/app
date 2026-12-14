@@ -131,7 +131,7 @@ export async function importiereGesetzesreferenz(
     art: 'fehler',
     fehler: {
       grund: 'nichtVerfuegbar',
-      meldung: `‚${referenz.kurztitel}‘ ist für den Import nicht verfügbar.`,
+      meldung: `„${referenz.kurztitel}“ ist für den Import nicht verfügbar.`,
     },
   };
   if (!(await istImportquelleVerfuegbar(normgeber))) return abschliessen(nichtVerfuegbar);

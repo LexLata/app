@@ -77,9 +77,13 @@
       "einordnung": "ohne Höhenwirkung",
       "begruendung": "Metadatum in <infos>; erscheint nicht in der virtualisierten Textliste."
     },
-    "verarbeitungszeit": {
+    "quellabrufzeit": {
       "einordnung": "ohne Höhenwirkung",
       "begruendung": "Metadatum in <infos>; erscheint nicht in der virtualisierten Textliste."
+    },
+    "importweg": {
+      "einordnung": "ohne Höhenwirkung",
+      "begruendung": "Importangabe im Informationsbereich außerhalb des Gesetzestexts."
     },
     "letzteNeuerung": {
       "einordnung": "ohne Höhenwirkung",

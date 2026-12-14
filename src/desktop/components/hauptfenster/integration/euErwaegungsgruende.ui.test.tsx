@@ -1,4 +1,6 @@
-const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
+const { mitDatenordner, mitFreierVollLaufSperre } = await vi.hoisted(
+  () => import('@/test/plattform/datenordnerAttrappe'),
+);
 import { gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 import { MELDUNGSGRUND_HINWEIS } from '@/lib/domain/app/aktionsMeldung';
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
@@ -21,7 +23,9 @@ const io = vi.hoisted(() => ({
   listener: new Map<string, (event: { payload: unknown }) => void>(),
 }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: io.fetch }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(io.invoke) }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: mitDatenordner(mitFreierVollLaufSperre(io.invoke)),
+}));
 vi.mock('@tauri-apps/api/event', () => ({
   listen: async (name: string, callback: (event: { payload: unknown }) => void) => {
     io.listener.set(name, callback);
@@ -85,7 +89,8 @@ beforeEach(() => {
       if (name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
       if (name === 'datei_sperre_erwerben') return 'token';
       if (name === 'datei_sperre_freigeben') return;
-      if (name === 'atomar_datei_schreiben') {
+      if (name === 'importindex_existiert') return io.dateien.has(args.relativerPfad);
+      if (name === 'atomar_datei_schreiben' || name === 'aktualisiere_gesetzesmetadaten') {
         io.dateien.set(args.relativerPfad, args.inhalt);
         return;
       }
@@ -186,7 +191,7 @@ function dsgvoOhneVerbindung() {
     text: expect.stringContaining('Erwägungsgründe konnten nicht geladen werden'),
   });
 }
-it('zeigt nach erfolgreichem Gesetzimport über das Öffnen-Overlay die Ergänzungswarnung', async () => {
+it('zeigt nach erfolgreichem Gesetzimport über das Suchoverlay die Ergänzungswarnung', async () => {
   mockDownload(true);
   let oeffnen!: ReturnType<typeof useOeffnenLinkSteuerung>;
   const angezeigt = vi.fn();
@@ -250,14 +255,65 @@ it('Einzelaktualisierung zeigt Ergänzungsfehler und erhält Gesetz sowie Nutzer
   expect(io.dateien).toEqual(vorher);
   expect(io.vormerken).not.toHaveBeenCalled();
 });
+it('P2-A2: Einzelaktualisierung ohne geeignete Fassung endet neutral und zeigt den Blockadehinweis', async () => {
+  const gesetz = await bestand();
+  // Nur eine neuere reine Konsolidierung; das Original für die Ergänzung fehlt (404).
+  io.fetch.mockImplementation(async (url: string) => {
+    if (url.includes('/sparql?'))
+      return Response.json({
+        results: {
+          bindings: [{ kons: { value: '02016R0679-20250101' }, datum: { value: '2025-01-01' } }],
+        },
+      });
+    if (decodeURIComponent(url).endsWith('/32016R0679')) return new Response(null, { status: 404 });
+    return new Response(
+      new Uint8Array(
+        readFileSync('src/lib/import/intern/eu/testdaten/formex/02016R0679-20160504.fmx4'),
+      ),
+      { headers: { 'content-type': 'application/zip' } },
+    );
+  });
+  const vorher = new Map(io.dateien);
+  const info = vi.fn();
+  await mount(
+    createElement(AktualisierenTestansicht, {
+      gesetze: alsSuchverzeichniseintraege([gesetz]),
+      onSchliessen: vi.fn(),
+      onInfoAktualisiert: info,
+    }),
+  );
+  const button = Array.from(container.querySelectorAll('button')).find(
+    (b) => b.textContent === 'Aktualisieren',
+  );
+  assert(button);
+  await act(async () => {
+    button.click();
+  });
+  await act(async () => {
+    await warteAufSpeicherBatchAbschluss();
+  });
+  expect(container.textContent).toContain('Keine geeignete Aktualisierung verfügbar');
+  expect(container.textContent).not.toContain('Bestehende Fassung wurde beibehalten');
+  const angezeigt = `${container.textContent} ${JSON.stringify(io.banner.mock.calls)}`;
+  expect(angezeigt).toContain(
+    'Die neuere konsolidierte Fassung vom 01.01.2025 konnte nicht um Erwägungsgründe ergänzt werden.',
+  );
+  expect(io.banner).not.toHaveBeenCalledWith(expect.objectContaining({ typ: 'fehler' }));
+  expect(io.dateien).toEqual(vorher);
+  expect(io.vormerken).not.toHaveBeenCalled();
+  expect(info).not.toHaveBeenCalled();
+});
 function weiteresGesetzVorbereiten() {
   const beispiel = io.dateien.get('gesetze/DSGVO_eu.xml');
   if (!beispiel) throw new Error('Das erste Gesetz fehlt.');
   io.dateien.set(
     'gesetze/Weitere DSGVO_eu.xml',
-    beispiel.replace('<kurztitel>DSGVO</kurztitel>', '<kurztitel>Weitere DSGVO</kurztitel>'),
+    beispiel
+      .replace('<kurztitel>DSGVO</kurztitel>', '<kurztitel>Weitere DSGVO</kurztitel>')
+      .replace(/<fassung [^>]*\/>/, '<fassung art="original"/>'),
   );
-  // Zweites Gesetz (im Importindex mit 32004L0038) hat eigene Erwägungsgründe: sein Original wird nicht benötigt.
+  // Zweites Gesetz (im Importindex mit 32004L0038) ist als Originaltext installiert und wird ohne
+  // Konsolidierungsangebot regulär als Originaltext geprüft.
   const vorherigerDownload = io.fetch.getMockImplementation()!;
   io.fetch.mockImplementation(async (url: string, ...args: unknown[]) => {
     if (url.includes('/sparql?') && decodeURIComponent(url).includes('32004L0038'))
@@ -288,6 +344,13 @@ it('Sammelaktualisierung bündelt benannte Fehler, zählt die Fehlerzeile und f�
   const button = Array.from(container.querySelectorAll('button')).find(
     (b) => b.textContent === 'Alle aktualisieren',
   )!;
+  const haken = [...container.querySelectorAll('label')]
+    .find((label) => label.textContent?.includes('über die LexLata-Datenbank aktualisieren'))
+    ?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+  assert(haken);
+  await act(async () => {
+    haken.click();
+  });
   await act(async () => {
     button.click();
   });
@@ -306,11 +369,11 @@ it('Hintergrundaktualisierung zeigt den benannten Fehler nach Abschluss im Banne
   await warteAufSpeicherBatchAbschluss();
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'] });
 
-  localStorage.setItem('lexlata.autoAktualisierungsIntervall', 'taeglich');
+  localStorage.setItem('lexlata.direktAktualisierungsintervall', 'taeglich');
   const anderes = {
     ...gesetz,
     kurztitel: 'Weitere DSGVO',
-    verarbeitungszeit: new Date('2020-01-01'),
+    quellabrufzeit: new Date('2020-01-01'),
   };
   weiteresGesetzVorbereiten();
   const automatisch = vi.spyOn(importAPI, 'aktualisiereGesetzeAutomatisch');
@@ -322,7 +385,7 @@ it('Hintergrundaktualisierung zeigt den benannten Fehler nach Abschluss im Banne
     useHintergrundAktualisierung({
       startAbgeschlossen: true,
       gesetze: alsSuchverzeichniseintraege([
-        { ...gesetz, verarbeitungszeit: new Date('2020-01-01') },
+        { ...gesetz, quellabrufzeit: new Date('2020-01-01') },
         anderes,
       ]),
       steuerung,
@@ -424,7 +487,7 @@ it('meldet den unveränderten Text nach Schließen einmal und übernimmt weiter 
     expect.objectContaining({ art: 'erfolg', text: 'Keine Neuerungen.' }),
   );
   expect(info).toHaveBeenCalledExactlyOnceWith([
-    expect.objectContaining({ kurztitel: 'DSGVO', verarbeitungszeit: expect.any(Date) }),
+    expect.objectContaining({ kurztitel: 'DSGVO', quellabrufzeit: expect.any(Date) }),
   ]);
   expect(io.vormerken).not.toHaveBeenCalled();
   expect(container.textContent).toBe('');

@@ -10,7 +10,7 @@ import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz
 import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
 import { istAktiv } from '@/desktop/lib/plattform/menu/menu.index';
 import { speichereGesetzeskurzbefehl } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
-import { plattformFallsBekannt } from '@/lib/plattform/tauriHelpers';
+import { holePlattform, plattformFallsBekannt } from '@/lib/plattform/tauriHelpers';
 import { useAppEingabe } from './useAppEingabe';
 import { useGesetzesschriftAktionen } from './useGesetzesschriftAktionen';
 
@@ -26,6 +26,7 @@ vi.mock('@tauri-apps/api/webview', () => ({
 vi.mock('@/lib/plattform/tauriHelpers', async (original) => ({
   ...(await original<typeof import('@/lib/plattform/tauriHelpers')>()),
   plattformFallsBekannt: vi.fn(),
+  holePlattform: vi.fn(),
 }));
 
 const dom = domTestWurzel();
@@ -83,6 +84,7 @@ beforeEach(() => {
   localStorage.clear();
   gesetzeskurzbefehl.mockClear();
   vi.mocked(plattformFallsBekannt).mockReturnValue('linux');
+  vi.mocked(holePlattform).mockResolvedValue('linux');
 });
 afterEach(() => vi.restoreAllMocks());
 
@@ -171,6 +173,7 @@ it.each(['linux', 'windows', 'macos'] as const)(
   'verarbeitet bis zur WebView gelangte Kürzel unmittelbar pro Auslösung einmal (%s)',
   async (plattform) => {
     vi.mocked(plattformFallsBekannt).mockReturnValue(plattform);
+    vi.mocked(holePlattform).mockResolvedValue(plattform);
     await act(async () => dom.root.render(<Hauptfenster />));
     const mac = plattform === 'macos';
     const modifier = mac ? { metaKey: true } : { ctrlKey: true };
@@ -200,7 +203,7 @@ it.each(['linux', 'windows', 'macos'] as const)(
           alt: false,
           shift,
         }),
-      ).resolves.toBe('reserviert');
+      ).resolves.toBe('app-belegt');
     }
   },
 );

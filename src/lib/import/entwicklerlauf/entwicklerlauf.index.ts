@@ -4,3 +4,6 @@
  * Lädt die Betriebsarten erst beim Aufruf.
  */
 export { starteEntwicklerlauf } from './entwicklerlaufEinstieg';
+
+/** Liest die kuratierte Gesetzesliste der CLI; ungültige Listen werden vollständig zurückgewiesen. */
+export { leseGrundbestand } from '@/lib/import/intern/datenbankvertrag/datenbankvertrag.index';

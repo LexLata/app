@@ -1,6 +1,7 @@
 // Tests der App-Update-Übergänge mit ersetztem Plugin und ersetzten Fenstern.
 #![cfg(test)]
 use super::*;
+use crate::fenster::beenden_anfrage::{BeendenAnfrage, BeendenFenster, BeendenFrist};
 use std::cell::{Cell, RefCell};
 use std::future::Future;
 use std::pin::pin;
@@ -204,15 +205,13 @@ fn bereit(ausgeblendet: bool) -> AppUpdateZustand {
 
 /// Update 1.2.3 gefunden (installierbar wie angegeben).
 fn mit_angebot(installierbar: bool) -> (TestUpdate, TestQuelle) {
-    let update = TestUpdate::default();
+    let update = TestUpdate::neu(if installierbar {
+        AppUpdateZustaendigkeit::Selbstupdate
+    } else {
+        AppUpdateZustaendigkeit::LinuxPaketinstallation
+    });
     let quelle = TestQuelle::mit(Ok(Some("1.2.3".into())));
-    fertig(update.pruefen(
-        Anlass::Manuell,
-        SystemTime::now(),
-        &quelle,
-        installierbar,
-        |_| {},
-    ));
+    fertig(update.pruefen(Anlass::Manuell, SystemTime::now(), &quelle, |_| {}));
     (update, quelle)
 }
 
@@ -231,7 +230,7 @@ fn fund_fuehrt_von_ruhe_ueber_pruefung_zu_verfuegbar() {
     let gemeldet = RefCell::new(Vec::new());
     let quelle = TestQuelle::mit(Ok(Some("1.2.3".into())));
     let ergebnis = fertig(
-        update.pruefen(Anlass::Manuell, SystemTime::now(), &quelle, true, |z| {
+        update.pruefen(Anlass::Manuell, SystemTime::now(), &quelle, |z| {
             gemeldet.borrow_mut().push(z.zustand.clone())
         }),
     );
@@ -251,7 +250,6 @@ fn ohne_fund_endet_die_pruefung_in_ruhe_mit_aktuell() {
         Anlass::Manuell,
         SystemTime::now(),
         &TestQuelle::mit(Ok(None)),
-        true,
         |z| gemeldet.borrow_mut().push(z.zustand.clone()),
     ));
     assert_eq!(ergebnis, Pruefergebnis::nur(Ergebnisart::Aktuell));
@@ -266,11 +264,11 @@ fn ohne_fund_endet_die_pruefung_in_ruhe_mit_aktuell() {
 fn manuelle_pruefung_waehrend_laufender_pruefung_ruft_das_plugin_nicht_erneut() {
     let update = TestUpdate::default();
     let quelle = TestQuelle::wartend();
-    let mut erste = pin!(update.pruefen(Anlass::Manuell, SystemTime::now(), &quelle, true, |_| {}));
+    let mut erste = pin!(update.pruefen(Anlass::Manuell, SystemTime::now(), &quelle, |_| {}));
     assert!(einmal_abfragen(erste.as_mut()).is_pending());
     assert_eq!(update.meldung().zustand, AppUpdateZustand::Pruefung);
 
-    let zweite = fertig(update.pruefen(Anlass::Manuell, SystemTime::now(), &quelle, true, |_| {}));
+    let zweite = fertig(update.pruefen(Anlass::Manuell, SystemTime::now(), &quelle, |_| {}));
     assert_eq!(
         zweite,
         Pruefergebnis::laeuft_bereits(LaufenderVorgang::Pruefung)
@@ -292,7 +290,6 @@ fn prueffehler_liefert_fehler_und_laesst_den_zustand_unveraendert() {
         Anlass::Manuell,
         SystemTime::now(),
         &TestQuelle::mit(Ok(Some("1.2.3".into()))),
-        true,
         |_| {},
     ));
     update.ausblenden(|_| {});
@@ -302,7 +299,6 @@ fn prueffehler_liefert_fehler_und_laesst_den_zustand_unveraendert() {
         Anlass::Manuell,
         SystemTime::now(),
         &TestQuelle::mit(Err("keine Verbindung".into())),
-        true,
         |_| {},
     ));
     assert_eq!(
@@ -324,7 +320,6 @@ fn ausblenden_setzt_ausgeblendet_und_benachrichtigt() {
         Anlass::Manuell,
         SystemTime::now(),
         &TestQuelle::mit(Ok(Some("1.2.3".into()))),
-        true,
         |_| {},
     ));
     let gemeldet = RefCell::new(Vec::new());
@@ -340,7 +335,6 @@ fn neuer_fund_zeigt_ein_ausgeblendetes_update_wieder() {
         Anlass::Manuell,
         SystemTime::now(),
         &TestQuelle::mit(Ok(Some("1.2.3".into()))),
-        true,
         |_| {},
     ));
     update.ausblenden(|_| {});
@@ -348,7 +342,6 @@ fn neuer_fund_zeigt_ein_ausgeblendetes_update_wieder() {
         Anlass::Manuell,
         SystemTime::now(),
         &TestQuelle::mit(Ok(Some("1.2.3".into()))),
-        true,
         |_| {},
     ));
     assert_eq!(update.meldung().zustand, verfuegbar("1.2.3", false));
@@ -365,12 +358,11 @@ fn ausblenden_ohne_angebot_aendert_und_meldet_nichts() {
 
 #[test]
 fn fund_bei_deb_oder_rpm_ist_nicht_installierbar() {
-    let update = TestUpdate::default();
+    let update = TestUpdate::neu(AppUpdateZustaendigkeit::LinuxPaketinstallation);
     fertig(update.pruefen(
         Anlass::Manuell,
         SystemTime::now(),
         &TestQuelle::mit(Ok(Some("1.2.3".into()))),
-        false,
         |_| {},
     ));
     assert_eq!(
@@ -434,7 +426,7 @@ fn automatisch(
     versatz: Duration,
     quelle: &TestQuelle,
 ) -> Pruefergebnis {
-    fertig(update.pruefen(Anlass::Automatisch, start + versatz, quelle, true, |_| {}))
+    fertig(update.pruefen(Anlass::Automatisch, start + versatz, quelle, |_| {}))
 }
 
 #[test]
@@ -532,7 +524,6 @@ fn fehlgeschlagene_manuelle_pruefung_verkuerzt_die_automatische_faelligkeit_nich
         Anlass::Manuell,
         start + stunden(2),
         &TestQuelle::mit(Err("keine Verbindung".into())),
-        true,
         |_| {},
     ));
     assert_eq!(
@@ -550,7 +541,6 @@ fn manuelle_pruefung_verschiebt_die_automatische_faelligkeit_nicht() {
         Anlass::Manuell,
         start + stunden(20),
         &TestQuelle::mit(Ok(None)),
-        true,
         |_| {},
     ));
     assert_eq!(
@@ -563,13 +553,7 @@ fn manuelle_pruefung_verschiebt_die_automatische_faelligkeit_nicht() {
 fn manuelle_pruefung_macht_die_erste_automatische_nicht_unfaellig() {
     let update = TestUpdate::default();
     let start = SystemTime::now();
-    fertig(update.pruefen(
-        Anlass::Manuell,
-        start,
-        &TestQuelle::mit(Ok(None)),
-        true,
-        |_| {},
-    ));
+    fertig(update.pruefen(Anlass::Manuell, start, &TestQuelle::mit(Ok(None)), |_| {}));
     assert_eq!(
         automatisch(&update, start, stunden(1), &TestQuelle::mit(Ok(None))),
         Pruefergebnis::nur(Ergebnisart::Aktuell)
@@ -591,7 +575,6 @@ fn nicht_faellige_automatische_pruefung_aendert_und_meldet_nichts() {
         Anlass::Automatisch,
         start + stunden(1),
         &TestQuelle::wartend(),
-        true,
         |_| gemeldet.set(gemeldet.get() + 1),
     ));
     assert_eq!(gemeldet.get(), 0);
@@ -904,7 +887,7 @@ fn pruefung_waehrend_download_oder_bereit_prueft_nicht_und_zeigt_das_angebot_wie
     let gemeldet = RefCell::new(Vec::new());
     assert_eq!(
         fertig(
-            update.pruefen(Anlass::Manuell, SystemTime::now(), &ohne_netz, true, |z| {
+            update.pruefen(Anlass::Manuell, SystemTime::now(), &ohne_netz, |z| {
                 update_befehle::hauptfenster_benachrichtigen(
                     ["main", "kommentar-1", "fenster-2", "ziehvorschau"].map(String::from),
                     |label| {
@@ -930,13 +913,7 @@ fn pruefung_waehrend_download_oder_bereit_prueft_nicht_und_zeigt_das_angebot_wie
     update.ausblenden(|_| {});
     assert_eq!(update.meldung().zustand, bereit(true));
     assert_eq!(
-        fertig(update.pruefen(
-            Anlass::Automatisch,
-            SystemTime::now(),
-            &ohne_netz,
-            true,
-            |_| {}
-        )),
+        fertig(update.pruefen(Anlass::Automatisch, SystemTime::now(), &ohne_netz, |_| {})),
         Pruefergebnis::nur(Ergebnisart::Gefunden)
     );
     assert_eq!(update.meldung().zustand, bereit(false));
@@ -1000,4 +977,45 @@ fn prozent_rundet_ab_und_begrenzt_auf_hundert() {
     assert_eq!(prozent(300, Some(200)), Some(100));
     assert_eq!(prozent(10, Some(0)), None);
     assert_eq!(prozent(10, None), None);
+}
+
+#[test]
+fn windows_sperrt_app_updates_auch_bei_vorhandenem_update() {
+    for zustaendigkeit in [
+        AppUpdateZustaendigkeit::WindowsPaketverwaltung,
+        AppUpdateZustaendigkeit::WindowsPaketkontextUnbekannt,
+    ] {
+        let (mut update, quelle) = mit_bereitem_update();
+        update.zustaendigkeit = zustaendigkeit;
+        let vorher = update.meldung();
+        let anfrage = BeendenAnfrage::default();
+        let fenster = TestFenster::mit(&anfrage, Some(true));
+
+        for anlass in [Anlass::Automatisch, Anlass::Manuell] {
+            assert_eq!(
+                fertig(
+                    update.pruefen(anlass, SystemTime::now(), &quelle, |_| panic!(
+                        "Keine Meldung erwartet"
+                    ))
+                ),
+                Pruefergebnis::nur(Ergebnisart::Gesperrt)
+            );
+        }
+        assert_eq!(quelle.aufrufe.get(), 1);
+        let (mut angebot, quelle_fuer_download) = mit_angebot(true);
+        angebot.zustaendigkeit = zustaendigkeit;
+        assert!(fertig(angebot.herunterladen(&quelle_fuer_download, |_| {
+            panic!("Keine Meldung erwartet");
+        }))
+        .is_err());
+        assert!(fertig(
+            update.installieren(&quelle, &anfrage, &fenster, &TestFrist, |_| panic!(
+                "Keine Meldung erwartet"
+            ))
+        )
+        .is_err());
+        assert!(fenster.id.get().is_none());
+        assert!(quelle.installiert.borrow().is_empty());
+        assert_eq!(update.meldung(), vorher);
+    }
 }

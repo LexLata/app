@@ -6,27 +6,29 @@ import { act, type ComponentProps } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
-import { AppOverlayHost } from './OverlayHost';
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { parseSuchanfrage } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { holePlattform } from '@/lib/plattform/tauriHelpers';
-import type { OeffnenOverlay } from '@/desktop/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
+import type { NormmodusErgebnisse } from '@/desktop/components/hauptfenster/normmodus/normmodus.index';
 
-type OeffnenOverlayProps = ComponentProps<typeof OeffnenOverlay>;
+type NormmodusProps = ComponentProps<typeof NormmodusErgebnisse>;
 
-const probe = vi.hoisted(() => ({ props: null as OeffnenOverlayProps | null }));
-vi.mock('@/desktop/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index', () => ({
-  OeffnenOverlay: (props: OeffnenOverlayProps) => {
+const probe = vi.hoisted(() => ({ props: null as NormmodusProps | null }));
+vi.mock('@/desktop/components/hauptfenster/normmodus/normmodus.index', () => ({
+  NormmodusErgebnisse: (props: NormmodusProps) => {
     probe.props = props;
     return <button onClick={props.onSchliessen}>Schließen</button>;
   },
 }));
 let root: Root;
-let props: ComponentProps<typeof AppOverlayHost> & { gesetze: GesetzDarstellung[] };
+let props: ComponentProps<typeof OverlayHostMitSucheingabe> & { gesetze: GesetzDarstellung[] };
 beforeEach(async () => {
   const dom = parseHTML('<html><body><main></main></body></html>');
   vi.stubGlobal('document', dom.document);
   vi.stubGlobal('window', dom.window);
+  // linkedom kennt keine Textauswahl; die Suchansicht setzt beim Einhängen den Cursor.
+  Object.assign(dom.window.HTMLInputElement.prototype, { setSelectionRange() {} });
   nativeAttrappeZuruecksetzen();
   await holePlattform();
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -39,11 +41,11 @@ beforeEach(async () => {
     elemente: [],
   };
   props = appOverlayHostFixture({
-    aktivesOverlay: 'oeffnen',
+    aktivesOverlay: 'suche',
     gesetze: [gesetz],
     aktivesGesetz: gesetz,
     aktiverTab: tabFuerTest({ id: 'tab', gesetz }),
-    oeffnenOverlayInitial: {
+    suchvorbelegung: {
       suchtext: '433 BGB',
       meldung: 'Importfehler',
       ohneAktivesGesetz: true,
@@ -55,16 +57,22 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 it('übernimmt zusammengehörigen Fehlerkontext, schließt und öffnet wieder im normalen Kontext', async () => {
-  await act(async () => root.render(<AppOverlayHost {...props} />));
+  await act(async () => root.render(<OverlayHostMitSucheingabe {...props} />));
   expect(probe.props).toMatchObject({
     aktivesGesetz: null,
     initialInput: '433 BGB',
     initialMeldung: 'Importfehler',
   });
-  await act(async () => document.querySelector('button')!.click());
+  const schliessen = [...document.querySelectorAll('button')].find(
+    (knopf) => knopf.textContent === 'Schließen',
+  );
+  assert(schliessen);
+  await act(async () => schliessen.click());
   expect(props.onSchliessen).toHaveBeenCalledOnce();
-  await act(async () => root.render(<AppOverlayHost {...props} aktivesOverlay={null} />));
-  await act(async () => root.render(<AppOverlayHost {...props} oeffnenOverlayInitial="" />));
+  await act(async () =>
+    root.render(<OverlayHostMitSucheingabe {...props} aktivesOverlay={null} />),
+  );
+  await act(async () => root.render(<OverlayHostMitSucheingabe {...props} suchvorbelegung="" />));
   expect(probe.props).toMatchObject({
     aktivesGesetz: props.aktivesGesetz,
     initialInput: '',
@@ -75,7 +83,7 @@ it('übernimmt zusammengehörigen Fehlerkontext, schließt und öffnet wieder im
     suche: { anfrage: parseSuchanfrage('BGB'), abrufkennung: 'bgb.xml' },
     ohneFortschrittsbanner: true as const,
   };
-  assert(probe.props, 'Öffnen-Overlay nicht gerendert');
+  assert(probe.props, 'Suchoverlay nicht gerendert');
   probe.props.onImportangebotOeffnen(
     { kurztitel: 'BGB', normgeber: 'de-bund' },
     { ...suchimport, melden },
@@ -96,7 +104,9 @@ it('übernimmt zusammengehörigen Fehlerkontext, schließt und öffnet wieder im
 });
 
 it('zeigt das Tastenkürzel-Overlay und reicht Schließen weiter', async () => {
-  await act(async () => root.render(<AppOverlayHost {...props} aktivesOverlay="tastenkuerzel" />));
+  await act(async () =>
+    root.render(<OverlayHostMitSucheingabe {...props} aktivesOverlay="tastenkuerzel" />),
+  );
   expect(document.querySelector('[data-overlay-aktiv]')?.textContent).toContain('Tastenkürzel');
   await act(async () =>
     document.querySelector<HTMLButtonElement>('[data-overlay-aktiv] button')!.click(),

@@ -49,7 +49,7 @@
 		59FF6B01FA5D41CF87497073 /* anwendung.rs */ = {isa = PBXFileReference; path = anwendung.rs; sourceTree = "<group>"; };
 		62054F0954ACA81CDC910021 /* archivieren.rs */ = {isa = PBXFileReference; path = archivieren.rs; sourceTree = "<group>"; };
 		621295802A5F0CD51F672D2C /* beenden_anfrage.rs */ = {isa = PBXFileReference; path = beenden_anfrage.rs; sourceTree = "<group>"; };
-		633689817E4EF3D06158E4D2 /* verarbeitungszeit.rs */ = {isa = PBXFileReference; path = verarbeitungszeit.rs; sourceTree = "<group>"; };
+		633689817E4EF3D06158E4D2 /* quellabrufzeit.rs */ = {isa = PBXFileReference; path = quellabrufzeit.rs; sourceTree = "<group>"; };
 		6530DD7290ADF23857E86992 /* fenster.rs */ = {isa = PBXFileReference; path = fenster.rs; sourceTree = "<group>"; };
 		65D317B971A251CE6D10ED1F /* versionssicherung_tests.rs */ = {isa = PBXFileReference; path = versionssicherung_tests.rs; sourceTree = "<group>"; };
 		67EE32319D4EEAD745B06CF6 /* windows.rs */ = {isa = PBXFileReference; path = windows.rs; sourceTree = "<group>"; };
@@ -277,7 +277,7 @@
 				62054F0954ACA81CDC910021 /* archivieren.rs */,
 				15F26E3BDC8B73F184355477 /* dateistempel.rs */,
 				02132E753E11E2644C0AA70D /* schreiben.rs */,
-				633689817E4EF3D06158E4D2 /* verarbeitungszeit.rs */,
+				633689817E4EF3D06158E4D2 /* quellabrufzeit.rs */,
 				65D317B971A251CE6D10ED1F /* versionssicherung_tests.rs */,
 			);
 			path = datei_io;

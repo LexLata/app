@@ -517,7 +517,7 @@ it.each([
         { kurztitel: 'BGB', normgeber: 'de-bund' },
         markierungsEinzelzugriffFuerTest,
       ),
-    ).rejects.toThrow('Ausgangsquelle');
+    ).rejects.toThrow('Datei mit der Ausgangsstelle');
   } finally {
     laden.mockRestore();
   }

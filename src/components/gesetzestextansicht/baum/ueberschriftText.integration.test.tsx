@@ -21,7 +21,7 @@ it('zeigt geschriebenen und gelesenen Überschrifttext wie Norminhalt und verbir
       normgeber: 'de-bund',
       kurztitel: 'G',
       langtitel: 'Gesetz',
-      verarbeitungszeit: new Date('2026-01-01'),
+      quellabrufzeit: new Date('2026-01-01'),
     },
     [
       {

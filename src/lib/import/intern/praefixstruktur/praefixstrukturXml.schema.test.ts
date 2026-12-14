@@ -117,21 +117,20 @@ it('prüft alle vorhandenen PräfixstrukturXML; fehlender Bestand ist erlaubt', 
   await pruefeOrdner(ordner);
 });
 
-it('erlaubt ausschließlich Fehlerstatus mit Fehlerart ohne Strukturbehauptung', async () => {
+it('lehnt den entfallenen Fehlerbefund ab', async () => {
   const xml = schreibePraefixstrukturXml(
     'de-bund',
-    [{ kurztitel: 'G', ermittlungsstatus: 'gescheitert', fehlerart: 'identifikation' }],
+    [{ kurztitel: 'G', praefixstruktur: 'artikel' }],
     zeit,
   );
   expect((await pruefeSchema('praefixstrukturen', xml)).valid).toBe(true);
   for (const ungueltig of [
-    xml.replace(' fehlerart="identifikation"', ''),
-    xml.replace('ermittlungsstatus="gescheitert"', 'praefixstruktur="artikel"'),
-    xml.replace('fehlerart="identifikation"', 'fehlerart="unbekannt"'),
     xml.replace(
-      'ermittlungsstatus="gescheitert"',
-      'ermittlungsstatus="gescheitert" praefixstruktur="artikel"',
+      'praefixstruktur="artikel"',
+      'ermittlungsstatus="gescheitert" fehlerart="identifikation"',
     ),
+    xml.replace('praefixstruktur="artikel"', 'ermittlungsstatus="gescheitert"'),
+    xml.replace('praefixstruktur="artikel"', 'praefixstruktur="artikel" fehlerart="keine-normen"'),
   ]) {
     expect((await pruefeSchema('praefixstrukturen', ungueltig)).valid).toBe(false);
   }

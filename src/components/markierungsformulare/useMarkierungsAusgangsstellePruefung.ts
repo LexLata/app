@@ -52,7 +52,7 @@ export function useMarkierungsAusgangsstellePruefung(
         );
       } catch {
         fehler =
-          'Die Ausgangsquelle konnte nicht zuverlässig gelesen werden. Bitte beheben Sie den Ladefehler und versuchen Sie es erneut.';
+          'Die Datei mit der Ausgangsstelle konnte nicht zuverlässig gelesen werden. Bitte beheben Sie den Ladefehler und versuchen Sie es erneut.';
       }
       // Erst nach dem direkten Arbeitsaufruf warten, auch bei dessen Fehler.
       // Die Quellheilung kann Folgeaufträge aus derselben Prüfqueue starten.

@@ -1,5 +1,5 @@
 // useGesetzOeffnen.ts
-// Einziger Weg für sofortige Gesetzesöffnungen (Verweisklick, Öffnen-Overlay,
+// Einziger Weg für sofortige Gesetzesöffnungen (Verweisklick, Suchoverlay,
 // Lesezeichen, interne Navigation, Verlaufsnavigation, ⇧⌘T): erst das Gesetz
 // laden bzw. importieren, dann gesetzOeffnen im gewählten Modus, Sprung zum
 // Ziel, Verlaufseintrag und Rückmeldung. Bis zum Erfolg bleibt jeder Tab

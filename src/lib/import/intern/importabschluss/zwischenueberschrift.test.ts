@@ -9,7 +9,7 @@ import {
 } from '@/lib/import/intern/gesetzesxml-erzeugung/gesetzesxml-erzeugung.index';
 import { pruefeZusatzangabe } from '@/lib/domain/norm/norm.index';
 import {
-  taggeVerweise,
+  taggeGesetzesXMLMitKontext,
   tokenisiereGesetzesXML,
 } from '@/lib/import/intern/gesetzesxml-nachbereitung/gesetzesxml-nachbereitung.index';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
@@ -46,7 +46,7 @@ describe('Zwischenüberschrift und Vorgänger-Hinweis', () => {
 
   it.each([undefined, 'ex-Artikel 6 EGV & "Alt"'])(
     'erhält Vorgänger %s und Überschrift beim Nachbereiten und Parsen',
-    (vorgaenger) => {
+    async (vorgaenger) => {
       const xml = baueGesetzesXML({ kurztitel: 'G', langtitel: 'Gesetz', normgeber: 'eu' }, [
         {
           type: 'paragraph',
@@ -58,11 +58,9 @@ describe('Zwischenüberschrift und Vorgänger-Hinweis', () => {
           absaetze: [text('(1)'), titel(), text('(2)')],
         },
       ]);
-      const nachher = taggeVerweise(
-        tokenisiereGesetzesXML(xml),
-        { kurztitel: 'G', normgeber: 'eu' },
-        bereiteGesetzesbezeichnungenVor([]),
-      );
+      const nachher = await taggeGesetzesXMLMitKontext(tokenisiereGesetzesXML(xml), 'G', 'eu', {
+        gesetzesbezeichnungenFuer: async () => bereiteGesetzesbezeichnungenVor([]),
+      });
       const doc = new DOMParser().parseFromString(nachher, 'text/xml');
       expect(doc.querySelector('norm')?.getAttribute('vorgaenger') ?? undefined).toBe(vorgaenger);
       expect(doc.querySelector('[typ="zwischenueberschrift"] satz')).toBeNull();

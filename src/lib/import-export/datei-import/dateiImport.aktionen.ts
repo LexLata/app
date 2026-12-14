@@ -22,6 +22,7 @@ import {
   type AktionsMeldung,
   type AktionsMeldungEmpfaenger,
 } from '@/lib/domain/app/aktionsMeldung';
+import { meldeDateiuebernahmen } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import { versucheGesetzSperreZuErhalten } from '@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index';
 import {
   pruefeGesetzExistenz,
@@ -41,15 +42,10 @@ import {
 } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
 import { wendeMarkierungsImportEntscheidungAn } from '@/lib/markierungen/dateiaustausch/dateiaustausch.index';
 import {
-  zusammenfuehrenGesetzeskurzbefehle,
-  pruefeGesetzeskurzbefehleImport,
-  ersetzeGesetzeskurzbefehleDatei,
-} from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
-
-import {
   meldeAenderung,
   erzeugeImportAbschluss,
   importiereEinstellungen,
+  importiereGesetzeskurzbefehleMitBericht,
   ergaenzeImportFehler,
 } from '@/lib/import-export/datei-import/dateiImport.einfach';
 import type {
@@ -111,6 +107,34 @@ export async function loeseImportKonflikt(
   if (konflikt.art === 'einstellungen') return loeseEinstellungenKonflikt(konflikt);
   if (konflikt.art === 'markierung')
     return loeseMarkierungsDateiKonflikt(konflikt, aktion, behalteBestehendeBeiKonflikt);
+  if (konflikt.art === 'gesetzeskurzbefehle')
+    return loeseGesetzeskurzbefehlKonflikt(konflikt, aktion, behalteBestehendeBeiKonflikt);
+  return loeseUebrigenImportKonflikt(konflikt, aktion);
+}
+
+async function loeseGesetzeskurzbefehlKonflikt(
+  konflikt: DateiKonflikt,
+  aktion: ImportAktion,
+  behalteBestehendeBeiKonflikt: boolean,
+): Promise<BerichtEintrag> {
+  const meldungen: AktionsMeldung[] = [...(konflikt.meldungen ?? [])];
+  try {
+    const bericht = await importiereGesetzeskurzbefehleMitBericht(
+      konflikt.importInhalt,
+      aktion === 'ersetzen' ? 'ersetzt' : 'zusammengefuehrt',
+      behalteBestehendeBeiKonflikt,
+      { meldungen, eingangUnvollstaendig: konflikt.eingangUnvollstaendig },
+    );
+    return { ...bericht, ...(konflikt.quelle ? { quelle: konflikt.quelle } : {}) };
+  } catch (fehler) {
+    throw ergaenzeImportFehler(fehler, meldungen);
+  }
+}
+
+async function loeseUebrigenImportKonflikt(
+  konflikt: ImportKonflikt,
+  aktion: ImportAktion,
+): Promise<BerichtEintrag> {
   const meldungen: AktionsMeldung[] = [...(konflikt.meldungen ?? [])];
   const abschluss = erzeugeAbschlussFuerKonflikt(konflikt, meldungen);
   const empfangen: AktionsMeldungEmpfaenger =
@@ -120,7 +144,7 @@ export async function loeseImportKonflikt(
         meldungen.push(meldung);
     });
   const vorherigeBefunde = meldungen.length;
-  const anzahl = await pruefeKonfliktEingang(konflikt, empfangen);
+  const anzahl = pruefeKonfliktEingang(konflikt, empfangen);
   const eingangUnvollstaendig =
     konflikt.eingangUnvollstaendig === true || meldungen.length > vorherigeBefunde;
   const keineUebernahme = eingangUnvollstaendig && anzahl === 0;
@@ -128,15 +152,9 @@ export async function loeseImportKonflikt(
   let geaendert = true;
   try {
     if (!keineUebernahme)
-      geaendert = await speichereImportKonflikt(
-        konflikt,
-        aktion,
-        behalteBestehendeBeiKonflikt,
-        empfangen,
-        () => {
-          geschrieben = true;
-        },
-      );
+      geaendert = await speichereImportKonflikt(konflikt, aktion, empfangen, () => {
+        geschrieben = true;
+      });
   } catch (fehler) {
     await behandleKonfliktSpeicherfehler(fehler, geschrieben, konflikt, meldungen, abschluss);
     ergaenzeFolgefehler(meldungen, fehler);
@@ -211,19 +229,25 @@ async function ersetzeGesetzBeiImportkonflikt(
   const gesetz = konflikt.neuesGesetz;
   const freigeben = await versucheGesetzSperreZuErhalten(gesetz);
   if (!freigeben) throw new Error('Dieses Gesetz wird gerade an anderer Stelle bearbeitet.');
+  let geschrieben = false;
   try {
     const existenz = await pruefeGesetzExistenz(gesetz);
     if (existenz === 'unbekannt')
       throw new Error('Der Gesetzesbestand konnte nicht geprüft werden.');
     if (existenz === 'fehlt')
-      throw new Error('Das zu ersetzende Gesetz ist nicht mehr installiert.');
+      throw new Error('Das zu ersetzende Gesetz ist nicht mehr auf dem Gerät.');
     await speichereGesetz(gesetz, konflikt.neuesXML, {
       inhaltGeaendert: true,
       meldungEmpfangen: empfangen,
-      zielGeschrieben,
+      zielGeschrieben: () => {
+        geschrieben = true;
+        zielGeschrieben();
+      },
     });
   } finally {
     await freigeben();
+    // Nach abgeschlossener Konfliktentscheidung und Freigabe; auch bei Folgefehler.
+    if (geschrieben) meldeDateiuebernahmen([gesetz]);
   }
 }
 
@@ -231,7 +255,6 @@ async function ersetzeGesetzBeiImportkonflikt(
 async function speichereImportKonflikt(
   konflikt: ImportKonflikt,
   aktion: ImportAktion,
-  behalteBestehendeBeiKonflikt: boolean,
   empfangen: AktionsMeldungEmpfaenger,
   zielGeschrieben: () => void,
 ): Promise<boolean> {
@@ -257,16 +280,7 @@ async function speichereImportKonflikt(
       }
       break;
     case 'gesetzeskurzbefehle':
-      if (aktion === 'ersetzen') {
-        await ersetzeGesetzeskurzbefehleDatei(konflikt.importInhalt, empfangen);
-      } else {
-        return zusammenfuehrenGesetzeskurzbefehle(
-          konflikt.importInhalt,
-          behalteBestehendeBeiKonflikt,
-          empfangen,
-        );
-      }
-      break;
+      throw new Error('Gesetzeskurzbefehle verwenden ihren eigenen Importbericht.');
     case 'ausgewaehlteGesetze':
       return uebernehmeAusgewaehlteGesetzeImport(konflikt.importInhalt, aktion, empfangen);
     case 'markierung':
@@ -288,17 +302,16 @@ async function speichereImportKonflikt(
 }
 
 /** Wiederholt dieselbe schreibfreie Diagnose vor einer späteren Entscheidung. */
-async function pruefeKonfliktEingang(
+function pruefeKonfliktEingang(
   konflikt: ImportKonflikt,
   empfangen: AktionsMeldungEmpfaenger,
-): Promise<number | undefined> {
+): number | undefined {
   switch (konflikt.art) {
     case 'favoriten':
       return pruefeFavoritenImport(konflikt.importInhalt, konflikt.gesetz, empfangen);
     case 'lesezeichen':
       return pruefeLesezeichenImport(konflikt.importInhalt, empfangen);
     case 'gesetzeskurzbefehle':
-      return pruefeGesetzeskurzbefehleImport(konflikt.importInhalt, empfangen);
     case 'ausgewaehlteGesetze':
     case 'einstellungen':
     case 'gesetz':

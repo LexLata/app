@@ -1,16 +1,15 @@
 // Landesrecht-Import – Linux-spezifische Auswertung von JavaScript im
 // nativen webkit2gtk-WebView.
 //
-// UNGETESTET – Verifikation folgt über GitHub-Actions-Build für diese
-// Plattform (macOS ist die einzige hier real testbare Plattform).
+// UNGETESTET – Verifikation der Kompilierung und Laufzeit folgt über Linux/CI
+// (macOS ist die einzige hier real testbare Plattform).
 //
-// ACHTUNG (Risiko, siehe Plan): platform_webview.inner() liefert unter Linux
-// bereits ein fertiges webkit2gtk::WebView. Die genaue Parameterreihenfolge/
-// -typen von evaluate_javascript (world_name, source_uri, cancellable,
-// callback) hängen von der webkit2gtk-Crate-Version ab und konnten hier
-// nicht kompiliert/verifiziert werden (kein Rust-Toolchain im
-// Erstellungs-Environment). Bitte bei Gelegenheit gegen docs.rs für die im
-// Projekt gepinnte Version gegenprüfen.
+// Signaturprüfung (2026-12-16 gegen webkit2gtk 3.1.0 / javascriptcore-rs 2.1.0):
+// platform_webview.inner() liefert unter Linux ein webkit2gtk::WebView.
+// WebViewExt::evaluate_javascript(&self, script, world_name, source_uri,
+// cancellable: Option<&impl IsA<gio::Cancellable>>, callback: P) mit
+// Result<java_script_core::Value, glib::Error> (Display -> to_string())
+// passt unverändert zu gtk::gio::Cancellable und der Parameterreihenfolge.
 //
 // GTK-Hauptthread: with_webview() wird von Tauri intern bereits so
 // ausgeführt, dass GTK-Aufrufe zulässig sind; ein zusätzliches

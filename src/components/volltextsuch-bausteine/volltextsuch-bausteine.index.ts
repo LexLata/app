@@ -1,7 +1,7 @@
 // Plattformunabhängige Darstellungsbausteine der Volltextsuche.
 
-/** Zeigt Normangaben und markierte Kontextausschnitte. Drei Kontextzeilen erlauben auch den Umbruch des Normtitels. */
-export { VolltextTrefferInhalt } from './VolltextTrefferInhalt';
-
-/** Zeigt den Fortschritt der Gesamtsuche als Statusmeldung (role="status"). */
-export { VolltextFortschrittshinweis } from './VolltextFortschrittshinweis';
+/** Gemeinsame Ergebnisliste des Volltextmodus auf Desktop und Mobile (Fortschritt, Wechselzeile,
+ * Trefferzeilen mit Markierung aus useVolltextsuche, weitere Treffer, „Kein Treffer“).
+ * Darstellungsvarianten je Plattformart (Kontextzeilen Desktop 2, Mobile 3); der Aufrufer stellt
+ * Scrollbereich, Tastatur und Zielaktion bereit. */
+export { VolltextErgebnisliste } from './VolltextErgebnisliste';

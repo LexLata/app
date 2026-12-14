@@ -2,23 +2,14 @@
 // Kontrollierte Ladegrenzen mit echten Banner- und XML-Abgleichsoperationen.
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
-const { snapshot, speichern, invoke, warten, eintraege, verzogerung, erreichbarkeit } = vi.hoisted(
-  () => ({
-    erreichbarkeit: vi.fn(),
-    snapshot: vi.fn(),
-    speichern: vi.fn(),
-    invoke: vi.fn(),
-    warten: vi.fn(),
-    eintraege: [
-      {
-        kurztitel: 'Neu',
-        langtitel: 'Neues Gesetz',
-        abrufkennung: 'https://landesrecht-bw.de/perma?d=neu',
-      },
-    ],
-    verzogerung: vi.fn(),
-  }),
-);
+const { snapshot, speichern, invoke, warten, verzogerung, erreichbarkeit } = vi.hoisted(() => ({
+  erreichbarkeit: vi.fn(),
+  snapshot: vi.fn(),
+  speichern: vi.fn(),
+  invoke: vi.fn(),
+  warten: vi.fn(),
+  verzogerung: vi.fn(),
+}));
 vi.mock('@/lib/import/intern/importindexbestand/importindexbestand.index', async (original) => ({
   ...(await original<object>()),
   leseImportindexAbgleichsSnapshot: snapshot,
@@ -31,14 +22,12 @@ vi.mock('@/lib/import/intern/quellenabruf/quellenabruf.index', async (importOrig
   berechneVerzoegerungMs: verzogerung,
   warte: warten,
 }));
-vi.mock('./importindexErstellungBW.parsing', () => ({
-  LANDESRECHT_BW_URL: 'https://landesrecht-bw.de',
-  leseUebersichtsseiteSchlechteLinks: () => eintraege.map((e) => ({ ...e })),
-  leseGuterPermalink: () => 'https://landesrecht-bw.de/perma?j=neu',
-}));
 import { erstelleLandesrechtBWImportindexNeu } from './importindexErstellungBW';
 const basisXml =
-  '<importindex version="1"><infos><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt><gesetz><kurztitel>Alt</kurztitel><langtitel>Altes Gesetz</langtitel><abrufkennung>https://landesrecht-bw.de/perma?j=alt</abrufkennung></gesetz></inhalt></importindex>';
+  '<importindex version="1"><infos><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt><gesetz><kurztitel>Alt</kurztitel><langtitel>Altes Gesetz</langtitel><abrufkennung>https://landesrecht-bw.de/perma?j=alt</abrufkennung></gesetz></inhalt></importindex>';
+const uebersicht = `<table><tr><td><a title="Neu" data-juris-link='{"linkMeta":{"docId":"neu","part":"R"}}'></a></td><td align="left">Neues Gesetz</td></tr></table>`;
+const dokument =
+  '<span id="permaElgf_neu"><span class="break-uri">https://www.landesrecht-bw.de/perma?j=neu_BW</span></span>';
 function abbrechen() {
   leseBannerStand()
     .find((b) => b.aktion?.label === 'Abbrechen')!
@@ -48,7 +37,9 @@ beforeEach(() => {
   vi.resetAllMocks();
   alleBannerSchliessen();
   erreichbarkeit.mockResolvedValue({});
-  invoke.mockResolvedValue('HTML');
+  invoke.mockImplementation(async (kommando) =>
+    kommando === 'lade_landesrecht_dokumentseite' ? dokument : uebersicht,
+  );
   snapshot.mockResolvedValue({ xml: basisXml, bestand: basisXml });
   verzogerung.mockReturnValue(1);
   warten.mockResolvedValue(undefined);
@@ -70,7 +61,7 @@ describe('BW-Abbruchgrenzen', () => {
       if (grenze === 'Permalink')
         invoke.mockImplementation(async (kommando: string) => {
           if (kommando === 'lade_landesrecht_dokumentseite') abbrechen();
-          return 'HTML';
+          return uebersicht;
         });
       expect(await erstelleLandesrechtBWImportindexNeu()).toEqual({
         erfolg: false,
@@ -87,7 +78,7 @@ describe('BW-Abbruchgrenzen', () => {
       snapshot.mockResolvedValue({ xml: basisXml, bestand });
       invoke.mockImplementation(async (kommando: string) => {
         if (kommando === 'lade_landesrecht_dokumentseite') abbrechen();
-        return 'HTML';
+        return uebersicht;
       });
       expect((await erstelleLandesrechtBWImportindexNeu()).erfolg).toBe(false);
       expect(speichern).not.toHaveBeenCalled();
@@ -95,7 +86,7 @@ describe('BW-Abbruchgrenzen', () => {
     },
   );
   it('verwendet genau den gelesenen Snapshot und übergibt die letzte Speichergrenze', async () => {
-    speichern.mockImplementation(async (_kategorie, _xml, optionen) => {
+    speichern.mockImplementation(async (_kategorie, _xml, _abrufbeginn, optionen) => {
       expect(optionen.erwarteterBestand).toBe(basisXml);
       expect(optionen.pruefeAbbruch()).toBe(false);
       optionen.beginneSpeichern();
@@ -129,7 +120,7 @@ describe('BW-Erreichbarkeit', () => {
     expect(speichern).not.toHaveBeenCalled();
   });
   it('beendet den Lauf bei einem späteren Ladefehler ohne Speicherung', async () => {
-    invoke.mockResolvedValueOnce('HTML').mockRejectedValueOnce('Seite nicht geladen');
+    invoke.mockResolvedValueOnce(uebersicht).mockRejectedValueOnce('Seite nicht geladen');
     expect(await erstelleLandesrechtBWImportindexNeu()).toMatchObject({
       erfolg: false,
       fehler: expect.stringContaining('Seite nicht geladen'),

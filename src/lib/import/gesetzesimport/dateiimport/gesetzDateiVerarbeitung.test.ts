@@ -27,11 +27,10 @@ const ladeAlleGesetze =
   vi.fn<
     (
       ...args: unknown[]
-    ) => Promise<{ kurztitel: string; normgeber: string; verarbeitungszeit?: Date }[]>
+    ) => Promise<{ kurztitel: string; normgeber: string; quellabrufzeit?: Date }[]>
   >();
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
   leseGesetzInfos: (...args: [string]) => leseGesetzInfos(...args),
 
   ladeGesetzesXML: (...args: [Gesetzesreferenz]) => ladeGesetzesXML(...args),
@@ -69,13 +68,10 @@ const nachbereiteGesetzesXML =
     ) => Promise<string>
   >();
 const ermittleGesetzRefs = vi.fn<
-  () => Promise<{ kurztitel: string; normgeber: string; verarbeitungszeit?: Date }[]>
+  () => Promise<{ kurztitel: string; normgeber: string; quellabrufzeit?: Date }[]>
 >(() => Promise.resolve([]));
 const gesetzesXMLOhneVeraenderlicheFelder = vi.fn<(xml: string) => string>((xml) => xml);
 const taggeVerweise = vi.fn<(xml: string, k: string, refs: unknown[]) => string>();
-vi.mock('@/lib/import/intern/gesetzesxml-nachbereitung/gesetzesxml-nachbereitung.index', () => ({
-  taggeVerweise: (...args: [string, string, unknown[]]) => taggeVerweise(...args),
-}));
 vi.mock('@/lib/import/intern/importabschluss/importabschluss.index', async (importOriginal) => ({
   ...(await importOriginal<
     typeof import('@/lib/import/intern/importabschluss/importabschluss.index')
@@ -124,6 +120,7 @@ import {
   vergleicheMitBestand,
 } from './gesetzDateiVerarbeitung';
 import type { GesetzDateiImport } from './dateiimport.types';
+import { abonniereDateiuebernahmen } from './dateiuebernahmen';
 
 /** Einzelne Datei über den Datei-Import, wie ihn der App-Code verwendet. */
 const importiereGesetzDatei: GesetzDateiImport = (...args) =>
@@ -175,6 +172,7 @@ describe('Einzeldatei im Datei-Import', () => {
     await expect(importiereGesetzDatei('kanonisch-xml', '<gesetz/>')).resolves.toEqual({
       art: 'neu',
       kurztitel: 'BGB',
+      gesetz: { kurztitel: 'BGB', normgeber: 'de-bund' },
     });
     expect(versucheGesetzSperreZuErhalten).toHaveBeenCalledWith({
       kurztitel: 'BGB',
@@ -201,13 +199,48 @@ describe('Einzeldatei im Datei-Import', () => {
 
     await expect(
       importiereGesetzDatei('kanonisch-xml', '<gesetz/>', { meldungEmpfangen }),
-    ).resolves.toEqual({ art: 'neu', kurztitel: 'BGB' });
+    ).resolves.toEqual({
+      art: 'neu',
+      kurztitel: 'BGB',
+      gesetz: { kurztitel: 'BGB', normgeber: 'de-bund' },
+    });
     expect(meldungEmpfangen).toHaveBeenCalledWith(
       expect.objectContaining({
         aenderungsstand: 'vollstaendig',
         text: expect.stringContaining('Sperrfreigabe gescheitert'),
       }),
     );
+  });
+
+  it('P32-A1: meldet nach Ende des Sammelvorgangs nur neu übernommene Gesetze', async () => {
+    const gemeldet = vi.fn();
+    const abmelden = abonniereDateiuebernahmen(gemeldet);
+    const quellabrufzeit = new Date('2026-01-01T00:00:00Z');
+    try {
+      await mitGesetzDateiImport(async (importiereDatei) => {
+        leseGesetzInfos.mockReturnValueOnce({
+          kurztitel: 'Neu',
+          normgeber: 'de-bund',
+          quellabrufzeit,
+          quellabrufzeitVorhanden: true,
+        });
+        ladeGesetzesXML.mockResolvedValueOnce(null);
+        await importiereDatei('kanonisch-xml', '<gesetz>neu</gesetz>');
+        leseGesetzInfos.mockReturnValueOnce({ kurztitel: 'Gleich', normgeber: 'de-bund' });
+        ladeGesetzesXML.mockResolvedValueOnce('<gesetz>gleich</gesetz>');
+        await importiereDatei('kanonisch-xml', '<gesetz>gleich</gesetz>');
+        leseGesetzInfos.mockReturnValueOnce({ kurztitel: 'Konflikt', normgeber: 'de-bund' });
+        ladeGesetzesXML.mockResolvedValueOnce('<gesetz>alt</gesetz>');
+        await importiereDatei('kanonisch-xml', '<gesetz>anders</gesetz>');
+        expect(gemeldet).not.toHaveBeenCalled();
+      });
+    } finally {
+      abmelden();
+    }
+    expect(gemeldet).toHaveBeenCalledTimes(1);
+    expect(gemeldet).toHaveBeenCalledWith([
+      { kurztitel: 'Neu', normgeber: 'de-bund', quellabrufzeit, quellabrufzeitVorhanden: true },
+    ]);
   });
 
   it('liefert bei geändertem Bestand einen Konflikt ohne zu speichern', async () => {
@@ -441,16 +474,14 @@ describe('vergleicheMitBestand', () => {
     expect(ergebnis).toBe('neu');
   });
 
-  it("Bestand inhaltlich identisch (ohne verarbeitungszeit-Tag) -> 'unveraendert'", async () => {
-    ladeGesetzesXML.mockResolvedValue(
-      '<gesetz><verarbeitungszeit>alt</verarbeitungszeit></gesetz>',
-    );
+  it("Bestand inhaltlich identisch (ohne quellabrufzeit-Tag) -> 'unveraendert'", async () => {
+    ladeGesetzesXML.mockResolvedValue('<gesetz><quellabrufzeit>alt</quellabrufzeit></gesetz>');
     gesetzesXMLOhneVeraenderlicheFelder.mockImplementation((xml) =>
-      xml.replace(/<verarbeitungszeit>.*<\/verarbeitungszeit>/, ''),
+      xml.replace(/<quellabrufzeit>.*<\/quellabrufzeit>/, ''),
     );
 
     const ergebnis = await vergleicheMitBestand(
-      '<gesetz><verarbeitungszeit>neu</verarbeitungszeit></gesetz>',
+      '<gesetz><quellabrufzeit>neu</quellabrufzeit></gesetz>',
       gesetzesreferenz({
         kurztitel: 'BGB',
       }),
@@ -461,9 +492,7 @@ describe('vergleicheMitBestand', () => {
 
   it("Bestand inhaltlich verändert -> 'geaendert'", async () => {
     ladeGesetzesXML.mockResolvedValue('<gesetz normgeber="de-bund">alt</gesetz>');
-    gesetzesXMLOhneVeraenderlicheFelder.mockImplementation(
-      (xml) => `${xml}-ohne-verarbeitungszeit`,
-    );
+    gesetzesXMLOhneVeraenderlicheFelder.mockImplementation((xml) => `${xml}-ohne-quellabrufzeit`);
 
     const ergebnis = await vergleicheMitBestand(
       '<gesetz normgeber="de-bund">neu</gesetz>',
@@ -492,13 +521,13 @@ it('Konfliktzeit stammt aus frischem Bestand nach Sperrerwerb', async () => {
     {
       kurztitel: 'bgb',
       normgeber: 'de-bund',
-      verarbeitungszeit: zeit,
+      quellabrufzeit: zeit,
     },
   ]);
   expect(
     await importiereGesetzDatei('kanonisch-xml', '<gesetz normgeber="de-bund">neu</gesetz>'),
   ).toMatchObject({
-    bestehendeVerarbeitungszeit: zeit,
+    bestehendeQuellabrufzeit: zeit,
   });
   expect(ladeAlleGesetze).toHaveBeenCalledWith();
   expect(versucheGesetzSperreZuErhalten.mock.invocationCallOrder[0]).toBeLessThan(

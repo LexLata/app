@@ -45,7 +45,7 @@ export async function merkePruefpflichtigeAenderungVor(
         art: 'fehler',
         anlass: 'pruefbedarf',
         aenderungsstand: 'keine',
-        text: 'Der Prüfbedarf konnte nicht vorgemerkt werden. Die Änderung wird nicht gespeichert.',
+        text: 'Die erforderliche Prüfung auf Markierungskonflikte konnte nicht vorbereitet werden. Die Änderung wird nicht gespeichert.',
       },
       meldungEmpfangen,
     );

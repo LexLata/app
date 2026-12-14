@@ -2,7 +2,7 @@
 // Schema-Vertrag des Importindex: Ausgabe des Indexschreibers und gebündelte Ressourcen gegen RelaxNG.
 import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { serialisiereImportindex } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
+import { serialisiereImportindex } from './importindexSerialisierung';
 import { pruefeSchema } from '@/../scripts/pruefungen/fachlogik/schema/schema-hilfe';
 
 async function pruefe(format: string, xml: string, gueltig = true) {
@@ -16,7 +16,10 @@ describe('RelaxNG: Importindex', () => {
     async (normgeber) => {
       await pruefe(
         'importindex',
-        serialisiereImportindex([], 'de-bund').replace('de-bund', normgeber),
+        serialisiereImportindex([], 'de-bund', new Date('2026-01-01T00:00:00Z')).replace(
+          'de-bund',
+          normgeber,
+        ),
       );
     },
   );
@@ -31,7 +34,10 @@ describe('RelaxNG: Importindex', () => {
   ])('weist ungültigen Normgeber-Code %s zurück', async (normgeber) => {
     await pruefe(
       'importindex',
-      serialisiereImportindex([], 'de-bund').replace('de-bund', normgeber),
+      serialisiereImportindex([], 'de-bund', new Date('2026-01-01T00:00:00Z')).replace(
+        'de-bund',
+        normgeber,
+      ),
       false,
     );
   });
@@ -59,6 +65,7 @@ describe('RelaxNG: Importindex', () => {
           { kurztitel: 'X', langtitel: '', abrufkennung: 'x', permalinkArt: 'schlecht' },
         ],
         'de-bw',
+        new Date('2026-01-01T00:00:00Z'),
         'standard',
       ),
     );
@@ -66,7 +73,7 @@ describe('RelaxNG: Importindex', () => {
   it('erlaubt Metadaten und Attribute, ohne verschachtelte bekannte Felder mitzuzählen', async () => {
     await pruefe(
       'importindex',
-      serialisiereImportindex([], 'de-bund')
+      serialisiereImportindex([], 'de-bund', new Date('2026-01-01T00:00:00Z'))
         .replace(
           '<infos>',
           '<infos neu="ja"><zukunft><normgeber>kein echtes Feld</normgeber></zukunft>',
@@ -81,8 +88,7 @@ describe('RelaxNG: Importindex', () => {
     (xml: string) => xml.replace(/<datenquelle[^>]*\/>/, ''),
     (xml: string) => xml.replace('<datenquelle ', '<datenquelle/><datenquelle '),
     (xml: string) => xml.replace('herkunft="nutzer"', 'herkunft="falsch"'),
-    (xml: string) =>
-      xml.replace(/<verarbeitungszeit([^>]*)>[^<]+/, '<verarbeitungszeit$1>kein Datum'),
+    (xml: string) => xml.replace(/<quellabrufzeit([^>]*)>[^<]+/, '<quellabrufzeit$1>kein Datum'),
     (xml: string) =>
       xml.replace(
         '<abrufkennung>g</abrufkennung>',
@@ -97,6 +103,7 @@ describe('RelaxNG: Importindex', () => {
         serialisiereImportindex(
           [{ kurztitel: 'G', langtitel: 'Gesetz', abrufkennung: 'g' }],
           'de-bund',
+          new Date('2026-01-01T00:00:00Z'),
         ),
       ),
       false,
@@ -108,6 +115,7 @@ it('weist den früheren link-Tag zurück', async () => {
   const xml = serialisiereImportindex(
     [{ kurztitel: 'G', langtitel: 'Gesetz', abrufkennung: 'g' }],
     'de-bund',
+    new Date('2026-01-01T00:00:00Z'),
   );
   await pruefe('importindex', xml.replaceAll('abrufkennung', 'link'), false);
 });

@@ -1,12 +1,15 @@
 // entwicklerlaufStart.test.ts
-// Terminalabschluss und Exit für erfolgreiche Läufe sowie schwere Fehler.
+// Terminalabschluss, Fehlerbericht, Abschlussantwort und Exit eines Dateiauftrags.
 import { beforeEach, expect, it, vi } from 'vitest';
-const f = vi.hoisted(() => ({ invoke: vi.fn(), lauf: vi.fn(), erzeugen: vi.fn(), kontext: {} }));
-vi.mock('@tauri-apps/api/core', () => ({ invoke: f.invoke }));
-vi.mock('./praefixlauf/praefixlaufNachladen', () => ({
-  fuehrePraefixlaufAus: f.lauf,
-  erzeugeTauriPraefixlaufUmgebung: f.erzeugen,
+const f = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  erzeugen: vi.fn(),
+  dateilauf: vi.fn(),
+  kontext: {},
 }));
+vi.mock('@tauri-apps/api/core', () => ({ invoke: f.invoke }));
+vi.mock('./gesetzesxmlUmgebung', () => ({ erzeugeTauriGesetzesXMLUmgebung: f.erzeugen }));
+vi.mock('./gesetzesxmlLauf', () => ({ fuehreGesetzesXMLLaufAus: f.dateilauf }));
 vi.mock('@/lib/import/intern/importabschluss/importabschluss.index', () => ({
   mitReferenzKontext: async (
     arbeit: (k: unknown) => unknown,
@@ -20,19 +23,26 @@ vi.mock('@/lib/import/intern/importabschluss/importabschluss.index', () => ({
   },
 }));
 import { starteEntwicklerlauf } from './entwicklerlauf.index';
+const dateiauftrag = {
+  modus: 'gesetzesxml' as const,
+  normgeber: 'de-bund' as const,
+  kennung: 'k1',
+  gesetze: ['A', 'B'].map((k) => ({ kurztitel: k, langtitel: k, abrufkennung: k })),
+};
 beforeEach(() => {
   vi.clearAllMocks();
   f.invoke.mockResolvedValue(undefined);
-  f.erzeugen.mockResolvedValue({});
-  f.lauf.mockResolvedValue({
+  f.erzeugen.mockReturnValue({});
+  f.dateilauf.mockResolvedValue({
     gespeichert: 2,
     teilerfolge: [],
     fehlgeschlagen: [{ kurztitel: 'X', meldung: 'Download' }],
   });
 });
-it('beendet ordnungsgemäßen Lauf trotz Gesetzfehler mit Zusammenfassung und Code 0', async () => {
-  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bund', anzahl: 2 });
-  expect(f.erzeugen).toHaveBeenCalledWith(f.kontext);
+it('beendet ordnungsgemäßen Lauf mit Zusammenfassung, Referenzdiagnose und Code 0', async () => {
+  f.dateilauf.mockResolvedValueOnce({ gespeichert: 2, teilerfolge: [], fehlgeschlagen: [] });
+  await starteEntwicklerlauf(dateiauftrag);
+  expect(f.erzeugen).toHaveBeenCalledWith(f.kontext, 'de-bund');
   expect(f.invoke).toHaveBeenCalledWith('entwicklerlauf_ausgabe', {
     art: 'ergebnis',
     zeile: expect.stringContaining('Entwicklerlauf abgeschlossen:'),
@@ -47,8 +57,8 @@ it('beendet ordnungsgemäßen Lauf trotz Gesetzfehler mit Zusammenfassung und Co
   expect(f.invoke.mock.calls.at(-1)?.[0]).toBe('entwicklerlauf_beenden');
 });
 it('meldet schwere Fehler und beendet genau einmal mit Code 1', async () => {
-  f.lauf.mockRejectedValueOnce(new Error('Schreibfehler'));
-  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bw', anzahl: 2 });
+  f.dateilauf.mockRejectedValueOnce(new Error('Schreibfehler'));
+  await starteEntwicklerlauf(dateiauftrag);
   expect(f.invoke).toHaveBeenCalledWith('entwicklerlauf_ausgabe', {
     art: 'ergebnis',
     zeile: expect.stringContaining('Schreibfehler'),
@@ -64,7 +74,7 @@ it('schreibt einen lesbaren Fehlerbericht vor dem Beenden und nennt dessen Pfad'
       ? '/arbeitsdaten/berichte/fehler-bund-test.txt'
       : undefined,
   );
-  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bund', anzahl: 2 });
+  await starteEntwicklerlauf(dateiauftrag);
   const schreiben = f.invoke.mock.calls.findIndex(
     ([command]) => command === 'entwicklerlauf_bericht_schreiben',
   );
@@ -77,13 +87,14 @@ it('schreibt einen lesbaren Fehlerbericht vor dem Beenden und nennt dessen Pfad'
     art: 'ergebnis',
     zeile: expect.stringContaining('/arbeitsdaten/berichte/fehler-bund-test.txt'),
   });
-  expect(f.invoke.mock.calls.at(-1)).toEqual(['entwicklerlauf_beenden', { code: 0 }]);
+  // Gesetzfehler beenden einen Dateiauftrag mit Code 1.
+  expect(f.invoke.mock.calls.at(-1)).toEqual(['entwicklerlauf_beenden', { code: 1 }]);
 });
 it('meldet einen Berichtsfehler und beendet mit Code 1', async () => {
   f.invoke.mockImplementation(async (command: string) => {
     if (command === 'entwicklerlauf_bericht_schreiben') throw new Error('Bericht nicht schreibbar');
   });
-  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bw', anzahl: 2 });
+  await starteEntwicklerlauf(dateiauftrag);
   expect(f.invoke).toHaveBeenCalledWith('entwicklerlauf_ausgabe', {
     art: 'ergebnis',
     zeile: expect.stringContaining('Bericht nicht schreibbar'),
@@ -92,7 +103,7 @@ it('meldet einen Berichtsfehler und beendet mit Code 1', async () => {
 });
 
 it('erhält gespeicherte Erfolge und Gesetzfehler bei schwerem Abbruch', async () => {
-  f.lauf.mockImplementationOnce(async (_auftrag, _umgebung, meldeBericht) => {
+  f.dateilauf.mockImplementationOnce(async (_auftrag, _umgebung, meldeBericht) => {
     meldeBericht({
       gespeichert: 1,
       teilerfolge: [],
@@ -100,7 +111,7 @@ it('erhält gespeicherte Erfolge und Gesetzfehler bei schwerem Abbruch', async (
     });
     throw new Error('Liste nicht schreibbar');
   });
-  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bw', anzahl: 3 });
+  await starteEntwicklerlauf(dateiauftrag);
   const bericht = f.invoke.mock.calls.find(
     ([command]) => command === 'entwicklerlauf_bericht_schreiben',
   )?.[1].inhalt;
@@ -110,7 +121,7 @@ it('erhält gespeicherte Erfolge und Gesetzfehler bei schwerem Abbruch', async (
 });
 
 it('beginnt den Fehlerbericht mit derselben Zusammenfassung wie die Terminalausgabe', async () => {
-  await starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bund', anzahl: 2 });
+  await starteEntwicklerlauf(dateiauftrag);
   const zusammenfassung = 'Erfolgreich gespeichert: 2 / Teilerfolge: 0 / Fehlgeschlagen: 1';
   const bericht = f.invoke.mock.calls.find(
     ([command]) => command === 'entwicklerlauf_bericht_schreiben',
@@ -121,4 +132,72 @@ it('beginnt den Fehlerbericht mit derselben Zusammenfassung wie die Terminalausg
     art: 'ergebnis',
     zeile: `Entwicklerlauf abgeschlossen: ${zusammenfassung}`,
   });
+});
+
+const antwort = () =>
+  JSON.parse(
+    f.invoke.mock.calls.find(([c]) => c === 'entwicklerlauf_antwort_schreiben')?.[1].inhalt,
+  );
+it.each([
+  [
+    'vollständigem Erfolg',
+    { gespeicherteGesetze: ['A', 'B'], teilerfolge: [], fehlgeschlagen: [] },
+    0,
+  ],
+  [
+    'Teilerfolg',
+    {
+      gespeicherteGesetze: ['A'],
+      teilerfolge: [{ kurztitel: 'B', meldung: 'T' }],
+      fehlgeschlagen: [],
+    },
+    1,
+  ],
+  [
+    'Gesetzfehler',
+    {
+      gespeicherteGesetze: ['A'],
+      teilerfolge: [],
+      fehlgeschlagen: [{ kurztitel: 'B', meldung: 'F' }],
+    },
+    1,
+  ],
+])(
+  'schreibt beim Dateiauftrag nach %s die Antwort vor dem Exit mit Code %s',
+  async (_, b, code) => {
+    f.dateilauf.mockResolvedValueOnce({ gespeichert: b.gespeicherteGesetze.length, ...b });
+    await starteEntwicklerlauf(dateiauftrag);
+    expect(antwort()).toEqual({
+      kennung: 'k1',
+      normgeber: 'de-bund',
+      abgeschlossen: true,
+      bericht: b,
+    });
+    expect(f.invoke.mock.calls.at(-1)).toEqual(['entwicklerlauf_beenden', { code }]);
+  },
+);
+it('meldet beim Abbruch eines Dateiauftrags den erreichten Stand als nicht abgeschlossen', async () => {
+  f.dateilauf.mockImplementationOnce(async (_a, _u, melde: (b: object) => void) => {
+    melde({ gespeichert: 1, gespeicherteGesetze: ['A'], teilerfolge: [], fehlgeschlagen: [] });
+    throw new Error('Lesefehler');
+  });
+  await starteEntwicklerlauf(dateiauftrag);
+  expect(antwort()).toMatchObject({
+    abgeschlossen: false,
+    bericht: { gespeicherteGesetze: ['A'] },
+  });
+  expect(f.invoke.mock.calls.at(-1)).toEqual(['entwicklerlauf_beenden', { code: 1 }]);
+});
+it('beendet mit Code 1, wenn die Antwort nicht geschrieben werden kann', async () => {
+  f.dateilauf.mockResolvedValueOnce({
+    gespeichert: 2,
+    gespeicherteGesetze: ['A', 'B'],
+    teilerfolge: [],
+    fehlgeschlagen: [],
+  });
+  f.invoke.mockImplementation(async (c: string) => {
+    if (c === 'entwicklerlauf_antwort_schreiben') throw new Error('voll');
+  });
+  await starteEntwicklerlauf(dateiauftrag);
+  expect(f.invoke.mock.calls.at(-1)).toEqual(['entwicklerlauf_beenden', { code: 1 }]);
 });

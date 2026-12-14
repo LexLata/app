@@ -7,6 +7,7 @@ import { createRoot } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, beforeEach, describe, assert, expect, it, vi } from 'vitest';
 import type { DarstellungsElement } from '@/lib/domain/gesetz/gesetzTypes';
+import { plattformFallsBekannt } from '@/lib/plattform/tauriHelpers';
 import * as KontextLogik from './useStrukturKontext';
 import { erstelleTestTextMessung } from '@/test/gesetz/testDarstellung';
 import { useAnsichtssteuerung, StrukturKontextLeiste } from './ansichtssteuerung.index';
@@ -18,6 +19,10 @@ import {
   type KlappstufenStatus,
   type KontextLeistenModell,
 } from '@/components/gesetzestextansicht/ansichtssteuerung/Ansichtssteuerung.types';
+vi.mock('@/lib/plattform/tauriHelpers', async (original) => ({
+  ...(await original<typeof import('@/lib/plattform/tauriHelpers')>()),
+  plattformFallsBekannt: vi.fn(),
+}));
 const virtual = vi.hoisted(() => ({
   count: 0,
   zeilenHoehe: 1000,
@@ -86,6 +91,7 @@ let id: number;
 let cleanup: () => Promise<void>;
 let beobachter: { callback: ResizeObserverCallback; element: Element | null; beendet: boolean }[];
 beforeEach(() => {
+  vi.mocked(plattformFallsBekannt).mockReturnValue('windows');
   virtual.zeilenHoehe = 1000;
   vi.useFakeTimers();
   const { window } = parseHTML('<html><body><div id="root"></div></body></html>');
@@ -346,11 +352,7 @@ describe('Ansichtssteuerung über ihre öffentliche Grenze', () => {
   });
   it('Pfeilnavigation verwendet dieselbe Auftragsgrenze', async () => {
     const h = await render({ initialAktivesElementId: 'norm-0' });
-    await act(async () => {
-      const event = new window.Event('keydown', { cancelable: true });
-      Object.assign(event, { key: 'ArrowDown', altKey: true });
-      window.dispatchEvent(event);
-    });
+    await pfeiltaste('ArrowDown', { altKey: true });
     await settle();
     expect(h.s.baum.aktivesElementId).toBe('norm-1');
     expect(h.s.containerRef.current?.scrollTop).toBe(2032);
@@ -952,9 +954,13 @@ async function pfeiltaste(key: string, modifier: Partial<KeyboardEvent> = {}) {
   return event;
 }
 
-it.each([0, 200])(
-  'richtet den Überschriftenblock bei Scrollposition %s oben aus',
-  async (scrollTop) => {
+it.each([
+  ['macos', 0, 'metaKey', 'ctrlKey'],
+  ['windows', 200, 'ctrlKey', 'metaKey'],
+] as const)(
+  'richtet auf %s den Überschriftenblock bei Scrollposition %s oben aus',
+  async (plattform, scrollTop, primaer, andereTaste) => {
+    vi.mocked(plattformFallsBekannt).mockReturnValue(plattform);
     virtual.zeilenHoehe = 100;
     const h = await render({
       gesetz: gesetzDarstellung({
@@ -988,7 +994,16 @@ it.each([0, 200])(
     });
     await settle();
     h.s.containerRef.current!.scrollTop = scrollTop;
-    await pfeiltaste('ArrowDown', { metaKey: true });
+    for (const modifier of [
+      { [andereTaste]: true },
+      { shiftKey: true },
+      { [primaer]: true, altKey: true },
+    ]) {
+      expect((await pfeiltaste('ArrowDown', modifier)).defaultPrevented).toBe(false);
+    }
+    expect(h.s.baum.aktivesElementId).toBe('norm-1');
+    expect(h.s.containerRef.current?.scrollTop).toBe(scrollTop);
+    await pfeiltaste('ArrowDown', { [primaer]: true });
     await settle();
     expect(h.s.baum.aktivesElementId).toBe('block');
     expect(h.s.containerRef.current!.scrollTop).toBe(432);
@@ -1054,7 +1069,7 @@ it.each([
 it.each([
   ['ArrowUp', { altKey: true }, 'norm-0'],
   ['ArrowDown', { altKey: true }, 'norm-2'],
-  ['ArrowUp', { metaKey: true }, 'kapitel'],
+  ['ArrowUp', { ctrlKey: true }, 'kapitel'],
   ['ArrowDown', { ctrlKey: true }, 'norm-3'],
 ] as const)('%s mit %j aktiviert und erreicht das Sprungziel %s', async (key, modifier, ziel) => {
   const h = await render({ initialAktivesElementId: 'norm-1' });
@@ -1151,11 +1166,7 @@ it('meldet nur tatsächliche Aktivierungswechsel mit stabiler XML-ID und untersc
   expect(onBedienung).toHaveBeenCalledTimes(1);
   expect(onAktivierung).not.toHaveBeenCalled();
   for (let n = 1; n <= 3; n++) {
-    await act(async () => {
-      const event = new window.Event('keydown', { cancelable: true });
-      Object.assign(event, { key: 'ArrowDown', altKey: true });
-      window.dispatchEvent(event);
-    });
+    await pfeiltaste('ArrowDown', { altKey: true });
   }
   expect(onAktivierung.mock.calls).toEqual(
     [1, 2, 3].map((n) => [{ xmlId: `xml-${n}`, art: 'schritt' }]),

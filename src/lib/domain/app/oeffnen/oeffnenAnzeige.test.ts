@@ -1,8 +1,8 @@
 // oeffnenAnzeige.test.ts
-// Rangregel und stabile Ordnung installierter Gesetze.
+// Vergleich der Anzeigezeitpunkte über Gesetzesreferenzen.
 import { expect, it } from 'vitest';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
-import { sortiereNachAnzeige, vergleicheNachAnzeige } from './oeffnenAnzeige';
+import { vergleicheNachAnzeige } from './oeffnenAnzeige';
 const a = { referenz: gesetzesreferenzSchluessel({ normgeber: 'de-bund', kurztitel: 'A' }) };
 const b = { referenz: gesetzesreferenzSchluessel({ normgeber: 'de-bund', kurztitel: 'B' }) };
 it('ordnet jüngere vor ältere und angezeigte vor nie angezeigte Gesetze', () => {
@@ -10,21 +10,18 @@ it('ordnet jüngere vor ältere und angezeigte vor nie angezeigte Gesetze', () =
     [a.referenz, 1],
     [b.referenz, 2],
   ]);
-  expect(sortiereNachAnzeige([a, b], zeitpunkte)).toEqual([b, a]);
+  expect(vergleicheNachAnzeige(zeitpunkte)(a, b)).toBeGreaterThan(0);
   expect(vergleicheNachAnzeige(new Map([[a.referenz, 1]]))(a, b)).toBeLessThan(0);
   expect(vergleicheNachAnzeige(new Map([[a.referenz, 1]]))(b, a)).toBeGreaterThan(0);
 });
-it('erhält bei gleichen oder fehlenden Zeitpunkten die Eingabereihenfolge ohne Mutation', () => {
-  const liste = [b, a];
-  expect(sortiereNachAnzeige(liste, new Map())).toEqual([b, a]);
+it('gibt bei gleichen oder fehlenden Zeitpunkten Gleichstand zurück', () => {
+  expect(vergleicheNachAnzeige()(b, a)).toBe(0);
   expect(
-    sortiereNachAnzeige(
-      liste,
+    vergleicheNachAnzeige(
       new Map([
         [a.referenz, 1],
         [b.referenz, 1],
       ]),
-    ),
-  ).toEqual([b, a]);
-  expect(liste).toEqual([b, a]);
+    )(b, a),
+  ).toBe(0);
 });

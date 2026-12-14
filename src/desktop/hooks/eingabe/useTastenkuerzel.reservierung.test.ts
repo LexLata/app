@@ -1,10 +1,11 @@
 // Charakterisiert die Reservierung über den echten Hook und den öffentlichen Speicherzugang.
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import { expect, it, vi } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import {
   parseTastenkuerzel,
   tastenkuerzelKatalog,
 } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
+import { holePlattform, plattformFallsBekannt } from '@/lib/plattform/tauriHelpers';
 import { useTastenkuerzel } from './useTastenkuerzel';
 import { speichereGesetzeskurzbefehl } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
 vi.mock('react', () => ({
@@ -13,7 +14,7 @@ vi.mock('react', () => ({
   useRef: (current: unknown) => ({ current }),
 }));
 vi.mock('@/lib/plattform/tauriHelpers', () => ({
-  holePlattform: async () => 'macos',
+  holePlattform: vi.fn<() => Promise<'macos' | 'linux'>>(async () => 'macos'),
   plattformFallsBekannt: vi.fn(() => 'linux'),
   einstellungenFensterOeffnen: vi.fn(),
 }));
@@ -27,107 +28,33 @@ vi.mock('@/lib/persistenz/kern/kern.index', async (original) => ({
 }));
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: async () => undefined }));
 
-it.each([false, true])(
-  'reserviert die vollständige Belegung auch bei ausgeschalteten Seitenleisten-Kürzeln (%s)',
-  async (seitenleistenTastenkuerzel) => {
-    vi.stubGlobal('window', { addEventListener: vi.fn(), removeEventListener: vi.fn() });
-    useTastenkuerzel({
-      seitenleistenTastenkuerzel,
-      tabsRef: { current: [] },
-      aktiverTabIdRef: { current: null },
-    } as unknown as Parameters<typeof useTastenkuerzel>[0]);
-    const primaer = [
-      'f',
-      'Shift+f',
-      'o',
-      'Shift+o',
-      ',',
-      'i',
-      'Shift+i',
-      'u',
-      'w',
-      'Shift+w',
-      'e',
-      'd',
-      'Shift+d',
-      'Shift+Alt+d',
-      'Shift+u',
-      'r',
-      'y',
-      'Shift+k',
-      ...'123456789',
-      'n',
-      't',
-      'Shift+t',
-      'z',
-      'Shift+z',
-      'x',
-      'c',
-      'v',
-      'a',
-      'm',
-      'q',
-      'h',
-      'k',
-      'arrowleft',
-      'arrowright',
-      'arrowup',
-      'arrowdown',
-    ];
-    const reserviert = [
-      ...primaer.flatMap((taste) => [`Meta+${taste}`, `Ctrl+${taste}`]),
-      'Ctrl+tab',
-      'Ctrl+Shift+tab',
-      'Alt+arrowleft',
-      'Alt+arrowright',
-      'Alt+arrowup',
-      'Alt+arrowdown',
-      'Shift+arrowleft',
-      'Shift+arrowright',
-      ...[...'abcdefghijklmnopqrstuvwxyz'].flatMap((taste) => [`Shift+${taste}`, `Alt+${taste}`]),
-      ...[...'0123456789'].flatMap((taste) => [`Alt+${taste}`, `Alt+Shift+${taste}`]),
-    ];
-    const frei = [
-      ...['b', 'Shift+b', 's', 'Shift+s', 'Shift+Alt+s', 'g', '.', 'Shift+n', 'Shift+h'].flatMap(
-        (taste) => [`Meta+${taste}`, `Ctrl+${taste}`],
-      ),
-      'Meta+tab',
-    ];
-    for (const [kombinationen, ergebnis] of [
-      [reserviert, 'reserviert'],
-      [frei, 'ok'],
-    ] as const) {
-      for (const kombination of kombinationen) {
-        const teile = kombination.split('+');
-        const taste = teile.at(-1)!;
-        const alt = teile.includes('Alt');
-        const code = /^[a-z]$/.test(taste)
-          ? `Key${taste.toUpperCase()}`
-          : /^\d$/.test(taste)
-            ? `Digit${taste}`
-            : undefined;
-        expect(
-          await speichereGesetzeskurzbefehl(
-            gesetzesreferenz({ kurztitel: 'BGB' }),
-            {
-              taste,
-              meta: teile.includes('Meta'),
-              ctrl: teile.includes('Ctrl'),
-              shift: teile.includes('Shift'),
-              alt,
-            },
-            alt ? code : undefined,
-          ),
-          kombination,
-        ).toBe(ergebnis);
-      }
-    }
+beforeEach(() => vi.mocked(plattformFallsBekannt).mockReturnValue('linux'));
+
+it.each(['macos', 'linux'] as const)(
+  'schützt App- und Systemtastenkürzel ohne geöffnetes Hauptfenster auf %s',
+  async (plattform) => {
+    vi.mocked(holePlattform).mockResolvedValue(plattform);
+    const mac = plattform === 'macos';
+    const modifier = { meta: mac, ctrl: !mac, shift: false, alt: false };
+    const gesetz = gesetzesreferenz({ kurztitel: 'BGB' });
+    expect(await speichereGesetzeskurzbefehl(gesetz, { ...modifier, taste: 'i' })).toBe(
+      'app-belegt',
+    );
+    expect(await speichereGesetzeskurzbefehl(gesetz, { ...modifier, taste: 'h' })).toBe(
+      mac ? 'system-belegt' : 'ok',
+    );
+    expect(await speichereGesetzeskurzbefehl(gesetz, { ...modifier, taste: 'b' })).toBe('ok');
   },
 );
 
+const SUCHZIELE = {
+  oeffnen: { modus: 'normmodus' },
+  'volltext-suche': { modus: 'volltextmodus', bereich: 'aktivesGesetz' },
+  'volltext-alle': { modus: 'volltextmodus', bereich: 'alleGesetze' },
+};
 const aktionsFaelle = [
-  ['f', false, 'volltextSuche'],
-  ['f', true, 'volltextAlle'],
+  ['f', false, 'volltext-suche'],
+  ['f', true, 'volltext-alle'],
   ['o', true, 'uebersicht'],
   [',', false, 'einstellungen'],
   ['i', true, 'handleDateiImportAnfrage'],
@@ -158,6 +85,7 @@ it.each(
 )('charakterisiert %s (Umschalt %s): %s mit %s', async (key, shiftKey, ziel, primaer) => {
   const { einstellungenFensterOeffnen } = await import('@/lib/plattform/tauriHelpers');
   vi.clearAllMocks();
+  vi.mocked(plattformFallsBekannt).mockReturnValue(primaer === 'metaKey' ? 'macos' : 'windows');
   let listener: (e: KeyboardEvent) => void = () => undefined;
   vi.stubGlobal('window', {
     addEventListener: (_name: string, h: typeof listener) => {
@@ -190,6 +118,8 @@ it.each(
     [primaer]: true,
     preventDefault: vi.fn(),
   } as unknown as KeyboardEvent;
+  listener({ ...event, ctrlKey: !event.ctrlKey, metaKey: !event.metaKey });
+  expect(event.preventDefault).not.toHaveBeenCalled();
   listener(event);
   expect(event.preventDefault).toHaveBeenCalledOnce();
   if (ziel === 'einstellungen') expect(einstellungenFensterOeffnen).toHaveBeenCalledOnce();
@@ -203,8 +133,8 @@ it.each(
     ].includes(ziel)
   ) {
     expect(aktion).toHaveBeenCalledOnce();
-  } else if (['oeffnen', 'volltextSuche', 'volltextAlle'].includes(ziel)) {
-    expect(sucheAufrufen).toHaveBeenCalledExactlyOnceWith(ziel, true);
+  } else if (ziel === 'oeffnen' || ziel === 'volltext-suche' || ziel === 'volltext-alle') {
+    expect(sucheAufrufen).toHaveBeenCalledExactlyOnceWith(SUCHZIELE[ziel], true);
   } else {
     expect(overlay).toBe(ziel);
     listener(event);
@@ -228,8 +158,8 @@ it.each(['i', 'y'])('behält für %s die Bedingung eines aktiven Tabs bei', (key
   } as unknown as Parameters<typeof useTastenkuerzel>[0]);
   const event = {
     key,
-    metaKey: true,
-    ctrlKey: false,
+    metaKey: false,
+    ctrlKey: true,
     shiftKey: false,
     altKey: false,
     preventDefault: vi.fn(),
@@ -280,7 +210,6 @@ vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn() }));
 it.each(['windows', 'linux', 'macos', null])(
   'öffnet neue Fenster nur bei bekannter Nicht-Mac-Plattform %s',
   async (plattform) => {
-    const { plattformFallsBekannt } = await import('@/lib/plattform/tauriHelpers');
     const { invoke } = await import('@tauri-apps/api/core');
     vi.clearAllMocks();
     vi.mocked(plattformFallsBekannt).mockReturnValue(
@@ -317,8 +246,9 @@ it.each(['windows', 'linux', 'macos', null])(
 );
 
 it.each(['b', 'Shift+b', 's', 'Shift+s', 'Shift+Alt+s', 'g', '.', 'Shift+n', 'Shift+h'])(
-  'fängt das freigewordene Kürzel %s nicht mehr ab',
+  'fängt das freigewordene Kürzel %s auf macOS nicht mehr ab',
   (kombination) => {
+    vi.mocked(plattformFallsBekannt).mockReturnValue('macos');
     let listener: (e: KeyboardEvent) => void = () => undefined;
     vi.stubGlobal('window', {
       addEventListener: (_: string, h: typeof listener) => {

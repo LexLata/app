@@ -28,7 +28,7 @@ function Probe({ einfuehrungAktiv }: { einfuehrungAktiv: boolean }) {
         verlaufSchrittUndOeffnen={nichts}
         verlaufAktivierung={tabs.verlaufAktivierung}
         verlaufBedienung={tabs.verlaufBedienung}
-        onOeffnenOverlayUmschalten={() => setSuche(true)}
+        onSucheUmschalten={() => setSuche(true)}
         einfuehrung={{
           einfuehrungAktiv,
           einfuehrungTeilaktion: 0,

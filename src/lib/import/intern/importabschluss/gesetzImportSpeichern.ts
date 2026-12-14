@@ -8,19 +8,21 @@ import { meldePersistenzBefund } from '@/lib/persistenz/kern/kern.index';
 export async function speichereImportGesetz(
   gesetz: GesetzDarstellung,
   xml: string,
-  inhaltGeaendert?: boolean,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  metadaten?: { erwartetesXML: string; titelabgleich?: false },
 ): Promise<ImportFehler | null> {
   const uebernehmeReferenz = (referenz: Gesetzesreferenz) => {
     gesetz.kurztitel = referenz.kurztitel;
     gesetz.normgeber = referenz.normgeber;
   };
   try {
-    const referenz = meldungEmpfangen
-      ? await speichereGesetz(gesetz, xml, { inhaltGeaendert, meldungEmpfangen })
-      : inhaltGeaendert === undefined
-        ? await speichereGesetz(gesetz, xml)
-        : await speichereGesetz(gesetz, xml, { inhaltGeaendert });
+    const optionen =
+      metadaten === undefined
+        ? meldungEmpfangen && { inhaltGeaendert: undefined, meldungEmpfangen }
+        : { inhaltGeaendert: false as const, ...metadaten, meldungEmpfangen };
+    const referenz = optionen
+      ? await speichereGesetz(gesetz, xml, optionen)
+      : await speichereGesetz(gesetz, xml);
     uebernehmeReferenz(referenz);
     return null;
   } catch (ursache) {

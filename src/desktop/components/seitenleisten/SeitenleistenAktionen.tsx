@@ -2,7 +2,7 @@
 //
 // Icon-Button-Primitive für die UI-Alternativen zu bisher nur
 // per Kurzbefehl erreichbaren Aktionen (Favorit/Lesezeichen hinzufügen,
-// Auf-/Zuklappen, Öffnen-Overlay). Ausgelagert, weil sowohl
+// Auf-/Zuklappen, Suchoverlay). Ausgelagert, weil sowohl
 // Lesezeichenleiste.tsx (Fußzeile: alle Buttons, oder alle außer Stern)
 // als auch Favoritenleiste.tsx (Fußzeile: nur der Stern,
 // siehe dortige Verdrahtung) dieselben Icons/denselben Button-Stil brauchen.

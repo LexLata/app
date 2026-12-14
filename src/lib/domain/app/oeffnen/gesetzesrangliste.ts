@@ -2,7 +2,6 @@
 // Gesetzesrangliste: redaktionell festgelegte Liste wichtiger Gesetze als vollständige
 // Gesetzesreferenzen; Arrayposition = Rang.
 import rangliste from './gesetzesrangliste.json';
-import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
   gesetzesreferenzSchluessel,
   liesPflichtNormgeber,
@@ -34,7 +33,7 @@ const RANG = bildeGesetzesrangliste(rangliste);
 /** Referenzschlüssel der Gesetzesrangliste in Rangfolge. */
 export const RANGLISTENREFERENZEN: readonly string[] = [...RANG.keys()];
 
-/** Rang der Referenz; nicht in der Rangliste enthaltene teilen sich einen gemeinsamen Nachrang. */
-export function gesetzesrang(referenz: Gesetzesreferenz): number {
-  return RANG.get(gesetzesreferenzSchluessel(referenz)) ?? RANG.size;
+/** Rang zum vorbereiteten Referenzschlüssel; sonst der gemeinsame Nachrang. */
+export function gesetzesrangNachSchluessel(schluessel: string): number {
+  return RANG.get(schluessel) ?? RANG.size;
 }

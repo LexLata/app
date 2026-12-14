@@ -3,7 +3,6 @@ import { expect, it } from 'vitest';
 import { verarbeiteGesetzDatei } from './gesetzDateiVerarbeitung';
 const kontext = {
   meldeEinschraenkung: () => {},
-  merkeGespeichertesGesetz: () => {},
   mitMeldungsempfaenger: async () => {
     throw Error('Kein Teilvorgang');
   },

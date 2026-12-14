@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest';
 import { validiereImportindex, parseImportindex } from './importindexValidierung';
 const xml =
-  '<importindex version="1"><infos><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt/></importindex>';
+  '<importindex version="1"><infos><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt/></importindex>';
 describe('Indexvalidierung', () => {
   it.each([
     xml.slice(0, -14),
@@ -30,7 +30,7 @@ describe('Indexvalidierung', () => {
 });
 
 it('ignoriert zusätzliche Metadaten, Attribute und auskommentierte Indexeinträge', () => {
-  const erweitert = `<importindex version='1' extra='x'><infos extra='x'><neu><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><verarbeitungszeit>2030-01-01T00:00:00Z</verarbeitungszeit></neu><verarbeitungszeit extra='x'>2026-01-01T00:00:00Z</verarbeitungszeit><normgeber extra='x'>de-bund</normgeber><datenquelle/></infos><neu><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/></neu><inhalt>
+  const erweitert = `<importindex version='1' extra='x'><infos extra='x'><neu><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><quellabrufzeit>2030-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2030-01-01T00:00:00Z</letzteNeuerung></neu><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung extra='x'>2026-01-01T00:00:00Z</letzteNeuerung><normgeber extra='x'>de-bund</normgeber><datenquelle/></infos><neu><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/></neu><inhalt>
     <gesetz extra='x'><neu><kurztitel>FALSCH</kurztitel><abrufkennung>falsch</abrufkennung></neu><kurztitel extra='x'>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><abrufkennung extra='x'>https://example.test/bgb</abrufkennung></gesetz>
     <neu><gesetz><kurztitel>FALSCH</kurztitel><abrufkennung>falsch</abrufkennung></gesetz></neu>
     <!-- <gesetz><kurztitel>KOMMENTAR</kurztitel><abrufkennung>falsch</abrufkennung></gesetz> -->
@@ -64,22 +64,22 @@ it('weist alte Root-Metadaten sowie fehlende und doppelte bekannte Infos zurück
       '</normgeber><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/>',
     ),
     xml.replace(
-      '</verarbeitungszeit>',
-      '</verarbeitungszeit><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit>',
+      '</quellabrufzeit>',
+      '</quellabrufzeit><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit>',
     ),
   ])
     expect(() => validiereImportindex(ungueltig)).toThrow();
 });
 
 it('liest EU-Normgeber und Typ nach dem Serialisieren unverändert zurück', async () => {
-  const { serialisiereImportindex } = await import('./importindexErstellung');
+  const { serialisiereImportindex } = await import('./importindexSerialisierung');
   const eintrag = {
     kurztitel: 'VO (EU) 2016/679',
     langtitel: 'Datenschutz',
     abrufkennung: '32016R0679',
     typ: 'durchfuehrungsverordnung',
   };
-  const inhalt = serialisiereImportindex([eintrag], 'eu');
+  const inhalt = serialisiereImportindex([eintrag], 'eu', new Date('2026-01-01T00:00:00Z'));
   expect(validiereImportindex(inhalt).kategorie).toBe('eu');
   expect(parseImportindex(inhalt)).toEqual([eintrag]);
 });
@@ -118,4 +118,19 @@ it('liest die Abrufkennung und weist das frühere link-Format als Formatbefund z
   expect(() => validiereImportindex(inhalt.replaceAll('abrufkennung', 'link'))).toThrow(
     /Ungültiges Importindex-XML/,
   );
+});
+
+it.each([
+  (index: string) => index.replace(/<quellabrufzeit>.*?<\/quellabrufzeit>/, ''),
+  (index: string) => index.replace(/<letzteNeuerung>.*?<\/letzteNeuerung>/, ''),
+  (index: string) => index.replace('<letzteNeuerung>2026-01-01', '<letzteNeuerung>2026-01-02'),
+  (index: string) => index.replace('T00:00:00Z', 'T00:00:00+00:00'),
+  (index: string) => index.replace('T00:00:00Z', 'T00:00:00'),
+  (index: string) => index.replace('2026-01-01', '9999-01-01'),
+  (index: string) => index.replace('2026-01-01', '2026-02-29'),
+  (index: string) => index.replace('<quellabrufzeit>', '<quellabrufzeit herkunft="nutzer">'),
+  (index: string) => index.replace('<letzteNeuerung>', '<letzteNeuerung herkunft="falsch">'),
+  (index: string) => index.replaceAll('quellabrufzeit', 'verarbeitungszeit'),
+])('verwirft ungültige oder falsch zugeordnete Importindex-Zeitstempel', (aendere) => {
+  expect(() => validiereImportindex(aendere(xml))).toThrow();
 });

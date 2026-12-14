@@ -1,19 +1,9 @@
 // oeffnen-treffer.index.ts
 // Gemeinsame Vorschlagsermittlung der Öffnen-Ansichten auf Desktop und Mobile.
 
-/** Treffer einer Suchanfrage mit Zeilenschlüsseln, Hinweiszuständen und Auswahlprüfung.
- * Lädt den Importindex nur bei Bedarf und folgt dessen Invalidierungen; liest Anzeigezeitpunkte
- * und Artikelkontext einmal beim Einhängen, die EU-Einstellung laufend. waehlbar() ist false,
- * solange der benötigte Index lädt, und für Importangebote eines inzwischen ungültigen Index.
- * Keine Nebenwirkung außer dem Lesen des Importindex; Ladefehler erscheinen als Hinweis. */
-export { useOeffnenTreffer } from './useOeffnenTreffer';
-export type { OeffnenTrefferZeile, OeffnenHinweise } from './useOeffnenTreffer';
+/** Hinweiszustände der Normmodus-Trefferliste (siehe useNormmodusAuswahl). */
+export type { OeffnenHinweise } from './useOeffnenTreffer';
 
-/** Importzustand je Trefferzeile: waehle() startet über die übergebene Öffnung einen Auftrag mit
- * Rückmeldungen (Ladesymbol, Sperrhinweis, Fehler) ohne Fortschrittsbanner; zeile() liefert
- * die Anzeige einer Zeile, statusmeldung den Text für Bildschirmleser. Erneutes Wählen derselben
- * Zeile wiederholt nur einen wiederholbaren Fehler; Rückmeldungen abgelöster Auswahlen entfallen. */
-export { useTrefferImport } from './useTrefferImport';
 /** Gesetzesreferenz (mit tatsächlichem Normgeber) und Suchauftrag eines Importangebots. */
 export { importangebotsziel } from './useTrefferImport';
 
@@ -22,3 +12,14 @@ export { importangebotsziel } from './useTrefferImport';
  * Liefert verfügbare Teile und entwertet den Bestand bei Indexänderungen.
  * Mit nurBeiBedarf liest und beobachtet der Hook den Bestand erst bei Bedarf. */
 export { useImportindexSuchbestand } from './useImportindexSuchbestand';
+
+/** Gemeinsame Trefferauswahl des Normmodus auf Desktop und Mobile: Vorschläge, Importanzeige,
+ * Startmeldung bis zur ersten Eingabeänderung, Wechselangebot bei keinem Treffer und
+ * aktiviere(index, neuerTab). Markierung an der Zeile (erste Zeile vorab, nach Eingabeänderung
+ * oder Wegfall der Zeile wieder die erste). Aktiviert nichts, solange das Eingabefeld neuer ist als die Liste.
+ * Installierte Treffer und Importangebote gehen an die Zielaktionen des Adapters.
+ * Vorschläge: Importindex nur bei Bedarf, Anzeigezeitpunkte und Artikelkontext einmal beim
+ * Einhängen; nicht wählbar, solange der benötigte Index lädt oder ungültig wurde. Importanzeige
+ * je Zeile (Ladesymbol, Sperrhinweis, Fehler); erneutes Wählen derselben Zeile wiederholt nur
+ * einen wiederholbaren Fehler, Rückmeldungen abgelöster Auswahlen entfallen. */
+export { useNormmodusAuswahl, type NormmodusAuswahl } from './useNormmodusAuswahl';

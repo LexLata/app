@@ -8,7 +8,7 @@
 // Zustand in allen Hauptfenstern; ein Fehler nur in der Konsole.
 
 import { useEffect, useRef } from 'react';
-import { STARTAUFGABEN_ANZAHL } from '@/desktop/hooks/app-start/startaufgaben';
+import { STARTAUFGABEN_ANZAHL } from '@/hooks/app-start/app-start.index';
 import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
 import { hoereImEigenenFenster } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
@@ -26,11 +26,11 @@ async function automatischPruefen(): Promise<void> {
 }
 
 /** Fragt einmal an, sobald (a) bis (c) erfüllt sind, danach stündlich. */
-export function useAutomatischeUpdatepruefung({
-  startAbgeschlossen,
-  gesetzaktualisierungBeendet,
-}: UseAppUpdateParams): void {
-  const fensterBereit = startAbgeschlossen && gesetzaktualisierungBeendet;
+export function useAutomatischeUpdatepruefung(
+  { startAbgeschlossen, gesetzaktualisierungBeendet }: UseAppUpdateParams,
+  suchenErlaubt: boolean,
+): void {
+  const fensterBereit = suchenErlaubt && startAbgeschlossen && gesetzaktualisierungBeendet;
   const fensterBereitRef = useRef(fensterBereit);
   fensterBereitRef.current = fensterBereit;
   const zustandRef = useRef<{
@@ -50,7 +50,7 @@ export function useAutomatischeUpdatepruefung({
     for (;;) {
       zustand.startaufgabenErneutAbfragen = false;
       try {
-        const fortschritt = await rufeBefehl('startaufgaben_fortschritt');
+        const { schritt: fortschritt } = await rufeBefehl('startaufgaben_fortschritt');
         if (!zustand.startaufgabenErneutAbfragen) return fortschritt >= STARTAUFGABEN_ANZAHL;
       } catch (fehler) {
         if (!zustand.startaufgabenErneutAbfragen) throw fehler;
@@ -81,6 +81,7 @@ export function useAutomatischeUpdatepruefung({
   versuchenRef.current = versuchen;
 
   useEffect(() => {
+    if (!suchenErlaubt) return;
     // Startaufgaben eines anderen Fensters melden ihren Fortschritt hierüber.
     const empfang = hoereImEigenenFenster('startaufgaben-verfuegbar', () => {
       if (zustandRef.current.laufend === 'startaufgaben') {
@@ -97,7 +98,7 @@ export function useAutomatischeUpdatepruefung({
       empfang.abmelden();
       clearInterval(takt);
     };
-  }, []);
+  }, [suchenErlaubt]);
 
   useEffect(() => {
     if (fensterBereit) void versuchenRef.current(true);

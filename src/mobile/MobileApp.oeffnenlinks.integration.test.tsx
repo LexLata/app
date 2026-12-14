@@ -35,7 +35,7 @@ const text = () => dom.host.textContent?.replaceAll('\u00a0', ' ') ?? '';
 const aktiveNorm = (xmlId: string) =>
   dom.host.querySelector(`[data-xml-id="${xmlId}"] [style*="var(--aktiv-element)"]`);
 const linkeingabe = () =>
-  dom.host.querySelector<HTMLInputElement>('[data-overlay-art="oeffnen"] input');
+  dom.host.querySelector<HTMLInputElement>('[data-overlay-art="suche"] input');
 async function schliesseImportAb(kurztitel: string, erfolg: boolean) {
   await vi.waitFor(() => expect(importe.has(kurztitel)).toBe(true));
   const auftrag = importe.get(kurztitel);
@@ -66,17 +66,17 @@ for (const art of ['kalt', 'warm'] as const) {
     expect(offeneOverlayArten(dom.host)).toEqual([]);
   });
 
-  it(`${art}: zeigt ohne Treffer das Öffnen-Vollbild mit Linkeingabe und Meldung`, async () => {
+  it(`${art}: zeigt ohne Treffer das Suchoverlay mit Linkeingabe und Meldung`, async () => {
     await zustellen('lexlata://oeffnen/Unbekanntes%20Gesetz');
-    await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen']));
+    await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['suche']));
     expect(linkeingabe()?.value).toBe('Unbekanntes Gesetz');
     expect(text()).toContain('Kein Treffer für diesen Link.');
   });
 
-  it(`${art}: zeigt bei Importfehler das Öffnen-Vollbild mit Linkeingabe und Fehlertext`, async () => {
+  it(`${art}: zeigt bei Importfehler das Suchoverlay mit Linkeingabe und Fehlertext`, async () => {
     await zustellen('lexlata://oeffnen/Neuges');
     await schliesseImportAb('Neuges', false);
-    await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen']));
+    await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['suche']));
     expect(linkeingabe()?.value).toBe('Neuges');
     expect(text()).toContain('Das Gesetz konnte nicht importiert werden.');
   });
@@ -121,7 +121,7 @@ it.each(['§', '99999'])(
     await starten();
     await warm(`lexlata://oeffnen/${encodeURIComponent(suchtext)}`);
     await vi.waitFor(() => expect(text()).toContain('Kein Treffer für diesen Link.'));
-    expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen']);
+    expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
     expect(linkeingabe()?.value).toBe(suchtext);
     expect(native.fetch).not.toHaveBeenCalled();
   },
@@ -201,7 +201,7 @@ describe('vorübergehend unlesbarer Bestand vor der Trefferwahl', () => {
     );
     await warm('lexlata://oeffnen/433%20BGB');
     // Linkeingabe mit Meldung; der Auftrag bleibt trotzdem vorgemerkt.
-    await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen']));
+    await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['suche']));
     expect(linkeingabe()?.value).toBe('433 BGB');
     expect(text().split('Das Gesetz konnte nicht verlässlich geladen werden.')).toHaveLength(2);
     expect(aktiveNorm('p433')).toBeNull();
@@ -254,10 +254,10 @@ describe('vorübergehend unlesbarer Bestand vor der Trefferwahl', () => {
     lesbar = true;
     await starten();
     await warm('lexlata://oeffnen/Unbekannt');
-    await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen']));
+    await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['suche']));
     await gleicheErfolgreichAb();
     await act(async () => {});
-    expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen']);
+    expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
     expect(text().split('Kein Treffer für diesen Link.')).toHaveLength(2);
   });
   it.each(['Normlink', 'ungültigen Link', 'ausdrücklich gewählte Norm'] as const)(
@@ -265,7 +265,7 @@ describe('vorübergehend unlesbarer Bestand vor der Trefferwahl', () => {
     async (abloesung) => {
       await starten();
       await warm('lexlata://oeffnen/433%20BGB');
-      await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen']));
+      await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['suche']));
       if (abloesung === 'Normlink') {
         await warm('lexlata://de-bund/bgb/1');
         await vi.waitFor(() => expect(aktiveNorm('p1')).not.toBeNull());
@@ -351,25 +351,65 @@ async function schliesseImportAbBereit(kurztitel: string) {
 }
 
 it('vor Abschluss des Starts verdrängt ein älterer Öffnen-Link den neueren Normlink nicht', async () => {
-  const abgleich = ausstehendesPromise<void>();
-  const liestIndex = vi.fn();
-  io.vorLesen = (pfad) => {
-    if (pfad !== 'resources/importindizes/de-bund.xml') return;
-    liestIndex();
-    return abgleich.promise;
-  };
-  native.getCurrent.mockResolvedValue(null);
+  const abfrage = ausstehendesPromise<string[] | null>();
+  native.getCurrent.mockReturnValue(abfrage.promise);
   await act(async () => dom.root.render(<MobileApp />));
-  await vi.waitFor(() => expect(liestIndex).toHaveBeenCalled());
+  await vi.waitFor(() => expect(native.getCurrent).toHaveBeenCalledTimes(1));
   await warm('lexlata://oeffnen/Neuges');
   await warm('lexlata://de-bund/bgb/1');
-  await act(async () => abgleich.resolve());
+  await act(async () => abfrage.resolve(null));
   await vi.waitFor(() => expect(aktiveNorm('p1')).not.toBeNull());
   await act(async () => {});
   await act(async () => {});
   expect(importe.has('Neuges')).toBe(false);
   expect(native.fetch).not.toHaveBeenCalled();
   expect(aktiveNorm('p1')).not.toBeNull();
+});
+
+describe('gemeinsamer Importindexabgleich (Phase 1, P1-A2)', () => {
+  const BUND_RESSOURCE = 'resources/importindizes/de-bund.xml';
+
+  it.each(['lexlata://oeffnen/Neuges', 'lexlata://de-bund/neuges'])(
+    'der Start wartet nicht auf verzögerte Indizes; das importbedürftige Ziel %s importiert erst nach dem Abgleich',
+    async (url) => {
+      const abgleich = ausstehendesPromise<void>();
+      io.vorLesen = (pfad) => (pfad === BUND_RESSOURCE ? abgleich.promise : undefined);
+      native.getCurrent.mockResolvedValue([url]);
+      await act(async () => dom.root.render(<MobileApp />));
+      await vi.waitFor(() => expect(dom.host.querySelector('.mobiler-startbildschirm')).toBeNull());
+      await act(async () => {});
+      await act(async () => {});
+      expect(importe.has('Neuges')).toBe(false);
+      expect(native.fetch).not.toHaveBeenCalled();
+      await act(async () => abgleich.resolve());
+      await schliesseImportAb('Neuges', true);
+      await vi.waitFor(() => expect(text()).toContain('Inhalt Neuges'));
+    },
+  );
+
+  it('ein Öffnen-Link wiederholt einen fehlgeschlagenen Abgleich und öffnet danach', async () => {
+    let lesungen = 0;
+    let fehlschlagen = true;
+    io.vorLesen = (pfad) => {
+      if (!pfad.startsWith('resources/importindizes/')) return undefined;
+      if (pfad === BUND_RESSOURCE) lesungen++;
+      return fehlschlagen ? Promise.reject(new Error('Ressource unlesbar')) : undefined;
+    };
+    const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      await starten();
+      // Der Abgleich nach der ersten Anzeige schlägt fehl; die Ansicht bleibt bedienbar.
+      await vi.waitFor(() => expect(lesungen).toBeGreaterThanOrEqual(1));
+      const vorher = lesungen;
+      fehlschlagen = false;
+      await warm('lexlata://oeffnen/Neuges');
+      await schliesseImportAb('Neuges', true);
+      await vi.waitFor(() => expect(text()).toContain('Inhalt Neuges'));
+      expect(lesungen).toBeGreaterThan(vorher);
+    } finally {
+      protokoll.mockRestore();
+    }
+  });
 });
 
 it.each(['lexlata://oeffnen/Neuges', 'lexlata://de-bund/neuges'])(

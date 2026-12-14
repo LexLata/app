@@ -26,6 +26,7 @@ export function mobileAppTestumgebung(native: { getCurrent: Mock }) {
   // (verspätete Suchverzeichnispflege setzt sonst dort `abgeglichen = false`).
   afterEach(async () => {
     await act(() => warteAufSpeicherBatchAbschluss());
+    vi.useRealTimers();
   });
   function richteResizeObserverEin(zeilenweise = false) {
     vi.stubGlobal(
@@ -87,7 +88,7 @@ export function mobileAppTestumgebung(native: { getCurrent: Mock }) {
     for (const kategorie of ['de-bund', 'de-bw', 'eu'])
       io.dateien.set(
         `resources/importindizes/${kategorie}.xml`,
-        `<importindex version="1"><infos><verarbeitungszeit>2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>${kategorie}</normgeber><datenquelle name="Test"/></infos><inhalt/></importindex>`,
+        `<importindex version="1"><infos><quellabrufzeit>2026-10-26T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-26T00:00:00Z</letzteNeuerung><normgeber>${kategorie}</normgeber><datenquelle name="Test"/></infos><inhalt/></importindex>`,
       );
     Element.prototype.scrollIntoView = vi.fn();
     window.matchMedia = vi
@@ -104,13 +105,8 @@ export function mobileAppTestumgebung(native: { getCurrent: Mock }) {
     await act(async () => dom.root.render(<MobileApp />));
     await vi.waitFor(() => expect(dom.host.textContent).not.toContain('Lädt …'));
     await act(async () => {
-      await vi.waitFor(
-        () => {
-          const datei = io.dateien.get('cache/suchverzeichnis.json');
-          expect(datei && JSON.parse(datei).abgeglichen).toBe(true);
-        },
-        { timeout: 2000 },
-      );
+      // Startaufgaben nach der ersten Anzeige (u. a. Suchverzeichnisabgleich) beendet.
+      await vi.waitFor(() => expect(io.startaufgabenBeendet()).toBe(true), { timeout: 2000 });
     });
   }
   async function zustellen(url: string, art: 'kalt' | 'warm') {
@@ -202,6 +198,29 @@ export function offeneOverlayArten(host: ParentNode) {
   ].map((e) => e.dataset.overlayArt);
 }
 
+/** Kontrollierte Uhr für Tests mit fester Scrollposition (vor `starten` aufrufen): Zeit vergeht
+ * weiter wie gewohnt, kann aber mit `warteAufRuhendeTextansicht` ohne Echtzeit vorgestellt werden.
+ * Zurücksetzen mit `vi.useRealTimers()`. */
+export function kontrollierteUhr() {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+}
+
+/** Wartet, bis die Textansicht sichtbar ist (Anzeigetor, ggf. 300-ms-Rückfall), und stellt die
+ * kontrollierte Uhr über die Ruhezeit (150 ms) einer danach nachgeholten Breitenkorrektur hinaus
+ * vor; für Tests mit fester Scrollposition, die erst nach dem vollständigen Start beginnen. */
+export async function warteAufRuhendeTextansicht(host: HTMLElement) {
+  if (!vi.isFakeTimers())
+    throw new Error('warteAufRuhendeTextansicht erfordert kontrollierteUhr()');
+  await vi.waitFor(() =>
+    expect(host.querySelector<HTMLElement>('[aria-label="Gesetzestext"]')?.style.visibility).toBe(
+      'visible',
+    ),
+  );
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(200);
+  });
+}
+
 /** Setzt den Wert eines Eingabefelds wie eine Nutzereingabe. */
 export async function tippe(eingabe: HTMLInputElement, wert: string) {
   const setzen = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
@@ -286,4 +305,11 @@ export async function drueckeMobileTaste(key: string, optionen: KeyboardEventIni
   });
   await act(async () => (document.activeElement ?? window).dispatchEvent(event));
   return event.defaultPrevented;
+}
+
+/** Nimmt den Fokus aus der fokussierten Eingabe (z. B. dem Suchfeld der Hauptansicht). */
+export async function verlasseEingabe() {
+  await act(async () => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
 }

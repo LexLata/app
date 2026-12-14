@@ -1,11 +1,10 @@
 // @vitest-environment jsdom
 // Hintergrundstart und echte Suchoberfläche arbeiten ohne geladene Darstellung auf der Cachedatei.
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
-import { act } from 'react';
+import { act, useEffect } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
-import { useSuchverzeichnisAbgleich } from '@/hooks/useSuchverzeichnis';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { leseSuchverzeichnis } from '@/lib/persistenz/gesetz/gesetz.index';
 
@@ -21,13 +20,16 @@ import {
 import { alleBannerSchliessen, leseBannerStand, meldeDateibefund } from '@/lib/banner/banner.index';
 import { berechneTreffer } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { suchtrefferOeffnenFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
-import { OeffnenOverlayProbe } from '@/test/suchverzeichnis/OeffnenOverlayProbe';
+import { NormmodusSuchProbe } from '@/test/suchverzeichnis/NormmodusSuchProbe';
 
 const dom = domTestWurzel();
 function Probe({ startAbgeschlossen }: { startAbgeschlossen: boolean }) {
-  useSuchverzeichnisAbgleich(startAbgeschlossen);
+  // Wie der Suchverzeichnisschritt der App-Startaufgaben nach dem Start.
+  useEffect(() => {
+    if (startAbgeschlossen) void bereiteSuchverzeichnisVor();
+  }, [startAbgeschlossen]);
   return (
-    <OeffnenOverlayProbe
+    <NormmodusSuchProbe
       gesetze={[]}
       aktivesGesetz={null}
       initialInput="1"

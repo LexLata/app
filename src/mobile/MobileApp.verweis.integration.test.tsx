@@ -13,6 +13,8 @@ import {
   meldeIosMarkierungsfokus,
   mobileAppTestumgebung,
   setzeIosMarkierungsfokusAttrappe,
+  kontrollierteUhr,
+  warteAufRuhendeTextansicht,
 } from '@/test/mobile/mobileAppTestumgebung';
 
 const nativ = vi.hoisted(() => ({ getCurrent: vi.fn(), fetch: vi.fn() }));
@@ -49,7 +51,9 @@ const textbezug = () => overlay()?.querySelector<HTMLInputElement>('input[type=c
 it('speichert den Verweis aus der Auswahlleiste und bearbeitet ihn mit seinem ursprünglichen Bezug', async () => {
   await setzeIosMarkierungsfokusAttrappe();
   localStorage.setItem('lexlata.mobile.tastaturModus', 'system');
+  kontrollierteUhr();
   await starten('lexlata://de-bund/bgb/1');
+  await warteAufRuhendeTextansicht(dom.host);
   const textansicht = finde('[aria-label="Gesetzestext"]');
   assert(textansicht);
   textansicht.scrollTop = 90;

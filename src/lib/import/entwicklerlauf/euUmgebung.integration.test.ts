@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 // euUmgebung.integration.test.ts
-// EU-Lauf mit echtem Index, Formex-Konvertierung und gefaktem externem Dateisystem und Netz.
+// EU-Beschaffung und lokale Erzeugung mit echtem Index, Formex-Konvertierung und gefaktem
+// externem Dateisystem und Netz. Physische Namen ordnet der native Teil zu (auftragsdatei.rs).
 const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -40,10 +41,9 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
     return importindexFixture('de-bund', '');
   },
 }));
-import {
-  erzeugeTauriEuQuelldateienUmgebung,
-  erzeugeTauriEuGesetzesXMLUmgebung,
-} from './euUmgebung';
+import { erzeugeTauriEuQuelldateienUmgebung } from './euUmgebung';
+import { erzeugeTauriGesetzesXMLUmgebung } from './gesetzesxmlUmgebung';
+import { alleImportindexEintraege } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
 import { fuehreQuelldateienLaufAus } from './quelldateienLauf';
 import { fuehreGesetzesXMLLaufAus } from './gesetzesxmlLauf';
 import { formatiereLaufBericht } from './laufBericht';
@@ -56,26 +56,15 @@ const original = new Uint8Array(
 const dateien = new Map<string, string | number[]>();
 let originalStatus = 500;
 let basisStatus = 200;
-function umgebung() {
-  return erzeugeTauriEuQuelldateienUmgebung({
-    merkeGespeichertesGesetz: () => {},
-    mitMeldungsempfaenger: async () => {
-      throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
-    },
-    gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
-    meldeEinschraenkung: () => {},
-  });
-}
-async function lauf(anzahl = Number.MAX_SAFE_INTEGER, kurztitel?: string[]) {
+const umgebung = () => erzeugeTauriEuQuelldateienUmgebung();
+/** Dateiauftrag wie aus `npm run gesetze -- quelldateien` geplant; ohne Angabe alle EU-Gesetze. */
+async function lauf(kurztitel?: string[]) {
   vi.setSystemTime(new Date('2026-10-26T00:00:00Z'));
+  const gesetze = (await alleImportindexEintraege('eu'))
+    .filter((e) => !kurztitel || kurztitel.includes(e.kurztitel))
+    .map(({ kurztitel, langtitel, abrufkennung }) => ({ kurztitel, langtitel, abrufkennung }));
   const arbeit = fuehreQuelldateienLaufAus(
-    // Benannte Kurztitel sollen hier stets neu abgerufen werden.
-    {
-      modus: 'quelldateien',
-      normgeber: 'eu',
-      anzahl,
-      ...(kurztitel ? { kurztitel, neu: true } : {}),
-    },
+    { modus: 'quelldateien', normgeber: 'eu', kennung: 'k', gesetze },
     umgebung(),
   );
   void arbeit.catch(() => {});
@@ -155,25 +144,21 @@ it('prüft die Erreichbarkeit direkt bei Cellar ohne die weitergeleitete Portals
   expect(url.searchParams.get('query')).toBe('ASK{}');
 });
 
-it('verarbeitet alle Dokumenttypen mit kuratiertem Vorrang, speichert unveränderte Bytes und setzt ohne Abrufe wieder auf', async () => {
+it('P4-A4: beschafft alle Dokumenttypen mit kuratiertem Vorrang als unveränderte Bytes ohne GesetzesXML', async () => {
   const bericht = await lauf();
   expect(bericht.teilerfolge).toHaveLength(6);
   expect(bericht.gespeichert).toBe(0);
   expect(formatiereLaufBericht(bericht)).toContain('Teilerfolge: 6');
   expect(dateien.get('konsolidiert/DSGVO')).toEqual(Array.from(konsolidiert));
-  expect(dateien.get('gesetzesxml/DSGVO')).toContain(
-    '<fassung art="konsolidiert" stichtag="2016-05-04"',
-  );
   expect(dateien.has('herkunft/Gesetz 0')).toBe(false);
-  const anzahl = io.fetch.mock.calls.length;
-  expect((await lauf()).gespeichert).toBe(0);
-  expect(io.fetch).toHaveBeenCalledTimes(anzahl);
-  await lauf(1, ['DSGVO']);
-  expect(io.fetch.mock.calls.length).toBeGreaterThan(anzahl);
+  expect([...dateien.keys()].some((k) => k.startsWith('gesetzesxml/'))).toBe(false);
+  expect(
+    io.invoke.mock.calls.some(([b, args]) => b.endsWith('_loeschen') && args?.art !== 'herkunft'),
+  ).toBe(false);
 }, 10000);
 it.each([404, 406])('zählt fehlendes Original bei HTTP %s nicht als Teilerfolg', async (status) => {
   originalStatus = status;
-  const bericht = await lauf(1);
+  const bericht = await lauf(['DSGVO']);
   expect(bericht).toMatchObject({ gespeichert: 1, teilerfolge: [] });
   expect(JSON.parse(String(dateien.get('herkunft/DSGVO')))).toMatchObject({
     ergaenzung: 'nicht-verfuegbar',
@@ -182,7 +167,7 @@ it.each([404, 406])('zählt fehlendes Original bei HTTP %s nicht als Teilerfolg'
 it('weist den Rückfall auf Originaltext getrennt als Erfolg aus', async () => {
   basisStatus = 404;
   originalStatus = 200;
-  const bericht = await lauf(1);
+  const bericht = await lauf(['DSGVO']);
   expect(bericht).toMatchObject({ gespeichert: 1, teilerfolge: [] });
   expect(bericht.zusatzzeilen).toContain('Rückfall auf Originaltext: 1');
   expect(dateien.has('konsolidiert/DSGVO')).toBe(false);
@@ -192,58 +177,66 @@ it('weist den Rückfall auf Originaltext getrennt als Erfolg aus', async () => {
   });
 });
 
+const alteHerkunft = JSON.stringify({
+  basisCelex: '32016R0679',
+  fassung: 'konsolidiert',
+  celex: '02016R0679-20100101',
+  datum: '2010-01-01',
+  ergaenzung: 'fehlgeschlagen',
+});
 it.each([404, 406, 500])(
   'ergänzt bei Original-HTTP %s aus einem nachgewiesenen Alt-Original ohne Teilerfolg',
   async (status) => {
     originalStatus = status;
-    dateien.set(
-      'herkunft/DSGVO',
-      JSON.stringify({
-        basisCelex: '32016R0679',
-        fassung: 'konsolidiert',
-        ergaenzung: 'fehlgeschlagen',
-      }),
-    );
+    dateien.set('herkunft/DSGVO', alteHerkunft);
     dateien.set('original/DSGVO', Array.from(original));
-    const bericht = await lauf(1, ['DSGVO']);
+    const bericht = await lauf(['DSGVO']);
     expect(bericht).toMatchObject({ gespeichert: 1, teilerfolge: [] });
     expect(bericht.zusatzzeilen?.join(' ')).toContain('wiederverwendet');
     expect(JSON.parse(String(dateien.get('herkunft/DSGVO')))).toMatchObject({
       ergaenzung: 'ergaenzt',
       originalBasisCelex: '32016R0679',
     });
+    await offline();
     expect(dateien.get('gesetzesxml/DSGVO')).toContain('erwaegungsgruendeErgaenzt="true"');
   },
 );
 
-async function offline(neu = false) {
+// Dateiauftrag wie aus `npm run gesetze` geplant: Gesetze mit Herkunftsangabe ohne GesetzesXML;
+// mit `alle` auch Gesetze mit vorhandenem XML (gezielte Neuerzeugung).
+async function offline(alle = false) {
   vi.setSystemTime(new Date('2026-10-26T00:00:00Z'));
+  const gesetze = (await alleImportindexEintraege('eu'))
+    .filter(
+      (e) =>
+        dateien.has(`herkunft/${e.kurztitel}`) &&
+        (alle || !dateien.has(`gesetzesxml/${e.kurztitel}`)),
+    )
+    .map(({ kurztitel, langtitel, abrufkennung }) => ({ kurztitel, langtitel, abrufkennung }));
   return fuehreGesetzesXMLLaufAus(
-    {
-      modus: 'gesetzesxml',
-      normgeber: 'eu',
-      anzahl: Number.MAX_SAFE_INTEGER,
-      ...(neu ? { neu } : {}),
-    },
-    erzeugeTauriEuGesetzesXMLUmgebung({
-      merkeGespeichertesGesetz: () => {},
-      mitMeldungsempfaenger: async () => {
-        throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
+    { modus: 'gesetzesxml', normgeber: 'eu', kennung: 'k', gesetze },
+    erzeugeTauriGesetzesXMLUmgebung(
+      {
+        mitMeldungsempfaenger: async () => {
+          throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
+        },
+        gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
+        meldeEinschraenkung: () => {},
       },
-      gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
-      meldeEinschraenkung: () => {},
-    }),
+      'eu',
+    ),
   );
 }
-it('erzeugt alle sechs Dokumenttypen offline identisch und setzt ohne Netz fort', async () => {
+it('erzeugt alle sechs Dokumenttypen offline reproduzierbar ohne Netz', async () => {
   await lauf();
-  const xml = new Map([...dateien].filter(([k]) => k.startsWith('gesetzesxml/')));
   const abrufe = io.fetch.mock.calls.length;
-  expect((await offline()).teilerfolge).toHaveLength(0);
-  for (const key of xml.keys()) dateien.delete(key);
   const bericht = await offline();
   expect(bericht.teilerfolge).toHaveLength(6);
   expect(formatiereLaufBericht(bericht)).toContain('Teilerfolge: 6');
+  const xml = new Map([...dateien].filter(([k]) => k.startsWith('gesetzesxml/')));
+  expect(xml.size).toBe(6);
+  for (const key of xml.keys()) dateien.delete(key);
+  await offline();
   for (const [key, inhalt] of xml) expect(dateien.get(key)).toEqual(inhalt);
   expect(io.fetch).toHaveBeenCalledTimes(abrufe);
   expect(
@@ -252,8 +245,8 @@ it('erzeugt alle sechs Dokumenttypen offline identisch und setzt ohne Netz fort'
     ),
   ).toBe(false);
 }, 10_000);
-it.each(['Archiv', 'Herkunft', 'XML'])(
-  'nimmt nach Abbruch vor der Schreibung von %s sicher wieder auf',
+it.each(['Archiv', 'Herkunft'])(
+  'bestätigt nach Abbruch vor der Schreibung von %s keinen gemischten Stand und nimmt wieder auf',
   async (schritt) => {
     const normal = io.invoke.getMockImplementation();
     if (!normal) throw new Error('Dateibefehle fehlen');
@@ -261,54 +254,34 @@ it.each(['Archiv', 'Herkunft', 'XML'])(
       schritt === 'Archiv'
         ? 'entwicklerlauf_archiv_schreiben'
         : 'entwicklerlauf_arbeitsdatei_schreiben';
-    const art =
-      schritt === 'Archiv' ? 'konsolidiert' : schritt === 'Herkunft' ? 'herkunft' : 'gesetzesxml';
+    const art = schritt === 'Archiv' ? 'konsolidiert' : 'herkunft';
     io.invoke.mockImplementation(async (b, args) => {
       if (b === befehl && args?.art === art) throw new Error('Abbruch');
       return normal(b, args);
     });
-    dateien.set(
-      'herkunft/DSGVO',
-      JSON.stringify({
-        basisCelex: '32016R0679',
-        fassung: 'konsolidiert',
-        celex: '02016R0679-20100101',
-        datum: '2010-01-01',
-        ergaenzung: 'fehlgeschlagen',
-      }),
-    );
+    dateien.set('herkunft/DSGVO', alteHerkunft);
     dateien.set('gesetzesxml/DSGVO', 'Altes GesetzesXML 2010');
     dateien.set('konsolidiert/DSGVO', Array.from(konsolidiert));
-    const arbeit = lauf(1, ['DSGVO']);
+    const arbeit = lauf(['DSGVO']);
     const abbruch = expect(arbeit).rejects.toThrow('Abbruch');
     await vi.runAllTimersAsync();
     await abbruch;
     io.invoke.mockImplementation(normal);
-    const abrufe = io.fetch.mock.calls.length;
-    const bericht = await offline();
-    if (schritt === 'XML') {
-      expect(bericht.teilerfolge).toHaveLength(1);
-      expect(dateien.get('gesetzesxml/DSGVO')).toContain('stichtag="2016-05-04"');
-      expect(dateien.get('gesetzesxml/DSGVO')).not.toContain('01.01.2010');
-    } else {
-      expect(bericht.teilerfolge).toHaveLength(0);
-      expect(dateien.has('gesetzesxml/DSGVO')).toBe(false);
-      if (schritt === 'Herkunft')
-        expect(bericht.zusatzzeilen?.join(' ')).toContain('Archive ohne Herkunftsangabe');
-    }
-    expect(io.fetch).toHaveBeenCalledTimes(abrufe);
-    if (schritt !== 'XML') {
-      await lauf(1);
-      expect(io.fetch.mock.calls.length).toBeGreaterThan(abrufe);
-      expect(dateien.get('gesetzesxml/DSGVO')).toContain('stichtag="2016-05-04"');
-    }
+    // Ohne Herkunft gilt die Gruppe als unvollständig; GesetzesXML bleibt unberührt.
+    expect(dateien.has('herkunft/DSGVO')).toBe(false);
+    expect(dateien.get('gesetzesxml/DSGVO')).toBe('Altes GesetzesXML 2010');
+    await lauf(['DSGVO']);
+    expect(JSON.parse(String(dateien.get('herkunft/DSGVO')))).toMatchObject({
+      celex: '02016R0679-20160504',
+    });
   },
 );
 it('ergänzt nach fehlgeschlagenem Neuabruf in a) und b) dieselben Erwägungsgründe', async () => {
   originalStatus = 200;
-  await lauf(1);
+  await lauf(['DSGVO']);
+  await offline();
   originalStatus = 500;
-  expect((await lauf(1, ['DSGVO'])).teilerfolge).toHaveLength(0);
+  expect((await lauf(['DSGVO'])).teilerfolge).toHaveLength(0);
   const xml = dateien.get('gesetzesxml/DSGVO');
   const abrufe = io.fetch.mock.calls.length;
   expect((await offline(true)).teilerfolge).toHaveLength(0);
@@ -323,39 +296,22 @@ it.each([
   { celex: '02000R0001-20160504' },
   { datum: '2016-02-30', celex: '02016R0679-20160230' },
 ])(
-  'setzt offline nach ungültiger Herkunft %j fort, löscht altes XML und erhält Quellen',
+  'setzt offline nach ungültiger Herkunft %j fort und erhält XML und Quellen',
   async (abweichung) => {
-    await lauf(2);
+    await lauf(['DSGVO']);
+    await offline();
     const text = String(dateien.get('herkunft/DSGVO'));
     const kaputt = JSON.stringify({ ...JSON.parse(text), ...abweichung });
     dateien.set('herkunft/DSGVO', kaputt);
     const archiv = dateien.get('konsolidiert/DSGVO');
+    const xml = dateien.get('gesetzesxml/DSGVO');
     const abrufe = io.fetch.mock.calls.length;
     const bericht = await offline(true);
     expect(bericht.fehlgeschlagen).toHaveLength(1);
-    expect(bericht.teilerfolge).toHaveLength(1);
-    expect(dateien.has('gesetzesxml/DSGVO')).toBe(false);
+    expect(bericht.teilerfolge).toHaveLength(0);
+    expect(dateien.get('gesetzesxml/DSGVO')).toBe(xml);
     expect(dateien.get('herkunft/DSGVO')).toBe(kaputt);
     expect(dateien.get('konsolidiert/DSGVO')).toEqual(archiv);
     expect(io.fetch).toHaveBeenCalledTimes(abrufe);
   },
 );
-it('liest und ersetzt EU-Archive und Herkunft unter ihrer tatsächlichen Schreibweise', async () => {
-  originalStatus = 200;
-  await lauf(1);
-  const xml = dateien.get('gesetzesxml/DSGVO');
-  for (const [key, wert] of [...dateien]) {
-    dateien.delete(key);
-    dateien.set(key.replace('DSGVO', key.startsWith('original/') ? 'Dsgvo' : 'dsgvo'), wert);
-  }
-  const abrufe = io.fetch.mock.calls.length;
-  expect((await offline(true)).gespeichert).toBe(1);
-  expect(io.fetch).toHaveBeenCalledTimes(abrufe);
-  expect(dateien.get('gesetzesxml/dsgvo')).toEqual(xml);
-  expect(dateien.size).toBe(4);
-  originalStatus = 500;
-  expect((await lauf(1, ['DSGVO'])).gespeichert).toBe(1);
-  expect(dateien.get('gesetzesxml/dsgvo')).toEqual(xml);
-  expect(dateien.has('original/Dsgvo')).toBe(true);
-  expect(dateien.size).toBe(4);
-}, 10_000);

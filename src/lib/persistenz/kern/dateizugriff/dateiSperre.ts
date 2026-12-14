@@ -44,7 +44,7 @@ export async function mitDateiSperre<T>(
           art: 'fehler',
           aenderungsstand: 'keine',
           typ: 'fehler',
-          text: 'Die Dateisperre konnte nicht erworben werden. Bitte erneut versuchen.',
+          text: 'Die Datei konnte nicht für die Bearbeitung gesperrt werden. Bitte erneut versuchen.',
         },
         meldungEmpfangen,
       );

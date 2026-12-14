@@ -14,8 +14,9 @@ import {
 
 const { dom, starten } = mobileAppTestumgebung(mobileIosStartAttrappe);
 
-const sucheSelektor = '[data-overlay-art="volltextsuche"]:not([inert])';
-const suche = () => dom.host.querySelector(sucheSelektor);
+const sucheSelektor = '[data-overlay-art="suche"]:not([inert])';
+const suche = () =>
+  dom.host.querySelector(sucheSelektor) ?? dom.host.querySelector('[data-mobile-hauptansicht]');
 const eingabe = () => {
   const feld = suche()?.querySelector('input[aria-label="Suchtext"]');
   assert(feld instanceof HTMLInputElement);
@@ -44,12 +45,12 @@ async function taste(key: string, optionen: KeyboardEventInit = {}, ziel = docum
   await act(async () => (ziel ?? document.body).dispatchEvent(event));
   return event.defaultPrevented;
 }
-async function menueVolltextsuche(bereich: ParentNode) {
-  await klicke(bereich.querySelector('[aria-label="Menü"]'));
-  const eintrag = [
-    ...dom.host.querySelectorAll('[data-overlay-art="menue"]:not([inert]) [role="button"]'),
-  ].find((zeile) => text(zeile) === 'Volltextsuche');
-  await klicke(eintrag);
+// Volltextsuche über die Modusleiste der vorhandenen Suche (das Menü bietet sie nicht mehr an).
+async function volltextmodus(bereich: ParentNode) {
+  const knopf = [...bereich.querySelectorAll('[role="group"] button')].find(
+    (k) => text(k) === 'Volltextsuche',
+  );
+  await klicke(knopf);
 }
 function legeAnderesGesetzAn(normXML: string, kurztitel = 'TEST') {
   io.dateien.set(
@@ -63,15 +64,15 @@ const textansicht = () => dom.host.querySelector('[aria-label="Gesetzestext"]');
 
 afterEach(() => dom.host.remove());
 
-it('öffnet aus der Öffnen-Hauptansicht mit festem Kopf, Gesamtbestand und Systemtastatur', async () => {
+it('öffnet aus der Suchansicht als Hauptansicht mit festem Kopf, Gesamtbestand und Systemtastatur', async () => {
   document.body.append(dom.host);
   legeAnderesGesetzAn(norm(1, 'Eigenständiger Normtitel', 'Fundstelle nach dem Titel'));
   await starten();
   const haupt = dom.host.querySelector('[data-mobile-hauptansicht]');
   assert(haupt);
-  await menueVolltextsuche(haupt);
-  expect(offeneOverlayArten(dom.host)).toEqual(['menue', 'volltextsuche']);
-  expect(suche()?.querySelector('h1')?.textContent).toBe('Volltextsuche');
+  await volltextmodus(haupt);
+  // Moduswechsel in der Hauptansicht öffnet keine Ebene.
+  expect(offeneOverlayArten(dom.host)).toEqual([]);
   expect(document.activeElement).toBe(eingabe());
   expect(modus()).toBeNull();
   expect(zeilen()).toHaveLength(0);
@@ -110,18 +111,16 @@ it('wechselt den Suchbereich per Schaltfläche und Kürzel und navigiert aus dem
     if (pfad.endsWith('TEST_de-bund.xml')) gelesen.push(pfad);
     return undefined;
   };
-  await menueVolltextsuche(dom.host);
-  expect(text(modus())).toBe('Alle Gesetze');
-  await taste('Escape');
-  await taste('Escape');
   await klicke(dom.host.querySelector('[aria-label="Gesetz oder Norm öffnen"]'));
-  const oeffnen = dom.host.querySelector('[data-overlay-art="oeffnen"]');
+  const oeffnen = dom.host.querySelector<HTMLElement>(sucheSelektor);
   assert(oeffnen);
+  const id = oeffnen.dataset.overlayId;
   const oeffnenEingabe = oeffnen.querySelector('input');
   assert(oeffnenEingabe);
   await tippe(oeffnenEingabe, '§ 433');
-  await menueVolltextsuche(oeffnen);
-  expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen', 'menue', 'volltextsuche']);
+  await volltextmodus(oeffnen);
+  expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
+  expect(dom.host.querySelector<HTMLElement>(sucheSelektor)?.dataset.overlayId).toBe(id);
   expect(text(modus())).toBe('Alle Gesetze');
   await tippe(eingabe(), 'ZIEL');
   expect(zeilen().map(text)).toEqual(['§ 433BGB§ 433 Ziel de-bund']);
@@ -133,36 +132,11 @@ it('wechselt den Suchbereich per Schaltfläche und Kürzel und navigiert aus dem
   expect(await taste('f', { metaKey: true })).toBe(true);
   expect(text(modus())).toBe('Alle Gesetze');
   expect(eingabe().value).toBe('ZIEL');
-  const verdeckteZeile = zeilen()[0];
-  assert(verdeckteZeile instanceof HTMLElement);
-  await klicke(suche()?.querySelector('[aria-label="Zurück"]'));
-  // Die ausgeblendete Suche hängt noch inert im DOM; ein Zugriff auf ihre Zeile bleibt wirkungslos.
-  expect(verdeckteZeile.isConnected).toBe(true);
-  expect(verdeckteZeile.closest('[data-overlay-art="volltextsuche"]')?.hasAttribute('inert')).toBe(
-    true,
-  );
-  await klicke(verdeckteZeile);
-  expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen', 'menue']);
-  expect(oeffnenEingabe.value).toBe('§ 433');
-  await klicke(
-    dom.host.querySelector('[data-overlay-art="menue"]:not([inert]) [aria-label="Zurück"]'),
-  );
-  expect(await taste('F', { metaKey: true, shiftKey: true })).toBe(true);
-  expect(text(modus())).toBe('Nur BGB');
-  expect(eingabe().value).toBe('§ 433');
-  await taste('o', { metaKey: true });
-  const neueOeffnenEbene = dom.host.querySelector('[data-overlay-art="oeffnen"]:not([inert])');
-  assert(neueOeffnenEbene);
-  const neuesSuchfeld = neueOeffnenEbene.querySelector('input');
-  assert(neuesSuchfeld);
-  expect(document.activeElement).toBe(neuesSuchfeld);
-  expect(neuesSuchfeld.value).toBe('§ 433');
-  await menueVolltextsuche(neueOeffnenEbene);
   await klicke(modus());
   await tippe(eingabe(), 'Zieleintrag');
   await vi.waitFor(() => expect(zeilen()).toHaveLength(1));
   expect(await taste('Enter', { isComposing: true })).toBe(false);
-  expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen', 'menue', 'volltextsuche']);
+  expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
   expect(await taste('Enter')).toBe(true);
   await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual([]));
   expect(text(textansicht())).toContain('Sonstiger Zieleintrag');
@@ -183,7 +157,7 @@ it('begrenzt auch die Hardwareauswahl auf die 200 sichtbaren Normen', async () =
   await starten();
   expect(await taste('f', { metaKey: true })).toBe(true);
   expect(await taste('F', { metaKey: true, shiftKey: true })).toBe(true);
-  expect(offeneOverlayArten(dom.host)).toEqual(['volltextsuche']);
+  expect(offeneOverlayArten(dom.host)).toEqual([]);
   expect(modus()).toBeNull();
   await tippe(eingabe(), 'gemeinsam');
   await vi.waitFor(() => expect(zeilen()).toHaveLength(200));
@@ -201,7 +175,7 @@ it('begrenzt auch die Hardwareauswahl auf die 200 sichtbaren Normen', async () =
   expect(await taste(' ', { ctrlKey: true })).toBe(false);
   expect(await taste('Process')).toBe(false);
   expect(await taste('Enter', { repeat: true })).toBe(true);
-  expect(offeneOverlayArten(dom.host)).toEqual(['volltextsuche']);
+  expect(offeneOverlayArten(dom.host)).toEqual([]);
   expect(await taste('Enter')).toBe(true);
   await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual([]));
   await vi.waitFor(() =>
@@ -234,7 +208,7 @@ it.each([
     expect(text(textansicht())).toContain('Anfang de-bund');
     expect(eingabe().value).toBe('Fundstelle');
     expect(text(modus())).toBe('Nur BGB');
-    expect(offeneOverlayArten(dom.host)).toEqual(['volltextsuche']);
+    expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
     await klicke(suche()?.querySelector('[aria-label="Zurück"]'));
     expect(
       dom.host
@@ -309,11 +283,11 @@ it.each(['volltextsuche', 'oeffnen'] as const)(
     expect(await taste(ziel === 'oeffnen' ? 'o' : 'f', { metaKey: true })).toBe(true);
     await act(async () => oeffnungFreigeben());
     await act(async () => new Promise((resolve) => setTimeout(resolve, 20)));
-    expect(offeneOverlayArten(dom.host)).toEqual([ziel]);
+    expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
     expect(text(textansicht())).toContain('Anfang de-bund');
     if (ziel === 'oeffnen') {
       const feld = dom.host.querySelector<HTMLInputElement>(
-        '[data-overlay-art="oeffnen"]:not([inert]) input',
+        '[data-overlay-art="suche"]:not([inert]) input',
       );
       expect(feld?.value).toBe('Fundstelle');
     } else {
@@ -323,7 +297,7 @@ it.each(['volltextsuche', 'oeffnen'] as const)(
   },
 );
 
-it('tauscht die beiden Suchoverlays mit exaktem Text und stellt beim Schließen den ursprünglichen Fokus wieder her', async () => {
+it('wechselt im Suchoverlay den Suchmodus mit exaktem Text und stellt beim Schließen den ursprünglichen Fokus wieder her', async () => {
   document.body.append(dom.host);
   await holePlattform();
   await starten('lexlata://de-bund/bgb/1');
@@ -335,7 +309,7 @@ it('tauscht die beiden Suchoverlays mit exaktem Text und stellt beim Schließen 
   await klicke(ausloeser);
   const oeffnenFeld = () => {
     const feld = dom.host.querySelector<HTMLInputElement>(
-      '[data-overlay-art="oeffnen"]:not([inert]) input',
+      '[data-overlay-art="suche"]:not([inert]) input',
     );
     assert(feld);
     return feld;
@@ -344,12 +318,12 @@ it('tauscht die beiden Suchoverlays mit exaktem Text und stellt beim Schließen 
   await tippe(oeffnenFeld(), query);
   for (const alle of [false, true, false]) {
     expect(await taste(alle ? 'F' : 'f', { metaKey: true, shiftKey: alle })).toBe(true);
-    expect(offeneOverlayArten(dom.host)).toEqual(['volltextsuche']);
+    expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
     expect(eingabe().value).toBe(query);
     expect(document.activeElement).toBe(eingabe());
     expect(text(modus())).toBe(alle ? 'Nur BGB' : 'Alle Gesetze');
     expect(await taste('o', { metaKey: true })).toBe(true);
-    expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen']);
+    expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
     expect(oeffnenFeld().value).toBe(query);
     expect(document.activeElement).toBe(oeffnenFeld());
   }
@@ -360,28 +334,30 @@ it('tauscht die beiden Suchoverlays mit exaktem Text und stellt beim Schließen 
   expect(eingabe().value).toBe('');
 });
 
-it('kehrt mit geändertem Suchtext in dieselbe Öffnen-Hauptansicht zurück', async () => {
+it('wechselt in der Suchansicht als Hauptansicht ohne Ebene den Modus und behält den Suchtext', async () => {
   document.body.append(dom.host);
   await holePlattform();
   await starten();
-  const feld = dom.host.querySelector<HTMLInputElement>('[data-mobile-hauptansicht] input');
-  assert(feld);
-  await tippe(feld, '  433 BgB ');
+  const feld = () => {
+    const eingabefeld = dom.host.querySelector<HTMLInputElement>(
+      '[data-mobile-hauptansicht] input',
+    );
+    assert(eingabefeld);
+    return eingabefeld;
+  };
+  await tippe(feld(), '  433 BgB ');
   expect(await taste('f', { metaKey: true })).toBe(true);
-  expect(offeneOverlayArten(dom.host)).toEqual(['volltextsuche']);
+  expect(offeneOverlayArten(dom.host)).toEqual([]);
+  // Ohne aktives Gesetz durchsucht die Volltextsuche alle Gesetze; kein Bereichswechsel.
   expect(modus()).toBeNull();
   expect(eingabe().value).toBe('  433 BgB ');
+  expect(await taste('F', { metaKey: true, shiftKey: true })).toBe(true);
+  expect(modus()).toBeNull();
   await tippe(eingabe(), '  1 BGB ');
   expect(await taste('o', { metaKey: true })).toBe(true);
   expect(offeneOverlayArten(dom.host)).toEqual([]);
-  expect(feld.value).toBe('  1 BGB ');
-  await vi.waitFor(() => expect(document.activeElement).toBe(feld));
-  await taste('f', { metaKey: true });
-  await tippe(eingabe(), 'verwerfen');
-  await taste('Escape');
-  expect(offeneOverlayArten(dom.host)).toEqual([]);
-  expect(feld.value).toBe('  1 BGB ');
-  await vi.waitFor(() => expect(document.activeElement).toBe(feld));
+  expect(feld().value).toBe('  1 BGB ');
+  await vi.waitFor(() => expect(document.activeElement).toBe(feld()));
   expect(await taste('Enter')).toBe(true);
   await vi.waitFor(() => expect(textansicht()).toBeTruthy());
 });
@@ -402,7 +378,7 @@ it.each([
   const oeffnen = () =>
     dom.host.querySelector(
       ansicht === 'Vollbildoverlay'
-        ? '[data-overlay-art="oeffnen"]:not([inert])'
+        ? '[data-overlay-art="suche"]:not([inert])'
         : '[data-mobile-hauptansicht]',
     );
   const feld = oeffnen()?.querySelector('input');
@@ -417,10 +393,9 @@ it.each([
   await tippe(feld, suchtext);
   const wechsel = () => oeffnen()?.querySelector<HTMLElement>('[role="button"][data-idx="0"]');
   await vi.waitFor(() => expect(text(wechsel())).toContain('im Volltext suchen'));
-  expect(wechsel()?.style.background).toBe('transparent');
+  // Das Wechselangebot ist als einzige Zeile vorab markiert.
+  expect(wechsel()?.style.background).toContain('var(--akzent)');
   expect(text(oeffnen())).toContain('Keine Gesetze oder Normen gefunden');
-  // Mobile bietet keine Importindex-Aktualisierung an (FU-22).
-  expect(text(oeffnen())).not.toContain('Importindex aktualisieren');
   expect(oeffnen()?.querySelectorAll('[data-idx]')).toHaveLength(1);
   if (aktion === 'Fertig') {
     await act(async () => feld.focus());
@@ -432,11 +407,13 @@ it.each([
   } else {
     await klicke(aktion === 'Tap' ? wechsel() : modusknopf());
   }
-  await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['volltextsuche']));
+  await vi.waitFor(() =>
+    expect(offeneOverlayArten(dom.host)).toEqual(ansicht === 'Vollbildoverlay' ? ['suche'] : []),
+  );
   expect(eingabe().value).toBe(suchtext);
   expect(text(modus())).toBe(ansicht === 'Vollbildoverlay' ? 'Alle Gesetze' : '');
   await klicke(suche()?.querySelector('button[aria-pressed="true"]'));
-  expect(offeneOverlayArten(dom.host)).toEqual(['volltextsuche']);
+  expect(offeneOverlayArten(dom.host)).toEqual(ansicht === 'Vollbildoverlay' ? ['suche'] : []);
   await klicke(suche()?.querySelector('button[aria-pressed="false"]'));
   await vi.waitFor(() => expect(oeffnen()?.querySelector('input')?.value).toBe(suchtext));
 });
@@ -481,22 +458,203 @@ it.each(['Tap', 'Hardware', 'Fertig'])(
       expect(await taste('Enter')).toBe(true);
     } else {
       expect(zeilen()).toHaveLength(1);
-      expect(zeilen()[0]?.style.background).toBe('transparent');
+      // Die Wechselzeile ist bei vollständigem Bestand ohne Treffer vorab markiert.
+      expect(zeilen()[0]?.style.background).toContain('var(--akzent)');
       expect(text(suche())).toContain('Kein Treffer');
       await drueckeFertig(suche());
     }
-    await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen']));
+    await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual(['suche']));
     const feld = dom.host.querySelector<HTMLInputElement>(
-      '[data-overlay-art="oeffnen"]:not([inert]) input',
+      '[data-overlay-art="suche"]:not([inert]) input',
     );
     expect(feld?.value).toBe(suchtext);
     expect(aktiv('p433')).toBeNull();
     await vi.waitFor(() =>
       expect(
-        text(dom.host.querySelector('[data-overlay-art="oeffnen"]:not([inert]) [data-idx]')),
+        text(dom.host.querySelector('[data-overlay-art="suche"]:not([inert]) [data-idx]')),
       ).toContain('§ 433'),
     );
-    await klicke(dom.host.querySelector('[data-overlay-art="oeffnen"]:not([inert]) [data-idx]'));
+    await klicke(dom.host.querySelector('[data-overlay-art="suche"]:not([inert]) [data-idx]'));
     await vi.waitFor(() => expect(aktiv('p433')).toBeTruthy());
   },
 );
+
+it('wechselt Modus und Suchbereich in derselben Overlay-Ebene und schließt die Suche per Randgeste als Ganzes', async () => {
+  document.body.append(dom.host);
+  await holePlattform();
+  await starten('lexlata://de-bund/bgb/1');
+  await vi.waitFor(() => expect(textansicht()).toBeTruthy());
+  await klicke(dom.host.querySelector('[aria-label="Gesetz oder Norm öffnen"]'));
+  const ebene = () => dom.host.querySelector<HTMLElement>('[data-overlay-art]:not([inert])');
+  const id = ebene()?.dataset.overlayId;
+  expect(id).toBeDefined();
+  const feld = () => {
+    const eingabefeld = ebene()?.querySelector('input');
+    assert(eingabefeld instanceof HTMLInputElement);
+    return eingabefeld;
+  };
+  await tippe(feld(), '§ 433');
+  for (const [kuerzel, optionen, bereich] of [
+    ['f', { metaKey: true }, 'Alle Gesetze'],
+    ['F', { metaKey: true, shiftKey: true }, 'Nur BGB'],
+    ['o', { metaKey: true }, null],
+    ['F', { metaKey: true, shiftKey: true }, 'Nur BGB'],
+  ] as const) {
+    expect(await taste(kuerzel, optionen)).toBe(true);
+    expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
+    expect(ebene()?.dataset.overlayId).toBe(id);
+    expect(feld().value).toBe('§ 433');
+    if (bereich) expect(text(modus())).toBe(bereich);
+    else
+      expect(ebene()?.querySelector('[role="dialog"]')?.getAttribute('aria-label')).not.toBe(
+        'Volltextsuche',
+      );
+  }
+  const flaeche = ebene()?.querySelector('[role="dialog"]');
+  assert(flaeche);
+  await act(async () => {
+    for (const [typ, x, zeit] of [
+      ['pointerdown', 8, 1000],
+      ['pointermove', 70, 1300],
+      ['pointermove', 130, 1600],
+      ['pointermove', 200, 1900],
+      ['pointerup', 260, 2200],
+    ] as const) {
+      const event = new MouseEvent(typ, {
+        bubbles: true,
+        cancelable: true,
+        clientX: x,
+        clientY: 400,
+      });
+      Object.assign(event, { pointerId: 1, isPrimary: true, pointerType: 'touch' });
+      Object.defineProperty(event, 'timeStamp', { value: zeit });
+      flaeche.dispatchEvent(event);
+    }
+  });
+  await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual([]));
+  expect(textansicht()).toBeTruthy();
+});
+
+it('kehrt per Volltext-Kürzel über dem Menü zur vorhandenen Suchebene zurück, ohne Suche darunter öffnet es eine neue', async () => {
+  document.body.append(dom.host);
+  await holePlattform();
+  await starten('lexlata://de-bund/bgb/1');
+  await vi.waitFor(() => expect(textansicht()).toBeTruthy());
+  await klicke(dom.host.querySelector('[aria-label="Gesetz oder Norm öffnen"]'));
+  const ebene = () => dom.host.querySelector<HTMLElement>('[data-overlay-art]:not([inert])');
+  const id = ebene()?.dataset.overlayId;
+  const normfeld = ebene()?.querySelector('input');
+  assert(normfeld);
+  await tippe(normfeld, '§ 433');
+  await klicke(ebene()?.querySelector('[aria-label="Menü"]'));
+  expect(offeneOverlayArten(dom.host)).toEqual(['suche', 'menue']);
+  expect(await taste('f', { metaKey: true })).toBe(true);
+  expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
+  expect(ebene()?.dataset.overlayId).toBe(id);
+  expect(text(modus())).toBe('Alle Gesetze');
+  expect(eingabe().value).toBe('§ 433');
+
+  await taste('Escape');
+  await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual([]));
+  await klicke(dom.host.querySelector('[aria-label="Menü"]'));
+  expect(offeneOverlayArten(dom.host)).toEqual(['menue']);
+  expect(await taste('F', { metaKey: true, shiftKey: true })).toBe(true);
+  expect(offeneOverlayArten(dom.host)).toEqual(['menue', 'suche']);
+  expect(text(modus())).toBe('Nur BGB');
+});
+
+it.each([
+  ['Hauptansicht', 'normeingaben'],
+  ['Hauptansicht', 'lexlata'],
+  ['Vollbildoverlay', 'normeingaben'],
+  ['Vollbildoverlay', 'system'],
+] as const)(
+  'behält in der %s Eingabefeld, Text, Fokus und Selektion über Moduswechsel (Tastatur: %s)',
+  async (ansicht, tastaturModus) => {
+    document.body.append(dom.host);
+    localStorage.setItem('lexlata.mobile.tastaturModus', tastaturModus);
+    await starten(ansicht === 'Vollbildoverlay' ? 'lexlata://de-bund/bgb/1' : undefined);
+    if (ansicht === 'Vollbildoverlay')
+      await klicke(dom.host.querySelector('[aria-label="Gesetz oder Norm öffnen"]'));
+    const bereich = () =>
+      dom.host.querySelector<HTMLElement>(
+        ansicht === 'Vollbildoverlay' ? sucheSelektor : '[data-mobile-hauptansicht]',
+      );
+    const ebenenId = bereich()?.dataset.overlayId;
+    const feld = bereich()?.querySelector('input');
+    assert(feld);
+    expect(document.activeElement).toBe(feld);
+    const lexlataIn = {
+      normmodus: tastaturModus !== 'system',
+      volltextmodus: tastaturModus === 'lexlata',
+    };
+    const pruefeKopf = (modus: keyof typeof lexlataIn, beschriftung: string) => {
+      expect(bereich()?.querySelector('input')).toBe(feld);
+      expect(feld.getAttribute('aria-label')).toBe(beschriftung);
+      expect(feld.readOnly).toBe(lexlataIn[modus]);
+      expect(bereich()?.querySelector('.lexlata-tastatur-taste') !== null).toBe(lexlataIn[modus]);
+      expect(bereich()?.querySelector('[aria-label="Menü"]')).not.toBeNull();
+      // Zurück zum Gesetz nur im Suchoverlay über dem Gesetz.
+      expect(bereich()?.querySelector('[aria-label="Zurück"]') !== null).toBe(
+        ansicht === 'Vollbildoverlay',
+      );
+      expect(bereich()?.dataset.overlayId).toBe(ebenenId);
+      expect(document.activeElement).toBe(feld);
+      expect(feld.value).toBe('Treu und Glauben');
+      expect([feld.selectionStart, feld.selectionEnd]).toEqual([5, 8]);
+    };
+    await tippe(feld, 'Treu und Glauben');
+    await act(async () => feld.setSelectionRange(5, 8));
+    pruefeKopf('normmodus', 'Gesetz oder Norm eingeben');
+
+    const moduswahl = (text_: string) =>
+      [...(bereich()?.querySelectorAll('[role="group"] button') ?? [])].find(
+        (knopf) => text(knopf) === text_,
+      );
+    await klicke(moduswahl('Volltextsuche'));
+    pruefeKopf('volltextmodus', 'Suchtext');
+    await klicke(moduswahl('Norm öffnen'));
+    pruefeKopf('normmodus', 'Gesetz oder Norm eingeben');
+  },
+);
+
+it('schließt das Suchoverlay mit dem Kürzel des wirksamen Modus bzw. Bereichs, ohne doppelte Ausführung', async () => {
+  document.body.append(dom.host);
+  await holePlattform();
+  await starten('lexlata://de-bund/bgb/1');
+  await vi.waitFor(() => expect(textansicht()).toBeTruthy());
+  expect(await taste('f', { metaKey: true })).toBe(true);
+  expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
+  const id = suche()?.getAttribute('data-overlay-id');
+  expect(text(modus())).toBe('Alle Gesetze');
+  await tippe(eingabe(), 'Ziel');
+  // Anderer Bereich wechselt in derselben Ebene; eine Wiederholung führt nichts erneut aus.
+  expect(await taste('f', { metaKey: true, shiftKey: true })).toBe(true);
+  expect(await taste('f', { metaKey: true, shiftKey: true, repeat: true })).toBe(true);
+  expect(text(modus())).toBe('Nur BGB');
+  expect(suche()?.getAttribute('data-overlay-id')).toBe(id);
+  expect(eingabe().value).toBe('Ziel');
+  // Erneutes Kürzel des wirksamen Bereichs schließt die Suche.
+  expect(await taste('f', { metaKey: true, shiftKey: true })).toBe(true);
+  await vi.waitFor(() => expect(offeneOverlayArten(dom.host)).toEqual([]));
+});
+
+it('lässt das Kürzel des wirksamen Modus in der Suchansicht als Hauptansicht wirkungslos', async () => {
+  document.body.append(dom.host);
+  await starten();
+  const haupt = () => dom.host.querySelector('[data-mobile-hauptansicht]');
+  const feld = haupt()?.querySelector('input');
+  assert(feld);
+  expect(await taste('o', { metaKey: true })).toBe(false);
+  expect(await taste('f', { metaKey: true })).toBe(true);
+  expect(feld.getAttribute('aria-label')).toBe('Suchtext');
+  // Ohne aktives Gesetz gilt nur „alle Gesetze“; beide Volltextkürzel treffen das wirksame Ziel
+  // und werden ohne Wirkung beansprucht.
+  expect(await taste('f', { metaKey: true })).toBe(true);
+  expect(await taste('f', { metaKey: true, shiftKey: true })).toBe(true);
+  expect(feld.getAttribute('aria-label')).toBe('Suchtext');
+  expect(offeneOverlayArten(dom.host)).toEqual([]);
+  expect(haupt()?.querySelector('input')).toBe(feld);
+  expect(await taste('o', { metaKey: true })).toBe(true);
+  expect(feld.getAttribute('aria-label')).toBe('Gesetz oder Norm eingeben');
+});

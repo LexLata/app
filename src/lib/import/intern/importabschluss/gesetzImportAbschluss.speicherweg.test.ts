@@ -37,7 +37,6 @@ vi.mock('@tauri-apps/plugin-fs', () =>
 );
 
 const kontext: ReferenzKontext = {
-  merkeGespeichertesGesetz: () => {},
   mitMeldungsempfaenger: async () => {
     throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
   },
@@ -48,10 +47,12 @@ const pruefempfaenger = { vormerken: io.vormerken, abschliessen: io.abschliessen
 let meldungen: AktionsMeldung[];
 const empfangen = (meldung: AktionsMeldung) => meldungen.push(meldung);
 function xml(normgeber = 'de-bund', text = 'Text', zeit = '2026-01-01T00:00:00Z') {
-  return `<gesetz version="1"><infos><kurztitel>GG</kurztitel><langtitel>Grundgesetz</langtitel><normgeber>${normgeber}</normgeber><verarbeitungszeit>${zeit}</verarbeitungszeit></infos><inhalt><norm id="n"><bezeichnung>§ 1</bezeichnung><text><absatz>${text}</absatz></text></norm></inhalt></gesetz>`;
+  return `<gesetz version="1"><infos><kurztitel>GG</kurztitel><langtitel>Grundgesetz</langtitel><normgeber>${normgeber}</normgeber><quellabrufzeit>${zeit}</quellabrufzeit></infos><inhalt><norm id="n"><bezeichnung>§ 1</bezeichnung><text><absatz>${text}</absatz></text></norm></inhalt></gesetz>`;
 }
 function schreiben() {
-  return io.invoke.mock.calls.filter(([name]) => name === 'atomar_datei_schreiben');
+  return io.invoke.mock.calls.filter(
+    ([name]) => name === 'atomar_datei_schreiben' || name === 'aktualisiere_gesetzesmetadaten',
+  );
 }
 function titelScheitert(normgeber = 'de-bund') {
   io.dateien.set(
@@ -71,6 +72,7 @@ function importieren(empfaenger: AktionsMeldungEmpfaenger | undefined = empfange
   return taggeUndSpeichereGesetzesXML(
     xml(),
     'GG',
+    new Date(),
     undefined,
     undefined,
     false,
@@ -97,7 +99,7 @@ beforeEach(() => {
       if (name === 'gesetz_dateistempel_lesen') return gesetzDateistempelAttrappe(io.dateien);
       if (name === 'datei_sperre_erwerben') return 'token';
       if (name === 'datei_sperre_freigeben') return;
-      if (name === 'atomar_datei_schreiben') {
+      if (name === 'atomar_datei_schreiben' || name === 'aktualisiere_gesetzesmetadaten') {
         io.dateien.set(args.relativerPfad, args.inhalt);
         return;
       }
@@ -145,6 +147,7 @@ it.each(['neu', 'aktualisiert', 'unveraendert'] as const)(
         : await taggeUndSpeichereGesetzesXML(
             xml(),
             'GG',
+            new Date(),
             undefined,
             undefined,
             true,
@@ -210,6 +213,7 @@ it('Hauptfensterstandard erhält bei Titel-Folgefehler den Erfolg und einen vers
     await taggeUndSpeichereGesetzesXML(
       xml(),
       'GG',
+      new Date(),
       undefined,
       undefined,
       false,
@@ -242,6 +246,7 @@ it('unveränderte Aktualisierung bewahrt Darstellung und meldet fertig trotz Tit
   const ergebnis = await taggeUndSpeichereGesetzesXML(
     xml(),
     'GG',
+    new Date(),
     (f) => phasen.push(f.phase),
     undefined,
     true,
@@ -274,7 +279,7 @@ it('Titelschreibfehler erhält den EU-Importerfolg einschließlich neuerer Versi
     },
   );
   const ergebnis = await importiereGesetzesXML(
-    xml('eu', 'Neu', '2026-02-01T00:00:00Z'),
+    xml('eu', 'Neu', '2026-02-01T00:00:00Z').replaceAll('quellabrufzeit', 'letzteNeuerung'),
     undefined,
     empfangen,
   );
@@ -298,6 +303,7 @@ it('Hauptfensterstandard nennt bei Prüfzeitpunktauffrischung keine Inhaltsände
     await taggeUndSpeichereGesetzesXML(
       xml(),
       'GG',
+      new Date(),
       undefined,
       undefined,
       true,
@@ -325,6 +331,7 @@ it('zielgerichteter Abbruch unmittelbar vor Schreiben bleibt erkennbar und schre
     taggeUndSpeichereGesetzesXML(
       xml(),
       'GG',
+      new Date(),
       undefined,
       undefined,
       false,
@@ -369,6 +376,7 @@ it.each([false, true])(
     const ergebnis = await taggeUndSpeichereGesetzesXML(
       eingang,
       'Bgb',
+      new Date(),
       undefined,
       undefined,
       true,
@@ -407,6 +415,7 @@ it('erkennt wiederholte Onlineaktualisierung trotz Bestandsreferenz und erhält 
     taggeUndSpeichereGesetzesXML(
       inhalt,
       'Gg',
+      new Date(),
       undefined,
       undefined,
       true,
@@ -420,12 +429,15 @@ it('erkennt wiederholte Onlineaktualisierung trotz Bestandsreferenz und erhält 
   expect(gespeichert).toContain('<kurztitel>GG</kurztitel>');
   expect(gespeichert).toContain('<normgeber>de-bund</normgeber>');
   expect(await aktualisieren(quelle)).toMatchObject({ art: 'erfolg', kategorie: 'unveraendert' });
-  expect(schreiben().at(-1)![1]).toMatchObject({ nurVerarbeitungszeit: true });
+  expect(io.invoke).toHaveBeenCalledWith(
+    'aktualisiere_gesetzesmetadaten',
+    expect.objectContaining({ erwartet: gespeichert }),
+  );
   expect(await aktualisieren(quelle.replace('Neuer Text', 'neuer Text'))).toMatchObject({
     art: 'erfolg',
     kategorie: 'aktualisiert',
   });
-  expect(schreiben().at(-1)![1]).not.toHaveProperty('nurVerarbeitungszeit');
+  expect(schreiben().at(-1)![1]).toMatchObject({ inhalt: expect.stringContaining('neuer Text') });
 });
 
 it.each([

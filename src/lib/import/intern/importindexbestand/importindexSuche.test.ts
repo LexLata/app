@@ -8,7 +8,7 @@
 // aus dem linkedom-Polyfill in setupNode.ts (siehe vitest.config.ts).
 
 import { readFileSync } from 'node:fs';
-import { serialisiereImportindex } from './importindexErstellung';
+import { serialisiereImportindex } from './importindexSerialisierung';
 import { pruefeXmlWohlgeformtheit } from '@/test/plattform/xmlPruefung';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fc from 'fast-check';
@@ -25,6 +25,8 @@ vi.mock('@/lib/import/intern/importindexbestand/importindexVorinstallation', () 
 }));
 
 vi.mock('@/lib/persistenz/kern/kern.index', () => ({
+  mitDateiSperre: (_pfad: string, aktion: (token: string) => Promise<unknown>) => aktion('sperre'),
+  appDatenImportindexExistiert: async (pfad: string) => appDatenSpeicher.has(pfad),
   sicherstelleOrdner: vi.fn(() => Promise.resolve()),
   appDatenLesen: vi.fn((pfad: string) => {
     const inhalt = appDatenSpeicher.get(pfad);
@@ -61,7 +63,7 @@ function importindexXml(
         `<gesetz><kurztitel>${e.kurztitel}</kurztitel><langtitel>${e.langtitel}</langtitel><abrufkennung>${e.abrufkennung}</abrufkennung></gesetz>`,
     )
     .join('');
-  return `<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt>${gesetze}</inhalt></importindex>`;
+  return `<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt>${gesetze}</inhalt></importindex>`;
 }
 
 beforeEach(() => {
@@ -245,7 +247,7 @@ describe('leseGesamtenImportindex', () => {
   it('MUTATIONSTEST: überspringt einen Eintrag ohne kurztitel', async () => {
     appDatenSpeicher.set(
       APPDATA_PFAD,
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt><gesetz><langtitel>X</langtitel><abrufkennung>L1</abrufkennung></gesetz></inhalt></importindex>',
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt><gesetz><langtitel>X</langtitel><abrufkennung>L1</abrufkennung></gesetz></inhalt></importindex>',
     );
     expect(await leseGesamtenImportindex(DATEINAME)).toEqual([]);
   });
@@ -253,7 +255,7 @@ describe('leseGesamtenImportindex', () => {
   it('MUTATIONSTEST: überspringt einen Eintrag ohne abrufkennung', async () => {
     appDatenSpeicher.set(
       APPDATA_PFAD,
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt><gesetz><kurztitel>BGB</kurztitel><langtitel>X</langtitel></gesetz></inhalt></importindex>',
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt><gesetz><kurztitel>BGB</kurztitel><langtitel>X</langtitel></gesetz></inhalt></importindex>',
     );
     expect(await leseGesamtenImportindex(DATEINAME)).toEqual([]);
   });
@@ -261,7 +263,7 @@ describe('leseGesamtenImportindex', () => {
   it('behandelt einen fehlenden langtitel als leeren String, statt den Eintrag zu überspringen', async () => {
     appDatenSpeicher.set(
       APPDATA_PFAD,
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt><gesetz><kurztitel>BGB</kurztitel><abrufkennung>L1</abrufkennung></gesetz></inhalt></importindex>',
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt><gesetz><kurztitel>BGB</kurztitel><abrufkennung>L1</abrufkennung></gesetz></inhalt></importindex>',
     );
     expect(await leseGesamtenImportindex(DATEINAME)).toEqual([
       { kurztitel: 'BGB', langtitel: '', abrufkennung: 'L1' },
@@ -271,7 +273,7 @@ describe('leseGesamtenImportindex', () => {
   it('trimmt Whitespace um kurztitel/langtitel/abrufkennung', async () => {
     appDatenSpeicher.set(
       APPDATA_PFAD,
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt><gesetz><kurztitel> BGB </kurztitel><langtitel> X </langtitel><abrufkennung> L1 </abrufkennung></gesetz></inhalt></importindex>',
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt><gesetz><kurztitel> BGB </kurztitel><langtitel> X </langtitel><abrufkennung> L1 </abrufkennung></gesetz></inhalt></importindex>',
     );
     expect(await leseGesamtenImportindex(DATEINAME)).toEqual([
       { kurztitel: 'BGB', langtitel: 'X', abrufkennung: 'L1' },
@@ -281,7 +283,7 @@ describe('leseGesamtenImportindex', () => {
   it('MUTATIONSTEST: liest ausschließlich Elemente unter importindex > inhalt > gesetz, nicht beliebig verschachtelte <gesetz>-Elemente andernorts', async () => {
     appDatenSpeicher.set(
       APPDATA_PFAD,
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><anderswo><gesetz><kurztitel>FALSCH</kurztitel><langtitel>X</langtitel><abrufkennung>L9</abrufkennung></gesetz></anderswo><inhalt><gesetz><kurztitel>RICHTIG</kurztitel><langtitel>X</langtitel><abrufkennung>L1</abrufkennung></gesetz></inhalt></importindex>',
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><anderswo><gesetz><kurztitel>FALSCH</kurztitel><langtitel>X</langtitel><abrufkennung>L9</abrufkennung></gesetz></anderswo><inhalt><gesetz><kurztitel>RICHTIG</kurztitel><langtitel>X</langtitel><abrufkennung>L1</abrufkennung></gesetz></inhalt></importindex>',
     );
     const eintraege = await leseGesamtenImportindex(DATEINAME);
     expect(eintraege.map((e) => e.kurztitel)).toEqual(['RICHTIG']);
@@ -299,9 +301,9 @@ describe('leseGesamtenImportindex', () => {
 // ---------------------------------------------------------------------------
 
 describe('uebernehmeImportindexDatei', () => {
-  it('kein Bestand -> übernimmt den Import immer als neu, unabhängig vom verarbeitungszeit-Tag', async () => {
+  it('kein Bestand -> übernimmt den Import immer als neu, bei gültigem Q/N', async () => {
     const importXml =
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt></inhalt></importindex>';
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt></inhalt></importindex>';
     const ergebnis = await uebernehmeImportindexDatei(importXml);
     expect(ergebnis).toEqual({ kategorie: 'de-bund', aktion: 'neu' });
     expect(appDatenSpeicher.get(APPDATA_PFAD)).toBe(importXml);
@@ -310,10 +312,10 @@ describe('uebernehmeImportindexDatei', () => {
   it('Import ist neuer als der Bestand -> ersetzt und meldet "neu"', async () => {
     appDatenSpeicher.set(
       APPDATA_PFAD,
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2020-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt></inhalt></importindex>',
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2020-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2020-01-01T00:00:00Z</letzteNeuerung></infos><inhalt></inhalt></importindex>',
     );
     const importXml =
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt></inhalt></importindex>';
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt></inhalt></importindex>';
     const ergebnis = await uebernehmeImportindexDatei(importXml);
     expect(ergebnis).toEqual({ kategorie: 'de-bund', aktion: 'neu' });
     expect(appDatenSpeicher.get(APPDATA_PFAD)).toBe(importXml);
@@ -321,19 +323,19 @@ describe('uebernehmeImportindexDatei', () => {
 
   it('Import ist NICHT neuer als der Bestand -> bleibt unveraendert, kein Schreiben', async () => {
     const bestehendesXml =
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt></inhalt></importindex>';
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt></inhalt></importindex>';
     appDatenSpeicher.set(APPDATA_PFAD, bestehendesXml);
     const importXml =
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2020-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt></inhalt></importindex>';
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2020-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2020-01-01T00:00:00Z</letzteNeuerung></infos><inhalt></inhalt></importindex>';
     const ergebnis = await uebernehmeImportindexDatei(importXml);
     expect(ergebnis).toEqual({ kategorie: 'de-bund', aktion: 'unveraendert' });
     expect(appDatenSpeicher.get(APPDATA_PFAD)).toBe(bestehendesXml);
   });
 
-  it('Import ohne lesbaren verarbeitungszeit-Tag wird vor jedem Bestandsabgleich abgelehnt', async () => {
+  it('Import ohne lesbaren quellabrufzeit-Tag wird vor jedem Bestandsabgleich abgelehnt', async () => {
     appDatenSpeicher.set(
       APPDATA_PFAD,
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2020-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt></inhalt></importindex>',
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2020-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2020-01-01T00:00:00Z</letzteNeuerung></infos><inhalt></inhalt></importindex>',
     );
     await expect(
       uebernehmeImportindexDatei(
@@ -345,7 +347,7 @@ describe('uebernehmeImportindexDatei', () => {
 
   it('erkennt BW am direkten Quelleelement ohne Standardabgleich', async () => {
     const importXmlBw =
-      '<importindex version="1"><infos><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt><abrufkennung>https://www.landesrecht-bw.de/beispiel</abrufkennung></inhalt></importindex>';
+      '<importindex version="1"><infos><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt><abrufkennung>https://www.landesrecht-bw.de/beispiel</abrufkennung></inhalt></importindex>';
     const ergebnis = await uebernehmeImportindexDatei(importXmlBw);
     expect(ergebnis.kategorie).toBe('de-bw');
     expect(synchronisiereEineDateiMock).not.toHaveBeenCalled();
@@ -368,28 +370,28 @@ describe('importindexDateiPfad', () => {
 // ---------------------------------------------------------------------------
 
 describe('importindexStatus', () => {
-  it('keine Datei vorhanden -> verarbeitungszeit/herkunft null, aktiv false (kein laufender Vorgang)', async () => {
+  it('keine Datei vorhanden -> quellabrufzeit/herkunft null, aktiv false (kein laufender Vorgang)', async () => {
     const status = await importindexStatus('de-bund');
-    expect(status).toEqual({ aktiv: false, verarbeitungszeit: null, herkunft: null });
+    expect(status).toEqual({ aktiv: false, quellabrufzeit: null, herkunft: null });
   });
 
-  it('vorhandene Datei -> liest verarbeitungszeit/herkunft aus dem verarbeitungszeit-Tag', async () => {
+  it('vorhandene Datei -> liest Quellabrufzeit und Herkunft aus dem Kopf', async () => {
     appDatenSpeicher.set(
       APPDATA_PFAD,
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit herkunft="standard">2026-01-01T00:00:00.000Z</verarbeitungszeit></infos><inhalt></inhalt></importindex>',
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-01-01T00:00:00.000Z</quellabrufzeit><letzteNeuerung herkunft="standard">2026-01-01T00:00:00.000Z</letzteNeuerung></infos><inhalt></inhalt></importindex>',
     );
     const status = await importindexStatus('de-bund');
-    expect(status.verarbeitungszeit?.toISOString()).toBe('2026-01-01T00:00:00.000Z');
+    expect(status.quellabrufzeit?.toISOString()).toBe('2026-01-01T00:00:00.000Z');
     expect(status.herkunft).toBe('standard');
   });
 
   it("verwendet die zur Kategorie passende Datei ('de-bw' liest nicht die Bund-Datei)", async () => {
     appDatenSpeicher.set(
       APPDATA_PFAD,
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt></inhalt></importindex>',
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt></inhalt></importindex>',
     );
     const status = await importindexStatus('de-bw');
-    expect(status.verarbeitungszeit).toBeNull();
+    expect(status.quellabrufzeit).toBeNull();
   });
 });
 
@@ -435,7 +437,7 @@ it('liest gültige serialisierte Indizes und weist abweichende Version zurück',
   for (const version of ['1', '2']) {
     appDatenSpeicher.set(
       APPDATA_PFAD,
-      serialisiereImportindex(eintraege, 'de-bund').replace(
+      serialisiereImportindex(eintraege, 'de-bund', new Date('2026-01-01T00:00:00Z')).replace(
         'importindex version="1"',
         `importindex version="${version}"`,
       ),

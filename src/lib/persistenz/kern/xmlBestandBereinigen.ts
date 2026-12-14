@@ -94,7 +94,7 @@ function meldeBereinigt(
       ...(eigene?.detail ? { detail: eigene.detail } : {}),
       text:
         eigene?.text ??
-        `Die Datei ‚${datei}' enthielt ungültige oder nicht mehr zuordenbare Angaben. Sie wurden entfernt; gültige Inhalte bleiben erhalten.`,
+        `Die Datei „${datei}“ enthielt ungültige oder nicht mehr zuzuordnende Angaben. Diese wurden entfernt. Gültige Inhalte bleiben erhalten.`,
     },
     meldungEmpfangen,
   );
@@ -114,7 +114,7 @@ function meldeNichtBereinigt(
       grund: 'nichtBereinigt',
       betroffen: datei,
       ...(sicherungspfad ? { sicherung: sicherungspfad } : {}),
-      text: `Die Datei ‚${datei}' konnte nicht bereinigt werden.${sicherungspfad ? '' : ' Das Original bleibt erhalten.'}`,
+      text: `Die Datei „${datei}“ konnte nicht bereinigt werden.${sicherungspfad ? '' : ' Das Original bleibt erhalten.'}`,
     },
     meldungEmpfangen,
   );

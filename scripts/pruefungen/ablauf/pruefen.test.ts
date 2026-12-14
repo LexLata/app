@@ -50,6 +50,16 @@ describe('Prüflauf', () => {
     ).toEqual(['pruefen:typen', 'pruefen:lint-voll', 'pruefen:tests']);
   });
 
+  it('lässt den BW-Browsertest in Kurz- und Vollprüfung aus', () => {
+    const paket: { scripts: Record<string, string> } = JSON.parse(
+      readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
+    );
+    const { scripts } = paket;
+    expect(scripts['pruefen:bw-browser']).toBe('node scripts/pruefungen/ablauf/bw-browsertest.mjs');
+    for (const voll of [false, true])
+      expect(pruefskripteAuswaehlen(scripts, { voll })).not.toContain('pruefen:bw-browser');
+  });
+
   it('nimmt vollpruefen-Skripte nur in die Vollprüfung auf, pruefen-Skripte in beide', () => {
     const scripts = {
       'pruefen:typen': 'tsc --noEmit',

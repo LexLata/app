@@ -95,10 +95,13 @@ const quellen = [
 const pruefempfaenger = { vormerken: io.vormerken, abschliessen: io.abschliessen };
 let meldungen: AktionsMeldung[];
 const empfangen = (meldung: AktionsMeldung) => meldungen.push(meldung);
+function istSchreibbefehl(name: string) {
+  return name === 'atomar_datei_schreiben' || name === 'aktualisiere_gesetzesmetadaten';
+}
+
 function schreiben() {
   return io.invoke.mock.calls.filter(
-    ([name, args]) =>
-      name === 'atomar_datei_schreiben' && args.relativerPfad.startsWith('gesetze/'),
+    ([name, args]) => istSchreibbefehl(name) && args.relativerPfad.startsWith('gesetze/'),
   );
 }
 function schreibeAttrappenDatei(args: { relativerPfad: string; inhalt: string }) {
@@ -155,7 +158,7 @@ beforeEach(() => {
   ]) {
     io.dateien.set(
       `importindizes/${kategorie}.xml`,
-      `<importindex version="1"><infos><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit><normgeber>${kategorie}</normgeber><datenquelle name="${datenquellenname}"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>`,
+      `<importindex version="1"><infos><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung><normgeber>${kategorie}</normgeber><datenquelle name="${datenquellenname}"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>`,
     );
   }
   io.fetch.mockImplementation(async () => ({
@@ -183,7 +186,7 @@ beforeEach(() => {
       }
       if (name === 'datei_sperre_erwerben') return 'token';
       if (name === 'datei_sperre_freigeben') return;
-      if (name === 'atomar_datei_schreiben') {
+      if (istSchreibbefehl(name)) {
         schreibeAttrappenDatei(args);
         return;
       }
@@ -617,8 +620,7 @@ describe('P7b: Abbruch an der Netz- und Speichergrenze', () => {
     const vorher = io.invoke.getMockImplementation();
     if (!vorher) throw new Error('Die native Attrappe fehlt.');
     io.invoke.mockImplementation(async (name, args) => {
-      if (name === 'atomar_datei_schreiben' && args.relativerPfad === pfad)
-        await geschrieben.promise;
+      if (istSchreibbefehl(name) && args.relativerPfad === pfad) await geschrieben.promise;
       return vorher(name, args);
     });
     io.abschliessen.mockImplementation(
@@ -740,7 +742,8 @@ describe('Hilfsfensterreichbarer Dispatch mit echtem Quellen-/Speicherabschluss'
       const ergebnis = await aktualisiereGesetz(gesetz, undefined, empfangen);
       expect(ergebnis).toMatchObject({ art: 'erfolg', kategorie: 'unveraendert' });
       if (ergebnis.art !== 'erfolg') throw new Error('Erfolg erwartet');
-      expect(ergebnis.gesetz.elemente).toBe(gesetz.elemente);
+      expect(ergebnis.gesetz.elemente).toMatchObject([{ typ: 'norm', data: { xmlId: '1' } }]);
+      expect(JSON.stringify(ergebnis.gesetz.elemente)).toContain('Ein erster Satz.');
       expect(meldungen).toContainEqual(
         expect.objectContaining({
           anlass: 'synchronisation',
@@ -833,7 +836,7 @@ describe('Hilfsfensterreichbarer Dispatch mit echtem Quellen-/Speicherabschluss'
   it('EU-Bundle erreicht Befunde aus Bestand und gespeichertem Abschluss', async () => {
     io.dateien.set(
       'resources/europa/testg.xml',
-      '<gesetz><infos><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><normgeber>eu</normgeber><verarbeitungszeit>2026-10-14T00:00:00Z</verarbeitungszeit></infos><inhalt><norm><bezeichnung>Artikel 1</bezeichnung><absatz>Text</absatz></norm></inhalt></gesetz>',
+      '<gesetz><infos><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><normgeber>eu</normgeber><quellabrufzeit>2026-10-14T00:00:00Z</quellabrufzeit></infos><inhalt><norm><bezeichnung>Artikel 1</bezeichnung><absatz>Text</absatz></norm></inhalt></gesetz>',
     );
     io.archivstatus = 'archiviert';
     io.dateien.set('gesetze/Fremd_de-bund.xml', 'kaputt');
@@ -888,7 +891,7 @@ describe('Hilfsfensterreichbarer Dispatch mit echtem Quellen-/Speicherabschluss'
     async (quelle) => {
       const original = io.invoke.getMockImplementation()!;
       io.invoke.mockImplementation(async (name: string, args: { relativerPfad: string }) => {
-        if (name === 'atomar_datei_schreiben') throw new Error('Schreiben abgewiesen');
+        if (istSchreibbefehl(name)) throw new Error('Schreiben abgewiesen');
         return original(name, args);
       });
       const ergebnis = await importiereGesetze(['testg'], quelle.normgeber, undefined, empfangen);
@@ -966,7 +969,7 @@ describe('Gesetzesreferenzimport mit echter erster/frischer Bestandsladung und S
       io.dateien.set('gesetze/Fremd_de-sn.xml', 'kaputt');
       const original = io.invoke.getMockImplementation()!;
       io.invoke.mockImplementation(async (name: string, args: { relativerPfad: string }) => {
-        if (name === 'atomar_datei_schreiben') throw new Error('Schreibfehler');
+        if (istSchreibbefehl(name)) throw new Error('Schreibfehler');
         return original(name, args);
       });
       const ergebnis = await importiereGesetzesreferenz(referenz, undefined, empfangen);
@@ -1090,7 +1093,7 @@ describe('Gesetzesreferenzimport mit echter erster/frischer Bestandsladung und S
 it('Gesetzesreferenzimport erhält beim echten EU-Bündel den Titel-Folgefehler und Importabschluss', async () => {
   io.dateien.set(
     'resources/europa/EMRK_europarat.xml',
-    '<gesetz version="1"><infos><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><normgeber>eu</normgeber><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt><norm id="n"><bezeichnung>Art. 1</bezeichnung><text><absatz>Text</absatz></text></norm></inhalt></gesetz>',
+    '<gesetz version="1"><infos><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><normgeber>eu</normgeber><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit></infos><inhalt><norm id="n"><bezeichnung>Art. 1</bezeichnung><text><absatz>Text</absatz></text></norm></inhalt></gesetz>',
   );
   titelScheitert('eu');
   const ergebnis = await importiereGesetzesreferenz(
@@ -1208,7 +1211,7 @@ describe('Verweisimport-Aktionskern mit echten Import-/Aktualisierungs- und Spei
       io.dateien.set('gesetze/Fremd_de-sn.xml', 'kaputt');
       const original = io.invoke.getMockImplementation()!;
       io.invoke.mockImplementation(async (name: string, args: { relativerPfad: string }) => {
-        if (name === 'atomar_datei_schreiben') throw new Error('Schreibfehler');
+        if (istSchreibbefehl(name)) throw new Error('Schreibfehler');
         return original(name, args);
       });
       const fehlt = { kurztitel: 'FehltG', normgeber: 'de-bund' };
@@ -1511,7 +1514,7 @@ it('parallele echte Einzelimporte erhalten späte Prüfmeldungen im jeweiligen A
     async (vorgang, _ergebnis, empfaenger: AktionsMeldungEmpfaenger) => {
       const schreibaufruf = io.invoke.mock.calls.find(
         ([name, args]) =>
-          name === 'atomar_datei_schreiben' &&
+          istSchreibbefehl(name) &&
           args.vorgang === vorgang &&
           args.relativerPfad.startsWith('gesetze/'),
       );

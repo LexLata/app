@@ -43,10 +43,6 @@ function reduzierteBewegung(): boolean {
   return window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches === true;
 }
 
-type Ebenenersatz<A extends string> = Omit<OverlayEbene<A>, 'id'> & {
-  beimEntfernen?: (id: number) => void;
-};
-
 function istZulaessigeKombination(
   oberste: OverlayDarstellung | undefined,
   neu: OverlayDarstellung,
@@ -232,7 +228,6 @@ export function useOverlaySteuerung<A extends string>(
       wechsleZiel,
       absicht,
       vorbereiten,
-      ebenenersatz,
       danach,
     }: {
       art: 'alle' | 'zurueck' | 'oberste';
@@ -240,7 +235,6 @@ export function useOverlaySteuerung<A extends string>(
       wechsleZiel?: () => boolean;
       absicht?: AbortSignal;
       vorbereiten?: Parameters<OverlaySteuerung<A>['ersetzeStapel']>[0];
-      ebenenersatz?: Ebenenersatz<A>;
       danach?: () => void;
     }): Promise<boolean> {
       if (!montiert.current || absicht?.aborted) return Promise.resolve(false);
@@ -303,13 +297,6 @@ export function useOverlaySteuerung<A extends string>(
       function entferneBestaetigteEbenen() {
         if (stapelRef.current !== aktuell) return false;
         const bleibendeEbenen = art === 'alle' ? [] : aktuell.slice(0, -1);
-        if (ebenenersatz && oberste) {
-          const { beimEntfernen, ...ebene } = ebenenersatz;
-          const id = naechsteId.current++;
-          fokus.uebertrageUrsprung(oberste.id, id);
-          if (beimEntfernen) entfernRueckrufe.current.set(id, beimEntfernen);
-          bleibendeEbenen.push({ id, ...ebene });
-        }
         if (aktuell.length > 0) setze(bleibendeEbenen);
         danach?.();
         return true;
@@ -343,7 +330,7 @@ export function useOverlaySteuerung<A extends string>(
       vorgang.ergebnis = ausfuehren();
       return vorgang.ergebnis;
     },
-    [ersetze, fokus, setze],
+    [ersetze, setze],
   );
 
   const ersetzeStapel = useCallback<OverlaySteuerung<A>['ersetzeStapel']>(
@@ -353,19 +340,6 @@ export function useOverlaySteuerung<A extends string>(
   const schliesseOberste = useCallback<OverlaySteuerung<A>['schliesseOberste']>(
     (id, danach) => schliessen({ art: 'oberste', id, danach }),
     [schliessen],
-  );
-  const ersetzeOberste = useCallback<OverlaySteuerung<A>['ersetzeOberste']>(
-    (id, art, beimEntfernen, oberflaeche) => {
-      const darstellung = darstellungJeArt[art];
-      const darunter = stapelRef.current.at(-2)?.darstellung;
-      if (!istZulaessigeKombination(darunter, darstellung)) return Promise.resolve(false);
-      return schliessen({
-        art: 'oberste',
-        id,
-        ebenenersatz: { art, darstellung, beimEntfernen, oberflaeche },
-      });
-    },
-    [darstellungJeArt, schliessen],
   );
   const zurueck = useCallback((id?: number) => schliessen({ art: 'zurueck', id }), [schliessen]);
   const alleSchliessen = useCallback(
@@ -410,7 +384,6 @@ export function useOverlaySteuerung<A extends string>(
       zurueck,
       alleSchliessen,
       ersetzeStapel,
-      ersetzeOberste,
       liesOberflaeche,
       erfasseOberflaeche,
       registriereOberflaeche,
@@ -430,7 +403,6 @@ export function useOverlaySteuerung<A extends string>(
       zurueck,
       alleSchliessen,
       ersetzeStapel,
-      ersetzeOberste,
       liesOberflaeche,
       erfasseOberflaeche,
       registriereOberflaeche,

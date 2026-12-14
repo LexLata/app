@@ -1,10 +1,11 @@
 // oeffnenVorschlaege.test.ts
 // Start- und Fallbackvorschläge sowie Indexbedarfsvertrag über das öffentliche Interface.
-import { expect, it } from 'vitest';
+import { assert, expect, it } from 'vitest';
 import { gesetzMitNormen, normaleNorm } from '@/test/gesetz/gesetzFabriken';
 import {
   alsSuchverzeichniseintrag,
   alsSuchverzeichniseintraege,
+  DREISSIG_RANGLISTENREFERENZEN,
 } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { ImportindexSucheEintrag } from '@/lib/domain/importindex/importindexSucheEintrag';
@@ -94,15 +95,17 @@ it.each(['§', '§ ', ' §  '])('behandelt „%s“ wie eine leere Eingabe', (q)
   expect(paragraph.vorlaeufig.brauchtImportindex).toBe(leer.vorlaeufig.brauchtImportindex);
   expect(paragraph.vorlaeufig.installierteTreffer).toEqual(leer.vorlaeufig.installierteTreffer);
   expect(paragraph.treffer).toEqual(leer.treffer);
-  expect(paragraph.treffer.slice(0, 3)).toEqual(['inst:Gelesen', 'inst:ZPO', 'imp:BGB']);
+  expect(paragraph.treffer.slice(0, 4)).toEqual([
+    'inst:Gelesen',
+    'inst:ZPO',
+    'inst:Eigenes',
+    'imp:BGB',
+  ]);
   const voll = alsSuchverzeichniseintraege(Array.from({ length: 30 }, (_, i) => gesetz(`H${i}`)));
-  const vieleZeiten = new Map(voll.map((e, i) => [gesetzesreferenzSchluessel(e), i + 1]));
-  expect(vorschlaege(q, voll, index, { zeit: vieleZeiten }).vorlaeufig.brauchtImportindex).toBe(
-    false,
-  );
+  expect(vorschlaege(q, voll).vorlaeufig.brauchtImportindex).toBe(false);
 });
 
-it('trennt Historie, installierte aus der Rangliste und Importe; übrige nie angezeigte fehlen', () => {
+it('ordnet alle lesbaren installierten Gesetze vor Importangeboten', () => {
   const nichtInRangliste = gesetz('Eigenes');
   const angezeigt = gesetz('Gelesen');
   const bgb = gesetz('BGB');
@@ -118,6 +121,7 @@ it('trennt Historie, installierte aus der Rangliste und Importe; übrige nie ang
     'inst:BGB',
     'inst:GG',
     'inst:ZPO',
+    'inst:Eigenes',
     'imp:StGB',
     'imp:VwGO',
     'imp:StPO',
@@ -132,7 +136,7 @@ it('unterscheidet gleiche Kurztitel verschiedener Normgeber', () => {
   const lboBund = gesetz('LBO', 'de-bund');
   const idx = { 'de-bund': [], eu: [], 'de-bw': [angebot('LBO')] };
   const { treffer } = vorschlaege('', alsSuchverzeichniseintraege([lboBund]), idx);
-  expect(treffer).toEqual(['imp:LBO']);
+  expect(treffer).toEqual(['inst:LBO', 'imp:LBO']);
   const lboBw = gesetz('LBO', 'de-bw');
   expect(vorschlaege('', alsSuchverzeichniseintraege([lboBw]), idx).treffer).toEqual(['inst:LBO']);
 });
@@ -295,3 +299,73 @@ it('lässt nach installierten und ausgeblendeten Angeboten die besten 30 sichtba
     ...folgende.slice(0, 27).map((eintrag) => ({ art: 'index', quelle: 'de-bund', eintrag })),
   ]);
 });
+
+it.each(['', '§', '99999'])('ordnet frühere Anzeigen in den Ranglistenangeboten für %j', (q) => {
+  const aktiv = gesetz('ZPO');
+  const bestand = alsSuchverzeichniseintraege([aktiv, aktiv]);
+  const zeit = zeiten([
+    [gesetz('VwVfG'), 5],
+    [gesetz('StGB'), 2],
+    [gesetz('HGB'), 2],
+  ]);
+  const { treffer } = vorschlaege(q, bestand, index, { zeit });
+  expect(treffer).toEqual([
+    ...(q === '99999' ? [] : ['inst:ZPO']),
+    'imp:VwVfG',
+    'imp:StGB',
+    'imp:HGB',
+    'imp:BGB',
+    'imp:GG',
+    'imp:VwGO',
+    'imp:StPO',
+    'imp:EUV',
+    'imp:AEUV',
+  ]);
+});
+
+it('liefert für BGB auf dem Gerät das genaue StGB-Angebot, sobald dessen Index vorliegt', () => {
+  const bgb = { ...gesetz('BGB'), langtitel: 'Bürgerliches Gesetzbuch' };
+  const { vorlaeufig, treffer } = vorschlaege('stgb', alsSuchverzeichniseintraege([bgb]));
+  expect(vorlaeufig.brauchtImportindex).toBe(true);
+  expect(vorlaeufig.installierteTreffer).toEqual([]);
+  expect(treffer).toEqual(['imp:StGB']);
+});
+
+it.each(['stgb', '433 stgb'])('priorisiert bei %j vor der gemeinsamen Trefferobergrenze', (q) => {
+  const gesetze = Array.from({ length: 31 }, (_, i) =>
+    gesetz(`StGB ${String(i).padStart(2, '0')}`),
+  );
+  const eintraege = alsSuchverzeichniseintraege(gesetze);
+  const zuletztAngezeigt = gesetze[30];
+  assert(zuletztAngezeigt);
+  const zeit = zeiten([[zuletztAngezeigt, 1]]);
+  const { vorlaeufig, treffer } = vorschlaege(q, eintraege, index, { zeit });
+  expect(vorlaeufig.installierteTreffer.map(zeile)).toEqual([
+    'inst:StGB 30',
+    ...gesetze.slice(0, 29).map((g) => `inst:${g.kurztitel}`),
+  ]);
+  expect(treffer).toEqual([
+    'imp:StGB',
+    'inst:StGB 30',
+    ...gesetze.slice(0, 28).map((g) => `inst:${g.kurztitel}`),
+  ]);
+  expect(treffer).toEqual(berechneTreffer(q, eintraege, null, index, false, zeit).map(zeile));
+});
+
+it.each(['', '99999'])(
+  'wendet bei %j die Ranglistenobergrenze nach der Anzeigepriorität an',
+  (q) => {
+    const referenzen = [...DREISSIG_RANGLISTENREFERENZEN, gesetz('StVG')];
+    const idx = {
+      'de-bund': referenzen
+        .filter((r) => r.normgeber === 'de-bund')
+        .map((r) => angebot(r.kurztitel)),
+      'de-bw': referenzen.filter((r) => r.normgeber === 'de-bw').map((r) => angebot(r.kurztitel)),
+      eu: referenzen.filter((r) => r.normgeber === 'eu').map((r) => angebot(r.kurztitel)),
+    };
+    const { treffer } = vorschlaege(q, [], idx, { zeit: zeiten([[gesetz('StVG'), 2]]) });
+    expect(treffer).toHaveLength(30);
+    expect(treffer[0]).toBe('imp:StVG');
+    expect(treffer).not.toContain('imp:FamFG');
+  },
+);

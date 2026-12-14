@@ -59,10 +59,10 @@ it('Hülle um useVirtualizer lässt virtuelle Elemente und Positionen unverände
       clientHeight: { value: 400 },
       clientWidth: { value: 800 },
     });
-    const getItemKey = (i: number) => `k${i}`;
-    let instanz!: ReturnType<typeof echt.useVirtualizer<HTMLDivElement, Element>>;
+    const getItemKey = (i: number): `k${number}` => `k${i}`;
+    let instanz!: ReturnType<typeof echt.useVirtualizer<HTMLDivElement, Element, `k${number}`>>;
     function Probe() {
-      instanz = bibliothek.useVirtualizer({
+      instanz = bibliothek.useVirtualizer<HTMLDivElement, Element, `k${number}`>({
         count: 500,
         getScrollElement: () => container,
         getItemKey,
@@ -73,6 +73,10 @@ it('Hülle um useVirtualizer lässt virtuelle Elemente und Positionen unverände
     }
     const root = createRoot(document.body.appendChild(document.createElement('div')));
     await act(async () => root.render(createElement(Probe)));
+    const schluesselfunktion = instanz.options.getItemKey;
+    await act(async () => root.render(createElement(Probe)));
+    expect(instanz.options.getItemKey).toBe(schluesselfunktion);
+    expect(instanz.options.getItemKey(3)).toBe('k3');
     const zeile = document.createElement('div');
     zeile.setAttribute('data-index', '3');
     Object.defineProperty(zeile, 'getBoundingClientRect', { value: () => ({ height: 123 }) });

@@ -6,7 +6,7 @@ import { gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { act } from 'react';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
-import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { ladeFavoriten } from '@/lib/persistenz/nutzerdaten/favoritenSpeicher';
 // Verzögert nur die Auflösung des dynamischen Imports. Der Dialog bleibt echt.
@@ -37,7 +37,7 @@ it('ist schon beim Nachladen schließbar und speichert danach aufgelöste Favori
     aktivesOverlay: 'favoritenHinzufuegen',
     aktivesGesetz: gesetz,
   });
-  await act(async () => dom.root.render(<AppOverlayHost {...props} />));
+  await act(async () => dom.root.render(<OverlayHostMitSucheingabe {...props} />));
   try {
     expect(dom.host.querySelector('[data-overlay-aktiv]')?.textContent).toContain(
       'Favoriten hinzufügen: BGB',
@@ -47,11 +47,13 @@ it('ist schon beim Nachladen schließbar und speichert danach aufgelöste Favori
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     });
     expect(props.onSchliessen).toHaveBeenCalledOnce();
-    await act(async () => dom.root.render(<AppOverlayHost {...props} aktivesOverlay={null} />));
+    await act(async () =>
+      dom.root.render(<OverlayHostMitSucheingabe {...props} aktivesOverlay={null} />),
+    );
   } finally {
     laden.freigeben();
   }
-  await act(async () => dom.root.render(<AppOverlayHost {...props} />));
+  await act(async () => dom.root.render(<OverlayHostMitSucheingabe {...props} />));
   await vi.waitFor(() => {
     expect(dom.host.querySelector('textarea')).toBe(document.activeElement);
   });

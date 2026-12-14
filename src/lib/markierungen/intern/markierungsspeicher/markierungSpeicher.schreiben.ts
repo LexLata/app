@@ -14,7 +14,7 @@ export async function schreibeMarkierungsXML(
 ): Promise<void> {
   if (!istWohlgeformtesMarkierungsXML(inhalt))
     throw new Error(
-      `Die Markierungsdatei ‚${relativerPfad}' wurde nicht gespeichert: Der Inhalt ist kein wohlgeformtes MarkierungsXML.`,
+      `Die Markierungsdatei „${relativerPfad}“ wurde nicht gespeichert: Der Inhalt ist kein wohlgeformtes MarkierungsXML.`,
     );
   await nutzerdatenSchreiben(relativerPfad, inhalt, token, vorgang);
 }

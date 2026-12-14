@@ -8,9 +8,14 @@ import {
   ExportauswahlInhalt,
   useExportauswahl,
 } from '@/components/dateiaustausch-bedienung/dateiaustausch-bedienung.index';
+import { plattformFallsBekannt } from '@/lib/plattform/tauriHelpers';
 import { ExportOverlay } from './ExportOverlay';
 
 const { speichern } = vi.hoisted(() => ({ speichern: vi.fn(async () => null) }));
+vi.mock('@/lib/plattform/tauriHelpers', async (original) => ({
+  ...(await original<typeof import('@/lib/plattform/tauriHelpers')>()),
+  plattformFallsBekannt: vi.fn(),
+}));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ save: speichern }));
 
 const referenz = { kurztitel: '§ 12 Abs. 1', normgeber: 'de-bund' };
@@ -37,6 +42,7 @@ beforeEach(() => {
   document.body.append(host);
   root = createRoot(host);
   speichern.mockClear();
+  vi.mocked(plattformFallsBekannt).mockReturnValue('windows');
 });
 
 afterEach(async () => {
@@ -165,11 +171,26 @@ it('markiert zehn eindeutige Desktop-Buchstaben und schaltet jeweils die zugehö
   expect(markierung?.style.fontWeight).toBe('inherit');
 });
 
-it.each([{ ctrlKey: true }, { metaKey: true }])(
-  'wählt die vollständige Sammlung per Enter mit %j und startet den Export',
-  async (modifier) => {
+it.each([
+  ['windows', { ctrlKey: true }, { metaKey: true }],
+  ['macos', { metaKey: true }, { ctrlKey: true }],
+] as const)(
+  'startet den vollständigen Export nur mit der Primärtaste und Enter auf %s',
+  async (plattform, primaer, andereTaste) => {
+    vi.mocked(plattformFallsBekannt).mockReturnValue(plattform);
     await oeffnen();
-    await taste('Enter', modifier);
+    await taste('e');
+    for (const modifier of [
+      andereTaste,
+      { shiftKey: true },
+      { altKey: true },
+      { ...primaer, shiftKey: true },
+    ]) {
+      await taste('Enter', modifier);
+    }
+    expect(auswahl()).toEqual([aktuellesGesetzLabel, 'Einstellungen']);
+    expect(speichern).not.toHaveBeenCalled();
+    await taste('Enter', primaer);
     expect(auswahl()).toEqual(['Vollständige Sammlung']);
     expect(speichern).toHaveBeenCalledOnce();
   },

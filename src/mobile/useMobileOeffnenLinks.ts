@@ -17,7 +17,7 @@ type MobileOverlayArt = keyof typeof OVERLAY_DARSTELLUNG;
 /**
  * Liefert die Ausführung eines Öffnen-Links: Der erste Treffer öffnet sich in der
  * Hauptansicht (ggf. nach Import); ohne Treffer oder bei Fehler öffnet sich das
- * Öffnen-Vollbildoverlay mit Linkeingabe und Meldung. Ein neuerer Öffnen-Link, ein neuerer
+ * Suchoverlay (Norm öffnen) mit Linkeingabe und Meldung. Ein neuerer Öffnen-Link, ein neuerer
  * Gesetzes- oder Normlink, ein ungültiger Link oder eine ausdrückliche Zielwahl löst den
  * laufenden samt Suche, Öffnung und Vormerkung ab; nach dem Abbau bleibt ein laufender
  * Auftrag wirkungslos. Ein vorübergehend unausführbarer Auftrag wird nach dem nächsten
@@ -26,6 +26,8 @@ type MobileOverlayArt = keyof typeof OVERLAY_DARSTELLUNG;
 export function useMobileOeffnenLinks(
   ziele: ReturnType<typeof useZielnavigation>,
   overlays: OverlaySteuerung<MobileOverlayArt>,
+  /** Bedarfspfad des App-Starts: Jeder Auftrag wartet auf die gemeinsame Importindexvorbereitung. */
+  importindizesVorbereiten: () => Promise<void>,
 ) {
   const auftrag = useRef<{
     kennung: number;
@@ -63,8 +65,10 @@ export function useMobileOeffnenLinks(
     };
   }, [zielwahlStand]);
   const ausfuehren = useOeffnenLinkNavigation({
+    importindizesVorbereiten,
     zeigeSuchfehler: ({ suchtext, meldung, ohneAktivesGesetz }) =>
-      overlays.oeffne('oeffnen', (id) => ziele.entwerte((besitzer) => besitzer === id), {
+      overlays.oeffne('suche', (id) => ziele.entwerte((besitzer) => besitzer === id), {
+        suchziel: { modus: 'normmodus' },
         suchtext,
         meldung,
         ohneAktivesGesetz,

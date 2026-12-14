@@ -7,7 +7,7 @@ import {
 } from '@/test/tabs/tabBestandFuerTest';
 import { suchverzeichnisTestdatei } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 // Gesamtabnahme durch Bedienung des echten Overlays und seiner Trefferzeilen.
-import { act, useCallback, useState, useEffect, useRef } from 'react';
+import { act, useCallback, useState, useEffect } from 'react';
 import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { strToU8, zipSync } from 'fflate';
 import { HauptansichtFixture } from '@/test/hauptfenster/HauptansichtFixture';
@@ -16,8 +16,9 @@ import { ladeLesezeichen } from '@/lib/persistenz/nutzerdaten/lesezeichenSpeiche
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { EinklappZustand, Tab } from '@/lib/domain/app/appTypes';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
+import { normmodusBedienung } from '@/test/suchverzeichnis/normmodusBedienung';
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OeffnenScreenFixture } from '@/test/suchverzeichnis/OeffnenScreenFixture';
+import { MobileNormmodusErgebnisseFixture } from '@/test/suchverzeichnis/MobileNormmodusErgebnisseFixture';
 import { importiereGesetze } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import { loeseNormzielNachImportAuf } from '@/lib/gesetz-laden/gesetz-laden.index';
 import {
@@ -29,7 +30,7 @@ import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index
 import { gesetzDarstellung, normaleNorm, gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import { artikelkontextGesetz } from '@/test/gesetz/artikelkontext';
 import { suchtrefferOeffnenFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
-import { OeffnenOverlayProbe } from '@/test/suchverzeichnis/OeffnenOverlayProbe';
+import { NormmodusSuchProbe } from '@/test/suchverzeichnis/NormmodusSuchProbe';
 import { useOeffnenLinkSteuerung } from '@/test/suchverzeichnis/oeffnenLinkSteuerung';
 
 // Ausschließlich externe Grenzen ersetzen; Suche, Index, Import und Speicher laufen echt.
@@ -85,6 +86,7 @@ vi.mock('@tauri-apps/api/core', () => ({
       name: string,
       args?: { relativerPfad: string; inhalt: string; vorgangskennung?: string },
     ) => {
+      if (name === 'importindex_existiert') return io.dateien.has(args?.relativerPfad ?? '');
       if (name === 'atomar_datei_schreiben' && args) {
         if (io.cacheSchreibenFehler && args.relativerPfad === 'cache/suchverzeichnis.json')
           throw new Error('Cache schreibgeschützt');
@@ -162,20 +164,7 @@ afterEach(async () => {
   await vi.dynamicImportSettled();
   dom.host.remove();
 });
-async function taste(key: string) {
-  await act(async () =>
-    window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true })),
-  );
-}
-async function tippen(text: string) {
-  const input = dom.host.querySelector('input');
-  const setzen = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-  assert(input && setzen);
-  await act(async () => {
-    setzen.call(input, text);
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-  });
-}
+const { taste, tippen } = normmodusBedienung(dom);
 it.each([
   ['1', lbo, undefined, 0, 'lbo-1'],
   ['1', lbo, undefined, 1, 'lbo-0'],
@@ -188,7 +177,7 @@ it.each([
     const oeffnen = vi.fn();
     await act(async () =>
       dom.root.render(
-        <OeffnenOverlayProbe
+        <NormmodusSuchProbe
           gesetze={[lbo, eg]}
           aktivesGesetz={aktiv}
           aktivesElementId={aktivesElementId}
@@ -213,7 +202,7 @@ it('zeigt nur das Importangebot und öffnet nach Import die Hauptnorm', async ()
   const oeffnen = vi.fn();
   await act(async () =>
     dom.root.render(
-      <OeffnenOverlayProbe
+      <NormmodusSuchProbe
         gesetze={[]}
         aktivesGesetz={null}
         onSchliessen={() => {}}
@@ -290,7 +279,7 @@ it('Tab, Suche und gespeichertes Lesezeichen verwenden dasselbe aktive EG-Elemen
           verlaufBedienung={ohneAktion}
         />
         <output data-gemeldeter-tabtitel>{tabTitel.tab}</output>
-        <OeffnenOverlayProbe
+        <NormmodusSuchProbe
           gesetze={[eg]}
           aktivesGesetz={eg}
           aktivesElementId={einklappZustandRef.current[key]?.aktivesElementId}
@@ -327,9 +316,7 @@ function OeffnenLinkProbe({
   oeffnen: (...args: unknown[]) => void;
   suchtext?: string;
 }) {
-  const importindexVorbereitungRef = useRef<Promise<void> | null>(null);
   const navigieren = useOeffnenLinkNavigation({
-    importindexVorbereitungRef,
     zeigeSuchfehler: () => {
       throw new Error('Erfolgreicher Import darf kein Suchfehler sein');
     },
@@ -361,7 +348,7 @@ it.each([
     await act(async () =>
       dom.root.render(
         weg === 'desktop' ? (
-          <OeffnenOverlayProbe
+          <NormmodusSuchProbe
             gesetze={[]}
             aktivesGesetz={null}
             initialInput={suchtext}
@@ -371,7 +358,7 @@ it.each([
             onInstalliertOeffnen={suchtrefferOeffnenFuerTest([], oeffnen, () => {})}
           />
         ) : weg === 'mobil' ? (
-          <OeffnenScreenFixture onGesetzGewaehlt={oeffnen} />
+          <MobileNormmodusErgebnisseFixture onGesetzGewaehlt={oeffnen} />
         ) : (
           <OeffnenLinkProbe oeffnen={oeffnen} suchtext={suchtext} />
         ),
@@ -426,7 +413,7 @@ it.each([
     await act(async () =>
       dom.root.render(
         weg === 'desktop' ? (
-          <OeffnenOverlayProbe
+          <NormmodusSuchProbe
             gesetze={[]}
             aktivesGesetz={null}
             onSchliessen={() => {}}
@@ -435,7 +422,7 @@ it.each([
             onInstalliertOeffnen={suchtrefferOeffnenFuerTest([], oeffnen, () => {})}
           />
         ) : (
-          <OeffnenScreenFixture onGesetzGewaehlt={oeffnen} />
+          <MobileNormmodusErgebnisseFixture onGesetzGewaehlt={oeffnen} />
         ),
       ),
     );
@@ -496,7 +483,7 @@ it.each([false, true])(
     io.cacheSchreibenFehler = true;
     const neuXML = altXML
       .replace('altes-ziel', 'neues-ziel')
-      .replace('</infos>', '<verarbeitungszeit>2026-11-06T12:00:00Z</verarbeitungszeit></infos>');
+      .replace('</infos>', '<letzteNeuerung>2026-11-06T12:00:00Z</letzteNeuerung></infos>');
     io.dateien.set('resources/europa/ersatz.xml', neuXML);
     const ergebnis = await importiereGesetze(
       [{ kurztitel: 'LBO', abrufkennung: 'ersatz.xml' }],
@@ -543,7 +530,7 @@ describe('Importangebot bei anderswo gespeichertem Gesetz', () => {
     const installiertGeoeffnet = vi.fn();
     await act(async () =>
       dom.root.render(
-        <OeffnenOverlayProbe
+        <NormmodusSuchProbe
           gesetze={[]}
           aktivesGesetz={null}
           onSchliessen={() => {}}

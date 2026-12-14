@@ -128,6 +128,12 @@ impl DateiSperren {
         );
         Ok(token)
     }
+    pub(crate) fn pruefe_offene_sitzung(&self, sitzung: u64) -> Result<(), String> {
+        if self.zustand()?.geschlossen.contains(&sitzung) {
+            return Err("Fenster ist geschlossen.".into());
+        }
+        Ok(())
+    }
     pub(crate) fn freigeben(&self, sitzung: u64, token: &str) -> Result<(), String> {
         let mut z = self.zustand()?;
         if let Some(h) = z.tokens.get_mut(token) {

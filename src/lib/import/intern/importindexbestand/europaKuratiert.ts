@@ -106,3 +106,23 @@ export async function leseKuratierteListe(
     };
   }
 }
+
+/** Überlagert einen geprüften EU-Importindex mit den kuratierten Kurztiteln des App-Stands. */
+export async function ueberlagereEuImportangebote(
+  eintraege: ImportindexSucheEintrag[],
+  leseRessource?: (pfad: string) => Promise<string>,
+): Promise<VerzeichnisErgebnis> {
+  const kuratiert = await leseKuratierteListe(leseRessource);
+  return {
+    eintraege: legeKuratierteListeUeber(
+      eintraege,
+      kuratiert.eintraege.map(({ abrufkennung, kurztitel, langtitel, alternativen }) => ({
+        celex: abrufkennung,
+        ...(alternativen === undefined ? {} : { alternativen }),
+        kurztitel,
+        langtitel,
+      })),
+    ),
+    fehler: kuratiert.fehler,
+  };
+}

@@ -1,9 +1,17 @@
 // oeffnenTitel.ts
 // Gemeinsamer Titelabgleich und Relevanzsortierung für installierte und angebotene Gesetze.
 
-import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW, NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
+import {
+  IMPORTINDEX_KATEGORIEN,
+  NORMGEBER_DE_BUND,
+  NORMGEBER_DE_BW,
+  NORMGEBER_EU,
+  type ImportindexKategorie,
+} from '@/lib/domain/gesetz/normgeber';
 
-import { egNamensvariante } from './oeffnenAnfrage';
+import { vergleicheNachAnzeige, type Anzeigezeitpunkte } from './oeffnenAnzeige';
+import { kurztitelVergleichsform } from '@/lib/domain/gesetz/kurztitelVergleich';
+import type { Suchname } from './suchbestand/oeffnenNamen';
 
 const vergleicheTitel = new Intl.Collator('de').compare;
 const vergleicheNormgeber = new Intl.Collator('de', { sensitivity: 'base' }).compare;
@@ -25,60 +33,94 @@ export function vergleicheSuchNormgeber(a: string, b: string, gesetzQuery = ''):
   return rang(a) - rang(b) || vergleicheNormgeber(a, b);
 }
 
-/** EG-Varianten erweitern die Auswahl. Die Relevanz folgt der ursprünglichen Eingabe. */
-function titelstufe(
-  kurz: string,
-  lang: string,
+const TITELSTUFE = {
+  kurztitel: 0,
+  suchname: 1,
+  egVariante: 2,
+  kurztitelBeginn: 3,
+  kurztitelBestandteil: 4,
+  langtitelOderEgTeiltreffer: 5,
+  ohneGesetzeseingabe: 6,
+} as const;
+
+export function titelstufe(
+  { kurz, lang }: PriorisierbaresGesetz['titel'],
   gesetzQ: string,
   egVariante: string | null,
-): 0 | 1 | 2 | null {
-  if (kurz.startsWith(gesetzQ)) return 0;
-  if (kurz.includes(gesetzQ)) return 1;
-  if (lang.includes(gesetzQ)) return 2;
-  if (egVariante && (kurz.includes(egVariante) || lang.includes(egVariante))) return 2;
+  erlaubtExaktenKurztitel: boolean,
+): number | null {
+  if (!gesetzQ) return TITELSTUFE.ohneGesetzeseingabe;
+  if (kurz.startsWith(gesetzQ))
+    return erlaubtExaktenKurztitel && kurz === gesetzQ
+      ? TITELSTUFE.kurztitel
+      : TITELSTUFE.kurztitelBeginn;
+  if (kurz.includes(gesetzQ)) return TITELSTUFE.kurztitelBestandteil;
+  if (
+    lang.includes(gesetzQ) ||
+    (egVariante && (kurz.includes(egVariante) || lang.includes(egVariante)))
+  )
+    return TITELSTUFE.langtitelOderEgTeiltreffer;
   return null;
 }
 
-/** Titel-Filter + Relevanz-Sortierung – identisch anwendbar auf installierte
- *  Gesetze und auf Importindex-Einträge (gleiche Score-Logik für beide Fälle).
- *  `tieBreak` wird nur herangezogen, wenn Stufe, Anzeige, Rang und alphabetischer Vergleich
- *  Gleichstand ergeben (z. B. Bund-/BW-Gesetz mit identischem Kurztitel) – normale
- *  Relevanz-Unterschiede werden davon nicht überschrieben. */
-export function filtereUndSortiereNachTitel<T>(
-  listen: readonly (readonly T[])[],
-  gesetzQ: string,
-  titel: (t: T) => { kurz: string; lang: string },
-  tieBreak?: (a: T, b: T) => number,
-  anzeige?: (a: T, b: T) => number,
-  /** Optionaler Vergleich innerhalb derselben Stufe vor dem alphabetischen Schlüssel. */
-  rang?: (t: T) => number,
-  zulaessig?: (t: T) => boolean,
+export function exakteTitelstufe(
+  kurz: string,
+  grundstufe: number | null,
+  originalname: Suchname | undefined,
+  egName: Suchname | undefined,
+): number | null {
+  if (grundstufe === TITELSTUFE.kurztitel) return grundstufe;
+  if (originalname)
+    return kurztitelVergleichsform(originalname.name.trim()) === kurz
+      ? TITELSTUFE.kurztitel
+      : TITELSTUFE.suchname;
+  return egName ? TITELSTUFE.egVariante : grundstufe;
+}
+
+interface PriorisierbaresGesetz {
+  referenz: string;
+  titel: { kurz: string; lang: string };
+  rang: number;
+  normgeber: string;
+  stufe?: number;
+  quelle?: ImportindexKategorie;
+  originalReferenz?: string;
+  reihenfolge?: number;
+}
+
+/** Ordnet Gesetzeskandidaten vor der Auflösung ihrer Trefferzeilen. Stabile Sortierung
+ * erhält bei Gleichstand die Reihenfolge im Suchverzeichnis bzw. Importindex. */
+export function priorisiereGesetze<T extends PriorisierbaresGesetz>(
+  kandidaten: T[],
+  zeitpunkte?: Anzeigezeitpunkte,
+  gesetzQuery = '',
+  aktivesGesetz?: T,
 ): T[] {
-  const egVariante = egNamensvariante(gesetzQ);
+  const anzeige = vergleicheNachAnzeige(zeitpunkte);
+  return kandidaten.sort(
+    (a, b) =>
+      (a.stufe ?? 0) - (b.stufe ?? 0) ||
+      (aktivesGesetz ? Number(b === aktivesGesetz) - Number(a === aktivesGesetz) : 0) ||
+      Number(!!a.quelle) - Number(!!b.quelle) ||
+      anzeige(a, b) ||
+      a.rang - b.rang ||
+      (a.stufe === TITELSTUFE.langtitelOderEgTeiltreffer
+        ? vergleicheTitel(a.titel.lang, b.titel.lang)
+        : vergleicheTitel(a.titel.kurz, b.titel.kurz)) ||
+      (a.normgeber === b.normgeber
+        ? 0
+        : vergleicheSuchNormgeber(a.normgeber, b.normgeber, gesetzQuery)) ||
+      vergleicheQuellenfolge(a, b) ||
+      (a.reihenfolge ?? 0) - (b.reihenfolge ?? 0),
+  );
+}
 
-  const kandidaten = [];
-  for (const liste of listen) {
-    for (const treffer of liste) {
-      const { kurz, lang } = titel(treffer);
-      const stufe = titelstufe(kurz, lang, gesetzQ, egVariante);
-      if (stufe === null || (zulaessig && !zulaessig(treffer))) continue;
-      kandidaten.push({
-        treffer,
-        stufe,
-        schluessel: stufe === 2 ? lang : kurz,
-        rang: rang?.(treffer) ?? 0,
-      });
-    }
-  }
-
-  return kandidaten
-    .sort(
-      (a, b) =>
-        a.stufe - b.stufe ||
-        (anzeige?.(a.treffer, b.treffer) ?? 0) ||
-        a.rang - b.rang ||
-        vergleicheTitel(a.schluessel, b.schluessel) ||
-        (tieBreak?.(a.treffer, b.treffer) ?? 0),
-    )
-    .map(({ treffer }) => treffer);
+function vergleicheQuellenfolge(a: PriorisierbaresGesetz, b: PriorisierbaresGesetz): number {
+  if (a.quelle === b.quelle || !a.quelle || !b.quelle) return 0;
+  // Exakte Treffer folgen der bisherigen Quellenfolge, Teiltreffer der Indexreihenfolge.
+  const quellen =
+    (a.stufe ?? TITELSTUFE.ohneGesetzeseingabe) <= TITELSTUFE.egVariante
+      ? STANDARD_NORMGEBER_VORRANG
+      : IMPORTINDEX_KATEGORIEN;
+  return quellen.indexOf(a.quelle) - quellen.indexOf(b.quelle);
 }

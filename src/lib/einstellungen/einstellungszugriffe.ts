@@ -1,7 +1,11 @@
 // Typisierte Laufzeitzugriffe für die im Einstellungsmodul verwalteten Werte.
 import type { Plattformart } from '@/lib/plattform/plattformart';
 import { aktuellePlattformart } from '@/lib/plattform/plattformart';
-import { einstellungswerte, type MobileTastaturModus } from './einstellungswerte';
+import {
+  einstellungswerte,
+  type DatenbankAktualisierungsintervall,
+  type MobileTastaturModus,
+} from './einstellungswerte';
 import { meldeEinstellungenGeaendert } from './einstellungenBackup';
 import { sendeStorageEvents } from './einstellungenXML';
 import * as schluessel from './speicherschluessel';
@@ -95,12 +99,13 @@ function einstellung<T>(
 
 export type Farbschema = 'system' | 'hell' | 'dunkel';
 export type UiGroesse = 'klein' | 'normal' | 'gross';
-export type AutoAktualisierungsIntervall = 'taeglich' | 'woechentlich' | 'zweiwoechentlich' | 'nie';
+export type DirektAktualisierungsintervall =
+  'taeglich' | 'woechentlich' | 'zweiwoechentlich' | 'nie';
 type LinuxTitelleistenPraeferenz = 'nativ' | 'eigene' | null;
 
 const bool = (roh: string) => roh === 'true';
 const farbe = (roh: string) => (istFarbwahl(roh) ? roh : FARBWAHL_STANDARD);
-const intervall = (roh: string): AutoAktualisierungsIntervall => {
+const intervall = (roh: string): DirektAktualisierungsintervall => {
   switch (roh) {
     case 'taeglich':
     case 'zweiwoechentlich':
@@ -138,12 +143,24 @@ const alleEinstellungen = {
     true,
     (roh) => roh !== 'false',
   ),
-  autoAktualisierungsIntervall: einstellung(
-    schluessel.AUTO_AKTUALISIERUNGS_INTERVALL_KEY,
+  direktAktualisierungsintervall: einstellung(
+    schluessel.DIREKT_AKTUALISIERUNGSINTERVALL_KEY,
     'woechentlich',
     intervall,
   ),
   blocksatz: einstellung(schluessel.BLOCKSATZ_KEY, BLOCKSATZ_DEFAULT, bool),
+  /** Übergeordnete Freigabe der LexLata-Datenbank; aus: keinerlei Datenbanknutzung. */
+  datenbankVerwenden: einstellung(
+    schluessel.DATENBANK_VERWENDEN_KEY,
+    true,
+    einstellungswerte.datenbankVerwenden,
+  ),
+  /** Bleibt bei ausgeschalteter Datenbank gespeichert und wirkt nach Reaktivierung wieder. */
+  datenbankAktualisierungsintervall: einstellung<DatenbankAktualisierungsintervall>(
+    schluessel.DATENBANK_AKTUALISIERUNGSINTERVALL_KEY,
+    'sechsstuendlich',
+    einstellungswerte.datenbankAktualisierungsintervall,
+  ),
   euDurchfuehrungsaktSuche: einstellung(
     schluessel.EU_DURCHFUEHRUNGSAKT_SUCHE_KEY,
     false,

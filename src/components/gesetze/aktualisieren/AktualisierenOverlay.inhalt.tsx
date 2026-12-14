@@ -17,6 +17,7 @@ import type {
   Aktualisierungszeilenstand,
 } from '@/hooks/aktualisierung/aktualisierung.index';
 import { ArrowsClockwise } from '@phosphor-icons/react';
+import { AktualisierenWegwahl, type Datenbankwahl } from './AktualisierenWegwahl';
 
 export const AKTUALISIERUNGSQUELLEN =
   'Quelle: gesetze-im-internet.de / landesrecht-bw.de / EUR-Lex';
@@ -76,7 +77,10 @@ interface KandidatenListeProps {
   sammelbeschriftung: string;
   sammelauftrag?: Aktualisierungssteuerung['sammelauftrag'];
   hinweis?: string;
-  zuletztAktualisiert: Date | null;
+  zuletztGeprueft: Date | null;
+  /** Haken der Sammelaktion; `undefined` blendet ihn aus. */
+  datenbankwahl?: Datenbankwahl;
+  direktwarnung: boolean;
   abschluss: string | null;
   onEinzeln: (g: LesbarerSuchverzeichniseintrag) => void;
   onAlle: () => void;
@@ -92,7 +96,9 @@ export function KandidatenListe({
   sammelbeschriftung,
   sammelauftrag,
   hinweis,
-  zuletztAktualisiert,
+  zuletztGeprueft,
+  datenbankwahl,
+  direktwarnung,
   abschluss,
   onEinzeln,
   onAlle,
@@ -133,9 +139,16 @@ export function KandidatenListe({
       )}
     </>
   );
-  const zeittext = zuletztAktualisiert
-    ? `Zuletzt aktualisiert: ${formatDatumLang(zuletztAktualisiert)}`
-    : 'Zuletzt aktualisiert: –';
+  const zeittext = zuletztGeprueft
+    ? `Zuletzt geprüft: ${formatDatumLang(zuletztGeprueft)}`
+    : 'Zuletzt geprüft: –';
+  const wegwahl = (
+    <AktualisierenWegwahl
+      datenbankwahl={datenbankwahl}
+      direktwarnung={direktwarnung}
+      gesperrt={!!sammelauftrag}
+    />
+  );
   const fortschritt = sammelauftrag ? (
     <span role="status">
       <TextAnzeige
@@ -176,6 +189,7 @@ export function KandidatenListe({
       <>
         <div style={{ padding: zeilePadding(uiFaktor, 'mobile') }}>
           {sammelbutton}
+          {wegwahl}
           <div
             style={{
               display: 'flex',
@@ -228,6 +242,7 @@ export function KandidatenListe({
           text={zeittext}
         />
         {hinweis && <TextAnzeige style={textRollen.hinweistext} text={hinweis} />}
+        {wegwahl}
         {fortschritt}
         <div style={{ display: 'flex', alignItems: 'center', gap: abstandRollen.standard }}>
           <TextAnzeige
@@ -326,6 +341,12 @@ function KandidatZeile({
   );
 }
 
+const UEBERSPRUNGEN = {
+  beschaeftigt: 'Übersprungen – Gesetz wird bereits bearbeitet',
+  geschuetzt: 'Übersprungen – nur einzeln aktualisierbar',
+  fehlt: 'Übersprungen – Gesetz ist nicht mehr auf dem Gerät',
+} as const;
+
 // Zustandsanzeige (Button / Spinner / Erfolg-Kategorie / Fehler)
 
 /** Text + Farbe pro Kategorie – 'unveraendert' bewusst neutral (nicht grün),
@@ -385,13 +406,11 @@ function ZustandsAnzeige({
     const anzeige = kategorieAnzeige(zustand.kategorie);
     text = anzeige.text;
     stil = { ...textRollen.standardtextBetont, color: anzeige.farbe };
+  } else if ('keineUebernahme' in zustand) {
+    text = 'Keine geeignete Aktualisierung verfügbar';
+    stil = textRollen.hinweistext;
   } else {
-    text =
-      'abgebrochen' in zustand
-        ? 'Abgebrochen'
-        : zustand.uebersprungen === 'beschaeftigt'
-          ? 'Übersprungen – Gesetz wird bereits bearbeitet'
-          : 'Übersprungen – Gesetz ist nicht mehr installiert';
+    text = 'abgebrochen' in zustand ? 'Abgebrochen' : UEBERSPRUNGEN[zustand.uebersprungen];
     stil = textRollen.hinweistext;
   }
 

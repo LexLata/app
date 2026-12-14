@@ -1,11 +1,4 @@
-// dateiImport.types.ts
-// Aus dateiImport.ts ausgelagert (500-Zeilen-Richtgröße): die
-// öffentlichen Typen (Konflikte, Berichtseinträge, Fehler, Gesamtergebnis)
-// und die Gliederung des Importberichts (gliedereImportbericht). Beides wird
-// sowohl intern von dateiImport.ts (Klassifizierung schreibt BerichtEintrag
-// und DateiImportFehler) als auch von DateiImportOverlay.tsx (rendert die
-// Gliederung, nutzt die Konflikt-Typen) gebraucht – daher als gemeinsame,
-// reine Typ-/Gliederungs-Datei ohne I/O.
+// Öffentliche Typen und Gliederung des Datei-Importberichts.
 
 import {
   KONFLIKTPRUEFUNG_OFFEN_SATZ,
@@ -26,6 +19,7 @@ import {
   type Meldungsgliederung,
 } from '@/lib/domain/app/meldungsgliederung';
 import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import type { Dateiuebernahme } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import { normalisierteDateiBasis, referenzAusDateiBasis } from '@/lib/persistenz/kern/kern.index';
 
 /** Ordnet eine Meldung über `betroffen` genau einem übernommenen Gesetz zu:
@@ -78,23 +72,17 @@ export interface RohDatei {
   inhalt: string;
 }
 
-/** Gesetz-Konflikt: Bestand vorhanden UND inhaltlich verändert (ohne
- *  verarbeitungszeit-Tag verglichen, siehe gesetzesXMLOhneVeraenderlicheFelder). „Ersetzen" im Overlay
- *  schreibt neuesXML/neuesGesetz unverändert über speichereGesetz.
- *  neuesGesetz enthält die zu speichernde Gesetzesreferenz. */
+/** Gesetzkonflikt bei anderem Inhalt oder geändertem Aktualisierungsschutz. `neuesGesetz` enthält die Zielreferenz. */
 export interface GesetzKonflikt extends ImportDateiBefunde {
   art: 'gesetz';
   kurztitel: string;
   neuesXML: string;
-  neuesGesetz: Gesetzesreferenz;
-  bestehendeVerarbeitungszeit?: Date;
-  importierteVerarbeitungszeit?: Date;
+  neuesGesetz: Dateiuebernahme;
+  bestehendeQuellabrufzeit?: Date;
+  importierteQuellabrufzeit?: Date;
 }
 
-/** Konflikt bei Favoriten/Lesezeichen/Gesetzeskurzbefehle/Markierungen/
- *  nichtamtlichen Titeln: die Zieldatei existiert bereits UND unterscheidet
- *  sich (abgesehen vom geaendert-Tag) inhaltlich. importInhalt ist der rohe,
- *  noch nicht geschriebene XML-Text der importierten Datei. */
+/** Dateikonflikt bei inhaltlich abweichendem Bestand. `importInhalt` ist der ungeschriebene XML-Text. */
 export interface DateiKonflikt extends ImportDateiBefunde {
   art:
     | 'favoriten'
@@ -118,10 +106,6 @@ export interface DateiKonflikt extends ImportDateiBefunde {
 export type ImportAktion = 'ersetzen' | 'zusammenfuehren';
 
 export type ImportKonflikt = GesetzKonflikt | DateiKonflikt;
-
-// ---------------------------------------------------------------------------
-// Importbericht: Kategorien/Aktionen
-// ---------------------------------------------------------------------------
 
 type BerichtKategorie =
   | 'gesetz'
@@ -220,11 +204,7 @@ const KATEGORIE_LABEL: Record<BerichtKategorie, string> = {
   index: 'Importindizes',
 };
 
-/** Kategorien, deren Name selbst schon ein Plural-Substantiv ist (nicht ein
- *  pro-Gesetz-Kurztitel wie bei Gesetze/Markierungen/Favoriten) – Gesetzeskurzbefehle,
- *  Lesezeichen und Einstellungen sind jeweils EINE einzelne App-weite
- *  Datei/Wertebündel, deren "existiert schon"-Aussage grammatisch trotzdem
- *  den Plural verlangt. */
+/** Appweite Austauschbestände mit einer Bezeichnung im Plural. */
 const IMMER_PLURAL_KATEGORIEN: ReadonlySet<BerichtKategorie> = new Set([
   'gesetzeskurzbefehle',
   'ausgewaehlteGesetze',
@@ -245,6 +225,8 @@ function aktionsUeberschrift(
   kategorie: BerichtKategorie,
   anzahl: number,
 ): string {
+  if (kategorie === 'gesetzeskurzbefehle' && aktion === 'unveraendert')
+    return 'Keine Änderungen erforderlich';
   switch (aktion) {
     case 'neu':
       return 'Neu importiert';
@@ -271,6 +253,14 @@ function bauKlausel(
   liste: string,
   anzahl: number,
 ): string {
+  if (kategorie === 'gesetzeskurzbefehle') {
+    if (aktion === 'unveraendert')
+      return liste === KATEGORIE_LABEL.gesetzeskurzbefehle
+        ? 'Keine Änderungen erforderlich.'
+        : `${liste} – Bestand unverändert.`;
+    if (aktion !== 'nichtUebernommen' && liste === KATEGORIE_LABEL.gesetzeskurzbefehle)
+      return 'Gesetzeskurzbefehle importiert.';
+  }
   switch (aktion) {
     case 'nichtUebernommen':
       return `${liste} nicht übernommen; Bestand unverändert.`;
@@ -327,12 +317,29 @@ function berichtKategorien(): Gliederungskategorie[] {
   return KATEGORIE_REIHENFOLGE.map((kategorie) => ({
     schluessel: kategorie,
     ueberschrift: KATEGORIE_LABEL[kategorie],
-    gruppen: AKTION_REIHENFOLGE.map((aktion): Gliederungsgruppe => ({
-      schluessel: aktion,
-      ueberschrift: (anzahl) => aktionsUeberschrift(aktion, kategorie, anzahl),
-      satz: (liste, anzahl) => bauKlausel(aktion, kategorie, liste, anzahl),
-    })),
+    gruppen: [
+      ...AKTION_REIHENFOLGE.map((aktion): Gliederungsgruppe => ({
+        schluessel: aktion,
+        ueberschrift: (anzahl) => aktionsUeberschrift(aktion, kategorie, anzahl),
+        satz: (liste, anzahl) => bauKlausel(aktion, kategorie, liste, anzahl),
+      })),
+      ...(kategorie === 'gesetzeskurzbefehle' ? [KURZBEFEHLE_TEILWEISE_UNVERAENDERT] : []),
+    ],
   }));
+}
+
+const KURZBEFEHLE_TEILWEISE_UNVERAENDERT: Gliederungsgruppe = {
+  schluessel: 'teilweiseUnveraendert',
+  ueberschrift: () => 'Bestand unverändert',
+  satz: (liste) => `${liste} – Bestand unverändert.`,
+};
+
+function berichtGruppe(e: BerichtEintrag): string {
+  return e.kategorie === 'gesetzeskurzbefehle' &&
+    e.aktion === 'unveraendert' &&
+    e.eingangUnvollstaendig
+    ? KURZBEFEHLE_TEILWEISE_UNVERAENDERT.schluessel
+    : e.aktion;
 }
 
 const FEHLER_GRUENDE = Object.keys(FEHLER_UEBERSCHRIFT).filter(
@@ -443,32 +450,26 @@ function sicherungsHinweis(
   return [{ kategorie, satz: sicherungenImDatenordnerSatz(anzahl) }];
 }
 
-/**
- * Gliedert Berichtseinträge (je Kategorie nach Aktion, Name = Kurztitel) und
- * Fehler (nach Grund, Name = Dateiname, wie der Nutzer ihn sieht). Hinweise
- * stehen am Namen in seiner Aktionsgruppe; Meldungen ohne Grund erscheinen als
- * Hinweis nur bei einer Gruppe mit genau einem Eintrag, sonst als eigener Satz
- * am Ende der Kategorie. Wird bei jedem Rendern frisch gebildet, weil späte
- * Meldungen Einträge noch ergänzen.
- */
+/** Bildet den Bericht bei jedem Rendern neu, da spätere Meldungen ihn ergänzen können. */
 export function gliedereImportbericht(
   eintraege: readonly BerichtEintrag[],
   fehler: readonly DateiImportFehler[],
 ): Meldungsgliederung {
   const namenJeGruppe = new Map<string, Set<string>>();
   for (const e of eintraege) {
-    const schluessel = `${e.kategorie}|${e.aktion}`;
+    const schluessel = `${e.kategorie}|${berichtGruppe(e)}`;
     namenJeGruppe.set(schluessel, (namenJeGruppe.get(schluessel) ?? new Set()).add(e.name));
   }
   const saetze: Gliederungseintrag[] = [];
   let konfliktpruefungOffen = false;
   const gliederung: Gliederungseintrag[] = eintraege.map((e) => {
-    const allein = namenJeGruppe.get(`${e.kategorie}|${e.aktion}`)?.size === 1;
+    const gruppe = berichtGruppe(e);
+    const allein = namenJeGruppe.get(`${e.kategorie}|${gruppe}`)?.size === 1;
     const befund = hinweiseUndDetail(e, allein, saetze);
     konfliktpruefungOffen ||= befund.konfliktpruefungOffen;
     return {
       kategorie: e.kategorie,
-      gruppe: e.aktion,
+      gruppe,
       name: e.name,
       hinweise: befund.hinweise,
       ...(befund.detail ? { detail: befund.detail } : {}),

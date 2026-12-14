@@ -4,9 +4,13 @@
 import { datumAusKalendertag } from '@/lib/utils/datumFormat';
 import { formatFassung, type GesetzInfos } from '@/lib/domain/gesetz/gesetzInfos';
 import { NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
-import { baueGesetzesXML } from '@/lib/import/intern/gesetzesxml-erzeugung/gesetzesxml-erzeugung.index';
+import {
+  baueGesetzesXML,
+  type GesammelteNorm,
+} from '@/lib/import/intern/gesetzesxml-erzeugung/gesetzesxml-erzeugung.index';
 import type { ImportindexSucheEintrag } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
 import type { ImportFehler } from '@/lib/import/intern/importvertrag.types';
+import type { EuFassungsstand } from '@/lib/domain/gesetz/euFassungswahl';
 import { EUR_LEX_QUELLE } from './cellar';
 import type { EuQuelle } from './euDownload';
 import { extrahiereFormexZip } from './formexZip';
@@ -66,17 +70,19 @@ function leseFundstelle(docXml: string, hauptdatei: string): string | undefined 
   return `${fundstelle} vom ${Number(datum[3])}.${Number(datum[2])}.${datum[1]}${nummer && seite ? `, S. ${seite}` : ''}`;
 }
 
-/** Erzeugt das GesetzesXML vor der Nachbereitung und meldet fehlende nötige Ergänzungen. */
-export function konvertiereEuQuelle(
+interface KonvertierteEuQuelle {
+  xml: string;
+  fassungsangabe: string;
+  fassung: NonNullable<GesetzInfos['fassung']>;
+}
+
+function bereiteEuKonvertierungVor(
   eintrag: ImportindexSucheEintrag,
   quelle: EuQuelle,
-  verarbeitungszeit: Date,
 ):
   | {
-      xml: string;
-      originalFehlt: boolean;
-      fassungsangabe: string;
-      fassung: NonNullable<GesetzInfos['fassung']>;
+      schreibe(quellabrufzeit: Date, ergaenzung?: GesammelteNorm[]): KonvertierteEuQuelle;
+      brauchtErgaenzung: boolean;
     }
   | { fehler: ImportFehler } {
   const { herkunft, archive } = quelle;
@@ -84,42 +90,110 @@ export function konvertiereEuQuelle(
   if (!basis) return { fehler: { grund: 'format', meldung: 'Basisarchiv fehlt.' } };
   const archiv = extrahiereFormexZip(basis);
   if ('fehler' in archiv)
-    return { fehler: { grund: archiv.grund ?? 'entpacken', meldung: archiv.fehler } };
-  const normen = parseFormex(archiv.hauptdatei);
-  if ('fehler' in normen) return { fehler: { grund: 'format', meldung: normen.fehler } };
-  const noetig = brauchtEuOriginal(
-    herkunft.ergaenzung === 'nicht-noetig' ? 'konsolidiert' : 'konsolidiert-mit-erwaegungsgruenden',
-    herkunft.fassung === 'konsolidiert',
-    normen,
-  );
-  const ergaenzung =
-    noetig && archive.original ? extrahiereEuErwaegungsgruende(archive.original) : undefined;
-  const ergaenzt = !!ergaenzung && !('fehler' in ergaenzung) && ergaenzung.normen.length > 0;
-  if (ergaenzt && ergaenzung && !('fehler' in ergaenzung)) normen.unshift(...ergaenzung.normen);
+    return {
+      fehler: { grund: archiv.grund ?? 'entpacken', meldung: archiv.fehler },
+    };
+  const gelesen = parseFormex(archiv.hauptdatei);
+  if ('fehler' in gelesen) return { fehler: { grund: 'format', meldung: gelesen.fehler } };
   const ausfertigung = leseAusfertigung(archiv.docXml, herkunft.basisCelex);
-  const datum = herkunft.datum;
-  const verwendet = herkunft.fassung === 'konsolidiert' ? { celex: herkunft.celex } : undefined;
-  const fassung = {
-    art: herkunft.fassung,
-    stichtag: datum,
-    erwaegungsgruendeErgaenzt: ergaenzt || undefined,
-  };
-  const fassungsangabe = formatFassung(fassung);
-  const xml = baueGesetzesXML(
-    {
-      verarbeitungszeit,
-      kurztitel: eintrag.kurztitel,
-      langtitel: eintrag.langtitel,
-      normgeber: NORMGEBER_EU,
-      datenquelle: {
-        name: EUR_LEX_QUELLE,
-        url: `https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:${verwendet?.celex ?? eintrag.abrufkennung}`,
+  const fundstelle = leseFundstelle(archiv.docXml, archiv.hauptdatei);
+  const celex = herkunft.fassung === 'konsolidiert' ? herkunft.celex : eintrag.abrufkennung;
+
+  const schreibe = (quellabrufzeit: Date, ergaenzung: GesammelteNorm[] = []) => {
+    const fassung: NonNullable<GesetzInfos['fassung']> = {
+      art: herkunft.fassung,
+      stichtag: herkunft.datum,
+      erwaegungsgruendeErgaenzt: ergaenzung.length > 0 || undefined,
+    };
+    const xml = baueGesetzesXML(
+      {
+        quellabrufzeit,
+        kurztitel: eintrag.kurztitel,
+        langtitel: eintrag.langtitel,
+        normgeber: NORMGEBER_EU,
+        datenquelle: {
+          name: EUR_LEX_QUELLE,
+          url: `https://eur-lex.europa.eu/legal-content/DE/TXT/?uri=CELEX:${celex}`,
+        },
+        ausfertigung,
+        fundstelle,
+        fassung,
       },
-      ausfertigung,
-      fundstelle: leseFundstelle(archiv.docXml, archiv.hauptdatei),
-      fassung,
+      [...ergaenzung, ...gelesen],
+    );
+    return { xml, fassungsangabe: formatFassung(fassung), fassung };
+  };
+
+  return {
+    schreibe,
+    brauchtErgaenzung: brauchtEuOriginal(
+      'konsolidiert-mit-erwaegungsgruenden',
+      herkunft.fassung === 'konsolidiert',
+      gelesen,
+    ),
+  };
+}
+
+/** Erzeugt das GesetzesXML vor der Nachbereitung und meldet fehlende nötige Ergänzungen.
+ * `stand` beschreibt die tatsächliche Beschaffenheit für die Fassungswahl. */
+export function konvertiereEuQuelle(
+  eintrag: ImportindexSucheEintrag,
+  quelle: EuQuelle,
+  quellabrufzeit: Date,
+):
+  | (KonvertierteEuQuelle & { originalFehlt: boolean; stand: EuFassungsstand })
+  | { fehler: ImportFehler } {
+  const vorbereitet = bereiteEuKonvertierungVor(eintrag, quelle);
+  if ('fehler' in vorbereitet) return vorbereitet;
+  const noetig = quelle.herkunft.ergaenzung !== 'nicht-noetig' && vorbereitet.brauchtErgaenzung;
+  const ergaenzung =
+    noetig && quelle.archive.original
+      ? extrahiereEuErwaegungsgruende(quelle.archive.original)
+      : undefined;
+  const normen = ergaenzung && 'normen' in ergaenzung ? ergaenzung.normen : [];
+  const { herkunft } = quelle;
+  const kombiniert = normen.length > 0 || !vorbereitet.brauchtErgaenzung;
+  const stand: EuFassungsstand =
+    herkunft.fassung === 'original'
+      ? { fassung: 'original' }
+      : {
+          fassung: kombiniert ? 'konsolidiert-mit-erwaegungsgruenden' : 'konsolidiert',
+          ...(herkunft.datum ? { stichtag: herkunft.datum } : {}),
+          ...(kombiniert ? { erwaegungsgruendeErgaenzt: normen.length > 0 } : {}),
+        };
+  return {
+    ...vorbereitet.schreibe(quellabrufzeit, normen),
+    originalFehlt: noetig && !normen.length,
+    stand,
+  };
+}
+
+/** Erzeugt beide Konsolidierungsangebote aus derselben geparsten Konsolidierung. */
+export function konvertiereEuKonsolidierung(
+  eintrag: ImportindexSucheEintrag,
+  quelle: EuQuelle,
+  abrufbeginn: Date,
+):
+  | {
+      xml: string;
+      brauchtErgaenzung: boolean;
+      mitErwaegungsgruenden(
+        original: Uint8Array,
+        gemeinsamerAbrufbeginn: Date,
+      ): { xml: string } | { keineErwaegungsgruende: true } | { fehler: ImportFehler };
+    }
+  | { fehler: ImportFehler } {
+  const vorbereitet = bereiteEuKonvertierungVor(eintrag, quelle);
+  if ('fehler' in vorbereitet) return vorbereitet;
+  const { xml } = vorbereitet.schreibe(abrufbeginn);
+  return {
+    xml,
+    brauchtErgaenzung: vorbereitet.brauchtErgaenzung,
+    mitErwaegungsgruenden(original: Uint8Array, gemeinsamerAbrufbeginn: Date) {
+      const ergaenzung = extrahiereEuErwaegungsgruende(original);
+      if ('fehler' in ergaenzung) return { fehler: ergaenzung.fehler };
+      if (!ergaenzung.normen.length) return { keineErwaegungsgruende: true as const };
+      return { xml: vorbereitet.schreibe(gemeinsamerAbrufbeginn, ergaenzung.normen).xml };
     },
-    normen,
-  );
-  return { xml, originalFehlt: noetig && !ergaenzt, fassungsangabe, fassung };
+  };
 }

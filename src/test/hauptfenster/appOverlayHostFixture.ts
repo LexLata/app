@@ -23,7 +23,9 @@ export const ungenutzteAktualisierungssteuerung: Aktualisierungssteuerung = {
   automatischenAbschlussAnzeigen: aktualisierungUnerwartet,
 };
 
-type Props = ComponentProps<typeof AppOverlayHost> & { gesetze: GesetzDarstellung[] };
+type Props = Omit<ComponentProps<typeof AppOverlayHost>, 'sucheingabe'> & {
+  gesetze: GesetzDarstellung[];
+};
 export function appOverlayHostFixture(abweichungen: Partial<Props> = {}): Props {
   return {
     textDarstellung: {
@@ -35,6 +37,7 @@ export function appOverlayHostFixture(abweichungen: Partial<Props> = {}): Props 
       satzNeuZeile: true,
     },
     aktivesOverlay: null,
+    suchziel: null,
     onSchliessen: vi.fn(),
     gesetze: [],
     ladeGesetz: async (ref) => {
@@ -51,7 +54,7 @@ export function appOverlayHostFixture(abweichungen: Partial<Props> = {}): Props 
     aktiverTab: null,
     einklappZustandRef: { current: {} },
     gesetzeskurzbefehle: {},
-    oeffnenOverlayInitial: '',
+    suchvorbelegung: '',
     verlauf: undefined,
     verlaufNavigieren: vi.fn(),
     gesetzesreferenzOeffnen: vi.fn(),

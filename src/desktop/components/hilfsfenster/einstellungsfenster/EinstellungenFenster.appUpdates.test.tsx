@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // EinstellungenFenster.appUpdates.test.tsx
 // Bedienung der Einstellung „Automatisch nach Updates suchen“ im echten Einstellungsfenster.
-import { nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
+import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { act } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
@@ -54,4 +54,41 @@ it('schaltet nach Import einer Einstellungsdatei ohne das Element wieder ein', a
     ),
   );
   expect(checkbox()?.checked).toBe(true);
+});
+
+it('zeigt den Store-Hinweis und öffnet die feste Produktseite', async () => {
+  const standard = io.invoke.getMockImplementation();
+  const produktlink = 'https://apps.microsoft.com/detail/9MSN4T17Q82B';
+  io.invoke.mockImplementation(async (name, args) => {
+    if (name === 'app_update_zustaendigkeit')
+      return { zustaendigkeit: 'windowsPaketverwaltung', storeProduktlink: produktlink };
+    if (name === 'app_update_store_produktseite_oeffnen') return;
+    return standard?.(name, args);
+  });
+  await act(async () => dom.root.render(<EinstellungenFenster />));
+
+  const allgemein = dom.host.querySelector('#allgemein');
+  expect(allgemein?.textContent).toContain(
+    'LexLata wird über den Microsoft Store aktualisiert. Die automatische Aktualisierung richtet sich nach den Store-Einstellungen.',
+  );
+  expect(allgemein?.textContent).not.toContain('Automatisch nach Updates suchen');
+  const link = allgemein?.querySelector('a');
+  expect(link?.getAttribute('href')).toBe(produktlink);
+  await act(async () => link?.click());
+  expect(io.invoke).toHaveBeenCalledWith('app_update_store_produktseite_oeffnen');
+});
+
+it('erklärt die gesperrte Suche bei unbekanntem Windows-Paketkontext ohne Store-Hinweis', async () => {
+  const standard = io.invoke.getMockImplementation();
+  io.invoke.mockImplementation(async (name, args) => {
+    if (name === 'app_update_zustaendigkeit')
+      return { zustaendigkeit: 'windowsPaketkontextUnbekannt', storeProduktlink: null };
+    return standard?.(name, args);
+  });
+  await act(async () => dom.root.render(<EinstellungenFenster />));
+
+  const allgemein = dom.host.querySelector('#allgemein');
+  expect(allgemein?.textContent).toContain('Die App-Update-Suche ist deaktiviert.');
+  expect(allgemein?.textContent).not.toMatch(/Microsoft Store|Automatisch nach Updates suchen/);
+  expect(allgemein?.querySelector('a')).toBeNull();
 });

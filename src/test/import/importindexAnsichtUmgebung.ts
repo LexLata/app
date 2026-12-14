@@ -10,7 +10,10 @@ const importindexAnsichtNativ = vi.hoisted(() => ({
   ordner: vi.fn(),
   netz: vi.fn(),
   fehler: false,
-  listener: new Map<string, (e: { payload: { kategorie: string; absender: string } }) => void>(),
+  listener: new Map<
+    string,
+    (e: { payload: { kategorie: string; inhaltGeaendert: boolean; absender: string } }) => void
+  >(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
   invoke: async (name: string, args?: { vorgangskennung: string }) =>

@@ -1,6 +1,5 @@
 // cellar.ts
 // Cellar-Konsolidierungen und deutsche Formex-Archive mit getrennten HTTP-Fehlerfällen.
-import { fetch } from '@tauri-apps/plugin-http';
 import type { ImportFehler } from '@/lib/import/intern/importvertrag.types';
 import {
   istVerbindungsFehler,
@@ -37,6 +36,7 @@ function netzfehler(e: unknown, url: string): ImportFehler {
 /** Liest JSON-SPARQL; ein Abfragefehler ist keine leere Trefferliste. */
 export async function ladeKonsolidierungen(
   celex: string,
+  abrufen: typeof fetch,
   benutzersignal?: AbortSignal,
 ): Promise<Konsolidierung[] | { fehler: ImportFehler }> {
   if (!/^[13]\d{4}[A-Z]\d*(?:\/TXT)?$/.test(celex))
@@ -51,8 +51,9 @@ OPTIONAL { ?k cdm:act_consolidated_date ?datum }
   const url = `${CELLAR}/webapi/rdf/sparql?query=${encodeURIComponent(query)}`;
   const signal = timeoutSignal(60_000, benutzersignal);
   try {
-    const antwort = await fetch(url, {
+    const antwort = await abrufen(url, {
       headers: { Accept: 'application/sparql-results+json' },
+      redirect: 'manual',
       signal,
     });
     if (!antwort.ok)
@@ -80,12 +81,13 @@ OPTIONAL { ?k cdm:act_consolidated_date ?datum }
 /** 404 und 406 bedeuten fehlende Verfügbarkeit der angefragten Fassung oder des Formats. */
 export async function ladeFormex(
   celex: string,
+  abrufen: typeof fetch,
   benutzersignal?: AbortSignal,
 ): Promise<{ zip: Uint8Array } | { fehlt: true } | { fehler: ImportFehler }> {
   const url = `${CELLAR}/resource/celex/${encodeURIComponent(celex)}`;
   const signal = timeoutSignal(undefined, benutzersignal);
   try {
-    const antwort = await ladeMitHttpsWeiterleitungen(url, signal);
+    const antwort = await ladeMitHttpsWeiterleitungen(url, abrufen, signal);
     if (antwort.status === 404 || antwort.status === 406) return { fehlt: true };
     if (
       !antwort.ok ||
@@ -107,12 +109,16 @@ export async function ladeFormex(
 /** Cellar liefert teilweise HTTP-Locations: vor jedem Abruf auf HTTPS normalisieren.
  * Automatische Weiterleitungen bleiben ausgeschaltet; fremde Hosts werden abgewiesen.
  */
-async function ladeMitHttpsWeiterleitungen(start: string, signal: AbortSignal): Promise<Response> {
+async function ladeMitHttpsWeiterleitungen(
+  start: string,
+  abrufen: typeof fetch,
+  signal: AbortSignal,
+): Promise<Response> {
   let url = start;
   for (let schritt = 0; schritt < 10; schritt++) {
-    const antwort = await fetch(url, {
+    const antwort = await abrufen(url, {
       headers: { Accept: 'application/zip;mtype=fmx4', 'Accept-Language': EU_SPRACHE },
-      maxRedirections: 0,
+      redirect: 'manual',
       signal,
     });
     if (![301, 302, 303, 307, 308].includes(antwort.status)) return antwort;

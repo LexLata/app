@@ -12,6 +12,35 @@ pub enum Dateiart {
     Gesetzesxml,
 }
 
+impl Dateiart {
+    fn name(self) -> &'static str {
+        match self {
+            Dateiart::Quelle => "quelle",
+            Dateiart::Konsolidiert => "konsolidiert",
+            Dateiart::Original => "original",
+            Dateiart::Herkunft => "herkunft",
+            Dateiart::Gesetzesxml => "gesetzesxml",
+        }
+    }
+}
+
+/// Dateiaufträge erreichen nur die zugeordneten Dateien ihrer Gesetze und schreiben nur die für
+/// ihre Aktion erlaubten Dateiarten.
+fn physischer_name<'a>(
+    auftrag: &'a Auftrag,
+    art: Dateiart,
+    kurztitel: &str,
+    schreibend: bool,
+) -> Result<&'a str, String> {
+    if schreibend && !super::auftragsdatei::darf_schreiben(&auftrag.modus, art.name()) {
+        return Err(format!(
+            "Dieser Auftrag darf {} nicht schreiben.",
+            art.name()
+        ));
+    }
+    super::auftragsdatei::zugeordneter_name(&auftrag.gesetze, art.name(), kurztitel)
+}
+
 fn ordner_und_endung(auftrag: &Auftrag, art: Dateiart) -> Result<(PathBuf, &str), String> {
     let basis = &auftrag.arbeitsdaten;
     let normgeber = auftrag.normgeber.as_str();
@@ -36,85 +65,9 @@ pub(super) fn dateipfad(
     absoluter_pfad(Some(ziel.to_string_lossy().into_owned()))
 }
 
-fn dekodiere(name: &str) -> Result<String, String> {
-    let mut bytes = Vec::new();
-    let mut rest = name.as_bytes();
-    while let Some((&erstes, danach)) = rest.split_first() {
-        if erstes == b'%' {
-            let hex = rest.get(1..3).ok_or("Ungültiger Arbeitsdateiname.")?;
-            let hex = std::str::from_utf8(hex).map_err(|e| e.to_string())?;
-            bytes.push(u8::from_str_radix(hex, 16).map_err(|e| e.to_string())?);
-            rest = &rest[3..];
-        } else {
-            bytes.push(erstes);
-            rest = danach;
-        }
-    }
-    String::from_utf8(bytes).map_err(|e| e.to_string())
-}
-
-fn bestand(auftrag: &Auftrag, art: Dateiart) -> Result<Vec<String>, String> {
-    let (ordner, endung) = ordner_und_endung(auftrag, art)?;
-    absoluter_pfad(Some(ordner.to_string_lossy().into_owned()))?;
-    let eintraege = match fs::read_dir(&ordner) {
-        Ok(e) => e,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(e.to_string()),
-    };
-    let mut titel = Vec::new();
-    let mut eindeutig = std::collections::HashSet::new();
-    for eintrag in eintraege {
-        let pfad = eintrag.map_err(|e| e.to_string())?.path();
-        absoluter_pfad(Some(pfad.to_string_lossy().into_owned()))?;
-        if pfad.is_file() && pfad.extension().is_some_and(|e| e == endung) {
-            let name = pfad
-                .file_stem()
-                .and_then(|s| s.to_str())
-                .ok_or("Ungültiger Dateiname.")?;
-            let name = dekodiere(name)?;
-            if !eindeutig.insert(name.to_lowercase()) {
-                return Err(format!("Mehrdeutiger Arbeitsdateibestand: {name}"));
-            }
-            titel.push(name);
-        }
-    }
-    titel.sort();
-    Ok(titel)
-}
-
-#[derive(Debug, serde::Serialize)]
-pub struct Dateistand {
-    quellen: Vec<String>,
-    gesetzesxml: Vec<String>,
-    konsolidiert: Vec<String>,
-    original: Vec<String>,
-}
-fn dateistand(auftrag: &Auftrag) -> Result<Dateistand, String> {
-    let eu = auftrag.normgeber == "eu";
-    Ok(Dateistand {
-        quellen: bestand(
-            auftrag,
-            if eu {
-                Dateiart::Herkunft
-            } else {
-                Dateiart::Quelle
-            },
-        )?,
-        gesetzesxml: bestand(auftrag, Dateiart::Gesetzesxml)?,
-        konsolidiert: if eu {
-            bestand(auftrag, Dateiart::Konsolidiert)?
-        } else {
-            Vec::new()
-        },
-        original: if eu {
-            bestand(auftrag, Dateiart::Original)?
-        } else {
-            Vec::new()
-        },
-    })
-}
 fn lesen(auftrag: &Auftrag, art: Dateiart, kurztitel: &str) -> Result<Option<Vec<u8>>, String> {
-    match fs::read(dateipfad(auftrag, art, kurztitel)?) {
+    let name = physischer_name(auftrag, art, kurztitel, false)?;
+    match fs::read(dateipfad(auftrag, art, name)?) {
         Ok(inhalt) => Ok(Some(inhalt)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
         Err(e) => Err(e.to_string()),
@@ -126,7 +79,8 @@ fn schreiben(
     kurztitel: &str,
     inhalt: &[u8],
 ) -> Result<(), String> {
-    let ziel = dateipfad(auftrag, art, kurztitel)?;
+    let name = physischer_name(auftrag, art, kurztitel, true)?;
+    let ziel = dateipfad(auftrag, art, name)?;
     let basis = ziel.parent().ok_or("Basisordner fehlt.")?;
     fs::create_dir_all(basis).map_err(|e| e.to_string())?;
     absoluter_pfad(Some(ziel.to_string_lossy().into_owned()))?;
@@ -137,20 +91,17 @@ fn schreiben(
     )
 }
 fn loeschen(auftrag: &Auftrag, art: Dateiart, kurztitel: &str) -> Result<(), String> {
-    if !matches!(art, Dateiart::Herkunft | Dateiart::Gesetzesxml) {
-        return Err("Nur Herkunftsangabe und GesetzesXML dürfen gelöscht werden.".into());
+    if !super::auftragsdatei::darf_loeschen(&auftrag.modus, art.name()) {
+        return Err(format!("Dieser Auftrag darf {} nicht löschen.", art.name()));
     }
-    match fs::remove_file(dateipfad(auftrag, art, kurztitel)?) {
+    let name = physischer_name(auftrag, art, kurztitel, false)?;
+    match fs::remove_file(dateipfad(auftrag, art, name)?) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(e) => Err(e.to_string()),
     }
 }
 
-#[tauri::command]
-pub async fn entwicklerlauf_dateistand() -> Result<Dateistand, String> {
-    dateiarbeit_im_hintergrund("Dateistand lesen".into(), |auftrag| dateistand(&auftrag)).await
-}
 #[tauri::command]
 pub async fn entwicklerlauf_arbeitsdatei_lesen(
     art: Dateiart,
@@ -227,131 +178,57 @@ pub async fn entwicklerlauf_arbeitsdatei_loeschen(
 
 #[cfg(test)]
 mod tests {
-    use super::super::tests::{lese, variablen, Ordner};
+    use super::super::tests::{dateiauftrag, Ordner};
     use super::*;
 
-    fn auftrag(ordner: &Ordner, normgeber: &str) -> Auftrag {
-        let mut vars = variablen(&ordner.0);
-        vars.insert("LEXLATA_ENTWICKLERLAUF".into(), normgeber.into());
-        if normgeber == "eu" {
-            vars.insert("LEXLATA_ENTWICKLERLAUF_MODUS".into(), "quelldateien".into());
-            vars.remove("LEXLATA_ENTWICKLERLAUF_DATEI");
-        }
-        lese(&vars).unwrap().unwrap()
-    }
-    #[test]
-    fn mehrdeutige_physische_titel_werden_fuer_jede_dateiart_abgewiesen() {
-        let o = Ordner::neu();
-        for normgeber in ["de-bund", "de-bw", "eu"] {
-            let a = auftrag(&o, normgeber);
-            let arten = if normgeber == "eu" {
-                vec![
-                    Dateiart::Konsolidiert,
-                    Dateiart::Original,
-                    Dateiart::Herkunft,
-                    Dateiart::Gesetzesxml,
-                ]
+    fn dekodiere(name: &str) -> String {
+        let mut bytes = Vec::new();
+        let mut rest = name.as_bytes();
+        while let Some((&erstes, danach)) = rest.split_first() {
+            if erstes == b'%' {
+                let hex = std::str::from_utf8(&rest[1..3]).unwrap();
+                bytes.push(u8::from_str_radix(hex, 16).unwrap());
+                rest = &rest[3..];
             } else {
-                vec![Dateiart::Quelle, Dateiart::Gesetzesxml]
-            };
-            for art in arten {
-                let oben = dateipfad(&a, art, "GG").unwrap();
-                let unten = dateipfad(&a, art, "gg").unwrap();
-                fs::create_dir_all(oben.parent().unwrap()).unwrap();
-                fs::write(&oben, b"oben").unwrap();
-                fs::write(&unten, b"unten").unwrap();
-                // Auf case-insensitiven Dateisystemen kann dieser Bestand nicht entstehen.
-                if fs::read_dir(oben.parent().unwrap()).unwrap().count() == 2 {
-                    assert!(bestand(&a, art).unwrap_err().contains("Mehrdeutiger"));
-                    assert!(dateistand(&a).is_err());
-                }
-                fs::remove_file(&oben).unwrap();
-                if unten.exists() {
-                    fs::remove_file(&unten).unwrap();
-                }
+                bytes.push(erstes);
+                rest = danach;
             }
         }
+        String::from_utf8(bytes).unwrap()
     }
-    #[test]
-    fn dateistand_liefert_tatsaechliche_schreibweise_fuer_dateizugriffe() {
-        let o = Ordner::neu();
-        for normgeber in ["de-bund", "de-bw", "eu"] {
-            let a = auftrag(&o, normgeber);
-            let arten = if normgeber == "eu" {
-                vec![
-                    Dateiart::Konsolidiert,
-                    Dateiart::Original,
-                    Dateiart::Herkunft,
-                    Dateiart::Gesetzesxml,
-                ]
-            } else {
-                vec![Dateiart::Quelle, Dateiart::Gesetzesxml]
-            };
-            for art in arten {
-                schreiben(&a, art, "gG/Ä", b"alt").unwrap();
-                let namen = bestand(&a, art).unwrap();
-                assert_eq!(namen, ["gG/Ä"]);
-                let name = &namen[0];
-                assert_eq!(lesen(&a, art, name).unwrap(), Some(b"alt".to_vec()));
-                schreiben(&a, art, name, b"neu").unwrap();
-                assert_eq!(lesen(&a, art, name).unwrap(), Some(b"neu".to_vec()));
-                assert_eq!(bestand(&a, art).unwrap().len(), 1);
-                if matches!(art, Dateiart::Herkunft | Dateiart::Gesetzesxml) {
-                    loeschen(&a, art, name).unwrap();
-                    assert!(bestand(&a, art).unwrap().is_empty());
-                    schreiben(&a, art, name, b"wieder").unwrap();
-                    assert_eq!(bestand(&a, art).unwrap(), ["gG/Ä"]);
-                }
-            }
-        }
+    fn eu_quellen(o: &Ordner, name: &str) -> Auftrag {
+        let dateien =
+            format!(r#"{{"herkunft":"{name}","konsolidiert":"{name}","original":"{name}"}}"#);
+        dateiauftrag(o, "quelldateien", "eu", &dateien)
     }
     #[test]
     fn fehlende_dateien_sind_kein_fehler_und_binaere_archive_bleiben_unveraendert() {
         let o = Ordner::neu();
-        let a = auftrag(&o, "eu");
-        for art in [Dateiart::Gesetzesxml, Dateiart::Herkunft] {
-            assert_eq!(lesen(&a, art, "CON").unwrap(), None);
-            loeschen(&a, art, "CON").unwrap();
-            schreiben(&a, art, "CON", b"alt").unwrap();
-            loeschen(&a, art, "CON").unwrap();
-            assert_eq!(lesen(&a, art, "CON").unwrap(), None);
-        }
+        let a = eu_quellen(&o, "CON");
+        assert_eq!(lesen(&a, Dateiart::Herkunft, "GG").unwrap(), None);
+        loeschen(&a, Dateiart::Herkunft, "GG").unwrap();
+        schreiben(&a, Dateiart::Herkunft, "GG", b"alt").unwrap();
+        loeschen(&a, Dateiart::Herkunft, "GG").unwrap();
+        assert_eq!(lesen(&a, Dateiart::Herkunft, "GG").unwrap(), None);
+        let a = eu_quellen(&o, "Ä/%..");
         let bytes = [0, 255, 128, 42];
         for art in [Dateiart::Konsolidiert, Dateiart::Original] {
-            schreiben(&a, art, "Ä/%..", b"alt").unwrap();
-            schreiben(&a, art, "Ä/%..", &bytes).unwrap();
-            assert_eq!(lesen(&a, art, "Ä/%..").unwrap(), Some(bytes.to_vec()));
+            schreiben(&a, art, "GG", b"alt").unwrap();
+            schreiben(&a, art, "GG", &bytes).unwrap();
+            assert_eq!(lesen(&a, art, "GG").unwrap(), Some(bytes.to_vec()));
             let (ordner, _) = ordner_und_endung(&a, art).unwrap();
             assert_eq!(fs::read_dir(ordner).unwrap().count(), 1);
         }
     }
     #[test]
-    fn dateistand_trennt_quellen_gesetzesxml_und_verwaiste_archive() {
-        let o = Ordner::neu();
-        let a = auftrag(&o, "eu");
-        schreiben(&a, Dateiart::Konsolidiert, "Basis/ohne Herkunft", b"zip").unwrap();
-        schreiben(&a, Dateiart::Original, "Original%ohne Herkunft", b"zip").unwrap();
-        schreiben(&a, Dateiart::Herkunft, "EU A", b"{}").unwrap();
-        schreiben(&a, Dateiart::Gesetzesxml, "EU B", b"<gesetz/>").unwrap();
-        let stand = dateistand(&a).unwrap();
-        assert_eq!(stand.quellen, ["EU A"]);
-        assert_eq!(stand.gesetzesxml, ["EU B"]);
-        assert_eq!(stand.konsolidiert, ["Basis/ohne Herkunft"]);
-        assert_eq!(stand.original, ["Original%ohne Herkunft"]);
-        for normgeber in ["de-bund", "de-bw"] {
-            let a = auftrag(&o, normgeber);
-            schreiben(&a, Dateiart::Quelle, "A/B", b"quelle").unwrap();
-            schreiben(&a, Dateiart::Gesetzesxml, "C", b"xml").unwrap();
-            let stand = dateistand(&a).unwrap();
-            assert_eq!(stand.quellen, ["A/B"]);
-            assert_eq!(stand.gesetzesxml, ["C"]);
-        }
-    }
-    #[test]
     fn namensbildung_ist_fuer_alle_dateiarten_umkehrbar_und_begrenzt() {
         let o = Ordner::neu();
-        for normgeber in ["de-bund", "de-bw", "eu"] {
-            let a = auftrag(&o, normgeber);
+        for (normgeber, dateien) in [
+            ("de-bund", r#"{"quelle":"GG","gesetzesxml":"GG"}"#),
+            ("de-bw", r#"{"quelle":"GG","gesetzesxml":"GG"}"#),
+            ("eu", r#"{"herkunft":"GG","gesetzesxml":"GG"}"#),
+        ] {
+            let a = dateiauftrag(&o, "gesetzesxml", normgeber, dateien);
             let arten = if normgeber == "eu" {
                 vec![
                     Dateiart::Konsolidiert,
@@ -378,7 +255,7 @@ mod tests {
                 ] {
                     let ziel = dateipfad(&a, art, titel).unwrap();
                     assert_eq!(
-                        dekodiere(ziel.file_stem().unwrap().to_str().unwrap()).unwrap(),
+                        dekodiere(ziel.file_stem().unwrap().to_str().unwrap()),
                         titel
                     );
                     assert!(ziel.starts_with(&a.arbeitsdaten));
@@ -390,34 +267,162 @@ mod tests {
     }
     #[cfg(unix)]
     #[test]
-    fn lesen_schreiben_loeschen_und_bestand_verweigern_symlinks() {
+    fn lesen_schreiben_und_loeschen_verweigern_symlinks() {
         use std::os::unix::fs::symlink;
         let o = Ordner::neu();
         let fremd = Ordner::neu();
-        let a = auftrag(&o, "eu");
+        let a = eu_quellen(&o, "A");
         for art in [
             Dateiart::Konsolidiert,
             Dateiart::Original,
             Dateiart::Herkunft,
-            Dateiart::Gesetzesxml,
         ] {
             let ziel = dateipfad(&a, art, "A").unwrap();
             fs::create_dir_all(ziel.parent().unwrap()).unwrap();
             let datei = fremd.0.join("fremd");
             fs::write(&datei, [255, 1]).unwrap();
             symlink(&datei, &ziel).unwrap();
-            assert!(lesen(&a, art, "A").is_err());
-            assert!(schreiben(&a, art, "A", &[128]).is_err());
-            assert!(bestand(&a, art).is_err());
-            assert!(loeschen(&a, art, "A").is_err());
+            assert!(lesen(&a, art, "GG").is_err());
+            assert!(schreiben(&a, art, "GG", &[128]).is_err());
+            assert!(loeschen(&a, art, "GG").is_err());
             assert_eq!(fs::read(&datei).unwrap(), [255, 1]);
             fs::remove_file(ziel).unwrap();
             let (ordner, _) = ordner_und_endung(&a, art).unwrap();
             fs::remove_dir(&ordner).unwrap();
             symlink(&fremd.0, &ordner).unwrap();
-            assert!(schreiben(&a, art, "A", &[128]).is_err());
-            assert!(loeschen(&a, art, "A").is_err());
+            assert!(schreiben(&a, art, "GG", &[128]).is_err());
+            assert!(loeschen(&a, art, "GG").is_err());
         }
+    }
+}
+
+#[cfg(test)]
+mod dateiauftragstests {
+    use super::super::tests::Ordner;
+    use super::*;
+
+    fn dateiauftrag(o: &Ordner, normgeber: &str, dateien: &str) -> Auftrag {
+        auftrag_mit_aktion(o, "gesetzesxml", normgeber, dateien)
+    }
+    fn auftrag_mit_aktion(o: &Ordner, aktion: &str, normgeber: &str, dateien: &str) -> Auftrag {
+        super::super::tests::dateiauftrag(o, aktion, normgeber, dateien)
+    }
+
+    #[test]
+    fn dateiauftrag_liest_zugeordnete_quellen_und_schreibt_nur_gesetzesxml() {
+        let o = Ordner::neu();
+        let a = dateiauftrag(&o, "de-bund", r#"{"quelle":"gg","gesetzesxml":"Gg"}"#);
+        let quelle = o.0.join("arbeitsdaten/quelldateien/de-bund/gg.xml");
+        fs::create_dir_all(quelle.parent().unwrap()).unwrap();
+        fs::write(&quelle, "quelle").unwrap();
+        assert_eq!(
+            lesen(&a, Dateiart::Quelle, "GG").unwrap(),
+            Some(b"quelle".to_vec())
+        );
+        schreiben(&a, Dateiart::Gesetzesxml, "GG", b"<gesetz/>").unwrap();
+        assert_eq!(
+            fs::read(o.0.join("arbeitsdaten/gesetzesxml/de-bund/Gg.xml")).unwrap(),
+            b"<gesetz/>"
+        );
+        // Fremde Gesetze, Quellmutation und Löschen sind ausgeschlossen.
+        assert!(lesen(&a, Dateiart::Quelle, "BGB").is_err());
+        assert!(schreiben(&a, Dateiart::Gesetzesxml, "BGB", b"x").is_err());
+        assert!(schreiben(&a, Dateiart::Quelle, "GG", b"x").is_err());
+        assert!(loeschen(&a, Dateiart::Gesetzesxml, "GG").is_err());
+        assert_eq!(fs::read(&quelle).unwrap(), b"quelle");
+    }
+
+    #[test]
+    fn eu_dateiauftrag_liest_herkunft_und_archive_ohne_sie_zu_aendern() {
+        let o = Ordner::neu();
+        let a = dateiauftrag(
+            &o,
+            "eu",
+            r#"{"herkunft":"GG","konsolidiert":"GG","gesetzesxml":"GG"}"#,
+        );
+        assert_eq!(lesen(&a, Dateiart::Herkunft, "GG").unwrap(), None);
+        assert_eq!(lesen(&a, Dateiart::Konsolidiert, "GG").unwrap(), None);
+        assert!(lesen(&a, Dateiart::Original, "GG").is_err());
+        for art in [
+            Dateiart::Herkunft,
+            Dateiart::Konsolidiert,
+            Dateiart::Original,
+        ] {
+            assert!(schreiben(&a, art, "GG", b"x").is_err());
+        }
+        assert!(loeschen(&a, Dateiart::Herkunft, "GG").is_err());
+    }
+
+    #[test]
+    fn quelldateiauftrag_schreibt_nur_zugeordnete_quellen_und_nie_gesetzesxml() {
+        let o = Ordner::neu();
+        let a = auftrag_mit_aktion(&o, "quelldateien", "de-bw", r#"{"quelle":"gG"}"#);
+        schreiben(&a, Dateiart::Quelle, "GG", b"<html/>").unwrap();
+        assert_eq!(
+            fs::read(o.0.join("arbeitsdaten/quelldateien/de-bw/gG.html")).unwrap(),
+            b"<html/>"
+        );
+        assert!(schreiben(&a, Dateiart::Gesetzesxml, "GG", b"x").is_err());
+        assert!(schreiben(&a, Dateiart::Quelle, "BGB", b"x").is_err());
+        assert!(loeschen(&a, Dateiart::Gesetzesxml, "GG").is_err());
+        assert!(loeschen(&a, Dateiart::Quelle, "GG").is_err());
+        assert!(!o.0.join("arbeitsdaten/gesetzesxml").exists());
+    }
+
+    #[test]
+    fn praefixauftrag_liest_nur_gesetzesxml_und_nennt_die_liste_des_normgebers() {
+        let o = Ordner::neu();
+        let a = auftrag_mit_aktion(&o, "praefixstrukturen", "de-bw", r#"{"gesetzesxml":"gG"}"#);
+        let xml = o.0.join("arbeitsdaten/gesetzesxml/de-bw/gG.xml");
+        fs::create_dir_all(xml.parent().unwrap()).unwrap();
+        fs::write(&xml, "<gesetz/>").unwrap();
+        assert_eq!(
+            lesen(&a, Dateiart::Gesetzesxml, "GG").unwrap(),
+            Some(b"<gesetz/>".to_vec())
+        );
+        assert_eq!(
+            a.datei.as_deref(),
+            Some(o.0.join("docs/daten/praefixstrukturen/de-bw.xml").as_path())
+        );
+        assert!(lesen(&a, Dateiart::Quelle, "GG").is_err());
+        assert!(schreiben(&a, Dateiart::Gesetzesxml, "GG", b"x").is_err());
+        assert!(schreiben(&a, Dateiart::Quelle, "GG", b"x").is_err());
+        assert!(loeschen(&a, Dateiart::Gesetzesxml, "GG").is_err());
+        assert_eq!(fs::read(&xml).unwrap(), b"<gesetz/>");
+        // Andere Dateiaufträge haben keine Präfixliste.
+        assert!(
+            dateiauftrag(&o, "de-bund", r#"{"quelle":"GG","gesetzesxml":"GG"}"#)
+                .datei
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn eu_quelldateiauftrag_ersetzt_gruppe_und_loescht_nur_herkunft() {
+        let o = Ordner::neu();
+        let a = auftrag_mit_aktion(
+            &o,
+            "quelldateien",
+            "eu",
+            r#"{"herkunft":"gg","konsolidiert":"GG","original":"GG"}"#,
+        );
+        let herkunft = o.0.join("arbeitsdaten/quelldateien/eu/herkunft/gg.json");
+        fs::create_dir_all(herkunft.parent().unwrap()).unwrap();
+        fs::write(&herkunft, "{}").unwrap();
+        let xml = o.0.join("arbeitsdaten/gesetzesxml/eu/GG.xml");
+        fs::create_dir_all(xml.parent().unwrap()).unwrap();
+        fs::write(&xml, "<alt/>").unwrap();
+        loeschen(&a, Dateiart::Herkunft, "GG").unwrap();
+        assert!(!herkunft.exists());
+        for art in [Dateiart::Konsolidiert, Dateiart::Original] {
+            schreiben(&a, art, "GG", &[0, 255]).unwrap();
+        }
+        schreiben(&a, Dateiart::Herkunft, "GG", b"{}").unwrap();
+        assert!(herkunft.exists());
+        assert!(schreiben(&a, Dateiart::Gesetzesxml, "GG", b"x").is_err());
+        assert!(loeschen(&a, Dateiart::Gesetzesxml, "GG").is_err());
+        assert!(loeschen(&a, Dateiart::Original, "GG").is_err());
+        assert_eq!(fs::read(&xml).unwrap(), b"<alt/>");
     }
 }
 
@@ -426,7 +431,6 @@ mod befehlstests {
     use super::*;
     #[tokio::test]
     async fn alle_arbeitsdateibefehle_verweigern_ohne_entwicklungsauftrag() {
-        assert!(entwicklerlauf_dateistand().await.is_err());
         assert!(
             entwicklerlauf_arbeitsdatei_lesen(Dateiart::Quelle, "GG".into())
                 .await

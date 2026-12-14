@@ -19,12 +19,15 @@ import type { AktivesOverlay, EinklappZustand, Tab } from '@/lib/domain/app/appT
 import { useEinfuehrung } from '@/desktop/hooks/einfuehrung/useEinfuehrung';
 import type { useSeitenleistenStatus } from '@/desktop/hooks/useSeitenleistenStatus';
 import { useAktuellerWertRef } from '@/hooks/utils/useAktuellerWertRef';
+import type { Suchziel } from '@/hooks/suchsteuerung/suchsteuerung.index';
 
 interface EinfuehrungsAblaufOptionen {
   favoritenStatus: { istAktuellFavorit: boolean; favoritenleisteSichtbar: boolean };
   klappstufenStatus: ReturnType<typeof useSeitenleistenStatus>['klappstufenStatus'];
   klappstufenStatusRef: ReturnType<typeof useSeitenleistenStatus>['klappstufenStatusRef'];
   aktivesOverlay: AktivesOverlay | null;
+  /** Wirksames Suchziel der laufenden Suchsitzung (nur bei Overlay 'suche'). */
+  suchziel?: Suchziel | null;
   holeTabGesetz: ReturnType<typeof Tabsteuerung>['holeTabGesetz'];
   tabsRef: RefObject<Tab[]>;
   aktiverTabIdRef: RefObject<string | null>;
@@ -44,6 +47,7 @@ export function useEinfuehrungsAblauf({
   klappstufenStatus,
   klappstufenStatusRef,
   aktivesOverlay,
+  suchziel,
   handleFavoritSpeichern,
   handleLesezeichenSpeichern,
   leistenTauschen,
@@ -54,7 +58,6 @@ export function useEinfuehrungsAblauf({
     aktiv: einfuehrungAktiv,
     teilaktion: einfuehrungTeilaktion,
     fertig: einfuehrungFertig,
-    appName: einfuehrungAppName,
     naechsteTeilaktion: einfuehrungNaechsteTeilaktion,
     beenden: einfuehrungBeenden,
     neuStarten: einfuehrungNeuStarten,
@@ -63,9 +66,15 @@ export function useEinfuehrungsAblauf({
 
   // Suchfehler und Sprechblase teilen diesen flüchtigen Zustand; kein Persistieren.
   const [keineVerbindung, setKeineVerbindung] = useState(false);
+  // Nach Wert statt Identität vergleichen: Ein neues, gleiches Suchziel setzt nicht zurück.
+  const suchzielSchluessel = !suchziel
+    ? null
+    : suchziel.modus === 'normmodus'
+      ? suchziel.modus
+      : suchziel.bereich;
   useEffect(() => {
     setKeineVerbindung(false);
-  }, [einfuehrungAktiv, einfuehrungTeilaktion, aktivesOverlay]);
+  }, [einfuehrungAktiv, einfuehrungTeilaktion, aktivesOverlay, suchzielSchluessel]);
 
   // Ohne diese Refs würden ⇧⌘D/⌘D (useTastenkuerzel.ts) und die
   // entsprechenden Menüpunkte (useMenueEvents.ts) die Einführung nie
@@ -153,14 +162,14 @@ export function useEinfuehrungsAblauf({
     [speichernMitErfolgspruefung],
   );
 
-  // Teilaktion 0 → 1: Öffnen-Overlay geöffnet.
+  // Teilaktion 0 → 1: Suchoverlay geöffnet.
   useEffect(() => {
-    if (einfuehrungAktiv && einfuehrungTeilaktion === 0 && aktivesOverlay === 'oeffnen') {
+    if (einfuehrungAktiv && einfuehrungTeilaktion === 0 && suchziel?.modus === 'normmodus') {
       einfuehrungNaechsteTeilaktion();
     }
-  }, [aktivesOverlay, einfuehrungAktiv, einfuehrungTeilaktion, einfuehrungNaechsteTeilaktion]);
+  }, [suchziel, einfuehrungAktiv, einfuehrungTeilaktion, einfuehrungNaechsteTeilaktion]);
 
-  // Teilaktion 1 → 2: Gesetz über das Öffnen-Overlay geöffnet. Bewusst
+  // Teilaktion 1 → 2: Gesetz über das Suchoverlay geöffnet. Bewusst
   // aktionsbasiert direkt im Navigations-Callback (siehe
   // onOeffnenNavigation unten), NICHT über einen auf gesetzOffen
   // wartenden Effect: war schon vor Start der Einführung ein Gesetz offen
@@ -253,7 +262,7 @@ export function useEinfuehrungsAblauf({
   // damit App.tsx die Prop direkt durchreichen kann.
   const einfuehrungErlaubtFuerUI = einfuehrungAktiv
     ? {
-        suche: istErlaubt(einfuehrungTeilaktion, 'oeffnen-overlay-zeigen'),
+        suche: istErlaubt(einfuehrungTeilaktion, 'suche-zeigen'),
         favorit: istErlaubt(einfuehrungTeilaktion, 'favorit-speichern'),
         lesezeichen: istErlaubt(einfuehrungTeilaktion, 'lesezeichen-speichern'),
         zuklappen: istErlaubt(einfuehrungTeilaktion, 'alles-zuklappen'),
@@ -268,7 +277,6 @@ export function useEinfuehrungsAblauf({
     einfuehrungAktiv,
     einfuehrungTeilaktion,
     einfuehrungFertig,
-    einfuehrungAppName,
     einfuehrungBeenden,
     einfuehrungNeuStarten,
     einfuehrungAktivRef,

@@ -68,10 +68,12 @@ export function MobileAktualisierungsansicht({
           sammelauftrag={sammelauftrag}
           sammelaktionGesperrt={!aktiv || ansicht.sammelaktionGesperrt}
           sammelbeschriftung={ansicht.beschriftung}
-          zuletztAktualisiert={ansicht.zuletztAktualisiert}
+          zuletztGeprueft={ansicht.zuletztGeprueft}
+          datenbankwahl={ansicht.datenbankwahl}
+          direktwarnung={ansicht.direktwarnung}
           abschluss={abschluss}
           onEinzeln={steuerung.einzelnStarten}
-          onAlle={() => steuerung.gesammeltStarten(treffer)}
+          onAlle={ansicht.alleStarten}
           onInfosOeffnen={() => {
             if (aktiv) onInfosOeffnen(hinweis);
           }}

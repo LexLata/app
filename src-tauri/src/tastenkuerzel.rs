@@ -46,6 +46,8 @@ mod tests {
         for eintrag in eintraege {
             if eintrag["menue"] == true {
                 let id = eintrag["id"].as_str().unwrap();
+                assert!(eintrag.get("plattformen").is_none(), "{id}");
+                assert_ne!(eintrag["bereich"], "system", "{id}");
                 assert_eq!(
                     accelerator(id),
                     Some(eintrag["accelerator"].as_str().unwrap())
@@ -82,6 +84,7 @@ mod tests {
     #[test]
     fn ohne_menuefreigabe_oder_unbekannte_id_kein_accelerator() {
         assert_eq!(accelerator("markierung-rueckgaengig"), None);
+        assert_eq!(accelerator("system-fenster-schliessen-f4"), None);
         assert_eq!(accelerator("unbekannt"), None);
     }
 }

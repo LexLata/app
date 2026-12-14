@@ -102,7 +102,13 @@ vi.mock('@/desktop/hooks/tabs/useGesetzOeffnen', () => ({ useGesetzOeffnen: () =
 vi.mock('@/desktop/hooks/useAppAktionen', () => ({ useAppAktionen: () => ({}) }));
 vi.mock('@/desktop/hooks/useTiefenLinks', () => ({ useTiefenLinks: () => ({}) }));
 vi.mock('@/desktop/hooks/useFensterstartInitialisierung', () => ({
-  useFensterstartInitialisierung: () => true,
+  useFensterstartInitialisierung: () => ({
+    fensterstart: 'laeuft',
+    startaufgaben: {
+      importindizesVorbereiten: async () => {},
+      nachrangigeSchritteZurueckhalten: () => () => {},
+    },
+  }),
 }));
 vi.mock('@/hooks/useOeffnenLinkNavigation', () => ({
   useOeffnenLinkNavigation: vi.fn(),

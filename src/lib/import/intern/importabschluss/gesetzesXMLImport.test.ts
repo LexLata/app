@@ -13,7 +13,6 @@ const { ladeAlleGesetze, speichereGesetz } = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
   GesetzSpeicherFolgefehler: (
     await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()
   ).GesetzSpeicherFolgefehler,
@@ -49,9 +48,9 @@ describe('importiereGesetzesXML', () => {
   it.each(['de-bund', 'de-bw', 'unbekannt'] as const)(
     'ersetzt kein gleichnamiges Gesetz mit Normgeber %s',
     async (normgeber) => {
-      parseGesetzesXML.mockReturnValue(gesetz({ verarbeitungszeit: new Date('2026-02-01') }));
+      parseGesetzesXML.mockReturnValue(gesetz({ quellabrufzeit: new Date('2026-02-01') }));
       ladeAlleGesetze.mockResolvedValue([
-        gesetz({ normgeber, verarbeitungszeit: new Date('2026-01-01') }),
+        gesetz({ normgeber, quellabrufzeit: new Date('2026-01-01') }),
       ]);
 
       await expect(importiereGesetzesXML('<xml/>')).resolves.toMatchObject({
@@ -69,34 +68,36 @@ describe('importiereGesetzesXML', () => {
     ['älterer', '2026-01-01', '2026-02-01', 'fehler'],
     ['gleicher', '2026-01-01', '2026-01-01', 'fehler'],
   ])(
-    'bewertet %s letzteNeuerung trotz gegenläufiger Verarbeitungszeit',
+    'bewertet %s letzteNeuerung trotz gegenläufiger Quellabrufzeit',
     async (_fall, neu, alt, art) => {
       parseGesetzesXML.mockReturnValue(
-        gesetz({ letzteNeuerung: new Date(neu), verarbeitungszeit: new Date('2020-01-01') }),
+        gesetz({ letzteNeuerung: new Date(neu), quellabrufzeit: new Date('2020-01-01') }),
       );
       ladeAlleGesetze.mockResolvedValue([
-        gesetz({ letzteNeuerung: new Date(alt), verarbeitungszeit: new Date('2030-01-01') }),
+        gesetz({ letzteNeuerung: new Date(alt), quellabrufzeit: new Date('2030-01-01') }),
       ]);
       expect((await importiereGesetzesXML('<xml/>')).art).toBe(art);
     },
   );
 
   it.each(['neu', 'alt'])(
-    'nutzt Verarbeitungszeit, wenn letzteNeuerung auf Seite %s fehlt',
+    'entscheidet ohne Ersatz durch Quellabrufzeit, wenn letzteNeuerung auf Seite %s fehlt',
     async (seite) => {
       parseGesetzesXML.mockReturnValue(
         gesetz({
           letzteNeuerung: seite === 'neu' ? undefined : new Date('2020-01-01'),
-          verarbeitungszeit: new Date('2026-02-01'),
+          quellabrufzeit: new Date('2026-02-01'),
         }),
       );
       ladeAlleGesetze.mockResolvedValue([
         gesetz({
           letzteNeuerung: seite === 'alt' ? undefined : new Date('2030-01-01'),
-          verarbeitungszeit: new Date('2026-01-01'),
+          quellabrufzeit: new Date('2026-01-01'),
         }),
       ]);
-      expect((await importiereGesetzesXML('<xml/>')).art).toBe('erfolg');
+      expect((await importiereGesetzesXML('<xml/>')).art).toBe(
+        seite === 'neu' ? 'fehler' : 'erfolg',
+      );
     },
   );
   it('liefert einen Fehler, wenn das XML nicht geparst werden kann', async () => {
@@ -127,12 +128,12 @@ describe('importiereGesetzesXML', () => {
 
   it('vergleicht die Kurztitel ohne Beachtung der Großschreibung', async () => {
     parseGesetzesXML.mockReturnValue(
-      gesetz({ kurztitel: 'bgb', verarbeitungszeit: new Date('2026-02-01') }),
+      gesetz({ kurztitel: 'bgb', quellabrufzeit: new Date('2026-02-01') }),
     );
     ladeAlleGesetze.mockResolvedValue([
       gesetz({
         kurztitel: 'BGB',
-        verarbeitungszeit: new Date('2026-01-01'),
+        quellabrufzeit: new Date('2026-01-01'),
       }),
     ]);
 
@@ -146,8 +147,8 @@ describe('importiereGesetzesXML', () => {
   });
 
   it('ersetzt ein älteres Gesetz unter Beibehaltung seiner Bestandsschreibweise', async () => {
-    parseGesetzesXML.mockReturnValue(gesetz({ verarbeitungszeit: new Date('2026-02-01') }));
-    ladeAlleGesetze.mockResolvedValue([gesetz({ verarbeitungszeit: new Date('2026-01-01') })]);
+    parseGesetzesXML.mockReturnValue(gesetz({ letzteNeuerung: new Date('2026-02-01') }));
+    ladeAlleGesetze.mockResolvedValue([gesetz({ letzteNeuerung: new Date('2026-01-01') })]);
 
     const ergebnis = await importiereGesetzesXML('<xml/>');
 
@@ -163,8 +164,8 @@ describe('importiereGesetzesXML', () => {
 
   it('lehnt eine gleich aktuelle Version ab', async () => {
     const zeit = new Date('2026-01-01');
-    parseGesetzesXML.mockReturnValue(gesetz({ verarbeitungszeit: zeit }));
-    ladeAlleGesetze.mockResolvedValue([gesetz({ verarbeitungszeit: zeit })]);
+    parseGesetzesXML.mockReturnValue(gesetz({ quellabrufzeit: zeit }));
+    ladeAlleGesetze.mockResolvedValue([gesetz({ quellabrufzeit: zeit })]);
 
     const ergebnis = await importiereGesetzesXML('<xml/>');
 
@@ -173,8 +174,8 @@ describe('importiereGesetzesXML', () => {
   });
 
   it('lehnt eine ältere Version ab', async () => {
-    parseGesetzesXML.mockReturnValue(gesetz({ verarbeitungszeit: new Date('2025-01-01') }));
-    ladeAlleGesetze.mockResolvedValue([gesetz({ verarbeitungszeit: new Date('2026-01-01') })]);
+    parseGesetzesXML.mockReturnValue(gesetz({ quellabrufzeit: new Date('2025-01-01') }));
+    ladeAlleGesetze.mockResolvedValue([gesetz({ quellabrufzeit: new Date('2026-01-01') })]);
 
     const ergebnis = await importiereGesetzesXML('<xml/>');
 
@@ -182,9 +183,9 @@ describe('importiereGesetzesXML', () => {
     expect(ergebnis).toMatchObject({ art: 'fehler', fehler: { grund: 'bereitsVorhanden' } });
   });
 
-  it('wertet zwei fehlende Verarbeitungszeiten als gleich aktuell', async () => {
-    parseGesetzesXML.mockReturnValue(gesetz({ verarbeitungszeit: undefined }));
-    ladeAlleGesetze.mockResolvedValue([gesetz({ verarbeitungszeit: undefined })]);
+  it('wertet zwei fehlende Quellabrufzeiten als gleich aktuell', async () => {
+    parseGesetzesXML.mockReturnValue(gesetz({ quellabrufzeit: undefined }));
+    ladeAlleGesetze.mockResolvedValue([gesetz({ quellabrufzeit: undefined })]);
 
     const ergebnis = await importiereGesetzesXML('<xml/>');
 
@@ -217,7 +218,7 @@ describe('importiereGesetzesXML', () => {
   });
 });
 
-it.each(['letzteNeuerung', 'verarbeitungszeit'] as const)(
+it.each(['letzteNeuerung', 'quellabrufzeit'] as const)(
   'schützt neueren Bestand anhand %s',
   async (feld) => {
     parseGesetzesXML.mockReturnValue(gesetz({ [feld]: new Date('2026-02-01') }));
@@ -229,12 +230,12 @@ it.each(['letzteNeuerung', 'verarbeitungszeit'] as const)(
 );
 
 it('ersetzt dieselbe Referenz unabhängig von Normgeberschreibweise unter ihrem vorhandenen Dateinamen', async () => {
-  parseGesetzesXML.mockReturnValue(gesetz({ verarbeitungszeit: new Date('2026-03-01') }));
+  parseGesetzesXML.mockReturnValue(gesetz({ quellabrufzeit: new Date('2026-03-01') }));
   ladeAlleGesetze.mockResolvedValue([
     gesetz({
       normgeber: 'eu',
       kurztitel: 'bgb',
-      verarbeitungszeit: new Date('2026-01-01'),
+      quellabrufzeit: new Date('2026-01-01'),
     }),
   ]);
   expect(await importiereGesetzesXML('<xml/>')).toMatchObject({

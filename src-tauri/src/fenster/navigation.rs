@@ -265,7 +265,7 @@ fn internes_zielfenster_label<'a>(
         super::tiefenlink::haupt_fenster_label(fenster.iter().map(|(label, _)| (*label, false)))
     })
 }
-#[tauri::command]
+#[tauri::command(async)]
 pub fn interne_navigation_senden<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     aufrufer: tauri::WebviewWindow<R>,
@@ -364,6 +364,26 @@ pub fn oeffnen_link_aus_url_empfangen<R: tauri::Runtime>(
     Ok(true)
 }
 
+// Laufender OS-Empfang (Callback auf dem Hauptthread): Ein Öffnen-Link kann ein
+// Hauptfenster bauen. Unter Windows blockiert ein Fensterbau aus diesem Callback
+// WebView2 (Deadlock); deshalb im Hintergrund, ohne zu warten. `false`: kein
+// Öffnen-Link, der Aufrufer behandelt die URL als sonstigen Tiefenlink.
+pub fn oeffnen_link_im_hintergrund_empfangen<R: tauri::Runtime>(
+    app: &tauri::AppHandle<R>,
+    url: &str,
+) -> bool {
+    let Some(suchtext) = super::tiefenlink::parse_oeffnen_link(url) else {
+        return false;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Err(fehler) = oeffnen_link_empfangen(&app, suchtext, false) {
+            eprintln!("Öffnen-Link konnte nicht übergeben werden: {fehler}");
+        }
+    });
+    true
+}
+
 // OS und App-Start legen ausschließlich in denselben Speicher wie interne Klicks ab.
 pub fn oeffnen_link_empfangen<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
@@ -415,7 +435,7 @@ pub fn oeffnen_link_empfangen<R: tauri::Runtime>(
     }
     Ok(())
 }
-#[tauri::command]
+#[tauri::command(async)]
 pub fn oeffnen_link_navigation_senden<R: tauri::Runtime>(
     app: tauri::AppHandle<R>,
     fenster: tauri::WebviewWindow<R>,
@@ -450,6 +470,7 @@ mod tests {
     fn simulierte_fenster_erzeugen_und_anzeigen_ohne_native_zeigerzugriffe() {
         let app = tauri::test::mock_builder()
             .manage(Navigation::default())
+            .manage(crate::fenster::FensterImBau::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         // Auf macOS muss die echte Fenstererzeugungsgrenze ebenfalls ohne
@@ -566,6 +587,7 @@ mod tests {
     fn tatsaechlicher_sendebefehl_erzeugt_nur_ein_hauptfenster_und_behaelt_den_letzten_auftrag() {
         let app = tauri::test::mock_builder()
             .manage(Navigation::default())
+            .manage(crate::fenster::FensterImBau::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let sender = tauri::WebviewWindowBuilder::new(
@@ -668,6 +690,7 @@ mod tests {
         let vertrag = &vertraege["navigation"];
         let app = tauri::test::mock_builder()
             .manage(Navigation::default())
+            .manage(crate::fenster::FensterImBau::default())
             .invoke_handler(tauri::generate_handler![
                 interne_navigation_senden,
                 oeffnen_link_navigation_senden,
@@ -833,9 +856,48 @@ mod tests {
         );
     }
     #[test]
+    fn laufender_os_empfang_baut_das_fenster_eines_oeffnen_links_im_hintergrund() {
+        let app = tauri::test::mock_builder()
+            .manage(Navigation::default())
+            .manage(crate::fenster::FensterImBau::default())
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        // Sonstige Tiefenlinks bleiben beim Aufrufer.
+        assert!(!oeffnen_link_im_hintergrund_empfangen(
+            app.handle(),
+            "lexlata://de-bund/bgb/433"
+        ));
+        assert!(oeffnen_link_im_hintergrund_empfangen(
+            app.handle(),
+            "lexlata://oeffnen/433%20BGB"
+        ));
+        let frist = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        while app.webview_windows().is_empty() {
+            assert!(
+                std::time::Instant::now() < frist,
+                "Hauptfenster nicht erzeugt"
+            );
+            std::thread::yield_now();
+        }
+        let label = app.webview_windows().into_keys().next().unwrap();
+        let a = app
+            .state::<Navigation>()
+            .bereit(&label, "sitzung".into())
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            a.auftrag,
+            Auftrag::Oeffnen {
+                r#type: "oeffnen".into(),
+                suchtext: "433 BGB".into()
+            }
+        );
+    }
+    #[test]
     fn oeffnen_link_os_und_app_start_werden_einmal_uebergeben_und_arten_loesen_einander_ab() {
         let app = tauri::test::mock_builder()
             .manage(Navigation::default())
+            .manage(crate::fenster::FensterImBau::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let sender = tauri::WebviewWindowBuilder::new(
@@ -920,6 +982,7 @@ mod tests {
     fn app_start_main_ist_einmalig_und_befuellt_den_initialtab() {
         let app = tauri::test::mock_builder()
             .manage(Navigation::default())
+            .manage(crate::fenster::FensterImBau::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let main = tauri::WebviewWindowBuilder::new(
@@ -957,6 +1020,7 @@ mod tests {
     fn app_start_url_nachlesen_ersetzt_keinen_neueren_internen_klick() {
         let app = tauri::test::mock_builder()
             .manage(Navigation::default())
+            .manage(crate::fenster::FensterImBau::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap();
         let main = tauri::WebviewWindowBuilder::new(

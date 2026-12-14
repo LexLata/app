@@ -13,17 +13,17 @@ Array. Unbekannte Versionen, fehlende, leere oder fehlerhafte Dateien werden als
 leerer, nicht abgeglichener Stand gelesen und beim Abgleich neu aufgebaut.
 Es gibt dafür keine Sicherung oder Migration.
 
-| Feld eines Eintrags            | Inhalt                                                                                                                                                                           |
-| ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `status`                       | `in-ordnung` oder `nicht-lesbar`                                                                                                                                                 |
-| `kurztitel`, `normgeber`       | Gesetzesreferenz; bei nicht lesbaren Dateien nur, soweit aus dem Dateinamen ableitbar                                                                                            |
-| `dateistempel`                 | `groesse` und `aenderungszeit` als präzisionserhaltende Dezimaltexte, keine JavaScript-Zeitstempel                                                                               |
-| Kopfangaben (nur `in-ordnung`) | `langtitel`, optional `fundstelle`, `ausfertigung`, `aenderungsvermerk`, `neugefasst`, `fassung`, `datenquelle`, `sprache`, `normpraefix`, `verarbeitungszeit`, `letzteNeuerung` |
-| Suchdaten (nur `in-ordnung`)   | optionale `praefixstruktur` (aus dem Gesetzesinhalt, nicht aus `docs/daten/praefixstrukturen/`), `hatGliederungsartikel`, `hatNormenOhneTitel`, `normen`                         |
+| Feld eines Eintrags            | Inhalt                                                                                                                                                                                                                      |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status`                       | `in-ordnung` oder `nicht-lesbar`                                                                                                                                                                                            |
+| `kurztitel`, `normgeber`       | Gesetzesreferenz; bei nicht lesbaren Dateien nur, soweit aus dem Dateinamen ableitbar                                                                                                                                       |
+| `dateistempel`                 | `groesse` und `aenderungszeit` als präzisionserhaltende Dezimaltexte, keine JavaScript-Zeitstempel                                                                                                                          |
+| Kopfangaben (nur `in-ordnung`) | `langtitel`, optional `fundstelle`, `ausfertigung`, `aenderungsvermerk`, `neugefasst`, `fassung`, `datenquelle`, `sprache`, `normpraefix`, `quellabrufzeit`, `letzteNeuerung`, deren Vorhandenseinskennzeichen, `importweg` |
+| Suchdaten (nur `in-ordnung`)   | optionale `praefixstruktur` (aus dem Gesetzesinhalt, nicht aus `docs/daten/praefixstrukturen/`), `hatGliederungsartikel`, `hatNormenOhneTitel`, `normen`                                                                    |
 
 `fassung` enthält `art` (`konsolidiert` oder `original`), optional `stichtag`
 und `erwaegungsgruendeErgaenzt`; `datenquelle` optional `name` und `url`.
-Datumsobjekte (`verarbeitungszeit`, `letzteNeuerung`) werden als JSON-Zeichenketten
+Datumsobjekte (`quellabrufzeit`, `letzteNeuerung`) werden als JSON-Zeichenketten
 geschrieben und beim Lesen wieder als Datumsobjekte hergestellt. Optionale
 Angaben mit `undefined` entfallen in JSON.
 
@@ -33,7 +33,7 @@ Jede Suchnorm enthält `xmlId`, `bezeichnung`, `art` (`normal`,
 (`paragraph`, `artikel`, `canon`), `bereich` (zwei nichtnegative ganze Zahlen
 oder `null`) und `nebennormzahl` (Text oder `null`).
 Der Eintrag enthält keine Darstellungselemente, Normtexte oder Gliederung.
-Der Artikelkontext des Öffnen-Overlays und des Öffnen-Vollbildoverlays stammt aus dem aktiven geladenen Gesetz.
+Der Artikelkontext der Suchansicht im Normmodus stammt aus dem aktiven geladenen Gesetz.
 Ein `nicht-lesbar`-Eintrag enthält ausschließlich Status, Dateistempel und
 gegebenenfalls die Referenz, keine Kopfangaben und keine Normliste.
 

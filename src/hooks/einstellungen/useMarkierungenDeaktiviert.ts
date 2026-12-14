@@ -22,7 +22,7 @@ export async function zeigeMarkierungenDeaktiviertBanner(): Promise<void> {
   const { zeigeBanner } = await import('@/lib/banner/banner.index');
   zeigeBanner({
     art: 'bedienhinweis',
-    text: 'Markierungen sind deaktiviert. Aktiviere sie in den Einstellungen, um Text zu markieren.',
+    text: 'Markierungen sind deaktiviert. Aktivieren Sie Markierungen in den Einstellungen.',
     typ: 'warnung',
   });
 }

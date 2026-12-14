@@ -17,7 +17,6 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
   mkdir: (p: string) => io.dateien('anlegen', p),
 }));
 import { starteEntwicklerlauf } from './entwicklerlauf.index';
-import { erzeugeTauriPraefixlaufUmgebung } from './praefixlauf/praefixlaufNachladen';
 const bund =
   '<dokumente doknr="G"><norm doknr="G"><metadaten><jurabk>GG</jurabk><langue>Grundgesetz</langue></metadaten></norm><norm doknr="N"><metadaten><enbez>Art 1</enbez><titel>Titel</titel></metadaten><textdaten><text><Content><P>Siehe § 1 BGB und Artikel 5 der Verordnung (EU) 2016/679.</P></Content></text></textdaten></norm></dokumente>';
 const bw =
@@ -29,6 +28,7 @@ const geschrieben: string[] = [];
 beforeEach(() => {
   vi.clearAllMocks();
   geschrieben.length = 0;
+  ggXml = '';
   vi.stubGlobal('window', { __TAURI_INTERNALS__: { invoke: io.invoke } });
   io.dateien.mockImplementation(async (art: string, p: string) => {
     if (art === 'ordner') return [];
@@ -51,9 +51,10 @@ beforeEach(() => {
       );
     const normgeber = p.endsWith('de-bw.xml') ? 'de-bw' : 'de-bund';
     const titel = normgeber === 'de-bw' ? 'TestG' : 'GG';
-    return `<importindex version="1"><infos><normgeber>${normgeber}</normgeber><datenquelle name="${normgeber === 'de-bw' ? 'Landesrecht BW' : 'Gesetze im Internet'}"/><verarbeitungszeit>2026-10-25T00:00:00Z</verarbeitungszeit></infos><inhalt><gesetz><kurztitel>${titel}</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>gg</abrufkennung></gesetz><gesetz><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><abrufkennung>bgb</abrufkennung></gesetz></inhalt></importindex>`;
+    return `<importindex version="1"><infos><normgeber>${normgeber}</normgeber><datenquelle name="${normgeber === 'de-bw' ? 'Landesrecht BW' : 'Gesetze im Internet'}"/><quellabrufzeit>2026-10-25T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-25T00:00:00Z</letzteNeuerung></infos><inhalt><gesetz><kurztitel>${titel}</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>gg</abrufkennung></gesetz><gesetz><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><abrufkennung>bgb</abrufkennung></gesetz></inhalt></importindex>`;
   });
   io.invoke.mockImplementation(async (name: string, args?: { art?: string; inhalt?: string }) => {
+    if (name === 'datei_sperre_erwerben') return 'token';
     if (name === 'entwicklerlauf_dateistand')
       return {
         quellen: ['GG', 'TestG', 'DSGVO'],
@@ -61,7 +62,8 @@ beforeEach(() => {
         original: ['DSGVO'],
         konsolidiert: [],
       };
-    if (name === 'entwicklerlauf_arbeitsdatei_lesen')
+    if (name === 'entwicklerlauf_arbeitsdatei_lesen') {
+      if (args?.art === 'gesetzesxml') return ggXml;
       return args?.art === 'herkunft'
         ? JSON.stringify({
             basisCelex: '32016R0679',
@@ -70,19 +72,24 @@ beforeEach(() => {
             ergaenzung: 'nicht-noetig',
           })
         : quelle;
+    }
     if (name === 'entwicklerlauf_archiv_lesen') return original;
-    if (
-      name === 'entwicklerlauf_arbeitsdatei_schreiben' &&
-      args?.art === 'gesetzesxml' &&
-      args.inhalt
-    )
-      geschrieben.push(args.inhalt);
+    if (name === 'entwicklerlauf_arbeitsdatei_schreiben') merkeGesetzesxml(args);
+    if (name === 'entwicklerlauf_datei_lesen') return null;
+    if (name === 'entwicklerlauf_datei_schreiben') return null;
     if (name === 'gesetz_dateistempel_lesen') return [];
     if (name === 'entwicklerlauf_bericht_schreiben') return 'bericht.txt';
     return null;
   });
 });
 let quelle = bund;
+let ggXml = '';
+function merkeGesetzesxml(args?: { art?: string; inhalt?: string }) {
+  if (args?.art !== 'gesetzesxml' || !args.inhalt) return;
+  geschrieben.push(args.inhalt);
+  if (args.inhalt.includes('gesetz="GG"') || args.inhalt.includes('<kurztitel>GG</kurztitel>'))
+    ggXml = args.inhalt;
+}
 afterEach(() => vi.unstubAllGlobals());
 it.each(['vorhanden', 'fehlt', 'beschaedigt'])(
   'hält alle Entwicklerkontexte bei Appcache %s vom App-Gesetzesspeicher fern',
@@ -93,33 +100,50 @@ it.each(['vorhanden', 'fehlt', 'beschaedigt'])(
       await starteEntwicklerlauf({
         modus: 'gesetzesxml',
         normgeber,
-        anzahl: 1,
-        kurztitel: [normgeber === 'eu' ? 'DSGVO' : normgeber === 'de-bw' ? 'TestG' : 'GG'],
+        kennung: 'test',
+        gesetze: [
+          normgeber === 'eu'
+            ? { kurztitel: 'DSGVO', langtitel: 'Datenschutz', abrufkennung: '32016R0679' }
+            : {
+                kurztitel: normgeber === 'de-bw' ? 'TestG' : 'GG',
+                langtitel: '',
+                abrufkennung: 'gg',
+              },
+        ],
       });
       expect(io.invoke.mock.calls.at(-1), JSON.stringify(io.invoke.mock.calls)).toEqual([
         'entwicklerlauf_beenden',
         { code: 0 },
       ]);
     }
-    quelle = bund;
-    const umgebung = await erzeugeTauriPraefixlaufUmgebung();
-    const ergebnis = await umgebung.ladeGesetz(
-      'de-bund',
-      { kurztitel: 'GG', langtitel: 'Grundgesetz', abrufkennung: 'gg' },
-      undefined,
-      true,
-    );
-    expect(ergebnis).not.toHaveProperty('fehler');
-    expect(geschrieben).toHaveLength(4);
-    expect(geschrieben.filter((xml) => xml.includes('gesetz="BGB"'))).toHaveLength(2);
+    await starteEntwicklerlauf({
+      modus: 'praefixstrukturen',
+      normgeber: 'de-bund',
+      kennung: 'test',
+      gesetze: [{ kurztitel: 'GG', langtitel: 'Grundgesetz', abrufkennung: 'gg' }],
+    });
+    expect(io.invoke.mock.calls.at(-1), JSON.stringify(io.invoke.mock.calls)).toEqual([
+      'entwicklerlauf_beenden',
+      { code: 0 },
+    ]);
+    expect(geschrieben).toHaveLength(3);
+    expect(geschrieben.filter((xml) => xml.includes('gesetz="BGB"'))).toHaveLength(1);
     expect(
       geschrieben.filter((xml) => xml.includes('gesetz="DSGVO" normgeber="eu" norm="Art. 5"')),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     expect(io.dateien.mock.calls.filter(([, p]) => /\/gesetze(?:\/|$)|\/cache\//.test(p))).toEqual(
       [],
     );
-    expect(io.invoke.mock.calls.filter(([name]) => !name.startsWith('entwicklerlauf_'))).toEqual(
-      [],
-    );
+    // Der Standardabgleich der Importindizes darf nur deren appweite Schreibsperre berühren.
+    expect(
+      io.invoke.mock.calls.filter(
+        ([name, args]) =>
+          !name.startsWith('entwicklerlauf_') &&
+          !(
+            name === 'datei_sperre_erwerben' && args?.relativerPfad?.startsWith('importindizes/')
+          ) &&
+          name !== 'datei_sperre_freigeben',
+      ),
+    ).toEqual([]);
   },
 );

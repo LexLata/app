@@ -8,7 +8,7 @@ import { mobileIosStartAttrappe } from '@/test/mobile/mobileIosStartAttrappe';
 import { mobileAppTestumgebung, tippe } from '@/test/mobile/mobileAppTestumgebung';
 
 const { dom, starten } = mobileAppTestumgebung(mobileIosStartAttrappe);
-const suche = () => dom.host.querySelector('[data-overlay-art="volltextsuche"]:not([inert])');
+const suche = () => dom.host.querySelector('[data-overlay-art="suche"]:not([inert])');
 const text = (element: Element | null | undefined) =>
   element?.textContent?.replaceAll(' ', ' ').replaceAll(' ', ' ') ?? '';
 
@@ -62,11 +62,13 @@ it('zeigt Fundstelle und Titelherkunft beim Wechsel zwischen Einzelgesetz und Ge
     expect(text(zeile()?.lastElementChild)).toContain('[Anordnungen]');
     await pruefeTreffer('Art. 5', 'Art. 5VersammlGVersammlungsfreiheit', ['Art.', '5']);
     await tippe(feld, 'fehlender Testbegriff');
-    const meldung = alle ? 'Kein Treffer' : 'Kein Treffer im VersammlG';
+    const meldungsanfang = alle ? 'Kein Treffer' : 'Kein Treffer im VersammlG';
     await vi.waitFor(() =>
-      expect([...(suche()?.querySelectorAll('div') ?? [])].some((el) => text(el) === meldung)).toBe(
-        true,
-      ),
+      expect(
+        [...(suche()?.querySelectorAll('div') ?? [])].some((el) =>
+          text(el).startsWith(meldungsanfang),
+        ),
+      ).toBe(true),
     );
   }
 });

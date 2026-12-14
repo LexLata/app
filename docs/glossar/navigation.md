@@ -8,13 +8,13 @@
 
 Die Regeln stehen in `docs/doku/verlauf.md`.
 
-- Sprung = Wechsel des aktiven Elements durch Zielwahl (Öffnen-Overlay, Verweis, Favorit, Lesezeichen, Kurzbefehl, Gesetzesübersicht, StrukturKontextLeiste ua.); trägt das Ziel in den Verlauf ein. Abgrenzung: Schritt
-- Schritt = Wechsel des aktiven Elements im Lesefluss (Pfeilnavigation, Aufklappen nach rechts, Text- oder Titelklick, Scroll-Nachführung); wird nicht sofort, sondern erst nach einer Verweildauer in den Verlauf eingetragen. Abgrenzung: Sprung
+- Sprung = Wechsel des aktiven Elements durch Zielwahl (zB Suchansicht, Verweis oder Lesezeichen); trägt das Ziel in den Verlauf ein. Abgrenzung: Schritt
+- Schritt = Wechsel des aktiven Elements im Lesefluss (Pfeilnavigation, Aufklappen nach rechts, Text- oder Titelauswahl, Scroll-Nachführung); wird nicht sofort, sondern erst nach einer Verweildauer in den Verlauf eingetragen. Abgrenzung: Sprung
 - Zeiger = aktuelle Position im Verlauf; 0 ist der neueste Eintrag
 - abgewichene Stelle = aktives Element, das vom Verlaufseintrag am Zeiger abweicht, typischerweise nach Schritten
 - verlassene Stelle = aktives Element, das eine Navigation (Sprung, „Zurück“) hinter sich lässt
 - Nachtragen = weicht das aktive Element vom Eintrag am Zeiger ab, trägt ein Sprung zuerst die verlassene Stelle (bzw. beim Verweisklick das angeklickte Element) und dann sein Ziel in den Verlauf ein
-- Rückkehrmarke = vorübergehend gemerkte verlassene Stelle (zB nach „Zurück“ von einer abgewichenen Stelle), zu der „Vorwärts“ zurückführt; kein Verlaufseintrag; verfällt bei jeder weiteren Navigation
+- Rückkehrmarke = vorübergehend gemerkte verlassene Stelle (zB nach „Zurück“ von einer abgewichenen Stelle), zu der „Vorwärts“ zurückführt; kein Verlaufseintrag
 
 ## Klappen
 

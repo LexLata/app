@@ -66,7 +66,11 @@ it('ordnet Labels zu und meldet typisierte Auswahlwerte', async () => {
         onAppAkzentfarbeAendern={akzent}
         uiGroesse="normal"
         onUiGroesseAendern={groesse}
-        appUpdates={{ automatischSuchen: true, onAendern: updates }}
+        appUpdates={{
+          zustaendigkeit: { zustaendigkeit: 'selbstupdate', storeProduktlink: null },
+          automatischSuchen: true,
+          onAendern: updates,
+        }}
       />,
     ),
   );

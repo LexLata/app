@@ -62,9 +62,9 @@ export async function entwerteSuchverzeichnis(): Promise<void> {
   }
 }
 
-/** Abschluss der Kurzbefehlsbereinigung: frischer Stand bleibt bis nach der Schreibübernahme geschützt.
- * Der Aufrufer hält bereits die Kurzbefehlsdatei gesperrt; diese Funktion gibt keine Tokens heraus. */
-export async function mitSuchverzeichnisFuerKurzbefehlsbereinigung(
+/** Abschluss einer Startbereinigung (Kurzbefehle, Ausgewählte Gesetze): frischer Stand bleibt bis nach der Schreibübernahme geschützt.
+ * Der Aufrufer hält bereits die bereinigte Datei gesperrt; diese Funktion gibt keine Tokens heraus. */
+export async function mitSuchverzeichnisFuerStartbereinigung(
   bereinigen: (stand: Suchverzeichnis) => Promise<void>,
 ): Promise<void> {
   await mitDateiSperre(PFAD, async () => {

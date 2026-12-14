@@ -24,7 +24,9 @@ function menueKanalAusloesen(kanal: number, id: string) {
   };
   intern.__TAURI_INTERNALS__.runCallback(kanal, { message: id, index: 0 });
 }
+let appUpdateZustaendigkeit: string;
 beforeEach(() => {
+  appUpdateZustaendigkeit = 'selbstupdate';
   vi.resetModules();
   vi.clearAllMocks();
   vi.stubGlobal('window', {
@@ -38,6 +40,8 @@ beforeEach(() => {
   mockIPC((cmd, argumente) => {
     native.ipc(cmd, argumente);
     const daten = argumente as { options: { id?: string }; rid: number; handler?: { id: number } };
+    if (cmd === 'app_update_zustaendigkeit')
+      return { zustaendigkeit: appUpdateZustaendigkeit, storeProduktlink: null };
     if (cmd === 'plugin:menu|new') {
       void native.item(daten.options);
       if (daten.options.id && daten.handler) native.kanaele.set(daten.options.id, daten.handler.id);
@@ -394,3 +398,25 @@ it('sendet bei „Nach App-Updates suchen…“ die Anfrage gezielt an das eigen
     a.abmelden();
   }
 });
+
+it.each(['windowsPaketverwaltung', 'windowsPaketkontextUnbekannt'])(
+  'lässt die manuelle App-Update-Suche bei %s in jedem Fenstermenü aus',
+  async (zustaendigkeit) => {
+    appUpdateZustaendigkeit = zustaendigkeit;
+    const a = await fenster('a', true);
+    await a.hamburger.zeigeHamburgerMenu(menuButton);
+    vi.resetModules();
+    const b = await fenster('b', true);
+    await b.hamburger.zeigeHamburgerMenu(menuButton);
+
+    expect(native.popup).toHaveBeenCalledTimes(2);
+    expect(native.item).not.toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'nach-updates-suchen' }),
+    );
+    expect(native.item).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'gesetze-aktualisieren' }),
+    );
+    a.abmelden();
+    b.abmelden();
+  },
+);

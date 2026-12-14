@@ -1,7 +1,7 @@
 // erlaubteAktionen.ts
 // Gemeinsame Erlaubt-Matrix der Einführung, ohne Zustand oder Oberflächenabhängigkeit.
 export type EinfuehrungsAktion =
-  | 'oeffnen-overlay-zeigen'
+  | 'suche-zeigen'
   | 'suche-navigieren'
   | 'favorit-speichern'
   | 'lesezeichen-speichern'
@@ -17,7 +17,7 @@ export type EinfuehrungsAktion =
   | 'verweis-aufrufen'
   | 'tab-leiste';
 const ERLAUBTE_TEILAKTIONEN: Record<EinfuehrungsAktion, readonly number[]> = {
-  'oeffnen-overlay-zeigen': [0],
+  'suche-zeigen': [0],
   'suche-navigieren': [1],
   'favorit-speichern': [2, 3],
   'lesezeichen-speichern': [4],

@@ -17,6 +17,13 @@ const mocks = vi.hoisted(() => ({
   schreiben: vi.fn(),
   fensterLabel: 'einstellungen',
 }));
+vi.mock('@tauri-apps/api/core', () => ({
+  invoke: async (name: string) => {
+    if (name === 'app_update_zustaendigkeit')
+      return { zustaendigkeit: 'selbstupdate', storeProduktlink: null };
+    throw new Error(`Unerwarteter nativer Aufruf: ${name}`);
+  },
+}));
 vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({ label: mocks.fensterLabel }),
 }));

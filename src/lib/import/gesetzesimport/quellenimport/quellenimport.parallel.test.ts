@@ -26,7 +26,7 @@ beforeEach(() => {
   freigaben.length = 0;
   suchverzeichnisNativ.dateien.set(
     'importindizes/de-bund.xml',
-    '<importindex version="1"><infos><verarbeitungszeit>2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="gesetze-im-internet.de"/></infos><inhalt><gesetz><kurztitel>A</kurztitel><langtitel>Gesetz A</langtitel><abrufkennung>a</abrufkennung></gesetz><gesetz><kurztitel>B</kurztitel><langtitel>Gesetz B</langtitel><abrufkennung>b</abrufkennung></gesetz></inhalt></importindex>',
+    '<importindex version="1"><infos><quellabrufzeit>2026-10-26T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-26T00:00:00Z</letzteNeuerung><normgeber>de-bund</normgeber><datenquelle name="gesetze-im-internet.de"/></infos><inhalt><gesetz><kurztitel>A</kurztitel><langtitel>Gesetz A</langtitel><abrufkennung>a</abrufkennung></gesetz><gesetz><kurztitel>B</kurztitel><langtitel>Gesetz B</langtitel><abrufkennung>b</abrufkennung></gesetz></inhalt></importindex>',
   );
   const original = suchverzeichnisNativ.invoke.getMockImplementation();
   if (!original) throw new Error('Native Attrappe ohne invoke-Implementierung');

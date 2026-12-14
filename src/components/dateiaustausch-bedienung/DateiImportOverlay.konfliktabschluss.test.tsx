@@ -97,11 +97,17 @@ vi.mock('@/lib/persistenz/nutzerdaten/lesezeichenSpeicher', () => ({
   ersetzeLesezeichenDatei: () => speichern('lesezeichen'),
   zusammenfuehrenLesezeichen: () => speichern('lesezeichen'),
 }));
-vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', () => ({
-  pruefeGesetzeskurzbefehleImport: () => 1,
-  ersetzeGesetzeskurzbefehleDatei: () => speichern('gesetzeskurzbefehle'),
-  zusammenfuehrenGesetzeskurzbefehle: () => speichern('gesetzeskurzbefehle'),
-}));
+vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', () => {
+  const importieren = async () => {
+    const geaendert = await speichern('gesetzeskurzbefehle');
+    return { geaendert, verwendbar: 1, abgelehnt: 0 };
+  };
+  return {
+    pruefeGesetzeskurzbefehleImport: () => 1,
+    ersetzeGesetzeskurzbefehleDatei: importieren,
+    zusammenfuehrenGesetzeskurzbefehle: importieren,
+  };
+});
 vi.mock('@/lib/einstellungen/einstellungen.index', async (original) => ({
   ...(await original<typeof import('@/lib/einstellungen/einstellungen.index')>()),
   wendeEinstellungenXMLAn: () => {},
@@ -192,7 +198,11 @@ it.each(entscheidungen)(
     await klicken(aktion);
     expect(container.textContent).not.toContain('Importkonflikte');
     expect(container.textContent).toContain(
-      aktion.toLowerCase().includes('zusammen') ? 'zusammengeführt.' : 'ersetzt.',
+      art === 'gesetzeskurzbefehle'
+        ? 'Gesetzeskurzbefehle importiert.'
+        : aktion.toLowerCase().includes('zusammen')
+          ? 'zusammengeführt.'
+          : 'ersetzt.',
     );
   },
 );

@@ -10,6 +10,7 @@ import type {
   AppUpdateInstallationsergebnis,
   AppUpdatePruefergebnis,
   AppUpdateZustand,
+  AppUpdateZustaendigkeitMeldung,
 } from '@/lib/domain/app/appUpdate';
 import { useAppUpdate } from './useAppUpdate';
 
@@ -30,6 +31,7 @@ vi.mock('@tauri-apps/api/window', () => ({ getCurrentWindow: () => ({ label: 'ma
 vi.mock('@tauri-apps/api/app', () => ({ getVersion: async () => '1.0.0' }));
 
 const dom = domTestWurzel();
+const selbstupdate = { zustaendigkeit: 'selbstupdate', storeProduktlink: null };
 let bestehenderZustand: AppUpdateZustand;
 let pruefergebnis: AppUpdatePruefergebnis;
 let startaufgabenFortschritt: number;
@@ -47,10 +49,16 @@ beforeEach(() => {
   localStorage.clear();
   nativ.listener.clear();
   nativ.invoke.mockReset().mockImplementation(async (name: string) => {
+    if (name === 'app_update_zustaendigkeit') return selbstupdate;
     if (name === 'app_update_zustand') return { ...bestehenderZustand, folge: 0 };
     if (name === 'app_update_pruefen') return pruefergebnis;
     if (name === 'app_update_installieren') return installationsergebnis;
-    if (name === 'startaufgaben_fortschritt') return abfrage?.() ?? startaufgabenFortschritt;
+    if (name === 'startaufgaben_fortschritt')
+      return Promise.resolve(abfrage?.() ?? startaufgabenFortschritt).then((schritt) => ({
+        schritt,
+        fehler: null,
+        vorbehalte: [],
+      }));
     return undefined;
   });
 });
@@ -365,6 +373,7 @@ it('führt vom Angebot über den Download-Fortschritt zum Neustart', async () =>
 it('sperrt den Knopf, bis der Befehl zurückkehrt', async () => {
   let freigeben = () => {};
   nativ.invoke.mockImplementation(async (name: string) => {
+    if (name === 'app_update_zustaendigkeit') return selbstupdate;
     if (name === 'app_update_zustand')
       return { art: 'bereit', version: '1.2.3', ausgeblendet: false, folge: 0 };
     if (name === 'app_update_installieren') {
@@ -430,6 +439,10 @@ it('zeigt Download-Fehler mit „Erneut versuchen“; bei ungültiger Signatur e
 });
 
 it('bietet bei deb/rpm statt des Downloads die Release-Seite an', async () => {
+  nativ.invoke.mockResolvedValueOnce({
+    zustaendigkeit: 'linuxPaketinstallation',
+    storeProduktlink: null,
+  });
   await mounten();
   await melden({ art: 'verfuegbar', version: '1.2.3', installierbar: false, ausgeblendet: false });
   expect(updateBanner()).toMatchObject({
@@ -444,6 +457,7 @@ it('bietet bei deb/rpm statt des Downloads die Release-Seite an', async () => {
 it('meldet, wenn die Release-Seite nicht geöffnet werden kann', async () => {
   const konsole = vi.spyOn(console, 'error').mockImplementation(() => {});
   nativ.invoke.mockImplementation(async (name: string) => {
+    if (name === 'app_update_zustaendigkeit') return selbstupdate;
     if (name === 'app_update_zustand') return { ...verfuegbar(), installierbar: false, folge: 0 };
     if (name === 'app_update_release_seite_oeffnen') throw new Error('kein Browser');
     return undefined;
@@ -469,4 +483,28 @@ it('entfernt das Banner in jeder Stufe, sobald Rust es als ausgeblendet meldet',
   expect(leseBannerStand()).toEqual([]);
   await melden({ art: 'herunterladen', version: '1.2.3', prozent: 3, ausgeblendet: true });
   expect(leseBannerStand()).toEqual([]);
+});
+
+it.each(['windowsPaketverwaltung', 'windowsPaketkontextUnbekannt'])(
+  'meldet bei %s weder Update- noch Menü-Empfänger an und prüft nicht automatisch',
+  async (zustaendigkeit) => {
+    nativ.invoke.mockResolvedValueOnce({ zustaendigkeit, storeProduktlink: null });
+    await mounten({ startAbgeschlossen: true, gesetzaktualisierungBeendet: true });
+    expect(nativ.invoke.mock.calls).toEqual([['app_update_zustaendigkeit']]);
+    expect(nativ.listener.has('nach-updates-suchen-anfrage')).toBe(false);
+    expect(nativ.listener.has('app-update-zustand')).toBe(false);
+    expect(banner()).toEqual([]);
+  },
+);
+
+it('wartet auch nach vollständigem Start auf die native Updatezuständigkeit', async () => {
+  const antwort = ausstehendesPromise<AppUpdateZustaendigkeitMeldung>();
+  nativ.invoke.mockReturnValueOnce(antwort.promise);
+  await mounten({ startAbgeschlossen: true, gesetzaktualisierungBeendet: true });
+  expect(nativ.invoke.mock.calls).toEqual([['app_update_zustaendigkeit']]);
+  expect(nativ.listener.has('nach-updates-suchen-anfrage')).toBe(false);
+  await act(async () =>
+    antwort.resolve({ zustaendigkeit: 'selbstupdate', storeProduktlink: null }),
+  );
+  expect(nativ.invoke).toHaveBeenCalledWith('app_update_pruefen', { anlass: 'automatisch' });
 });

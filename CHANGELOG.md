@@ -1,5 +1,14 @@
 # Änderungsprotokoll
 
+## 0.1.3 – 2026-12-17
+
+- Windows: Fehler beim Öffnen neuer Fenster behoben.
+- [Öffentliche Gesetzesdatenbank](https://github.com/LexLata/gesetze) zur Beschleunigung des Imports und der Aktualisierung von Bundes- und EU-Recht eingeführt. Die Verfügbarkeit von Bundesrecht über die Datenbank hängt von der Aktualität des [QuantLaw-Archivs](https://github.com/QuantLaw/gesetze-im-internet/tree/data) ab.
+- Trefferreihenfolge bei „Norm öffnen“ verbessert und Suchbereich der Volltextsuche verdeutlicht.
+- Auswahl und Aktualisierung von EU-Gesetzesfassungen verbessert.
+- Vergabe, Anzeige und Ausführung von Gesetzeskurzbefehlen verbessert.
+- Weitere kleinere Verbesserungen und Fehlerbehebungen.
+
 ## 0.1.2 – 2026-12-09
 
 - Einfacher Wechsel zwischen „Norm öffnen“ und Volltextsuche.
@@ -29,4 +38,4 @@ Erste öffentliche Alpha von LexLata für macOS, Windows und Linux.
 
 ### Bekannte Einschränkungen
 
-- In der Alpha können bei einem App-Update installierte Gesetze und Nutzerdaten verloren gehen. Exportiere Nutzerdaten vor einem App-Update.
+- In der Alpha können bei einem App-Update installierte Gesetze und Nutzerdaten verloren gehen. Zur Sicherheit können Nutzerdaten exportiert werden.

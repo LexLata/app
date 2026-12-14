@@ -50,6 +50,20 @@ async function tippeAn(selektor: string, textanfang?: string) {
   assert(el);
   await act(async () => el.click());
 }
+/** System-Zurück schließt zuerst die sichtbare LexLata-Tastatur, dann die Suchebene als Ganzes. */
+async function schliesseTastaturDannSuche() {
+  await vi.waitFor(() => expect(tastaturSichtbar()).toBe(true));
+  await erwarteAngemeldet(true);
+
+  expect(await systemZurueck()).toBe(true);
+  expect(tastaturSichtbar()).toBe(false);
+  expect(arten()).toEqual(['suche']);
+
+  expect(await systemZurueck()).toBe(true);
+  expect(arten()).toEqual([]);
+  await erwarteAngemeldet(false);
+  expect(dom.host.querySelector('[aria-label="Gesetzestext"]')).not.toBeNull();
+}
 async function starteTextansicht() {
   await starten();
   await tippeAn('[data-idx]', 'BGB');
@@ -82,25 +96,15 @@ it('schließt die oberste Ebene und gibt danach an die Plattform zurück', async
   expect(dom.host.querySelector('[aria-label="Gesetzestext"]')).toBe(textstelle);
 });
 
-it('schließt zuerst die LexLata-Tastatur, dann das Öffnen-Overlay', async () => {
+it('schließt zuerst die LexLata-Tastatur, dann das Suchoverlay', async () => {
   setzeNativeGeraeteklasse('handy');
   await starteTextansicht();
   await tippeAn('[aria-label="Gesetz oder Norm öffnen"]');
-  expect(arten()).toEqual(['oeffnen']);
-  await vi.waitFor(() => expect(tastaturSichtbar()).toBe(true));
-  await erwarteAngemeldet(true);
-
-  expect(await systemZurueck()).toBe(true);
-  expect(tastaturSichtbar()).toBe(false);
-  expect(arten()).toEqual(['oeffnen']);
-
-  expect(await systemZurueck()).toBe(true);
-  expect(arten()).toEqual([]);
-  await erwarteAngemeldet(false);
-  expect(dom.host.querySelector('[aria-label="Gesetzestext"]')).not.toBeNull();
+  expect(arten()).toEqual(['suche']);
+  await schliesseTastaturDannSuche();
 });
 
-it('schließt in der Öffnen-Hauptansicht die Tastatur und gibt danach an die Plattform zurück', async () => {
+it('schließt in der Suchansicht als Hauptansicht die Tastatur und gibt danach an die Plattform zurück', async () => {
   setzeNativeGeraeteklasse('handy');
   await starten();
   await vi.waitFor(() => expect(tastaturSichtbar()).toBe(true));
@@ -127,8 +131,8 @@ it.each([
       await starten();
     }
 
-    const basis = vollbild ? ['oeffnen'] : [];
-    const suche = vollbild ? '[data-overlay-art="oeffnen"]' : '[data-mobile-hauptansicht]';
+    const basis = vollbild ? ['suche'] : [];
+    const suche = vollbild ? '[data-overlay-art="suche"]' : '[data-mobile-hauptansicht]';
     const feld = dom.host.querySelector<HTMLInputElement>(`${suche} input`);
     assert(feld);
     await vi.waitFor(() => expect(document.activeElement).toBe(feld));
@@ -194,10 +198,12 @@ it('behält Text und Auswahl, wenn System-Zurück zuerst die Tastatur im Verweis
   expect(dom.host.querySelector('[aria-label="Gesetzestext"]')).toBe(imText);
 });
 
-it('kehrt aus der Volltextsuche per System-Zurück in die unveränderte Öffnen-Hauptansicht zurück', async () => {
+it('wechselt in der Suchansicht als Hauptansicht ohne Ebene und ohne künstliches Zurück-Ziel in die Volltextsuche', async () => {
   setzeNativeGeraeteklasse('tablet');
   await starten();
-  const oeffnenFeld = dom.host.querySelector<HTMLInputElement>('[data-mobile-hauptansicht] input');
+  const hauptfeld = () =>
+    dom.host.querySelector<HTMLInputElement>('[data-mobile-hauptansicht] input');
+  const oeffnenFeld = hauptfeld();
   assert(oeffnenFeld);
   await vi.waitFor(() => expect(document.activeElement).toBe(oeffnenFeld));
   await tippe(oeffnenFeld, '  433 BGB  ');
@@ -209,17 +215,31 @@ it('kehrt aus der Volltextsuche per System-Zurück in die unveränderte Öffnen-
   });
   await act(async () => void oeffnenFeld.dispatchEvent(kuerzel));
   expect(kuerzel.defaultPrevented).toBe(true);
-  expect(arten()).toEqual(['volltextsuche']);
-  const volltextFeld = dom.host.querySelector<HTMLInputElement>(
-    '[data-overlay-art="volltextsuche"] input',
-  );
-  assert(volltextFeld);
-  expect(volltextFeld.value).toBe('  433 BGB  ');
-  await tippe(volltextFeld, 'Anderer Text');
-  await erwarteAngemeldet(true);
-  expect(await systemZurueck()).toBe(true);
   expect(arten()).toEqual([]);
-  expect(oeffnenFeld.value).toBe('  433 BGB  ');
-  await vi.waitFor(() => expect(document.activeElement).toBe(oeffnenFeld));
+  expect(
+    dom.host.querySelector(
+      '[data-mobile-hauptansicht] [role="region"][aria-label="Volltextsuche"]',
+    ),
+  ).not.toBeNull();
+  expect(hauptfeld()?.value).toBe('  433 BGB  ');
   await erwarteAngemeldet(false);
+});
+
+it('schließt nach Moduswechsel zuerst die LexLata-Tastatur, dann die Suche als eine Ebene', async () => {
+  localStorage.setItem('lexlata.mobile.tastaturModus', 'lexlata');
+  setzeNativeGeraeteklasse('handy');
+  await starteTextansicht();
+  await tippeAn('[aria-label="Gesetz oder Norm öffnen"]');
+  const id = dom.host.querySelector<HTMLElement>('[data-overlay-art="suche"]')?.dataset.overlayId;
+  await tippeAn('[data-overlay-art="suche"] [role="group"] button[aria-pressed="false"]');
+  expect(arten()).toEqual(['suche']);
+  expect(dom.host.querySelector<HTMLElement>('[data-overlay-art="suche"]')?.dataset.overlayId).toBe(
+    id,
+  );
+  expect(
+    dom.host
+      .querySelector('[data-overlay-art="suche"] [role="dialog"]')
+      ?.getAttribute('aria-label'),
+  ).toBe('Volltextsuche');
+  await schliesseTastaturDannSuche();
 });

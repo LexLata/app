@@ -13,7 +13,6 @@ const ladeAlleGesetze = vi.fn<(...args: unknown[]) => Promise<GesetzDarstellung[
 );
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
 
   leseGesetz: async (referenz: { kurztitel: string; normgeber: string }) => {
     const liste = await ladeAlleGesetze();
@@ -383,7 +382,7 @@ it.each(['at-bund', 'de-sn', 'unbekannt', ''])(
           kurztitel: 'TestG',
           fehler: {
             grund: 'nichtVerfuegbar',
-            meldung: '‚TestG‘ ist für den Import nicht verfügbar.',
+            meldung: '„TestG“ ist für den Import nicht verfügbar.',
           },
         },
       ],
@@ -454,6 +453,8 @@ it('importiert auch abgeleitete CELEX-Angebote aus dem Suchindex', async () => {
     expect.any(Function),
     undefined,
     expect.any(Object),
+    undefined,
+    'konsolidiert-mit-erwaegungsgruenden',
     undefined,
   );
   expect(ergebnis.erfolgreiche).toHaveLength(1);

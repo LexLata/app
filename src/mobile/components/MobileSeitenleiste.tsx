@@ -22,7 +22,7 @@ const ICON_ANTEIL = 0.5;
 const nichtsTun = () => {};
 
 interface MobileSeitenleisteProps {
-  onOeffnenOverlayOeffnen: () => void;
+  onSucheOeffnen: () => void;
   onMenueOeffnen: () => void;
   onFavoritenOeffnen: () => void;
   istFavorit: boolean;
@@ -39,7 +39,7 @@ interface MobileSeitenleisteProps {
 }
 
 export function MobileSeitenleiste({
-  onOeffnenOverlayOeffnen,
+  onSucheOeffnen,
   onMenueOeffnen,
   onFavoritenOeffnen,
   istFavorit,
@@ -170,7 +170,7 @@ export function MobileSeitenleiste({
             </div>
             <div style={insel}>
               <Bedienknopf
-                onClick={onOeffnenOverlayOeffnen}
+                onClick={onSucheOeffnen}
                 beschriftung="Gesetz oder Norm öffnen"
                 stil={buttonStil}
               >

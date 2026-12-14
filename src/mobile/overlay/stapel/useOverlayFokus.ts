@@ -40,11 +40,6 @@ export function useOverlayFokus(stapel: readonly { id: number }[]) {
       merkeAktivesElement(id: number) {
         urspruenge.current.set(id, erfasseFokusursprung());
       },
-      uebertrageUrsprung(quelle: number, ziel: number) {
-        const ursprung = urspruenge.current.get(quelle);
-        if (ursprung) urspruenge.current.set(ziel, ursprung);
-        urspruenge.current.delete(quelle);
-      },
       planeWiederherstellung(entfernt: readonly { id: number }[]) {
         // Bei einem geschlossenen Stapel gilt der Ursprung seiner untersten Ebene.
         if (entfernt[0])

@@ -155,6 +155,11 @@ async function pruefeImportZiel(
   }
 }
 
+/** Ohne geeignete Aktualisierung bleibt das installierte Ziel unverändert verfügbar (kein Fehler). */
+function aktualisierungsfehler(gesetz: Gesetzesreferenz, ergebnis: AktualisierungsErgebnis) {
+  return ergebnis.art === 'keineUebernahme' ? undefined : importFehler(gesetz, ergebnis);
+}
+
 /** Importiert fehlende Ziele und aktualisiert installierte Ziele mit ausdrücklicher Freigabe.
  * Zwischenzeitlich installierte Ziele stehen ohne Aktualisierung zur erneuten Auflösung bereit. */
 export async function versucheFehlendeGesetzeImportieren(
@@ -231,46 +236,46 @@ export async function versucheFehlendeGesetzeImportieren(
       continue;
     }
     abschluesse.push({ gesetz, art: 'aktualisierung', ergebnis, meldungen });
-    const fehler = importFehler(gesetz, ergebnis);
+    const fehler = aktualisierungsfehler(gesetz, ergebnis);
     if (fehler !== undefined) {
       // Siehe ImportVersuchErgebnis.neuFehlgeschlagen: merkt sich den
       // ECHTEN Fehlschlag samt konkretem Fehlertext für die nächste
       // speichern()-Fehlermeldung beim Aufrufer.
-      neuFehlgeschlagen.push({
-        gesetz,
-        fehler,
-      });
-    } else if (ergebnis.art === 'erfolg') {
-      mindestensEinErfolg = true;
+      neuFehlgeschlagen.push({ gesetz, fehler });
+      continue;
+    }
+    mindestensEinErfolg = true;
+    if (ergebnis.art === 'erfolg')
       aktualisierungsErgebnisse.push({
         kurztitel: bestehendesGesetz.kurztitel,
         kategorie: ergebnis.kategorie,
       });
-    }
   }
 
   const importErgebnisse = await Promise.all(
-    neuZuImportieren.map(async (gesetz): Promise<ImportVersuchAbschluss> => {
-      const meldungen: AktionsMeldung[] = [];
-      try {
-        const ergebnis = await importiereGesetzesreferenz(
-          gesetz,
-          undefined,
-          empfaengerFuer(meldungen),
-        );
-        return { gesetz, art: 'import', ergebnis, meldungen };
-      } catch (fehler) {
-        // Alle gestarteten Worker werden abgewartet. Ein unerwarteter Abbruch
-        // darf weder andere Abschlüsse noch ihre wichtigen Hinweise verlieren.
-        console.error('Gesetzesimport konnte nicht abgeschlossen werden:', fehler);
-        return {
-          gesetz,
-          art: 'nichtAbgeschlossen',
-          meldungen,
-          fehler: 'Der Import konnte nicht abgeschlossen werden.',
-        };
-      }
-    }),
+    neuZuImportieren.map(
+      async (gesetz): Promise<Exclude<ImportVersuchAbschluss, { art: 'aktualisierung' }>> => {
+        const meldungen: AktionsMeldung[] = [];
+        try {
+          const ergebnis = await importiereGesetzesreferenz(
+            gesetz,
+            undefined,
+            empfaengerFuer(meldungen),
+          );
+          return { gesetz, art: 'import', ergebnis, meldungen };
+        } catch (fehler) {
+          // Alle gestarteten Worker werden abgewartet. Ein unerwarteter Abbruch
+          // darf weder andere Abschlüsse noch ihre wichtigen Hinweise verlieren.
+          console.error('Gesetzesimport konnte nicht abgeschlossen werden:', fehler);
+          return {
+            gesetz,
+            art: 'nichtAbgeschlossen',
+            meldungen,
+            fehler: 'Der Import konnte nicht abgeschlossen werden.',
+          };
+        }
+      },
+    ),
   );
   importErgebnisse.forEach((abschluss) => {
     abschluesse.push(abschluss);

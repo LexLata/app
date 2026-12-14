@@ -13,7 +13,7 @@ afterEach(async () => {
 
 it('importiert das erste Gesetz bei leerem Bestand und macht es anschließend auffindbar', async () => {
   const { mitGesetzDateiImport } = await import('@/lib/import/gesetzesimport/gesetzesimport.index');
-  const { leseSuchverzeichnis } = await import('@/lib/persistenz/gesetz/gesetz.index');
+  const { gleicheSuchverzeichnisAb } = await import('@/lib/persistenz/gesetz/gesetz.index');
   const vorher = suchverzeichnisNativ.invoke.getMockImplementation();
   if (!vorher) throw new Error('Native Ausgangsattrappe fehlt');
   suchverzeichnisNativ.invoke.mockImplementation(async (name, args) =>
@@ -28,51 +28,10 @@ it('importiert das erste Gesetz bei leerem Bestand und macht es anschließend au
   await warteAufSpeicherBatchAbschluss();
 
   expect(suchverzeichnisNativ.dateien.get('gesetze/Probe_de-bund.xml')).toBeDefined();
-  expect(await leseSuchverzeichnis()).toMatchObject({
+  expect(await gleicheSuchverzeichnisAb()).toMatchObject({
     abgeglichen: true,
     eintraege: [{ ...ref, status: 'in-ordnung' }],
   });
-});
-
-it('wartet beim Dateiimport auf den Abgleich und erkennt anschließend installierte Verweisziele', async () => {
-  const { mitGesetzDateiImport } = await import('@/lib/import/gesetzesimport/gesetzesimport.index');
-  suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
-  let freigeben = () => {};
-  const wartet = new Promise<void>((resolve) => {
-    freigeben = resolve;
-  });
-  const vorher = suchverzeichnisNativ.invoke.getMockImplementation();
-  if (!vorher) throw new Error('Native Ausgangsattrappe fehlt');
-  let begonnen = () => {};
-  const start = new Promise<void>((resolve) => {
-    begonnen = resolve;
-  });
-  suchverzeichnisNativ.invoke.mockImplementation(async (name, args) => {
-    if (name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
-    if (name === 'gesetz_dateistempel_lesen') {
-      begonnen();
-      await wartet;
-    }
-    return vorher(name, args);
-  });
-  let fertig = false;
-  const lauf = mitGesetzDateiImport((importiereDatei) =>
-    importiereDatei(
-      'kanonisch-xml',
-      xml.replaceAll('Probe', 'Neu').replace('Inhalt', 'Siehe § 1 Probe.'),
-      { nachbereitungBeiImport: 'saetze-und-verweise', meldungEmpfangen: () => {} },
-    ),
-  ).then((r) => {
-    fertig = true;
-    return r;
-  });
-  await start;
-  expect(fertig).toBe(false);
-  freigeben();
-  const ergebnis = await lauf;
-  expect(ergebnis).toMatchObject({ art: 'neu' });
-  expect(suchverzeichnisNativ.dateien.get('gesetze/Neu_de-bund.xml')).toContain('gesetz="Probe"');
-  await warteAufSpeicherBatchAbschluss();
 });
 
 it.each(['fehlend', 'veraltet'] as const)(
@@ -127,7 +86,7 @@ it.each(['de-bund', 'de-bw', 'eu'])(
     );
     suchverzeichnisNativ.dateien.set(
       `importindizes/${normgeber === 'eu' ? 'eu' : normgeber}.xml`,
-      `<importindex version="1"><infos><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit><normgeber>${normgeber}</normgeber><datenquelle name="Quelle"/></infos><inhalt><gesetz><kurztitel>Probe</kurztitel><langtitel>Probegesetz</langtitel><abrufkennung>probe</abrufkennung></gesetz></inhalt></importindex>`,
+      `<importindex version="1"><infos><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung><normgeber>${normgeber}</normgeber><datenquelle name="Quelle"/></infos><inhalt><gesetz><kurztitel>Probe</kurztitel><langtitel>Probegesetz</langtitel><abrufkennung>probe</abrufkennung></gesetz></inhalt></importindex>`,
     );
     if (normgeber === 'eu')
       suchverzeichnisNativ.dateien.set(
@@ -188,7 +147,7 @@ it.each(['aus', 'saetze-und-verweise'] as const)(
       ([name, args]) =>
         name === 'atomar_datei_schreiben' && args.relativerPfad === 'cache/suchverzeichnis.json',
     );
-    expect(lesen).toBe(nachbereitungBeiImport === 'aus' ? 1 : 2);
+    expect(lesen).toBe(1);
     expect(schreiben).toHaveLength(1);
     const cacheSchreiben = schreiben[0];
     if (!cacheSchreiben) throw new Error('Cache wurde nicht geschrieben');
@@ -279,7 +238,7 @@ it('erhält optionale Titelbefunde beim Einzelimport trotz erfolgreich geladenem
   expect(meldungen.length).toBeGreaterThan(0);
 });
 
-it('ergänzt bestätigte eigene Kurztitel im offenen Importbatch und liest das Verzeichnis zweimal', async () => {
+it('berücksichtigt im offenen Importbatch gespeicherte Gesetze nicht als Fremdverweisziele', async () => {
   const { mitGesetzDateiImport } = await import('@/lib/import/gesetzesimport/gesetzesimport.index');
   suchverzeichnisNativ.dateien.set(
     'cache/suchverzeichnis.json',
@@ -290,13 +249,16 @@ it('ergänzt bestätigte eigene Kurztitel im offenen Importbatch und liest das V
   suchverzeichnisNativ.invoke.mockImplementation(async (name, args) =>
     name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten' ? true : vorher(name, args),
   );
+  suchverzeichnisNativ.dateien.set(
+    'markierungskonflikte.xml',
+    '<markierungskonflikte version="1" pruefstatus="aktuell"/>',
+  );
   await mitGesetzDateiImport(async (importieren) => {
-    expect(
-      await importieren('kanonisch-xml', xml, {
-        nachbereitungBeiImport: 'saetze-und-verweise',
-        meldungEmpfangen: () => {},
-      }),
-    ).toMatchObject({ art: 'neu' });
+    const ergebnis = await importieren('kanonisch-xml', xml, {
+      nachbereitungBeiImport: 'saetze-und-verweise',
+      meldungEmpfangen: () => {},
+    });
+    expect(ergebnis.art, ergebnis.art === 'fehler' ? ergebnis.fehler.meldung : '').toBe('neu');
     expect(
       await importieren(
         'kanonisch-xml',
@@ -306,10 +268,15 @@ it('ergänzt bestätigte eigene Kurztitel im offenen Importbatch und liest das V
     ).toMatchObject({ art: 'neu' });
   });
   await warteAufSpeicherBatchAbschluss();
-  expect(suchverzeichnisNativ.dateien.get('gesetze/Neu_de-bund.xml')).toContain('gesetz="Probe"');
+  expect(suchverzeichnisNativ.dateien.get('gesetze/Neu_de-bund.xml')).not.toContain(
+    'gesetz="Probe"',
+  );
+  expect(suchverzeichnisNativ.dateien.get('gesetze/Neu_de-bund.xml')).toContain(
+    '<verweis norm="§ 1">',
+  );
   expect(
     suchverzeichnisNativ.lesen.mock.calls.filter(([pfad]) => pfad === 'cache/suchverzeichnis.json'),
-  ).toHaveLength(2);
+  ).toHaveLength(1);
 });
 
 it.each([false, true])(
@@ -372,7 +339,7 @@ it.each([false, true])(
       suchverzeichnisNativ.lesen.mock.calls.filter(
         ([pfad]) => pfad === 'cache/suchverzeichnis.json',
       ),
-    ).toHaveLength(2);
+    ).toHaveLength(1);
     expect(
       suchverzeichnisNativ.invoke.mock.calls.filter(
         ([name, args]) =>

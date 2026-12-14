@@ -1,6 +1,5 @@
 // gesetzeskurzbefehlSpeicher.ts
-// Speichert Gesetzeskurzbefehle und validiert sie
-// gegen die aktuell von der App reservierten Tastenkürzel.
+// Speichert Gesetzeskurzbefehle nach Prüfung unter der Dateisperre.
 //
 // PERSISTENZ (gesetzeskurzbefehle.xml, AppData – analog lesezeichenSpeicher.ts):
 // Dateiformat und Plattform-Übersetzung der Modifier siehe
@@ -19,6 +18,12 @@ import {
   zuDateiFormat,
   type GesetzeskurzbefehlDateiEintrag,
 } from './gesetzeskurzbefehlDateiformat';
+import {
+  gesetzeskurzbefehlGleich,
+  pruefeGesetzeskurzbefehl,
+  type Gesetzeskurzbefehl,
+  type KurzbefehlPruefung,
+} from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
 import { holePlattform } from '@/lib/plattform/tauriHelpers';
 import {
   EINSTELLUNGEN_ORDNER,
@@ -26,6 +31,7 @@ import {
   appDatenLesen,
   appDatenLesenGeschuetzt,
   appDatenLesenOderNull,
+  appDatenLesenOhneBereinigung,
   mitDateiSperre,
   nutzerdatenSchreiben,
   sichereNutzerdatenVorAenderung,
@@ -38,185 +44,44 @@ import {
 import {
   GESETZESKURZBEFEHLE_DATEIPFAD as DATEINAME,
   bereinigeGesetzeskurzbefehlBestand,
+  bereinigeGesetzeskurzbefehleXML,
 } from './gesetzeskurzbefehlBereinigung';
 export { bereinigeGesetzeskurzbefehleBeimStart } from './gesetzeskurzbefehlBereinigung';
 
-// Datentyp
-
-export interface Gesetzeskurzbefehl {
-  taste: string; // e.key.toLowerCase(), z. B. 'e', '.', 'tab'
-  meta: boolean; // ⌘ (macOS)
-  ctrl: boolean; // ⌃ / Strg
-  shift: boolean; // ⇧
-  alt: boolean; // ⌥ / Alt
-}
-
-/** Schmaler, rein interner Eintrag für die code-basierte Zusatzprüfung
- *  (siehe Kopfkommentar). Wird NIE persistiert, nur zur Laufzeit gesetzt. */
-export interface ReservierterTastenkuerzelCode {
-  code: string; // e.code, z. B. 'KeyS', 'Digit3' – physische Taste, layoutunabhängig
-  meta: boolean;
-  ctrl: boolean;
-  shift: boolean;
-  alt: boolean;
-}
-
-// Dynamisch gesetzte Reservierungsliste (wird von App.tsx auf Mount gesetzt)
-
-// Stryker disable next-line ArrayDeclaration: geprüft äquivalent - ein
-// mutiertes Element wäre ein bloßer String statt eines Gesetzeskurzbefehl-Objekts;
-// jeder Feldvergleich in gesetzeskurzbefehlGleich()/istTastenkuerzelReserviert() (z.B. r.taste) liefert
-// darauf `undefined`, `.some()` kann also nie zu einem Match kommen -
-// beobachtbar identisch zum leeren Array (siehe Analyse im Chatverlauf).
-let _reservierteTastenkuerzel: ReadonlyArray<Gesetzeskurzbefehl> = [];
-// Stryker disable next-line ArrayDeclaration: s. Begründung an _reservierteTastenkuerzel oben.
-let _reservierteTastenkuerzelCodes: ReadonlyArray<ReservierterTastenkuerzelCode> = [];
-
-/**
- * Setzt die Liste der von der App reservierten Tastenkürzel.
- * Wird von useTastenkuerzel.ts einmalig beim Start aufgerufen – automatisch
- * aus dem gemeinsamen Tastenkürzel-Katalog abgeleitet (einschließlich Menü-
- * und Systemtasten); eine zusätzliche manuelle Liste ist nicht erforderlich.
- */
-export function setzeReservierteTastenkuerzel(liste: ReadonlyArray<Gesetzeskurzbefehl>) {
-  _reservierteTastenkuerzel = liste;
-}
-
-/**
- * Setzt die zweite, code-basierte Reservierungsliste (siehe Kopfkommentar).
- * Nur für die paar ⌥-Tastenkürzel mit Buchstabe/Ziffer nötig.
- */
-export function setzeReservierteTastenkuerzelCodes(
-  liste: ReadonlyArray<ReservierterTastenkuerzelCode>,
-) {
-  _reservierteTastenkuerzelCodes = liste;
-}
-
-// Hilfsfunktionen
-
-function gesetzeskurzbefehlGleich(a: Gesetzeskurzbefehl, b: Gesetzeskurzbefehl): boolean {
-  return (
-    a.taste === b.taste &&
-    a.meta === b.meta &&
-    a.ctrl === b.ctrl &&
-    a.shift === b.shift &&
-    a.alt === b.alt
-  );
-}
-
-/** Erzeugt einen Gesetzeskurzbefehl aus einem KeyboardEvent (nativ oder React-nativ).
- *  Gibt null zurück wenn kein Modifier oder nur Modifier gedrückt wurde.
- *
- *  Auf macOS ersetzt die ⌥-Taste e.key durch ein Sonderzeichen (z. B. ⌥E → '€',
- *  ⌥S → 'ß'). Deshalb wird bei altKey=true der physische Tastencode (e.code)
- *  verwendet, um die tatsächliche Taste zu ermitteln – analog zur Behandlung in
- *  istTastenkuerzelReserviert(). */
-export function gesetzeskurzbefehlVonEvent(e: {
-  key: string;
-  code?: string;
-  metaKey: boolean;
-  ctrlKey: boolean;
-  shiftKey: boolean;
-  altKey: boolean;
-}): Gesetzeskurzbefehl | null {
-  const taste = e.key.toLowerCase();
-  if (['meta', 'control', 'shift', 'alt', 'os', 'super'].includes(taste)) return null;
-  if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) return null;
-
-  // Bei ⌥-Kombinationen physische Taste aus e.code ableiten (KeyE → 'e', Digit3 → '3'),
-  // da e.key auf macOS ein layoutabhängiges Sonderzeichen enthält.
-  let normalisiert = taste;
-  if (e.altKey && e.code) {
-    const buchstabe = e.code.match(/^Key([A-Z])$/);
-    const ziffer = e.code.match(/^Digit([0-9])$/);
-    // buchstabe[1]/ziffer[1] beweisbar sicher: nicht-optionale Capture-
-    // Gruppe, durch die if/else-if-Guards direkt davor abgesichert.
-    if (buchstabe) normalisiert = buchstabe[1]!.toLowerCase();
-    else if (ziffer) normalisiert = ziffer[1]!;
-  }
-
-  return {
-    taste: normalisiert,
-    meta: e.metaKey,
-    ctrl: e.ctrlKey,
-    shift: e.shiftKey,
-    alt: e.altKey,
-  };
-}
-
-/** Wandelt einen Gesetzeskurzbefehl in einen lesbaren String um, z. B. „⌘⇧E". */
-export function gesetzeskurzbefehlAlsText(k: Gesetzeskurzbefehl): string {
-  let s = '';
-  if (k.meta) s += '⌘';
-  if (k.ctrl) s += '⌃';
-  if (k.alt) s += '⌥';
-  if (k.shift) s += '⇧';
-  const t = k.taste;
-  if (t === ' ' || t === '\u00a0') return s + 'Space';
-  if (t === 'tab') return s + 'Tab';
-  if (t === 'escape') return s + 'Esc';
-  if (t === 'enter') return s + '↵';
-  if (t === 'backspace') return s + '⌫';
-  if (t === 'delete') return s + '⌦';
-  if (t === 'arrowup') return s + '↑';
-  if (t === 'arrowdown') return s + '↓';
-  if (t === 'arrowleft') return s + '←';
-  if (t === 'arrowright') return s + '→';
-  return s + t.toUpperCase();
-}
-
-/** Prüft, ob der Gesetzeskurzbefehl von der App reserviert ist.
- *  `code` (e.code) ist optional und wird zusätzlich gegen die schmale,
- *  code-basierte Liste geprüft (siehe Kopfkommentar) – nur dort erfasst,
- *  wo ⌥ den von e.key gelieferten Buchstaben/Ziffer layoutabhängig verändert. */
-function istTastenkuerzelReserviert(k: Gesetzeskurzbefehl, code?: string): boolean {
-  if (_reservierteTastenkuerzel.some((r) => gesetzeskurzbefehlGleich(r, k))) return true;
-  if (code) {
-    return _reservierteTastenkuerzelCodes.some(
-      (r) =>
-        r.code === code &&
-        r.meta === k.meta &&
-        r.ctrl === k.ctrl &&
-        r.shift === k.shift &&
-        r.alt === k.alt,
-    );
-  }
-  return false;
-}
+export type { Gesetzeskurzbefehl } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
 
 // Lesen / Schreiben (gesetzeskurzbefehle.xml, AppData)
 
-/** @param xmlOverride Wenn gesetzt, wird dieser Text statt der AppData-Datei
- *  geparst – für den Datei-Import (siehe zusammenfuehrenGesetzeskurzbefehle unten),
- *  der eine noch nicht gespeicherte, importierte gesetzeskurzbefehle.xml mit
- *  derselben Parse-Logik lesen muss, ohne sie zu duplizieren. */
+function bestandsmeldungenWeiterleiten(empfangen?: AktionsMeldungEmpfaenger) {
+  return (
+    empfangen &&
+    erzeugeAktionsMeldungsWeiterleitung(empfangen, (meldung) =>
+      empfangen({ ...meldung, text: `Bestandsdatei „${DATEINAME}“: ${meldung.text}` }),
+    )
+  );
+}
+
 async function ladeDateiEintraege(
-  xmlOverride?: string,
   token?: string,
-  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  empfangen?: AktionsMeldungEmpfaenger,
 ): Promise<Record<string, GesetzeskurzbefehlDateiEintrag>> {
-  const empfangen = meldungEmpfangen;
-  if (xmlOverride === undefined)
-    meldungEmpfangen =
-      empfangen &&
-      erzeugeAktionsMeldungsWeiterleitung(empfangen, (meldung) =>
-        empfangen({ ...meldung, text: `Bestandsdatei ‚${DATEINAME}': ${meldung.text}` }),
-      );
-  let xml =
-    xmlOverride ??
-    (meldungEmpfangen
-      ? await appDatenLesenGeschuetzt(
-          DATEINAME,
-          'gesetzeskurzbefehle',
-          token,
-          undefined,
-          meldungEmpfangen,
-        )
-      : await appDatenLesenGeschuetzt(DATEINAME, 'gesetzeskurzbefehle', token));
-  if (xmlOverride === undefined && xml !== null)
-    xml = await bereinigeGesetzeskurzbefehlBestand(xml, token, meldungEmpfangen);
+  const meldungEmpfangen = bestandsmeldungenWeiterleiten(empfangen);
+  const xml = meldungEmpfangen
+    ? await appDatenLesenGeschuetzt(
+        DATEINAME,
+        'gesetzeskurzbefehle',
+        token,
+        undefined,
+        meldungEmpfangen,
+      )
+    : await appDatenLesenGeschuetzt(DATEINAME, 'gesetzeskurzbefehle', token);
   if (xml === null) return {};
 
+  const bereinigt = await bereinigeGesetzeskurzbefehlBestand(xml, token, meldungEmpfangen);
+  return bereinigt === null ? {} : liesDateiEintraege(bereinigt, meldungEmpfangen);
+}
+
+function liesDateiEintraege(xml: string, meldungEmpfangen?: AktionsMeldungEmpfaenger) {
   const { eintraege: alle, normgeberFehlt } = liesDateiEintraegeAusXML(xml);
   if (normgeberFehlt)
     meldePersistenzBefund(
@@ -249,7 +114,7 @@ export async function ladeAlleGesetzeskurzbefehle(
   token?: string,
 ): Promise<Record<string, Gesetzeskurzbefehl>> {
   const istMac = (await holePlattform()) === 'macos';
-  const dateiEintraege = await ladeDateiEintraege(undefined, token);
+  const dateiEintraege = await ladeDateiEintraege(token);
   const alle: Record<string, Gesetzeskurzbefehl> = {};
   for (const [schluessel, e] of Object.entries(dateiEintraege)) {
     alle[schluessel] = ausDateiFormat(e, istMac);
@@ -257,39 +122,46 @@ export async function ladeAlleGesetzeskurzbefehle(
   return alle;
 }
 
-export type SpeicherErgebnis = 'ok' | 'reserviert' | 'doppelt';
-
 export async function speichereGesetzeskurzbefehl(
   gesetz: Gesetzesreferenz,
   kurzbefehl: Gesetzeskurzbefehl,
-  code?: string,
-): Promise<SpeicherErgebnis> {
-  if (istTastenkuerzelReserviert(kurzbefehl, code)) return 'reserviert';
+  ereignis?: Pick<KeyboardEvent, 'key' | 'code'>,
+): Promise<KurzbefehlPruefung> {
+  const plattform = await holePlattform();
+  const vorpruefung = pruefeGesetzeskurzbefehl(kurzbefehl, plattform, { ereignis });
+  if (vorpruefung !== 'ok') return vorpruefung;
+
+  const istMac = plattform === 'macos';
   const schluessel = gesetzesreferenzSchluessel(gesetz);
+  let geaendert = false;
 
   const ergebnis = await mitDateiSperre(DATEINAME, async (token) => {
-    const dateiEintraege = await ladeDateiEintraege(undefined, token);
-    const istMac = (await holePlattform()) === 'macos';
-    for (const [id, eintrag] of Object.entries(dateiEintraege)) {
-      if (
-        id !== schluessel &&
-        gesetzeskurzbefehlGleich(ausDateiFormat(eintrag, istMac), kurzbefehl)
-      ) {
-        return 'doppelt' as const;
-      }
-    }
+    const dateiEintraege = await ladeDateiEintraege(token);
+    const bestand = Object.fromEntries(
+      Object.entries(dateiEintraege).map(([id, eintrag]) => [id, ausDateiFormat(eintrag, istMac)]),
+    );
+    const pruefung = pruefeGesetzeskurzbefehl(kurzbefehl, plattform, {
+      ereignis,
+      bestand,
+      gesetzesschluessel: schluessel,
+    });
+    if (pruefung !== 'ok') return pruefung;
+    const bisher = bestand[schluessel];
+    if (bisher && gesetzeskurzbefehlGleich(bisher, kurzbefehl)) return 'ok';
+
     dateiEintraege[schluessel] = zuDateiFormat(kurzbefehl, istMac, gesetz);
     await schreibeDateiEintraege(dateiEintraege, token);
-    return 'ok' as const;
+    geaendert = true;
+    return 'ok';
   });
-  if (ergebnis === 'ok') await nutzerdatenAenderungMelden('gesetzeskurzbefehle-geaendert');
+  if (geaendert) await nutzerdatenAenderungMelden('gesetzeskurzbefehle-geaendert');
   return ergebnis;
 }
 
 export async function loescheGesetzeskurzbefehl(gesetz: Gesetzesreferenz): Promise<void> {
   const schluessel = gesetzesreferenzSchluessel(gesetz);
   const ergebnis = await mitDateiSperre(DATEINAME, async (token) => {
-    const dateiEintraege = await ladeDateiEintraege(undefined, token);
+    const dateiEintraege = await ladeDateiEintraege(token);
     if (!(schluessel in dateiEintraege)) return false;
     delete dateiEintraege[schluessel];
     await schreibeDateiEintraege(dateiEintraege, token);
@@ -298,38 +170,110 @@ export async function loescheGesetzeskurzbefehl(gesetz: Gesetzesreferenz): Promi
   if (ergebnis) await nutzerdatenAenderungMelden('gesetzeskurzbefehle-geaendert');
 }
 
-/** Führt importierte Gesetzeskurzbefehle mit dem Bestand zusammen. Fehlende
- * Gesetze werden übernommen; bei vorhandenen entscheidet behalteBestehendeBeiKonflikt
- * (Standard true: Bestand bleibt, false: Import ersetzt ihn; Checkbox im Overlay).
- * Der Dateiimport übernimmt die Kurzbefehle ohne Kollisions-/Reserviert-Prüfung.
- * Schreibt nur bei Änderung: true nach Speicherung, false bei unverändertem Bestand. */
-export async function zusammenfuehrenGesetzeskurzbefehle(
+export interface GesetzeskurzbefehlImportErgebnis {
+  geaendert: boolean;
+  verwendbar: number;
+  abgelehnt: number;
+}
+
+export function zusammenfuehrenGesetzeskurzbefehle(
   importiertesXML: string,
   behalteBestehendeBeiKonflikt = true,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
-): Promise<boolean> {
+): Promise<GesetzeskurzbefehlImportErgebnis> {
+  return importiereGesetzeskurzbefehle(
+    importiertesXML,
+    'zusammenfuehren',
+    behalteBestehendeBeiKonflikt,
+    meldungEmpfangen,
+  );
+}
+
+async function importiereGesetzeskurzbefehle(
+  importiertesXML: string,
+  aktion: 'zusammenfuehren' | 'ersetzen',
+  behalteBestehendeBeiKonflikt: boolean,
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<GesetzeskurzbefehlImportErgebnis> {
+  const importiert = Object.entries(liesDateiEintraege(importiertesXML, meldungEmpfangen));
+  if (importiert.length === 0) return { geaendert: false, verwendbar: 0, abgelehnt: 0 };
+
+  const plattform = await holePlattform();
+  const istMac = plattform === 'macos';
   const ergebnis = await mitDateiSperre(
     DATEINAME,
     async (token) => {
-      const bestehende = await ladeDateiEintraege(undefined, token, meldungEmpfangen);
-      const importiert = await ladeDateiEintraege(importiertesXML, undefined, meldungEmpfangen);
-      const ergebnis = { ...bestehende };
-      let veraendert = false;
+      const ergebnis = { geaendert: false, verwendbar: 0, abgelehnt: 0 };
 
-      for (const [schluessel, eintrag] of Object.entries(importiert)) {
-        if (!(schluessel in ergebnis) || !behalteBestehendeBeiKonflikt) {
-          ergebnis[schluessel] = eintrag;
-          veraendert = true;
+      const ersetzen = aktion === 'ersetzen';
+      const bestehende = await leseBestandFuerImport(meldungEmpfangen);
+      const ziel = ersetzen ? {} : { ...bestehende };
+      const bestand = Object.fromEntries(
+        Object.entries(ziel).map(([id, eintrag]) => [id, ausDateiFormat(eintrag, istMac)]),
+      );
+
+      for (const [schluessel, eintrag] of importiert) {
+        const kurzbefehl = ausDateiFormat(eintrag, istMac);
+        const bisher = bestand[schluessel];
+        const identisch = bisher && gesetzeskurzbefehlGleich(bisher, kurzbefehl);
+        if (bisher && !identisch && behalteBestehendeBeiKonflikt) {
+          ergebnis.verwendbar++;
+          continue;
         }
+        const pruefung = pruefeGesetzeskurzbefehl(kurzbefehl, plattform, {
+          bestand,
+          gesetzesschluessel: schluessel,
+        });
+        if (pruefung !== 'ok') {
+          ergebnis.abgelehnt++;
+          continue;
+        }
+        ergebnis.verwendbar++;
+        if (identisch) continue;
+        ziel[schluessel] = eintrag;
+        bestand[schluessel] = kurzbefehl;
       }
-
-      if (veraendert) await schreibeDateiEintraege(ergebnis, token);
-      return veraendert;
+      if (
+        ergebnis.verwendbar > 0 &&
+        (Object.keys(bestehende).length !== Object.keys(ziel).length ||
+          Object.entries(ziel).some(([schluessel, eintrag]) => {
+            const bisher = bestehende[schluessel];
+            return (
+              !bisher ||
+              !gesetzeskurzbefehlGleich(
+                ausDateiFormat(bisher, istMac),
+                ausDateiFormat(eintrag, istMac),
+              )
+            );
+          }))
+      ) {
+        await ladeDateiEintraege(token, meldungEmpfangen);
+        await schreibeDateiEintraege(ziel, token);
+        ergebnis.geaendert = true;
+      }
+      return ergebnis;
     },
     ...(meldungEmpfangen ? [meldungEmpfangen] : []),
   );
-  if (ergebnis) await nutzerdatenAenderungMelden('gesetzeskurzbefehle-geaendert', meldungEmpfangen);
+  if (ergebnis.geaendert)
+    await nutzerdatenAenderungMelden('gesetzeskurzbefehle-geaendert', meldungEmpfangen);
   return ergebnis;
+}
+
+/** Prüft den Bestand vor einer möglichen Übernahme ohne Schreibnebenwirkungen. */
+async function leseBestandFuerImport(meldungEmpfangen?: AktionsMeldungEmpfaenger) {
+  const rohtext = await appDatenLesenOhneBereinigung(
+    DATEINAME,
+    bestandsmeldungenWeiterleiten(meldungEmpfangen),
+  );
+  if (rohtext === null) return {};
+  try {
+    const bereinigt = bereinigeGesetzeskurzbefehleXML(rohtext);
+    return liesDateiEintraegeAusXML(bereinigt).eintraege;
+  } catch {
+    // Ein beschädigter Bestand geht vor dem Schreiben durch den geschützten Lader.
+    return {};
+  }
 }
 
 /**
@@ -343,42 +287,11 @@ export async function leseGesetzeskurzbefehleRohtext(
   return appDatenLesenOderNull(DATEINAME, meldungEmpfangen);
 }
 
-/**
- * Ersetzt die Gesetzeskurzbefehle-Datei vollständig durch importiertesXML
- * (Datei-Import „Ersetzen", siehe dateiImport.ts/DateiImportOverlay.tsx).
- */
-export async function ersetzeGesetzeskurzbefehleDatei(
+export function ersetzeGesetzeskurzbefehleDatei(
   importiertesXML: string,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
-): Promise<void> {
-  await mitDateiSperre(
-    DATEINAME,
-    async (token) => {
-      await sicherstelleOrdner(EINSTELLUNGEN_ORDNER);
-      await nutzerdatenSchreiben(DATEINAME, importiertesXML, token);
-    },
-    ...(meldungEmpfangen ? [meldungEmpfangen] : []),
-  );
-  await nutzerdatenAenderungMelden('gesetzeskurzbefehle-geaendert', meldungEmpfangen);
-}
-
-/** Prüft, ob ein KeyboardEvent einem gespeicherten Gesetzeskurzbefehl entspricht. */
-export function findeGesetzFuerEvent(
-  e: KeyboardEvent,
-  alle: Record<string, Gesetzeskurzbefehl>,
-): string | null {
-  const taste = e.key.toLowerCase();
-  for (const [schluessel, k] of Object.entries(alle)) {
-    if (
-      k.taste === taste &&
-      k.meta === e.metaKey &&
-      k.ctrl === e.ctrlKey &&
-      k.shift === e.shiftKey &&
-      k.alt === e.altKey
-    )
-      return schluessel;
-  }
-  return null;
+): Promise<GesetzeskurzbefehlImportErgebnis> {
+  return importiereGesetzeskurzbefehle(importiertesXML, 'ersetzen', false, meldungEmpfangen);
 }
 
 /** Liest die Exportdatei roh und ohne Archivierungs-/Schreibnebenwirkungen. */
@@ -393,9 +306,11 @@ export async function leseGesetzeskurzbefehleFuerExport(): Promise<
 }
 
 /** Schreibfreie Eingangsdiagnose für Vergleich und Ersetzen beim Dateiimport. */
-export async function pruefeGesetzeskurzbefehleImport(
+export function pruefeGesetzeskurzbefehleImport(
   xml: string,
   meldungEmpfangen: AktionsMeldungEmpfaenger,
 ): Promise<number> {
-  return Object.keys(await ladeDateiEintraege(xml, undefined, meldungEmpfangen)).length;
+  return Promise.resolve().then(
+    () => Object.keys(liesDateiEintraege(xml, meldungEmpfangen)).length,
+  );
 }

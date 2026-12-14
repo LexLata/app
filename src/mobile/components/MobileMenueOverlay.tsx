@@ -9,7 +9,6 @@ import {
   Gear,
   Info,
   Keyboard,
-  MagnifyingGlass,
   ShieldCheck,
   Warning,
   type Icon,
@@ -41,7 +40,6 @@ export function MobileMenueOverlay({
   markierungskonflikte,
   onAktualisierenOeffnen,
   onGesetzesuebersichtOeffnen,
-  onVolltextsucheOeffnen,
   onEinstellungenOeffnen,
   onDateiaustauschOeffnen,
   onTastenkuerzelOeffnen,
@@ -53,7 +51,6 @@ export function MobileMenueOverlay({
   markierungskonflikte: { anzahl: number; oeffne: () => void };
   onAktualisierenOeffnen: () => void;
   onGesetzesuebersichtOeffnen: () => void;
-  onVolltextsucheOeffnen: () => void;
   onEinstellungenOeffnen: () => void;
   onDateiaustauschOeffnen: () => void;
   onTastenkuerzelOeffnen: () => void;
@@ -83,10 +80,7 @@ export function MobileMenueOverlay({
     },
   ] as const;
   const gruppen: Menueeintrag[][] = [
-    [
-      { titel: 'Gesetzesübersicht', Icon: Books, aktion: onGesetzesuebersichtOeffnen },
-      { titel: 'Volltextsuche', Icon: MagnifyingGlass, aktion: onVolltextsucheOeffnen },
-    ],
+    [{ titel: 'Gesetzesübersicht', Icon: Books, aktion: onGesetzesuebersichtOeffnen }],
     [
       { titel: 'Gesetze aktualisieren', Icon: ArrowsClockwise, aktion: onAktualisierenOeffnen },
       { titel: 'Import / Export', Icon: ArrowsLeftRight, aktion: onDateiaustauschOeffnen },

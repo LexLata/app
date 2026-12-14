@@ -336,7 +336,9 @@ const FESTE_EINSTELLUNGS_TAGS = [
   'euFassung',
   'euDurchfuehrungsaktSuche',
   'seitenleistenTastenkuerzel',
-  'autoAktualisierungIntervall',
+  'datenbankVerwenden',
+  'datenbankAktualisierungsintervall',
+  'direktAktualisierungsintervall',
   'linuxTitelleistenPraeferenz',
   'plattformfremdeUiAnzeigen',
   'zitatAbkuerzungenAktiv',
@@ -360,7 +362,10 @@ it('exportiert jeden eingefrorenen Speicherschlüssel genau einmal mit seinem fe
       case 'euDurchfuehrungsaktSuche':
       case 'seitenleistenTastenkuerzel':
       case 'appUpdatesAutomatischSuchen':
+      case 'datenbankVerwenden':
         return 'false';
+      case 'datenbankAktualisierungsintervall':
+        return 'stuendlich';
       default:
         return ` ${index}:true & "false" `;
     }
@@ -514,4 +519,46 @@ it('übernimmt den früheren Seitenleisten-Tag nicht', async () => {
     '<einstellungen version="1" plattform="desktop"><verarbeitungszeit>2026-10-24T00:00:00Z</verarbeitungszeit><tastaturHinweiseAusblenden>false</tastaturHinweiseAusblenden></einstellungen>',
   );
   expect(localStorage.getItem('lexlata.seitenleistenTastenkuerzel')).toBeNull();
+});
+
+describe('P29-A3: Einstellungen der automatischen Gesetzesaktualisierung', () => {
+  const NUTZERWERTE = {
+    'lexlata.datenbankVerwenden': 'false',
+    'lexlata.datenbankAktualisierungsintervall': 'taeglich',
+    'lexlata.direktAktualisierungsintervall': 'zweiwoechentlich',
+  };
+  const BETRIEB = 'lexlata.betrieb.automatischeLaeufe';
+
+  it('exportiert, importiert und setzt die drei Nutzerwerte zurück, nicht die Betriebszeitpunkte', async () => {
+    for (const [schluessel, wert] of Object.entries(NUTZERWERTE))
+      localStorage.setItem(schluessel, wert);
+    localStorage.setItem(BETRIEB, '{"datenbank":"2026-12-01T00:00:00Z"}');
+    const xml = baueEinstellungenXML();
+    expect(xml).toContain('<datenbankVerwenden>false</datenbankVerwenden>');
+    expect(xml).toContain(
+      '<datenbankAktualisierungsintervall>taeglich</datenbankAktualisierungsintervall>',
+    );
+    expect(xml).toContain(
+      '<direktAktualisierungsintervall>zweiwoechentlich</direktAktualisierungsintervall>',
+    );
+    expect(xml).not.toMatch(/betrieb|automatischeLaeufe|2026-12-01/);
+
+    for (const schluessel of Object.keys(NUTZERWERTE)) localStorage.removeItem(schluessel);
+    await wendeEinstellungenXMLAn(xml);
+    for (const [schluessel, wert] of Object.entries(NUTZERWERTE))
+      expect(localStorage.getItem(schluessel)).toBe(wert);
+
+    await setzeEinstellungenZurueck();
+    for (const schluessel of Object.keys(NUTZERWERTE))
+      expect(localStorage.getItem(schluessel)).toBeNull();
+    expect(localStorage.getItem(BETRIEB)).toBe('{"datenbank":"2026-12-01T00:00:00Z"}');
+  });
+
+  it.each([
+    ['datenbankVerwenden', 'ja'],
+    ['datenbankAktualisierungsintervall', 'monatlich'],
+  ])('exportiert keinen ungültigen Wert für %s', (tag, wert) => {
+    localStorage.setItem(`lexlata.${tag}`, wert);
+    expect(baueEinstellungenXML()).not.toContain(`<${tag}>`);
+  });
 });

@@ -8,6 +8,8 @@ export type MeldungsGrund =
   | 'euOriginalStattKonsolidiert'
   | 'euKonsolidiertStattOriginal'
   | 'euOhneErwaegungsgruende'
+  | 'euKonsolidierteFassungNichtGeladen'
+  | 'euOriginaltextNichtGeladen'
   | 'titelNichtErgaenzt'
   | 'verweiserkennungEingeschraenkt'
   | 'normNichtGefunden'
@@ -48,6 +50,9 @@ export const MELDUNGSGRUND_HINWEIS: Record<MeldungsGrund, string> = {
     'Originaltext statt konsolidierter Fassung; spätere Änderungen können fehlen',
   euKonsolidiertStattOriginal: 'konsolidierte Fassung statt Originaltext',
   euOhneErwaegungsgruende: 'ohne Erwägungsgründe',
+  euKonsolidierteFassungNichtGeladen:
+    'konsolidierte Fassung konnte nicht geladen werden; spätere Änderungen können fehlen',
+  euOriginaltextNichtGeladen: 'Originaltext konnte nicht geladen werden',
   titelNichtErgaenzt: 'ohne nichtamtliche Titel',
   verweiserkennungEingeschraenkt: 'Verweise möglicherweise unvollständig erkannt',
   normNichtGefunden: 'gewünschte Norm nicht gefunden',
@@ -166,7 +171,7 @@ export function erzeugeAktionsMeldungsSammlung(meldungen: AktionsMeldung[] = [])
           art: 'hinweis',
           anlass: 'pruefabschluss',
           aenderungsstand: 'keine',
-          text: `Der nachgelagerte Abschluss ist fehlgeschlagen: ${grund}. Bitte vollständig neu prüfen.`,
+          text: `Bei der anschließenden Verarbeitung ist ein Fehler aufgetreten: ${grund}. Bitte vollständig neu prüfen.`,
         });
       },
     );
@@ -253,7 +258,7 @@ export function ergaenzeFolgefehler(meldungen: AktionsMeldung[], fehler: unknown
     art: 'hinweis',
     anlass: 'synchronisation',
     aenderungsstand: 'vollstaendig',
-    text: `Die Zieldatei wurde gespeichert. Beim anschließenden Abschluss: ${grund}`,
+    text: `Die Datei wurde gespeichert. Bei der anschließenden Verarbeitung ist ein Fehler aufgetreten: ${grund}`,
   });
 }
 

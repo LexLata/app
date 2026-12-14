@@ -2,6 +2,7 @@
 // Die Sucheingabe überlebt Funktions- und Bereichswechsel im Desktopfenster.
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { act } from 'react';
+import { holePlattform } from '@/lib/plattform/tauriHelpers';
 import { europaRessourceFixture, importindexFixture } from '@/test/import/europaImportFixtures';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
 import { AppOverlayHost } from './OverlayHost';
@@ -15,7 +16,8 @@ import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 
 vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
 const dom = domTestWurzel();
-beforeEach(() => {
+beforeEach(async () => {
+  await holePlattform();
   nativeAttrappeZuruecksetzen();
   for (const datei of ['EMRK_europarat.xml', 'europaKuratiert.json'])
     io.dateien.set(`resources/europa/${datei}`, europaRessourceFixture(datei));
@@ -38,8 +40,10 @@ afterEach(() => {
 });
 
 const oeffnenPlatzhalter = 'Gesetz oder Norm eingeben …';
-const einzelPlatzhalter = 'Text im geöffneten Gesetz suchen …';
-const gesamtPlatzhalter = 'Text in allen Gesetzen suchen …';
+
+function suchbereichAktion() {
+  return dom.host.querySelector<HTMLButtonElement>('[role="group"] button:not([aria-pressed])');
+}
 
 function eingabe() {
   const feld = dom.host.querySelector<HTMLInputElement>('input:not([type="checkbox"])');
@@ -100,19 +104,20 @@ async function starte(
   function Probe() {
     const {
       aktivesOverlay,
+      suchziel,
       setAktivesOverlay,
       sucheAufrufen,
       belegeSucheVor,
-      oeffnenOverlayInitial,
-      suchtext,
-      setSuchtext,
-    } = useAktivesOverlay();
-    const rufeSucheAuf: Parameters<typeof useAppEingabe>[0]['sucheAufrufen'] = (ziel, umschalten) =>
-      sucheAufrufen(ziel, !!props.aktivesGesetz, umschalten);
+      suchvorbelegung,
+      sucheingabe,
+      suchauftrag,
+      setSuchwechselGesperrt,
+    } = useAktivesOverlay({ gesetzAktiv: !!props.aktivesGesetz });
+    const rufeSucheAuf = sucheAufrufen;
     useAppEingabe({
       ...menueUndTastenAktionenFuerTest(),
       setAktivesOverlay,
-      setOeffnenOverlayInitial: belegeSucheVor,
+      belegeSucheVor,
       sucheAufrufen: rufeSucheAuf,
       tabsRef: { current: [] },
       aktiverTabIdRef: { current: kontext === 'willkommen' ? null : 'tab' },
@@ -134,10 +139,13 @@ async function starte(
       <AppOverlayHost
         {...props}
         aktivesOverlay={aktivesOverlay}
+        suchziel={suchziel}
         onSchliessen={() => setAktivesOverlay(null)}
-        oeffnenOverlayInitial={oeffnenOverlayInitial}
-        sucheingabe={{ suchtext, setSuchtext }}
+        suchvorbelegung={suchvorbelegung}
+        sucheingabe={sucheingabe}
         onSuchmodusWechseln={rufeSucheAuf}
+        onSuchwechselSperren={setSuchwechselGesperrt}
+        suchauftrag={suchauftrag}
         minimalistischerModus={ansicht === 'minimalistisch'}
         einfuehrungTeilaktion={ansicht === 'einfuehrung' ? 1 : undefined}
       />
@@ -148,31 +156,27 @@ async function starte(
 }
 
 it.each([
-  ['gesetz', einzelPlatzhalter, '433 BGB'],
-  ['leerer-tab', gesamtPlatzhalter, '  433 BgB  '],
-  ['willkommen', gesamtPlatzhalter, '  433 BgB  '],
-] as const)(
-  'wechselt per Tastatur aus Öffnen und zurück (%s)',
-  async (kontext, platzhalter, text) => {
-    await starte(kontext);
-    await taste('o');
-    expect(document.activeElement).toBe(eingabe());
-    expect(eingabe().placeholder).toBe(oeffnenPlatzhalter);
-    await tippe(text);
-    await taste('f');
-    expect(eingabe().placeholder).toBe(platzhalter);
-    expect(eingabe().value).toBe(text);
-    await vi.waitFor(() => expect(document.activeElement).toBe(eingabe()));
-    await taste('o');
-    expect(document.activeElement).toBe(eingabe());
-    expect(eingabe().placeholder).toBe(oeffnenPlatzhalter);
-    expect(eingabe().value).toBe(text);
-    await taste('o');
-    expect(dom.host.querySelector('input')).toBeNull();
-    await taste('o');
-    expect(eingabe().value).toBe('');
-  },
-);
+  ['gesetz', '433 BGB'],
+  ['leerer-tab', '  433 BgB  '],
+  ['willkommen', '  433 BgB  '],
+] as const)('wechselt per Tastatur aus Öffnen und zurück (%s)', async (kontext, text) => {
+  await starte(kontext);
+  await taste('o');
+  expect(document.activeElement).toBe(eingabe());
+  expect(eingabe().placeholder).toBe(oeffnenPlatzhalter);
+  await tippe(text);
+  await taste('f');
+  expect(eingabe().value).toBe(text);
+  await vi.waitFor(() => expect(document.activeElement).toBe(eingabe()));
+  await taste('o');
+  expect(document.activeElement).toBe(eingabe());
+  expect(eingabe().placeholder).toBe(oeffnenPlatzhalter);
+  expect(eingabe().value).toBe(text);
+  await taste('o');
+  expect(dom.host.querySelector('input')).toBeNull();
+  await taste('o');
+  expect(eingabe().value).toBe('');
+});
 
 it.each(['gesetz', 'willkommen'] as const)(
   'übernimmt die Eingabe auch beim Aufruf aus dem Menü (%s)',
@@ -181,14 +185,14 @@ it.each(['gesetz', 'willkommen'] as const)(
     await menue('oeffnen-overlay-oeffnen');
     await tippe('  Suchwort  ');
     await menue('volltext-alle-oeffnen');
-    expect(eingabe().placeholder).toBe(gesamtPlatzhalter);
+    expect(suchbereichAktion()?.textContent).toBe(kontext === 'gesetz' ? 'Nur BGB' : undefined);
     expect(eingabe().value).toBe('  Suchwort  ');
     await vi.waitFor(() =>
       expect(dom.host.querySelector('[data-idx="0"]')?.textContent).toContain('Suchwort'),
     );
     await menue('volltext-suche-oeffnen');
-    expect(eingabe().placeholder).toBe(
-      kontext === 'gesetz' ? einzelPlatzhalter : gesamtPlatzhalter,
+    expect(suchbereichAktion()?.textContent).toBe(
+      kontext === 'gesetz' ? 'Alle Gesetze' : undefined,
     );
     expect(eingabe().value).toBe('  Suchwort  ');
     await menue('oeffnen-overlay-oeffnen');
@@ -200,11 +204,14 @@ it.each(['gesetz', 'willkommen'] as const)(
 it('wechselt per Tastatur zwischen Volltextsuchbereichen und beginnt nach Schließen mit der Ziffer', async () => {
   await starte('gesetz');
   await taste('f', true);
-  expect(eingabe().placeholder).toBe(gesamtPlatzhalter);
+  expect(suchbereichAktion()?.textContent).toBe('Nur BGB');
+  const gesamtPlatzhalter = eingabe().placeholder;
   await tippe('  Suchwort  ');
   for (const gesamt of [false, true, false]) {
     await taste('f', gesamt);
-    expect(eingabe().placeholder).toBe(gesamt ? gesamtPlatzhalter : einzelPlatzhalter);
+    expect(suchbereichAktion()?.textContent).toBe(gesamt ? 'Nur BGB' : 'Alle Gesetze');
+    if (gesamt) expect(eingabe().placeholder).toBe(gesamtPlatzhalter);
+    else expect(eingabe().placeholder).not.toBe(gesamtPlatzhalter);
     expect(eingabe().value).toBe('  Suchwort  ');
     await vi.waitFor(() =>
       expect(dom.host.querySelector('[data-idx="0"]')?.textContent).toContain('Suchwort'),
@@ -218,11 +225,11 @@ it('wechselt per Tastatur zwischen Volltextsuchbereichen und beginnt nach Schlie
 });
 
 it.each([
-  ['gesetz', 'Enter', einzelPlatzhalter],
-  ['willkommen', 'Klick', gesamtPlatzhalter],
+  ['gesetz', 'Enter'],
+  ['willkommen', 'Klick'],
 ] as const)(
   'bietet bei abgeschlossener Öffnen-Suche den Wechsel an (%s, %s)',
-  async (kontext, aktion, platzhalter) => {
+  async (kontext, aktion) => {
     await starte(kontext);
     await taste('o');
     const suchtext = `  Treu und Glauben  –  ${'§ 3 😀 '.repeat(30)}  `;
@@ -232,13 +239,12 @@ it.each([
     );
     const wechsel = dom.host.querySelector<HTMLElement>('[role="button"][data-idx="0"]');
     assert(wechsel);
-    // Der Aktualisierungshinweis steht direkt unter der Meldung, vor der Aktion.
+    // Die Meldung steht direkt vor der Aktion.
     const meldung = wechsel.previousElementSibling?.textContent ?? '';
     expect(meldung).toContain('Keine Gesetze oder Normen gefunden');
-    expect(meldung).toContain('Ggf. App oder Importindex aktualisieren');
     expect(wechsel.nextElementSibling).toBeNull();
     expect(wechsel.textContent).toContain('im Volltext suchen');
-    expect(wechsel.textContent).toContain('↵');
+    expect(wechsel.textContent).toContain('↩');
     expect(dom.host.querySelectorAll('[data-idx]')).toHaveLength(1);
     expect(dom.host.querySelector('[role="group"] button[aria-pressed="true"]')?.textContent).toBe(
       'Norm öffnen⌘ O',
@@ -248,21 +254,17 @@ it.each([
       await taste('ArrowDown');
       await taste('Enter');
     }
-    expect(eingabe().placeholder).toBe(platzhalter);
     expect(eingabe().value).toBe(suchtext);
-    const bereich = () =>
-      dom.host.querySelector<HTMLButtonElement>('[role="group"] button:not([aria-pressed])');
     if (kontext === 'gesetz') {
-      expect(bereich()?.textContent).toBe('Alle Gesetze');
-      const aktion = bereich();
+      expect(suchbereichAktion()?.textContent).toBe('Alle Gesetze');
+      const aktion = suchbereichAktion();
       assert(aktion);
       await act(async () => aktion.click());
-      expect(bereich()?.textContent).toBe('Nur BGB');
-      expect(eingabe().placeholder).toBe(gesamtPlatzhalter);
+      expect(suchbereichAktion()?.textContent).toBe('Nur BGB');
       expect(eingabe().value).toBe(suchtext);
       await act(async () => aktion.click());
-      expect(eingabe().placeholder).toBe(einzelPlatzhalter);
-    } else expect(bereich()).toBeNull();
+      expect(suchbereichAktion()?.textContent).toBe('Alle Gesetze');
+    } else expect(suchbereichAktion()).toBeNull();
     const oeffnen = dom.host.querySelector<HTMLButtonElement>(
       '[role="group"] button[aria-pressed="false"]',
     );
@@ -297,7 +299,9 @@ it.each(['minimalistisch', 'einfuehrung'] as const)(
     expect(eingabe().placeholder).toBe(oeffnenPlatzhalter);
     if (ansicht === 'minimalistisch') {
       await taste('f');
-      expect(eingabe().placeholder).toBe(einzelPlatzhalter);
+      await vi.waitFor(() =>
+        expect(dom.host.querySelector('[data-idx="0"]')?.textContent).toContain('Treu und Glauben'),
+      );
       expect(dom.host.querySelector('[role="group"], input[type="checkbox"]')).toBeNull();
     }
   },
@@ -325,14 +329,14 @@ it('wählt bei Volltexttreffern zuerst die Norm und erreicht Öffnen per Pfeil, 
   );
   navigiere.mockClear();
   await taste('ArrowUp');
-  expect(oeffnenWechselzeile()?.textContent).toBe('§Gesetz oder Norm öffnen↵');
+  expect(oeffnenWechselzeile()?.textContent).toBe('§Gesetz oder Norm öffnen↩');
   expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
   await taste('ArrowDown');
   expect(oeffnenWechselzeile()?.textContent).toBe('§Gesetz oder Norm öffnen');
   await act(async () =>
     oeffnenWechselzeile()?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })),
   );
-  expect(oeffnenWechselzeile()?.textContent).toBe('§Gesetz oder Norm öffnen↵');
+  expect(oeffnenWechselzeile()?.textContent).toBe('§Gesetz oder Norm öffnen↩');
   await taste('ArrowDown');
   await taste('ArrowUp');
   await taste('Enter');
@@ -347,7 +351,7 @@ it('wechselt mit 433 BGB ohne Volltexttreffer und öffnet die Norm erst nach wei
   const suchtext = '  433 BGB  ';
   await tippe(suchtext);
   expect(dom.host.querySelectorAll('[data-idx]')).toHaveLength(1);
-  expect(oeffnenWechselzeile()?.textContent).toBe('§Gesetz oder Norm öffnen↵');
+  expect(oeffnenWechselzeile()?.textContent).toBe('§Gesetz oder Norm öffnen↩');
   expect(dom.host.textContent).toContain('Kein Treffer');
   await taste('Enter');
   expect(eingabe().value).toBe(suchtext);
@@ -372,7 +376,7 @@ it.each(['VersammlG', '10 VersammlG', 'BGB', '14 Tage'])(
     await taste('f');
     await tippe(suchtext);
     await vi.waitFor(() =>
-      expect(oeffnenWechselzeile()?.textContent).toBe('§Gesetz oder Norm öffnen↵'),
+      expect(oeffnenWechselzeile()?.textContent).toBe('§Gesetz oder Norm öffnen↩'),
     );
     expect(dom.host.querySelectorAll('[data-idx]')).toHaveLength(1);
     expect(navigiere).not.toHaveBeenCalled();
@@ -445,7 +449,7 @@ it.each(['229 3 EGBGB', 'Art. 229 § 3 EGBGB'])(
     const navigiere = await starte('gesetz');
     await taste('f');
     await tippe(suchtext);
-    expect(oeffnenWechselzeile()?.textContent).toBe('§Gesetz oder Norm öffnen↵');
+    expect(oeffnenWechselzeile()?.textContent).toBe('§Gesetz oder Norm öffnen↩');
     expect(dom.host.querySelectorAll('[data-idx]')).toHaveLength(1);
     await taste('Enter');
     expect(eingabe().placeholder).toBe(oeffnenPlatzhalter);
@@ -468,12 +472,9 @@ it.each(['229 3 EGBGB', 'Art. 229 § 3 EGBGB'])(
   },
 );
 
-it.each([
-  ['gesetz', einzelPlatzhalter],
-  ['willkommen', gesamtPlatzhalter],
-] as const)(
+it.each(['gesetz', 'willkommen'] as const)(
   'findet Treu und Glauben nach der erfolglosen Öffnen-Suche (%s)',
-  async (kontext, platzhalter) => {
+  async (kontext) => {
     const navigiere = await starte(kontext);
     await taste('o');
     await tippe('Treu und Glauben');
@@ -483,7 +484,6 @@ it.each([
     expect(dom.host.querySelectorAll('[data-idx]')).toHaveLength(1);
     expect(dom.host.querySelector('[data-idx]')?.textContent).toContain('im Volltext suchen');
     await taste('Enter');
-    expect(eingabe().placeholder).toBe(platzhalter);
     expect(eingabe().value).toBe('Treu und Glauben');
     expect(navigiere).not.toHaveBeenCalled();
     await vi.waitFor(() =>
@@ -498,3 +498,71 @@ it.each([
     );
   },
 );
+
+it('behält über alle Moduswechsel Eingabefeld, Rahmen, Fokus und Cursor und schließt ohne Zurück-Ziel', async () => {
+  await starte('gesetz');
+  await taste('o');
+  const feld = eingabe();
+  const rahmen = dom.host.querySelector('[data-overlay-aktiv]');
+  assert(rahmen);
+  await tippe('Treu und Glauben');
+  feld.setSelectionRange(2, 6);
+  const pruefeStabil = () => {
+    expect(eingabe()).toBe(feld);
+    expect(dom.host.querySelector('[data-overlay-aktiv]')).toBe(rahmen);
+    expect(dom.host.querySelectorAll('[data-overlay-aktiv]')).toHaveLength(1);
+    expect(document.activeElement).toBe(feld);
+    expect([feld.selectionStart, feld.selectionEnd]).toEqual([2, 6]);
+    expect(feld.value).toBe('Treu und Glauben');
+  };
+  await taste('f');
+  pruefeStabil();
+  expect(suchbereichAktion()?.textContent).toBe('Alle Gesetze');
+  await menue('volltext-alle-oeffnen');
+  pruefeStabil();
+  expect(suchbereichAktion()?.textContent).toBe('Nur BGB');
+  // Ein Klick in die Modusleiste gibt den Fokus an das unveränderte Eingabefeld zurück.
+  const zumOeffnen = [
+    ...dom.host.querySelectorAll<HTMLButtonElement>('[role="group"] button'),
+  ].find((knopf) => knopf.textContent?.startsWith('Norm öffnen'));
+  assert(zumOeffnen);
+  zumOeffnen.focus();
+  await act(async () => zumOeffnen.click());
+  pruefeStabil();
+  expect(zumOeffnen.getAttribute('aria-pressed')).toBe('true');
+  // Escape schließt die ganze Suche statt zum vorigen Modus zurückzukehren.
+  await taste('Escape');
+  expect(dom.host.querySelector('input')).toBeNull();
+  await taste('o');
+  expect(eingabe().placeholder).toBe(oeffnenPlatzhalter);
+  expect(eingabe().value).toBe('');
+  expect(document.activeElement).toBe(eingabe());
+});
+
+it('sperrt Moduswechsel per Menü, Tastenkürzel und Modusleiste, solange ein Import läuft', async () => {
+  const navigiere = await starte('gesetz');
+  await taste('o');
+  const feld = eingabe();
+  await tippe('VersammlG');
+  await vi.waitFor(() =>
+    expect(dom.host.querySelector('[data-idx]')?.textContent).toContain('VersammlG'),
+  );
+  await taste('Enter');
+  const abschluss = navigiere.mock.calls[0]?.[3];
+  assert(abschluss, 'Importöffnung nicht gestartet');
+  const leiste = () => [...dom.host.querySelectorAll<HTMLButtonElement>('[role="group"] button')];
+  expect(leiste().map((knopf) => knopf.disabled)).toEqual([true, true]);
+  await menue('volltext-suche-oeffnen');
+  await taste('f');
+  await taste('f', true);
+  expect(eingabe()).toBe(feld);
+  expect(feld.placeholder).toBe(oeffnenPlatzhalter);
+  expect(feld.value).toBe('VersammlG');
+  // Der Import endet nach seinem eigenen Vertrag; danach ist der Wechsel wieder frei.
+  await act(async () => abschluss(false, 'fehlt'));
+  expect(leiste().map((knopf) => knopf.disabled)).toEqual([false, false]);
+  await taste('f');
+  expect(eingabe()).toBe(feld);
+  expect(suchbereichAktion()?.textContent).toBe('Alle Gesetze');
+  expect(feld.value).toBe('VersammlG');
+});

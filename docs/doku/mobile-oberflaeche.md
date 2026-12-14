@@ -50,7 +50,7 @@ Die mobile Hauptansicht berücksichtigt die seitlichen Safe Areas. Die Gesetzest
 
 ## Öffnen
 
-Die Öffnen-Hauptansicht und das Öffnen-Vollbildoverlay haben dieselbe Suche. Der feste Kopf enthält das Feld **Gesetz oder Norm eingeben …** mit Löschknopf bei vorhandener Eingabe und das Menü rechts. Nur im Vollbildoverlay steht links ein Zurück-Pfeil. Die Ansicht ist für Hilfstechniken als **Gesetz oder Norm öffnen** benannt.
+Die Suchansicht als Hauptansicht und das Suchoverlay haben dieselbe Suche. Der feste Kopf enthält das Feld **Gesetz oder Norm eingeben …** mit Löschknopf bei vorhandener Eingabe und das Menü rechts. Nur im Suchoverlay steht links ein Zurück-Pfeil. Die Ansicht ist für Hilfstechniken als **Gesetz oder Norm öffnen** benannt.
 
 Das Suchfeld erhält beim Öffnen und bei der Rückkehr aus dem Menü den Fokus. Sobald der Nutzer die Trefferliste scrollt, wird die eingeblendete Tastatur ausgeblendet. Bloßes Antippen der Liste, die Randwischgeste zum Schließen und automatisches Scrollen zur markierten Zeile lassen den Tastaturzustand bestehen. Ein Antippen des Suchfelds blendet die gewählte Tastatur wieder ein. Suchtext und Treffer bleiben erhalten. Nur die aktive Suchebene nimmt Such- und Auswahlbefehle an.
 
@@ -70,11 +70,11 @@ Die mobile App-Hülle fragt die native Geräteklasse beim Start einmal ab. Ohne 
 
 ## Menü und Einstellungen
 
-Das Menü öffnet sich als Vollbildoverlay über dem Gesetzestext, der Öffnen-Hauptansicht oder dem Öffnen-Vollbildoverlay. In beiden Öffnen-Ansichten befindet sich die Menüschaltfläche oben rechts. Die Menüzeilen scrollen im Vollbildrahmen und sind auf maximal 640 CSS-px Breite zentriert.
+Das Menü öffnet sich als Vollbildoverlay über dem Gesetzestext, der Suchansicht als Hauptansicht oder dem Suchoverlay. In beiden Einbettungen befindet sich die Menüschaltfläche oben rechts. Die Menüzeilen scrollen im Vollbildrahmen und sind auf maximal 640 CSS-px Breite zentriert.
 
-Die Gruppen enthalten **Gesetzesübersicht** und **Volltextsuche**, **Gesetze aktualisieren**, **Import / Export** und **Markierungskonflikte** sowie **Einstellungen**, **Tastenkürzel**, **Datenschutz** und **Über LexLata**.
+Die Gruppen enthalten **Gesetzesübersicht**, **Gesetze aktualisieren**, **Import / Export** und **Markierungskonflikte** sowie **Einstellungen**, **Tastenkürzel**, **Datenschutz** und **Über LexLata**.
 
-Die verfügbaren Ansichten öffnen sich jeweils als Vollbildoverlay über dem Menü. Die darunterliegenden Ebenen bleiben eingehängt und währenddessen gesperrt. Die LexLata-Tastatur erscheint ausschließlich in der aktiven Such- oder Formularebene. Der Zurück-Pfeil, Esc, Android-System-Zurück und die linke Randwischgeste auf iPhone und iPad schließen jeweils die oberste Ebene. Die Rückkehr aus einer dieser Ansichten stellt den vorherigen Fokus im Menü wieder her. Nach der Rückkehr zur Öffnen-Ansicht bleiben Suchtext und Treffer erhalten und die Suche erhält wie beim Öffnen den Fokus. Ein bestätigter Zielwechsel, etwa durch einen Tiefenlink, schließt den gesamten Stapel.
+Die verfügbaren Ansichten öffnen sich jeweils als Vollbildoverlay über dem Menü. Die darunterliegenden Ebenen bleiben eingehängt und währenddessen gesperrt. Die LexLata-Tastatur erscheint ausschließlich in der aktiven Such- oder Formularebene. Der Zurück-Pfeil, Esc, Android-System-Zurück und die linke Randwischgeste auf iPhone und iPad schließen jeweils die oberste Ebene. Die Rückkehr aus einer dieser Ansichten stellt den vorherigen Fokus im Menü wieder her. Nach der Rückkehr zur Suchansicht bleiben Suchtext und Treffer erhalten und die Suche erhält wie beim Öffnen den Fokus. Ein bestätigter Zielwechsel, etwa durch einen Tiefenlink, schließt den gesamten Stapel.
 
 ### Einstellungen
 
@@ -144,7 +144,7 @@ den ursprünglichen Overlay-Stack wieder her. Der Menüeintrag
 **Markierungskonflikte** löst dieselbe Rückkehr aus, solange der Banner
 sichtbar ist. Gespeichert sind die Auswahlidentität, aufgeklappte Gruppen
 und die Oberflächenzustände der ursprünglichen Ebenen, bei einer
-Öffnen-Ansicht auch die Eingabe, eine noch sichtbare Meldung eines
+Suchansicht auch die Eingabe, eine noch sichtbare Meldung eines
 Öffnen-Links und dessen Suche ohne aktives Gesetz. Die Rückkehr lädt
 den aktuellen Prüfstand, prüft die gewählte Markierung gezielt und öffnet
 das Detail nur bei einem weiterhin passenden Konflikt. Die Hauptansicht
@@ -165,23 +165,23 @@ beschreibt Abschluss, Geräteprüfung und die gemeinsamen Austauschbestände.
 
 ## Gesetzesübersicht
 
-Der Menüeintrag **Gesetzesübersicht** öffnet das Vollbildoverlay **Gesetze verwalten**. Cmd/Strg+Umschalt+O öffnet es aus der Hauptansicht, dem Öffnen-Vollbildoverlay oder dem Menü. Die Übersicht verwendet wie auf dem Desktop die lesbaren Einträge des Suchverzeichnisses und sortiert nach Kurztitel und bei gleichem Kurztitel nach Normgeber. Die Suche findet Teile von Kurz- und Langtiteln unabhängig von Groß- und Kleinschreibung. Beide Plattformen zeigen unter dem Suchfeld die Anzahl der Gesetze und bei einem Suchfilter die Trefferzahl im Verhältnis zum Gesamtbestand. Haben mehrere Gesetze denselben Kurztitel, steht in beiden Apps der Normgeber in Klammern dahinter (unterscheidbarer Kurztitel wie bei den Lesezeichen). Suchtext, Auswahl, Treffer und Texte hält für beide Apps [useGesetzesuebersicht](../../src/hooks/useGesetzesuebersicht.ts). Fällt das markierte Gesetz aus dem Bestand, verfällt die Markierung; kehrt es zurück, bleibt es bis zur nächsten Wahl unmarkiert.
+Der Menüeintrag **Gesetzesübersicht** öffnet das Vollbildoverlay **Gesetze verwalten**. Cmd/Strg+Umschalt+O öffnet es aus der Hauptansicht, dem Suchoverlay oder dem Menü. Die Übersicht verwendet wie auf dem Desktop die lesbaren Einträge des Suchverzeichnisses und sortiert nach Kurztitel und bei gleichem Kurztitel nach Normgeber. Die Suche findet Teile von Kurz- und Langtiteln unabhängig von Groß- und Kleinschreibung. Beide Plattformen zeigen unter dem Suchfeld die Anzahl der Gesetze und bei einem Suchfilter die Trefferzahl im Verhältnis zum Gesamtbestand. Haben mehrere Gesetze denselben Kurztitel, steht in beiden Apps der Normgeber in Klammern dahinter (unterscheidbarer Kurztitel wie bei den Lesezeichen). Suchtext, Auswahl, Treffer und Texte hält für beide Apps [useGesetzesuebersicht](../../src/hooks/useGesetzesuebersicht.ts). Fällt das markierte Gesetz aus dem Bestand, verfällt die Markierung; kehrt es zurück, bleibt es bis zur nächsten Wahl unmarkiert.
 
 Kopf, Suchfeld und Anzahl bleiben beim Scrollen der Liste sichtbar. Das Suchfeld erhält den Fokus erst beim Antippen und nutzt die Systemtastatur. Nutzerinitiierter Listenscroll blendet die Tastatur aus, der Suchtext bleibt erhalten. Die zweizeilige Liste zeigt Kurz- und Langtitel. Ein Antippen öffnet das Gesetz nach den gemeinsamen Startelementregeln. Erst die bestätigte Zielnavigation schließt den Stapel. Auf und Ab markieren sichtbare Einträge, Enter öffnet den markierten Eintrag. Ein fokussiertes Suchfeld behält die Tasten für native Textbearbeitung. Die Übersicht bietet keine Löschkürzel.
 
 Die Drei-Punkte-Schaltfläche öffnet die modalen **Gesetzesübersichtsaktionen** mit dem Kurztitel im Kopf. **Exportieren** öffnet die Zielwahl für die Gesetzesdatei. **Löschen** startet ohne Bestätigungsdialog. Während eines Löschvorgangs sind Exportieren und Löschen gesperrt; ein weiteres Antippen bleibt wirkungslos ([useGesetzLoeschung](../../src/hooks/useGesetzLoeschung.ts), auf dem Desktop ebenso für alle Aktionen der Übersicht). Beim Schließen bleiben Suchtext und Listenposition erhalten und der Fokus kehrt zur Drei-Punkte-Schaltfläche zurück.
 
-Die Gesetzesübersichtsaktionen schließen nach bestätigter Dateilöschung. Die Gesetzesübersicht hält ihre Sucheingabe und Scrollposition soweit die neue Listengröße es zulässt. Ist das aktive Gesetz betroffen, erscheint unter dem verbleibenden Overlay-Stack die Öffnen-Hauptansicht. Die Löschung erzeugt keinen Erfolgsbanner. Bei fehlgeschlagener Dateilöschung bleibt die Ausgangsansicht erhalten. Fehler nach bestätigter Löschung werden gesondert angezeigt.
+Die Gesetzesübersichtsaktionen schließen nach bestätigter Dateilöschung. Die Gesetzesübersicht hält ihre Sucheingabe und Scrollposition soweit die neue Listengröße es zulässt. Ist das aktive Gesetz betroffen, erscheint unter dem verbleibenden Overlay-Stack die Suchansicht als Hauptansicht. Die Löschung erzeugt keinen Erfolgsbanner. Bei fehlgeschlagener Dateilöschung bleibt die Ausgangsansicht erhalten. Fehler nach bestätigter Löschung werden gesondert angezeigt.
 
 ## Volltextsuche
 
-Die Volltextsuche öffnet sich aus dem Menü als Vollbild mit regulärem Titel und Zurück-Pfeil. Mit einem geöffneten Gesetz startet sie in diesem Gesetz. Die Modusleiste unter dem Suchfeld wechselt zwischen **Norm öffnen** und **Volltextsuche**; mit geöffnetem Gesetz wechselt die Bereichsaktion **Alle Gesetze** bzw. **Nur ‹Kurztitel›** den Suchbereich. Beide Wechsel behalten den Suchtext, siehe [Öffnen und Volltextsuche](oeffnen.md#wechsel-zur-volltextsuche). Ohne geöffnetes Gesetz durchsucht die Ansicht den gesamten installierten Bestand.
+Die Volltextsuche erreicht man über die Modusleiste der Suchansicht oder per Cmd/Strg+F; das Menü bietet keinen eigenen Eintrag. Mit einem geöffneten Gesetz startet sie in diesem Gesetz. Die Modusleiste unter dem Suchfeld wechselt zwischen **Norm öffnen** und **Volltextsuche**; mit geöffnetem Gesetz wechselt die Bereichsaktion **Alle Gesetze** bzw. **Nur ‹Kurztitel›** den Suchbereich. Beide Wechsel behalten den Suchtext, siehe [Öffnen und Volltextsuche](oeffnen.md#wechsel-zur-volltextsuche). Ohne geöffnetes Gesetz durchsucht die Ansicht den gesamten installierten Bestand.
 
-Das Suchfeld erhält den Fokus und verwendet die Tastatur gemäß der Einstellung. Suchfeld und Modusleiste bleiben beim Scrollen der Treffer stehen. Ein nutzerinitiierter Listenscroll blendet die Tastatur aus, erneutes Antippen des Suchfelds blendet sie wieder ein. Cmd/Strg+F wählt den Standardsuchbereich, Cmd/Strg+Umschalt+F den gesamten Bestand. Auf und Ab markieren sichtbare Treffer, Enter öffnet den gewählten oder den ersten Treffer der aktiven Suche; die Bedienung teilt sie mit der [Öffnen-Ansicht](oeffnen.md#mobile).
+Das Suchfeld erhält den Fokus und verwendet die Tastatur gemäß der Einstellung. Suchfeld und Modusleiste bleiben beim Scrollen der Treffer stehen. Ein nutzerinitiierter Listenscroll blendet die Tastatur aus, erneutes Antippen des Suchfelds blendet sie wieder ein. Cmd/Strg+F wählt den Standardsuchbereich, Cmd/Strg+Umschalt+F den gesamten Bestand. Auf und Ab markieren sichtbare Treffer, Enter öffnet den gewählten oder den ersten Treffer der aktiven Suche; die Bedienung teilt sie mit dem [Normmodus](oeffnen.md#mobile).
 
 Die Suche zeigt Normbezeichnung samt Gesetzeskurztitel, Normtitel (nichtamtliche in eckigen Klammern) und bis zu drei Zeilen mit markierten Fundstellen. Die Liste zeigt bis zu 200 Treffer und weist auf weitere Treffer hin. Aufbau und Pflege des Textindex für den Gesamtmodus regelt [Abgeleitete Daten](abgeleitete-daten.md#volltextsuche).
 
-Ein Treffer öffnet genau die gefundene Norm im installierten Gesetz ([Vertrag](oeffnen.md#gemeinsame-öffnungssteuerung)) und trägt den bestätigten Sprung nach den gemeinsamen Verlaufsregeln ein. Der erfolgreiche Wechsel schließt alle Overlays. Bei Fehler bleibt die Suche mit Eingabe und Suchbereich offen. Ein Wechsel des Suchbereichs verwirft eine noch laufende Trefferöffnung. Zurück führt zur vorherigen Ebene. Ein neuer Aufruf startet mit leerem Suchfeld.
+Ein Treffer öffnet genau die gefundene Norm im installierten Gesetz ([Vertrag](oeffnen.md#gemeinsame-öffnungssteuerung)) und trägt den bestätigten Sprung nach den gemeinsamen Verlaufsregeln ein. Der erfolgreiche Wechsel schließt alle Overlays. Bei Fehler bleibt die Suche mit Eingabe und Suchbereich offen. Ein Wechsel von Suchmodus oder Suchbereich verwirft eine noch laufende Trefferöffnung. Zurück führt zur vorherigen Ebene. Ein neuer Aufruf startet mit leerem Suchfeld.
 
 ## Textauswahl und Auswahlleiste
 
@@ -249,7 +249,7 @@ Speicherung mehr starten. Bereits bestätigte Speicherungen und die tatsächlich
 
 Suche, Sammlungen, Normverweise, Tiefenlinks und Öffnen-Links nutzen die gemeinsame
 Öffnungssteuerung. Ein Öffnen-Link öffnet den ersten Treffer seines Linktexts in der
-Hauptansicht, ohne Treffer oder bei Fehler das Öffnen-Vollbildoverlay mit Linkeingabe
+Hauptansicht, ohne Treffer oder bei Fehler das Suchoverlay mit Linkeingabe
 und Meldung. Ist das Suchverzeichnis nicht verlässlich lesbar, wartet der
 Öffnen-Link auf den nächsten erfolgreichen Abgleich, sofern keine neuere
 Zielwahl folgt ([Öffnen-Links](oeffnen.md#öffnen-links)). Wird ein Gesetzes- oder

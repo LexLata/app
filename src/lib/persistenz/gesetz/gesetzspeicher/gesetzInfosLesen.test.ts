@@ -38,25 +38,25 @@ describe('leseGesetzInfos', () => {
       )?.normgeber,
     ).toBe('fremd');
   });
-  it('liest kurztitel, datenquelle und verarbeitungszeit aus einem vollständigen <infos><normgeber>de-bund</normgeber>-Block', () => {
+  it('liest kurztitel, datenquelle und quellabrufzeit aus einem vollständigen <infos><normgeber>de-bund</normgeber>-Block', () => {
     const result = leseGesetzInfos(
       gesetz(
-        '<langtitel>Testgesetz</langtitel><kurztitel>TestG</kurztitel><datenquelle name="https://example.test"/><verarbeitungszeit>2026-01-15T10:00:00.000Z</verarbeitungszeit>',
+        '<langtitel>Testgesetz</langtitel><kurztitel>TestG</kurztitel><datenquelle name="https://example.test"/><quellabrufzeit>2026-01-15T10:00:00.000Z</quellabrufzeit>',
       ),
     );
     expect(result).not.toBeNull();
     expect(result?.kurztitel).toBe('TestG');
     expect(result?.datenquelle?.name).toBe('https://example.test');
-    expect(result?.verarbeitungszeit?.toISOString()).toBe('2026-01-15T10:00:00.000Z');
+    expect(result?.quellabrufzeit?.toISOString()).toBe('2026-01-15T10:00:00.000Z');
   });
 
-  it('datenquelle und verarbeitungszeit sind undefined, wenn die jeweiligen Tags fehlen', () => {
+  it('datenquelle und quellabrufzeit sind undefined, wenn die jeweiligen Tags fehlen', () => {
     const result = leseGesetzInfos(
       gesetz('<langtitel>Testgesetz</langtitel><kurztitel>TestG</kurztitel>'),
     );
     expect(result?.kurztitel).toBe('TestG');
     expect(result?.datenquelle).toBeUndefined();
-    expect(result?.verarbeitungszeit).toBeUndefined();
+    expect(result?.quellabrufzeit).toBeUndefined();
   });
 
   it('liest ausfertigung, aenderungsvermerk und neugefasst aus <ausfertigung>/<stand>', () => {
@@ -86,16 +86,16 @@ describe('leseGesetzInfos', () => {
     expect(result).toBeNull();
   });
 
-  it('trimmt Whitespace um alle Feldinhalte (kurztitel, datenquelle, verarbeitungszeit, ausfertigung, stand; titel indirekt über die kurztitel-Leerstring-Prüfung)', () => {
+  it('trimmt Whitespace um alle Feldinhalte (kurztitel, datenquelle, quellabrufzeit, ausfertigung, stand; titel indirekt über die kurztitel-Leerstring-Prüfung)', () => {
     const result = leseGesetzInfos(
       gesetz(
-        '<langtitel>  Testgesetz  </langtitel><kurztitel>  TestG  </kurztitel><datenquelle name="  https://example.test  "/><verarbeitungszeit>  2026-01-15T10:00:00.000Z  </verarbeitungszeit>' +
+        '<langtitel>  Testgesetz  </langtitel><kurztitel>  TestG  </kurztitel><datenquelle name="  https://example.test  "/><quellabrufzeit>  2026-01-15T10:00:00.000Z  </quellabrufzeit>' +
           '<ausfertigung>  2020-01-01  </ausfertigung><stand><aenderungsvermerk>  2024-06-01  </aenderungsvermerk><neugefasst>  2022-03-01  </neugefasst></stand>',
       ),
     );
     expect(result?.kurztitel).toBe('TestG');
     expect(result?.datenquelle?.name).toBe('https://example.test');
-    expect(result?.verarbeitungszeit?.toISOString()).toBe('2026-01-15T10:00:00.000Z');
+    expect(result?.quellabrufzeit?.toISOString()).toBe('2026-01-15T10:00:00.000Z');
     expect(result?.ausfertigung).toBe('2020-01-01');
     expect(result?.aenderungsvermerk).toBe('2024-06-01');
     expect(result?.neugefasst).toBe('2022-03-01');
@@ -127,17 +127,17 @@ describe('leseGesetzInfos', () => {
 });
 
 it.each([
-  ['2024-01-01T10:00:00', '2024-01-01T10:00:00.000Z'],
-  ['2024-07-01T12:00:00+02:00', '2024-07-01T10:00:00.000Z'],
+  ['2024-01-01T10:00:00', undefined],
+  ['2024-07-01T12:00:00+02:00', undefined],
   ['kein-datum', undefined],
   ['', undefined],
-])('liest Verarbeitungszeit %s mit UTC-Annahme', (wert, erwartung) => {
+])('liest Quellabrufzeit %s als UTC-Zeitstempel', (wert, erwartung) => {
   expect(
     leseGesetzInfos(
       gesetz(
-        `<langtitel>T</langtitel><kurztitel>K</kurztitel><verarbeitungszeit>${wert}</verarbeitungszeit>`,
+        `<langtitel>T</langtitel><kurztitel>K</kurztitel><quellabrufzeit>${wert}</quellabrufzeit>`,
       ),
-    )?.verarbeitungszeit?.toISOString(),
+    )?.quellabrufzeit?.toISOString(),
   ).toBe(erwartung);
 });
 it('unterstützt den alten Zeitstempel-Tag nicht zusätzlich', () => {
@@ -146,7 +146,7 @@ it('unterstützt den alten Zeitstempel-Tag nicht zusätzlich', () => {
       gesetz(
         '<langtitel>T</langtitel><kurztitel>K</kurztitel><importzeit>2024-01-01T10:00:00Z</importzeit>',
       ),
-    )?.verarbeitungszeit,
+    )?.quellabrufzeit,
   ).toBeUndefined();
 });
 
@@ -171,4 +171,39 @@ it.each([
   ['<datenquelle name="Quelle" url="https://test/"/>', { name: 'Quelle', url: 'https://test/' }],
 ])('liest Datenquellenattribute auch ohne vollständige Darstellung: %s', (xml, erwartet) => {
   expect(leseGesetzInfos(gesetz('<kurztitel>G</kurztitel>' + xml))?.datenquelle).toEqual(erwartet);
+});
+
+it.each([
+  ['', undefined, undefined],
+  ['<verarbeitungszeit>2024-01-01T10:00:00Z</verarbeitungszeit>', undefined, undefined],
+  ['<quellabrufzeit/>', true, undefined],
+  ['<letzteNeuerung>2024-02-30T00:00:00Z</letzteNeuerung>', undefined, true],
+  ['<quellabrufzeit>2099-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung/>', true, true],
+])('unterscheidet fehlende und ungültige Zeitstempel in %s', (felder, qVorhanden, nVorhanden) => {
+  expect(leseGesetzInfos(gesetz(`<kurztitel>BGB</kurztitel>${felder}`))).toMatchObject({
+    quellabrufzeit: undefined,
+    letzteNeuerung: undefined,
+    quellabrufzeitVorhanden: qVorhanden,
+    letzteNeuerungVorhanden: nVorhanden,
+  });
+});
+
+it.each([
+  ['datenbank', 'datenbank'],
+  ['direkt', 'direkt'],
+  ['andere Quelle', undefined],
+])('liest eine Datei mit N und Importweg %s ohne Q', (wert, importweg) => {
+  expect(
+    leseGesetzInfos(
+      gesetz(
+        `<kurztitel>BGB</kurztitel><letzteNeuerung>2024-01-01T10:00:00Z</letzteNeuerung><importweg>${wert}</importweg>`,
+      ),
+    ),
+  ).toMatchObject({
+    quellabrufzeit: undefined,
+    quellabrufzeitVorhanden: undefined,
+    letzteNeuerung: new Date('2024-01-01T10:00:00Z'),
+    letzteNeuerungVorhanden: true,
+    importweg,
+  });
 });

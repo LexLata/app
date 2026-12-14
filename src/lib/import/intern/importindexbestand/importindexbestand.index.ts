@@ -13,8 +13,9 @@ export { uebernehmeImportindexDatei } from './importindexSuche';
 export { istImportindexAktiv } from './importindexErstellungSteuerung';
 /** Reiner Export vorhandener lesbarer Dateien ohne Standardinstallation. */
 export { leseImportindizesFuerExport, type ImportindexExportDatei } from './importindexExport';
-/** Geprüfter Startup-Abgleich, Einzelfehler isolieren. */
-export { synchronisiereStartupImportindizes } from './importindexVorinstallation';
+/** Deduplizierter Startabgleich für Start und Bedarf; nur vollständige Ergebnisse
+ * werden wiederverwendet, sonst wiederholt der nächste Aufruf. Wirft nicht. */
+export { bereiteImportindizesVor } from './importindexVorinstallation';
 /** Explizite geprüfte Standardinstallation, wirft bei unbrauchbarer Ressource/I/O-Fehler. */
 export { stelleStandardWieder } from './importindexVorinstallation';
 
@@ -29,26 +30,19 @@ export { sucheImImportindexPerLangtitel } from './importindexSuche';
 /** Formatfehler eines Importindex mit verständlicher Ursache. */
 export { ImportindexFormatFehler } from './importindexSuche';
 
-/** Quellenerstellung benötigt diese reinen gemeinsamen Erstellungsbausteine. */
-export { type ImportindexEintrag } from './importindexErstellung';
-export { type ImportindexErstellungErgebnis } from './importindexErstellung';
-/** Sortiert die übergebene Eintragsliste und markiert Duplikate; liefert dieselbe Liste. Keine I/O-Zugriffe. */
-export { sortiereUndMarkiereDuplikate } from './importindexErstellung';
+/** Ergebnis eines Erstellungs- oder Abgleichslaufs im bestehenden Indexergebnisformat. */
+export type { ImportindexErstellungErgebnis } from './importindexVertrag.types';
+/** Eintragsform der Importindex-Erstellung mit allen im XML mitgeführten Attributen. */
+export type { ImportindexEintrag, KurztitelArt } from './importindexSerialisierung';
 /** Serialisiert Einträge als Importindex-XML mit Metadaten; keine Speicherung oder I/O-Zugriffe. */
-export { serialisiereImportindex } from './importindexErstellung';
-/** Liefert bei leerer Live-Liste eine Fehlermeldung, sonst null; keine Nebenwirkungen. */
-export { pruefeNichtLeer } from './importindexErstellung';
-/** Vergleichsschlüssel für BW-Kurz- und Langtitel ohne Leerzeichen und Großschreibung. */
-export { schluesselBWTitel } from './importindexBWTitel';
-/** Wendet den BW-Änderungsplan blockweise auf geprüftes Roh-XML an.
- * Liefert den bearbeiteten XML-Text und die Ergebniszahlen, ohne zu schreiben.
- * Mehrdeutige Blocktreffer bleiben unverändert.
- */
-export { bearbeiteBWImportindexXml } from './importindexErstellung';
+export { serialisiereImportindex } from './importindexSerialisierung';
 /** Bestehender gemeinsamer Speicherabschluss; validiert vor Ersetzen, bewahrt
  * BW-Attribute/Backupregeln und wirft bei Schreibfehlern.
  */
-export { speichereImportindexAktualisierung } from './importindexErstellung';
+export { speichereImportindexAktualisierung } from './importindexErstellung.persistenz';
+/** Datenbankübernahme im selben appweiten Schreibabschnitt; prüft den aktuellen Bestand
+ * unter Sperre erneut nach der Q/N-Zeitmatrix. Wirft bei Lese-, Format- oder Schreibfehlern. */
+export { uebernehmeDatenbankImportindex } from './importindexErstellung.persistenz';
 
 /** Registriert eine Kategorie im aktuellen Fenster, stellt den Bannerkontext
  * bereit und gibt garantiert im finally frei. Bereits aktiv ergibt erfolg:false
@@ -62,7 +56,6 @@ export { speichereImportindexAktualisierung } from './importindexErstellung';
  * nach beginneSpeichern stellt die Abbrechen-Schaltfläche nicht wieder her.
  */
 export { mitImportindexVorgang } from './importindexErstellungSteuerung';
-export { type ProzessBanner } from './importindexErstellungSteuerung';
 /** Liest validierte Grundlage und aktuellen Rohbestand zusammen, ohne Installation.
  * Liefert den Snapshot für die erneute Speicherprüfung; fehlende gültige Grundlage wirft. */
 export { leseImportindexAbgleichsSnapshot } from './importindexZugriff';
@@ -70,6 +63,8 @@ export { leseImportindexAbgleichsSnapshot } from './importindexZugriff';
 /** Validiert Importindex-XML und liefert verwendbare Einträge; keine I/O-Nebenwirkungen.
  * Ungültige Struktur/Quelle/Version/Zeit wirft ImportindexFormatFehler. */
 export { parseImportindex } from './importindexValidierung';
+/** Reine Auflösung eines Grundbestandstitels zur eindeutigen Bundes-Abrufkennung. */
+export { istGueltigeBundAbrufkennung, loeseBundAbrufkennungAuf } from './bundAbrufkennung';
 
 export type { VerzeichnisFehler } from './importindexVertrag.types';
 
@@ -95,3 +90,12 @@ export { beiImportindexGeschrieben, importindexAbsender } from './importindexAen
 /** Diagnostischer Inhaltzugriff, auch für die kuratierte EU-Überlagerung. */
 export { leseImportindexEintraegeMitDiagnosen } from './importindexZugriff';
 export { istImportquelleVerfuegbar } from './importindexZugriff';
+
+export { ueberlagereEuImportangebote } from './europaKuratiert';
+export { validiereImportindex, validiereCloudImportindex } from './importindexValidierung';
+export {
+  importindexFachinhalt,
+  importindexEintragsschluessel,
+  importindexCloudXml,
+  importindexXmlFuerReferenzen,
+} from './importindexInhalt';

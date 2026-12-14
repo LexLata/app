@@ -69,7 +69,7 @@ export function ZitatKopierenAbschnitt({
             element="div"
             style={{ ...textRollen.hinweistext, marginTop: 0 }}
             modus="zitat"
-            text={'Z.\u00a0B. „§ 433 Abs. 1 S. 1" → „§ 433 I 1".'}
+            text={'Z.\u00a0B. „§ 433 Abs. 1 S. 1“ → „§ 433 I 1“.'}
           />
         </>
       )}

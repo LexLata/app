@@ -15,32 +15,15 @@ import {
   xmlText,
 } from '@/lib/utils/xmlVerarbeitung';
 
-type PraefixlaufFehlerart =
-  'identifikation' | 'tablink-zeitueberschreitung' | 'keine-normen' | 'gesetz-laden';
-const fehlerarten: readonly string[] = [
-  'identifikation',
-  'tablink-zeitueberschreitung',
-  'keine-normen',
-  'gesetz-laden',
-];
 export type PraefixstrukturEintrag =
   | {
       kurztitel: string;
       ermittlungsstatus: 'leer';
       praefixstruktur?: never;
       diagnosegrund?: never;
-      fehlerart?: never;
-    }
-  | {
-      kurztitel: string;
-      ermittlungsstatus: 'gescheitert';
-      fehlerart: PraefixlaufFehlerart;
-      praefixstruktur?: never;
-      diagnosegrund?: never;
     }
   | {
       ermittlungsstatus?: never;
-      fehlerart?: never;
       kurztitel: string;
       praefixstruktur: Praefixstruktur;
       diagnosegrund?: PraefixstrukturDiagnosegrund;
@@ -103,24 +86,9 @@ function liesEintrag(
     !gesetz.hasAttribute('fehlerart')
   )
     return { kurztitel, ermittlungsstatus: 'leer' };
-  if (status !== null) {
-    const fehlerart = gesetz.getAttribute('fehlerart');
-    if (
-      status !== 'gescheitert' ||
-      !fehlerart ||
-      !fehlerarten.includes(fehlerart) ||
-      gesetz.hasAttribute('praefixstruktur') ||
-      gesetz.hasAttribute('diagnosegrund')
-    )
-      throw new Error('PräfixstrukturXML: ungültiger Fehlerzustand');
-    return {
-      kurztitel,
-      ermittlungsstatus: 'gescheitert',
-      fehlerart: fehlerart as PraefixlaufFehlerart,
-    };
-  }
-  if (gesetz.hasAttribute('fehlerart'))
-    throw new Error('PräfixstrukturXML: Fehlerart ohne Fehlerstatus');
+  // `fehlerart` gehörte zum entfallenen Fehlerbefund und ist nirgends mehr zulässig.
+  if (status !== null || gesetz.hasAttribute('fehlerart'))
+    throw new Error('PräfixstrukturXML: ungültiger Ermittlungsstatus');
   const praefixstruktur = liesPraefixstrukturAttribut(gesetz, kurztitel);
   if (normgeber === NORMGEBER_DE_BW && praefixstruktur === 'gliederungsartikel')
     throw new Error('PräfixstrukturXML: BW enthält Gliederungsartikel');
@@ -172,13 +140,8 @@ export function schreibePraefixstrukturXml(
     const schluessel = eintrag.kurztitel.toLowerCase();
     if (
       (eintrag.ermittlungsstatus === 'leer' &&
-        (eintrag.fehlerart !== undefined ||
-          eintrag.praefixstruktur !== undefined ||
-          eintrag.diagnosegrund !== undefined)) ||
-      (eintrag.ermittlungsstatus === 'gescheitert' &&
-        (!fehlerarten.includes(eintrag.fehlerart) ||
-          eintrag.praefixstruktur !== undefined ||
-          eintrag.diagnosegrund !== undefined)) ||
+        (eintrag.praefixstruktur !== undefined || eintrag.diagnosegrund !== undefined)) ||
+      (eintrag.ermittlungsstatus !== undefined && eintrag.ermittlungsstatus !== 'leer') ||
       !eintrag.kurztitel.trim() ||
       gesehen.has(schluessel) ||
       (eintrag.diagnosegrund !== undefined &&
@@ -203,20 +166,17 @@ export function schreibePraefixstrukturXml(
           eintrag.kurztitel === neu.kurztitel &&
           eintrag.praefixstruktur === neu.praefixstruktur &&
           eintrag.diagnosegrund === neu.diagnosegrund &&
-          eintrag.ermittlungsstatus === neu.ermittlungsstatus &&
-          eintrag.fehlerart === neu.fehlerart
+          eintrag.ermittlungsstatus === neu.ermittlungsstatus
         );
       })
     )
       zeit = alt.verarbeitungszeit;
   }
   const gesetze = sortiert
-    .map(({ kurztitel, praefixstruktur, diagnosegrund, ermittlungsstatus, fehlerart }) =>
+    .map(({ kurztitel, praefixstruktur, diagnosegrund, ermittlungsstatus }) =>
       ermittlungsstatus === 'leer'
         ? `        <gesetz ermittlungsstatus="leer">${escapeXML(kurztitel)}</gesetz>`
-        : ermittlungsstatus === 'gescheitert'
-          ? `        <gesetz ermittlungsstatus="gescheitert" fehlerart="${fehlerart}">${escapeXML(kurztitel)}</gesetz>`
-          : `        <gesetz${praefixstruktur === 'paragraph' ? '' : ` praefixstruktur="${escapeXML(praefixstruktur)}"`}${diagnosegrund ? ` diagnosegrund="${escapeXML(diagnosegrund)}"` : ''}>${escapeXML(kurztitel)}</gesetz>`,
+        : `        <gesetz${praefixstruktur === 'paragraph' ? '' : ` praefixstruktur="${escapeXML(praefixstruktur)}"`}${diagnosegrund ? ` diagnosegrund="${escapeXML(diagnosegrund)}"` : ''}>${escapeXML(kurztitel)}</gesetz>`,
     )
     .join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<praefixstrukturen version="1">\n    <infos>\n        <verarbeitungszeit>${escapeXML(isoZeitstempel(zeit))}</verarbeitungszeit>\n        <normgeber>${escapeXML(normgeber)}</normgeber>\n    </infos>\n    <inhalt>\n${gesetze}\n    </inhalt>\n</praefixstrukturen>\n`;

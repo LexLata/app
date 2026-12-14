@@ -15,7 +15,7 @@ vi.mock('@tanstack/react-virtual', async () => ({
 const dom = domTestWurzel();
 let tabs: ReturnType<typeof useAppTabs>;
 const nichts = () => {};
-const oeffnenOverlayUmschalten = vi.fn();
+const sucheUmschalten = vi.fn();
 function Probe() {
   const steuerung = useAppTabs();
   useLayoutEffect(() => {
@@ -27,7 +27,7 @@ function Probe() {
       tabsteuerung={steuerung}
       lesezeichen={lesezeichen}
       setFavoritenStatus={nichts}
-      onOeffnenOverlayUmschalten={oeffnenOverlayUmschalten}
+      onSucheUmschalten={sucheUmschalten}
       navigation={{ handleVerweisKlick: nichts, handleLesezeichenOeffnen: nichts }}
       verlaufSchrittUndOeffnen={nichts}
       verlaufAktivierung={steuerung.verlaufAktivierung}
@@ -69,11 +69,11 @@ it.each([
       const status = dom.host.querySelector('[role="status"]');
       expect(status?.textContent).toContain(hinweis);
       expect(status?.textContent).not.toContain('LexLata');
-      oeffnenOverlayUmschalten.mockClear();
+      sucheUmschalten.mockClear();
       const knopf = status?.querySelector('button');
       expect(knopf?.querySelector('[aria-hidden="true"]')?.textContent).toBe('§');
       act(() => knopf?.click());
-      expect(oeffnenOverlayUmschalten).toHaveBeenCalledOnce();
+      expect(sucheUmschalten).toHaveBeenCalledOnce();
     }
     expect(dom.host.textContent).not.toContain('Alter Untertitel');
   },

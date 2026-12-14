@@ -32,7 +32,7 @@ it('schützt das Beispiel zusammenhängend und lässt Leerzeichen, Tab und Zeile
     await act(async () =>
       root.render(<FavoritenHinzufuegenInhalt gesetz={gesetz} onSchliessen={vi.fn()} />),
     );
-    expect(host.textContent).toContain('Art\u00a0247 §\u00a01 EGBGB.');
+    expect(host.textContent).toContain('Art.\u00a0247 §\u00a01 EGBGB.');
     const feld = host.querySelector('textarea')!;
     const roh = '280  433\t985\n280';
     await act(async () => {

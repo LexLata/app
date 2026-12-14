@@ -1,5 +1,6 @@
 // euDownload.ts
 // Beschafft Formex-Archive und Herkunft ohne Zugriff auf den App-Speicher.
+import { fetch } from '@tauri-apps/plugin-http';
 import type { EuFassung } from '@/lib/domain/gesetz/euFassungsvertrag';
 import type { ImportindexSucheEintrag } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
 import { pruefeAktualisierungsabbruch } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
@@ -13,6 +14,9 @@ import {
 import { extrahiereFormexZip } from './formexZip';
 import { parseFormex } from './formexParser';
 import { brauchtEuOriginal, extrahiereEuErwaegungsgruende } from './erwaegungsgruendeEU';
+// Tauri steuert die Weiterleitung zusätzlich über seine native Abrufoption.
+const abrufen: typeof globalThis.fetch = (url, init) => fetch(url, { ...init, maxRedirections: 0 });
+
 export interface EuHerkunft {
   basisCelex: string;
   originalBasisCelex?: string | null;
@@ -38,7 +42,7 @@ async function ladeFassung(
   const heute = new Date().toISOString().slice(0, 10);
   let konsolidierung: Konsolidierung | undefined;
   const konsolidierungLaden = async () => {
-    const zeilen = await ladeKonsolidierungen(basisCelex, signal);
+    const zeilen = await ladeKonsolidierungen(basisCelex, abrufen, signal);
     if ('fehler' in zeilen) return zeilen;
     konsolidierung = waehleKonsolidierung(zeilen, heute);
     return undefined;
@@ -48,22 +52,68 @@ async function ladeFassung(
     if (fehler) return fehler;
   }
   let verwendet = fassung === 'konsolidiert' ? konsolidierung : undefined;
-  let download = await ladeFormex(verwendet?.celex ?? basisCelex, signal);
+  let download = await ladeFormex(verwendet?.celex ?? basisCelex, abrufen, signal);
   if ('fehlt' in download) {
     if (verwendet) {
       verwendet = undefined;
-      download = await ladeFormex(basisCelex, signal);
+      download = await ladeFormex(basisCelex, abrufen, signal);
     } else if (fassung === 'original') {
       const fehler = await konsolidierungLaden();
       if (fehler) return fehler;
       if (konsolidierung) {
         verwendet = konsolidierung;
-        download = await ladeFormex(konsolidierung.celex, signal);
+        download = await ladeFormex(konsolidierung.celex, abrufen, signal);
       }
     }
   }
   return { download, verwendet, konsolidierung };
 }
+
+/** Gezielter Archivabruf: `fehlt` bei 404/406 bzw. ohne gültige Konsolidierung,
+ * `abrufbeginn` als Quellabrufzeit der tatsächlich beschafften Fassung. */
+export type EuArchivabruf =
+  { zip: Uint8Array; abrufbeginn: Date } | { fehlt: true } | { fehler: ImportFehler };
+
+/** Gezielte Beschaffung für Erstimport und Aktualisierung ohne automatischen Gegenfassungsabruf.
+ * Jede Quelle wird je Vorgang höchstens einmal angefragt; Ergebnisse, auch erfolglose,
+ * werden wiederverwendet. */
+export function erzeugeEuBeschaffung(basisCelex: string, signal?: AbortSignal) {
+  let original: Promise<EuArchivabruf> | undefined;
+  let konsolidiert:
+    | Promise<
+        | { fehler: ImportFehler }
+        | { fehlt: true; konsolidierung?: Konsolidierung }
+        | EuKonsolidierungsabruf
+      >
+    | undefined;
+  const archiv = async (celex: string, abrufbeginn: Date): Promise<EuArchivabruf> => {
+    const download = await ladeFormex(celex, abrufen, signal);
+    pruefeAktualisierungsabbruch(signal);
+    return 'zip' in download ? { zip: download.zip, abrufbeginn } : download;
+  };
+  return {
+    original: () => (original ??= archiv(basisCelex, new Date())),
+    /** Archiv der neuesten gültigen Konsolidierung. */
+    konsolidiert: () =>
+      (konsolidiert ??= (async () => {
+        const abrufbeginn = new Date();
+        const zeilen = await ladeKonsolidierungen(basisCelex, abrufen, signal);
+        pruefeAktualisierungsabbruch(signal);
+        if ('fehler' in zeilen) return zeilen;
+        const konsolidierung = waehleKonsolidierung(zeilen, new Date().toISOString().slice(0, 10));
+        if (!konsolidierung) return { fehlt: true } as const;
+        const abruf = await archiv(konsolidierung.celex, abrufbeginn);
+        if ('zip' in abruf) return { ...abruf, konsolidierung };
+        // Bei fehlendem Archiv bleibt die gefundene Konsolidierung für Meldungen bekannt.
+        return 'fehlt' in abruf ? { fehlt: true as const, konsolidierung } : abruf;
+      })()),
+  };
+}
+type EuKonsolidierungsabruf = {
+  zip: Uint8Array;
+  abrufbeginn: Date;
+  konsolidierung: Konsolidierung;
+};
 
 /** Liefert die unveränderten Archive; ergänzende Fehler bleiben von Basisfehlern unterscheidbar. */
 export async function ladeEuQuelle(
@@ -110,7 +160,7 @@ async function ergaenzeEuQuelle(
   basisCelex: string,
   signal?: AbortSignal,
 ): Promise<EuDownload> {
-  const original = await ladeFormex(basisCelex, signal);
+  const original = await ladeFormex(basisCelex, abrufen, signal);
   if ('fehlt' in original) {
     quelle.herkunft.ergaenzung = 'nicht-verfuegbar';
     quelle.ergaenzungsfehler = { grund: 'download', meldung: 'Kein Formex-Original verfügbar.' };
@@ -122,12 +172,8 @@ async function ergaenzeEuQuelle(
     quelle.ergaenzungsfehler = ergaenzung.fehler;
   } else {
     if ('zip' in original) quelle.archive.original = original.zip;
+    // Leere Normen: Das Original enthält nachweislich keine Erwägungsgründe.
     quelle.herkunft.ergaenzung = ergaenzung.normen.length ? 'ergaenzt' : 'nicht-verfuegbar';
-    if (!ergaenzung.normen.length)
-      quelle.ergaenzungsfehler = {
-        grund: 'format',
-        meldung: 'Im Original sind keine lesbaren Erwägungsgründe enthalten.',
-      };
   }
   return quelle;
 }

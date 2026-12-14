@@ -12,6 +12,8 @@ import {
   mobileAppTestumgebung,
   offeneOverlayArten,
   setzeIosMarkierungsfokusAttrappe,
+  kontrollierteUhr,
+  warteAufRuhendeTextansicht,
 } from '@/test/mobile/mobileAppTestumgebung';
 
 const native = vi.hoisted(() => ({ getCurrent: vi.fn() }));
@@ -79,10 +81,9 @@ it('bedient die gesetzesübergreifende Historie aus dem Menü und über die Hard
     'gesetze/StGB_de-bund.xml',
     '<gesetz><infos><kurztitel>StGB</kurztitel><normgeber>de-bund</normgeber></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text>Strafgesetztext</text></norm></inhalt></gesetz>',
   );
+  kontrollierteUhr();
   await starteGesetz();
-  await vi.waitFor(() =>
-    expect(finde<HTMLElement>('[aria-label="Gesetzestext"]')?.style.visibility).toBe('visible'),
-  );
+  await warteAufRuhendeTextansicht(dom.host);
   await tippe(gesetzesmenue());
   expect(finde('.mobile-menue')?.firstElementChild?.textContent).toBe('Markierungen');
   expect(rueckgaengig()?.disabled).toBe(true);
@@ -185,9 +186,11 @@ it('bedient die gesetzesübergreifende Historie aus dem Menü und über die Hard
 });
 
 it('übernimmt den Bezug aus der Auswahlleiste, speichert einmal und öffnet den bestehenden Kommentar per Tap', async () => {
+  kontrollierteUhr();
   const fokusAufruf = await setzeIosMarkierungsfokusAttrappe();
   localStorage.setItem('lexlata.mobile.tastaturModus', 'system');
   await starteGesetz();
+  await warteAufRuhendeTextansicht(dom.host);
   const gesetzestext = finde('[aria-label="Gesetzestext"]');
   assert(gesetzestext);
   gesetzestext.scrollTop = 90;

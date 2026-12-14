@@ -84,7 +84,7 @@ export function overlayAussenPadding(
 // Inhalt liegen bündig übereinander) – nur der vertikale Wert ist eigen
 // (kompaktere einzeilige Kopfzeile, auf beiden Plattformen 14). Verwendungsstellen: FavoritenHinzufuegenOverlay, ExportOverlay,
 // GesetzInfoOverlay, ImportindexOverlay, AktualisierenOverlay,
-// OeffnenOverlay, VolltextSucheOverlay, EinfuehrungsOverlay, VerlaufOverlay.
+// Suchoverlay, EinfuehrungsOverlay, VerlaufOverlay.
 // ---------------------------------------------------------------------------
 export const OVERLAY_KOPF_VERTIKAL_ROH = 14;
 
@@ -92,13 +92,17 @@ export function overlayKopfPadding(faktor: number, plattformart: Plattformart = 
   return `${pxSkaliert(OVERLAY_KOPF_VERTIKAL_ROH, faktor)}px ${overlayAussenPadding(faktor, plattformart)}px`;
 }
 
-/** Suchkopf über der Modusleiste: unten nur der übergebene, bereits skalierte Abstand. */
+/** Suchkopf über der Modusleiste: unten der übergebene, bereits skalierte kompakte Abstand;
+ *  auf Mobile auch oben, weil Suchzeile und Modusleiste dort schon die Mindestbedienfläche
+ *  tragen (Nutzerentscheidung 2026-12-09). */
 export function overlayKopfPaddingMitLeiste(
   faktor: number,
   plattformart: Plattformart,
-  untenPx: number,
+  kompaktPx: number,
 ): string {
-  return `${pxSkaliert(OVERLAY_KOPF_VERTIKAL_ROH, faktor)}px ${overlayAussenPadding(faktor, plattformart)}px ${untenPx}px`;
+  const oben =
+    plattformart === 'mobile' ? kompaktPx : pxSkaliert(OVERLAY_KOPF_VERTIKAL_ROH, faktor);
+  return `${oben}px ${overlayAussenPadding(faktor, plattformart)}px ${kompaktPx}px`;
 }
 
 // ---------------------------------------------------------------------------
@@ -171,7 +175,7 @@ export function badgePadding(faktor: number): string {
 // ---------------------------------------------------------------------------
 // Hinweisbox: schwebende Status-/Ladehinweis-Box innerhalb eines Overlays
 // (z. B. "Wird importiert …", "Wird geladen …"). Verwendungsstellen:
-// OeffnenOverlay, MarkierungskonfliktFenster. Aktuell derselbe Rohwert
+// Suchoverlay, MarkierungskonfliktFenster. Aktuell derselbe Rohwert
 // wie fensterAussenPadding – das ist bewusst NICHT dieselbe Rolle (eine ist
 // Container-, die andere Element-Padding), nur zufällig derselbe Zahlenwert;
 // beide dürfen sich künftig unabhängig voneinander ändern.
@@ -184,7 +188,7 @@ export function hinweisboxPadding(faktor: number): number {
 
 // ---------------------------------------------------------------------------
 // Leerer Zustand: zentrierter "Kein Ergebnis"-Block mit Icon in Such-
-// Overlays. Verwendungsstellen: VolltextSucheOverlay, OeffnenOverlay.
+// Overlays. Verwendungsstellen: SuchleisteKeinErgebnis (Suchansicht).
 // ---------------------------------------------------------------------------
 const LEERER_ZUSTAND_VERTIKAL_ROH = 28;
 

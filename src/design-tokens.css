@@ -77,9 +77,9 @@
   --l-boost-blau: 1;
 
   /* Fixe (theme-UNABHÄNGIGE) Gegenstücke zu --l-boost-gelb/-orange/-pink
-     unten, NUR für --akzent-einheitlich (Button-Hintergründe) – Buttons
-     sollen wie --l-button selbst unabhängig vom aktuellen Theme immer
-     denselben Kontrast zum weißen Button-Text haben, verwenden dafür
+     unten. --akzent-einheitlich dient Button-Hintergründen und der
+     Listenauswahl. Der Kontrast zum weißen Text soll unabhängig vom
+     aktuellen Theme gleich bleiben. Die Werte verwenden dafür
      bewusst IMMER die Hell-Boost-Werte (Absprache: "Kontrast zu weißem
      Text passt mit den Hell-Werten besser"). Kann nicht einfach auf
      --l-boost-gelb etc. verweisen, weil diese pro Theme unterschiedlich
@@ -135,22 +135,15 @@
   /* Analog zu -c/-h oben: aktuell gewählter Helligkeits-Boost-Faktor
      (s. Foundation weiter oben) je Farbwahl-Einstellung, Default "Blau" =
      kein Boost (1). --app-akzent-l-boost-fest ist die zusätzliche, immer
-     Hell-gebundene Variante NUR für --akzent-einheitlich (Buttons, s.o.) –
-     gesetzestext-akzent/markierung brauchen kein Button-Gegenstück, da sie
-     nie für Button-Hintergründe verwendet werden. */
+     Hell-gebundene Variante für --akzent-einheitlich (Button-Hintergründe
+     und Listenauswahl). */
   --app-akzent-l-boost: var(--l-boost-blau);
   --app-akzent-l-boost-fest: 1;
   --gesetzestext-akzent-l-boost: var(--l-boost-blau);
   --markierung-l-boost: var(--l-boost-blau);
 
-  /* NUR für Button-Hintergründe (buttonRollen.ts, --akzent-einheitlich
-     weiter unten): bewusst die EINZIGE Stelle, an der Blau UND alle
-     Paletten-Farben dieselbe (feste, theme-unabhängige) Lightness teilen –
-     Buttons sollen unabhängig von Hell/Dunkel und unabhängig von der
-     gewählten Farbe immer gut lesbaren weißen Text haben. Alle anderen
-     Verwendungen (--akzent, --aktiv-element, --markierungsfarbe) bleiben
-     bewusst NICHT einheitlich (siehe --l-accent/--l-pale weiter unten,
-     Absprache: "Dark/Lightmode grundsätzlich NICHT einheitlich").*/
+  /* Feste, theme-unabhängige Lightness für Button-Hintergründe und
+     Listenauswahl, damit weißer Text auf der gewählten Farbe lesbar bleibt. */
   --l-button: 50%;
 }
 
@@ -345,17 +338,9 @@
   );
 }
 
-/* --akzent-einheitlich: NUR für Button-Hintergründe (buttonRollen.ts) –
-   Ausnahme von der obigen "nicht einheitlich"-Regel: Buttons sollen
-   unabhängig vom Theme und von der gewählten Farbe immer denselben
-   Kontrast zum (weiterhin fest weißen) Button-Text haben (Absprache). Feste
-   Lightness --l-button (s.o.) statt --l-accent/--l-pale – folgt aber der
-   gewählten App-Akzentfarbe (--app-akzent-c/-h), genau wie --akzent oben.
-   Nutzt bewusst --app-akzent-l-boost-fest statt --app-akzent-l-boost: die
-   Boost-Werte für Gelb/Orange/Pink dürfen sich zwischen Hell und Dunkel
-   unterscheiden (s.o.), Buttons sollen aber IMMER die Hell-Werte verwenden
-   (Absprache: besserer Kontrast zu weißem Text) – daher die eigene,
-   theme-unabhängige Variable statt der theme-adaptiven. */
+/* Einheitlicher Hintergrund für Buttons und Listenauswahl mit weißem Text.
+   Farbton und Chroma folgen der gewählten App-Akzentfarbe. Feste Lightness
+   und feste Helligkeits-Boosts sichern den gleichen Kontrast in beiden Themes. */
 [data-farbbereich] {
   --akzent-einheitlich: oklch(
     calc(100% - (100% - var(--l-button)) / var(--app-akzent-l-boost-fest)) var(--app-akzent-c)
@@ -364,10 +349,10 @@
 }
 
 /* Auswahlfarbe – zwei GETRENNTE Verwendungen mit unterschiedlichem Bedarf,
-   daher zwei eigene Variablen (folgen beide der App-Akzentfarbe, --akzent,
+   daher zwei eigene Variablen (folgen beide der App-Akzentfarbe,
    siehe [data-app-akzent]-Blöcke oben und useAppAkzentfarbe.ts):
    1. --auswahl-bg/--auswahl-text: SOLIDES ausgewähltes Element in einer
-      Liste (aktuell nur Gesetzesuebersicht.tsx – die Trefferliste des Öffnen-Overlays
+      Liste (aktuell nur Gesetzesuebersicht.tsx – die Trefferliste des Suchoverlays
       hat ihre eigene, bereits transparente Hervorhebung, siehe
       OeffnenTrefferZeile.tsx). Braucht volle Deckkraft + weißen Text
       für ausreichenden Kontrast, wie eine übliche Listen-Auswahl.
@@ -379,7 +364,7 @@
    Vormals kam --auswahl-bg/--auswahl-text per Tauri-Befehl aus der
    macOS-Systemeinstellung, das entfällt (Absprache). */
 [data-farbbereich] {
-  --auswahl-bg: var(--akzent);
+  --auswahl-bg: var(--akzent-einheitlich);
   --auswahl-text: oklch(100% 0 0);
   --auswahl-text-sekundaer: color-mix(in oklch, var(--auswahl-text) 75%, transparent);
   /* Deckkraft bewusst SCHWÄCHER als --hervorheben-bg (45%, s.u.) – normale
@@ -535,7 +520,7 @@
    dort), das rechnet diese Werte automatisch neu und schreibt sie hier rein.
    --akzent/--aktiv-element/--markierungsfarbe (Blau) sind hier wieder pro
    Theme UNTERSCHIEDLICH (Blau bleibt themenadaptiv, Absprache) –
-   --akzent-einheitlich (nur Button-Hintergründe) dagegen bewusst in beiden
+   --akzent-einheitlich (Buttons und Listenauswahl) dagegen bewusst in beiden
    Blöcken identisch (#004fe8, siehe --l-button oben). Deckt bewusst NUR
    "blau" ab (die Farbwahl-Paletten-Overrides oben nutzen [data-*]-Selektoren
    mit oklch() literal in den Werten – ohne OKLCH-Unterstützung greift dort

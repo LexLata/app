@@ -4,7 +4,6 @@ const fetch = vi.fn<() => Promise<{ ok: boolean; arrayBuffer: () => Promise<Arra
 const ladeAlleGesetze = vi.fn<() => Promise<{ normgeber: string; kurztitel: string }[]>>();
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
 
   leseGesetz: async (referenz: { kurztitel: string; normgeber: string }) => {
     const liste = await ladeAlleGesetze();
@@ -144,7 +143,7 @@ describe('Reparaturzielweitergabe', () => {
       vorSchreiben: vi.fn(async () => {}),
     };
     await importiereVomInternet('BGB', undefined, zielpruefung);
-    expect(taggeUndSpeichereGesetzesXML.mock.calls[0]?.[6]).toBe(zielpruefung);
+    expect(taggeUndSpeichereGesetzesXML.mock.calls[0]?.[7]).toBe(zielpruefung);
     expect(zielpruefung.vorSchreiben).not.toHaveBeenCalled();
   });
 
@@ -196,8 +195,8 @@ it('aktualisiert ohne Erstimport-Bestandsprüfung und speichert mit bestehendem 
   await aktualisierungVomInternet(gesetz as never);
   expect(ladeAlleGesetze).not.toHaveBeenCalled();
   expect(taggeUndSpeichereGesetzesXML).toHaveBeenCalledTimes(1);
-  expect(taggeUndSpeichereGesetzesXML.mock.calls[0]?.[4]).toBe(true);
-  expect(taggeUndSpeichereGesetzesXML.mock.calls[0]?.[5]).toBe(gesetz);
+  expect(taggeUndSpeichereGesetzesXML.mock.calls[0]?.[5]).toBe(true);
+  expect(taggeUndSpeichereGesetzesXML.mock.calls[0]?.[6]).toBe(gesetz);
 });
 
 // Bestehende Szenarioattrappe des früheren Sammelwegs nur im Testzugang.

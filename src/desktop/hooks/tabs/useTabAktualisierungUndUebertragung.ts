@@ -3,7 +3,10 @@ import { pruefeGesetzExistenz } from '@/lib/persistenz/gesetz/gesetz.index';
 import { istTabUebertragungAbgelaufen } from '@/desktop/lib/plattform/tabUebertragungBestaetigung';
 import type { GesetzLeseErgebnis } from '@/lib/persistenz/gesetz/gesetz.index';
 import { tabAusUebertragungsdaten } from '@/desktop/lib/domain/app/tabGesetzUebergang';
-import { gleicheGesetzesdatenAb } from '@/lib/gesetz-laden/gesetz-laden.index';
+import {
+  gleicheGesetzesdatenAb,
+  uebernehmeGesetzImportmetadaten,
+} from '@/lib/gesetz-laden/gesetz-laden.index';
 import { verlaufOhneAktivierung } from '@/lib/domain/app/tabVerlauf';
 import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import {
@@ -131,16 +134,7 @@ export function useTabAktualisierungUndUebertragung({
     aktualisiereTabs([gesetz], [gesetz], false);
   }
 
-  /**
-   * Wie gesetzeAktualisierenInTabs, aber für Aktualisierungen OHNE
-   * Inhaltsänderung (nur der verarbeitungszeit-Tag wurde aufgefrischt, siehe
-   * gesetzImportGemeinsam.ts: Kategorie 'unveraendert'): ergänzt am bestehenden
-   * Gesetzobjekt nur verarbeitungszeit und löst KEINEN Remount aus
-   * (reloadVersion bleibt unverändert) und löscht weder Scroll- noch
-   * Einklapp-Zustand – die Scrollposition eines offenen Gesetzes bleibt
-   * dadurch erhalten, während z.B. das GesetzInfoOverlay sofort den neuen
-   * Prüfzeitpunkt anzeigt.
-   */
+  /** Importmetadaten ändern, Darstellung und Position des Tabs erhalten. */
   function gesetzInfoInTabsPatchen(liste: GesetzDarstellung[], referenzen: Gesetzesreferenz[]) {
     if (referenzen.length === 0) return;
     setTabs((prev) =>
@@ -155,20 +149,8 @@ export function useTabAktualisierungUndUebertragung({
           return tab;
         const frischesGesetz = findeGesetz(liste, referenz);
         if (!frischesGesetz) return tab;
-        // Bewusst NUR verarbeitungszeit auf dem BESTEHENDEN bisherigesGesetz patchen statt
-        // es komplett durch frischesGesetz zu ersetzen: liste kann aus einem
-        // anderen Parse-Lauf stammen als das, was gerade im Tab gemountet ist
-        // (z.B. wenn zwischenzeitlich ein gesetze-geaendert-Reload aus einem
-        // anderen Fenster lief, siehe useGesetzVerwaltung.ts) – dessen
-        // elemente-Array hätte dann andere Laufzeit-ids als das im Tab aktive.
-        // So bleibt die elemente-Referenz garantiert exakt dieselbe.
-        return {
-          ...tab,
-          ...uebernehmeTabGesetz(tab, {
-            ...bisherigesGesetz,
-            verarbeitungszeit: frischesGesetz.verarbeitungszeit,
-          }),
-        };
+        const gesetz = uebernehmeGesetzImportmetadaten(bisherigesGesetz, frischesGesetz);
+        return gesetz === bisherigesGesetz ? tab : { ...tab, ...uebernehmeTabGesetz(tab, gesetz) };
       }),
     );
   }

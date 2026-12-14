@@ -97,7 +97,7 @@ it.each(['offline', 'unbekannt'])(
   async (art) => {
     io.dateien.set(
       'importindizes/de-bund.xml',
-      '<?xml version="1.0"?><importindex version="1"><infos><verarbeitungszeit herkunft="nutzer">2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><abrufkennung>bgb</abrufkennung></gesetz></inhalt></importindex>',
+      '<?xml version="1.0"?><importindex version="1"><infos><quellabrufzeit>2026-10-26T00:00:00Z</quellabrufzeit><letzteNeuerung herkunft="nutzer">2026-10-26T00:00:00Z</letzteNeuerung><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><abrufkennung>bgb</abrufkennung></gesetz></inhalt></importindex>',
     );
     abruf.mockRejectedValue(new TypeError('Failed to fetch'));
     await act(async () => button('oeffnen').click());

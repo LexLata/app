@@ -25,6 +25,10 @@
 // ☰-Klick komplett neu gebaut – die passende Icon-Variante (hell/dunkel ×
 // aktiv/inaktiv) wird deshalb einfach einmalig beim Bau anhand von
 // istAktiv()/aktuellDunkel() gewählt, kein Live-Update nötig.
+import {
+  appUpdateSucheErlaubt,
+  liesAppUpdateZustaendigkeit,
+} from '@/desktop/hooks/useAppUpdateZustaendigkeit';
 import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
 
 import { geschlosseneTabsMenuStatusSynchronisieren } from '@/desktop/lib/persistenz/fenster/fenster.index';
@@ -43,6 +47,7 @@ import {
 async function baueKnoten(
   knoten: MenuKnoten,
   dunkel: boolean,
+  appUpdateErlaubt: boolean,
   PredefinedMenuItem: typeof import('@tauri-apps/api/menu').PredefinedMenuItem,
 ): Promise<
   | Awaited<ReturnType<typeof nativeMenuEintrag>>
@@ -55,7 +60,9 @@ async function baueKnoten(
   }
   if (knoten.kinder) {
     const kinder = await Promise.all(
-      knoten.kinder.map((kind) => baueKnoten(kind, dunkel, PredefinedMenuItem)),
+      knoten.kinder
+        .filter((kind) => kind.id !== 'nach-updates-suchen' || appUpdateErlaubt)
+        .map((kind) => baueKnoten(kind, dunkel, appUpdateErlaubt, PredefinedMenuItem)),
     );
     const icon = await menuIconPfad(knoten.id, dunkel, true);
     return nativeUntermenue({
@@ -100,9 +107,12 @@ export async function zeigeHamburgerMenu(buttonElement: HTMLElement): Promise<vo
   const { LogicalPosition } = await import('@tauri-apps/api/dpi');
   geschlosseneTabsMenuStatusSynchronisieren();
   const dunkel = aktuellDunkel();
+  const appUpdateErlaubt = appUpdateSucheErlaubt(await liesAppUpdateZustaendigkeit());
 
   const items = await Promise.all(
-    HAMBURGER_MENU_STRUKTUR.map((knoten) => baueKnoten(knoten, dunkel, PredefinedMenuItem)),
+    HAMBURGER_MENU_STRUKTUR.map((knoten) =>
+      baueKnoten(knoten, dunkel, appUpdateErlaubt, PredefinedMenuItem),
+    ),
   );
   // eslint-disable-next-line lexlata/textanzeige-verbindlich -- Keine Textanzeige: zeigeHamburgerMenu übergibt Ressourcen aus baueKnoten und geschützten Menühelfern; hamburgerMenu.test.ts prüft den echten Menüaufbau.
   const menu = await Menu.new({ items });

@@ -123,13 +123,25 @@
           </element>
         </optional>
         <optional>
-          <element name="verarbeitungszeit">
-            <text />
+          <element name="quellabrufzeit">
+            <data type="dateTime">
+              <param name="pattern">[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z</param>
+            </data>
           </element>
         </optional>
         <optional>
           <element name="letzteNeuerung">
-            <text />
+            <data type="dateTime">
+              <param name="pattern">[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z</param>
+            </data>
+          </element>
+        </optional>
+        <optional>
+          <element name="importweg">
+            <choice>
+              <value type="string">datenbank</value>
+              <value type="string">direkt</value>
+            </choice>
           </element>
         </optional>
       </interleave>

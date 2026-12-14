@@ -47,7 +47,7 @@ const namen = (
     t.art === 'installiert' ? t.gesetzesreferenz.kurztitel : 'Import',
   );
 it('erhält die Titelstufen und ordnet innerhalb jeder Stufe nach Anzeige', () => {
-  expect(namen('g')).toEqual(['GG', 'GmbHG', 'GVG', 'ZVG', 'StGB', 'ZPO']);
+  expect(namen('g')).toEqual(['GG', 'GVG', 'GmbHG', 'ZVG', 'StGB', 'ZPO']);
   expect(
     namen(
       'g',
@@ -64,9 +64,11 @@ it('ordnet leere Eingabe und Paragraph ohne Zahl mit stabilen unbesuchten Gesetz
   for (const q of ['', '§']) expect(namen(q)).toEqual(['ZPO', 'ZVG', 'StGB', 'GG', 'GVG', 'GmbHG']);
 });
 it.each(['', '   ', '§'])(
-  'zeigt bei %j höchstens 30 Gesetze, zuletzt angezeigte zuerst und übrige in Listenreihenfolge',
+  'zeigt bei %j höchstens 30 Gesetze, zuletzt angezeigte zuerst und übrige nach Kurztitel',
   (q) => {
-    const liste = Array.from({ length: 35 }, (_, i) => gesetz(`G${i + 1}`));
+    const liste = Array.from({ length: 35 }, (_, i) =>
+      gesetz(`G${String(i + 1).padStart(2, '0')}`),
+    ).reverse();
     const zeit = zeiten([
       ['G35', 3],
       ['G33', 2],
@@ -76,7 +78,7 @@ it.each(['', '   ', '§'])(
       'G35',
       'G33',
       'G31',
-      ...Array.from({ length: 27 }, (_, i) => `G${i + 1}`),
+      ...Array.from({ length: 27 }, (_, i) => `G${String(i + 1).padStart(2, '0')}`),
     ]);
   },
 );
@@ -111,7 +113,7 @@ it('ordnet namensgleiche und exakte Treffer vor Normgebervorrang und jüngeren T
     ...suchtrefferKopfangaben(bw),
   });
 });
-it('erhält ohne Zeitpunkte alle bisherigen Ergebnisse und lässt Importangebote unbeeinflusst', () => {
+it('liefert ohne einschlägige Zeitpunkte dieselbe Reihenfolge', () => {
   const index = {
     'de-bund': [{ kurztitel: 'GZ', langtitel: 'Gesetz', abrufkennung: 'gz' }],
     'de-bw': [],
@@ -262,9 +264,52 @@ it('stellt ein exaktes Importangebot vor einen installierten Teiltreffer', () =>
   expect(mitRangliste('gbo', [gesetz('GBOEG')])).toEqual(['GBO/de-bund', 'installiert:GBOEG']);
 });
 
-it('behält die exakte Normgeberregel bei namensgleichen Angeboten', () => {
+it('stellt den exakten Import vor einen jüngeren, ranghöheren Langtiteltreffer', () => {
+  const bgb = { ...gesetz('BGB'), langtitel: 'Bürgerliches Gesetzbuch' };
+  const importangebot = angebot('Gesetzbuch');
+  const index = { 'de-bund': [importangebot], 'de-bw': [], eu: [] };
+  expect(
+    berechneTreffer(
+      'gesetzbuch',
+      alsSuchverzeichniseintraege([bgb]),
+      null,
+      index,
+      false,
+      zeiten([['BGB', 1]]),
+    ),
+  ).toEqual([
+    { art: 'index', eintrag: importangebot, quelle: 'de-bund' },
+    { art: 'installiert', ...suchtrefferKopfangaben(bgb) },
+  ]);
+});
+
+it('ordnet bei gleicher Titelstufe Importangebote nach früherer Anzeige und Rang', () => {
+  const bund = ['GVG', 'GewO', 'GBO', 'GG'].map((k) => angebot(k));
+  const index = { 'de-bund': bund, 'de-bw': [], eu: [] };
+  const treffer = berechneTreffer(
+    'g',
+    [],
+    null,
+    index,
+    false,
+    zeiten([
+      ['GewO', 1],
+      ['GBO', 1],
+      ['GVG', 2],
+    ]),
+  );
+  expect(treffer).toEqual(
+    ['GVG', 'GewO', 'GBO', 'GG'].map((k) => ({
+      art: 'index',
+      eintrag: angebot(k),
+      quelle: 'de-bund',
+    })),
+  );
+});
+
+it('bewertet bei namensgleichen Angeboten den Rang nach vollständiger Gesetzesreferenz', () => {
   const index = { ...ranglistenIndex, 'de-bund': [angebot('LBO')] };
-  expect(mitRangliste('lbo', [], index)).toEqual(['LBO/de-bund', 'LBO/de-bw']);
+  expect(mitRangliste('lbo', [], index)).toEqual(['LBO/de-bw', 'LBO/de-bund']);
 });
 
 const normsuche = (
@@ -285,6 +330,9 @@ it('sucht reine Normeingaben im aktiven, dann zuletzt angezeigten, dann übrigen
   const zeit = zeiten([
     ['ZPO', 4],
     ['ZVG', 3],
+    ['GVG', 1],
+    ['StGB', 1],
+    ['GG', 1],
   ]);
   expect(normsuche('433', gesetze, stgb, zeit)).toEqual([
     'StGB',
@@ -299,31 +347,31 @@ it('sucht reine Normeingaben im aktiven, dann zuletzt angezeigten, dann übrigen
     'ZPO',
     'ZVG',
     'GG',
+    'StGB',
     'GVG',
     'GmbHG',
-    'StGB',
   ]);
   expect(normsuche('433', gesetze, null, zeit)).toEqual([
     'ZPO',
     'ZVG',
     'GG',
+    'StGB',
     'GVG',
     'GmbHG',
-    'StGB',
   ]);
   const leer = { ...gesetz('Leer'), elemente: [] };
   expect(normsuche('433', [leer, ...gesetze], leer, zeit)).toEqual([
     'ZPO',
     'ZVG',
     'GG',
+    'StGB',
     'GVG',
     'GmbHG',
-    'StGB',
   ]);
 });
 
 it('überspringt unlesbare Einträge und beendet die reine Normsuche nach 30 priorisierten Treffern', () => {
-  const liste = Array.from({ length: 40 }, (_, i) => gesetz(`G${i + 1}`));
+  const liste = Array.from({ length: 40 }, (_, i) => gesetz(`G${String(i + 1).padStart(2, '0')}`));
   const eintraege = alsSuchverzeichniseintraege(liste);
   const gelesen = new Set<string>();
   const beobachtet: Suchverzeichniseintrag[] = eintraege.map((e, i) =>
@@ -343,12 +391,14 @@ it('überspringt unlesbare Einträge und beendet die reine Normsuche nach 30 pri
   );
   const zeit = zeiten([['G40', 1]]);
   const erwartet = [
-    'G5',
+    'G05',
     'G40',
-    ...Array.from({ length: 31 }, (_, i) => `G${i + 1}`).filter((k) => k !== 'G2' && k !== 'G5'),
+    ...Array.from({ length: 31 }, (_, i) => `G${String(i + 1).padStart(2, '0')}`).filter(
+      (k) => k !== 'G02' && k !== 'G05',
+    ),
   ].slice(0, 30);
   expect(normsuche('433', liste, liste[4] ?? null, zeit, beobachtet)).toEqual(erwartet);
-  expect(gelesen.has('G2')).toBe(false);
+  expect(gelesen.has('G02')).toBe(false);
   expect(gelesen.has('G31')).toBe(false);
 });
 
@@ -452,4 +502,72 @@ it('verwendet in einem großen Suchverzeichnis statische Titel und dynamische An
   expect(titelzugriffe).toBe(1);
   bereiteInstallierteOeffnenSuchdatenVor(eintraege.slice(1));
   expect(titelzugriffe).toBe(2);
+});
+
+it.each(['bg', '433 bg'])('ordnet bei %j einen Importpräfix vor installiertem Teiltreffer', (q) => {
+  const bgb = angebot('BGB');
+  const stgb = { ...gesetz('StGB'), langtitel: 'Strafgesetzbuch mit BGB-Bezug' };
+  const bgh = gesetz('BGH');
+  const zeit = zeiten([
+    ['StGB', 4],
+    ['BGB', 6],
+  ]);
+  const treffer = berechneTreffer(
+    q,
+    alsSuchverzeichniseintraege([stgb, bgh]),
+    null,
+    { 'de-bund': [bgb], 'de-bw': [], eu: [] },
+    false,
+    zeit,
+  );
+  expect(treffer).toEqual([
+    {
+      art: 'installiert',
+      ...suchtrefferKopfangaben(bgh),
+      ...(q.includes('433')
+        ? { norm: { xmlId: '433', bezeichnung: '§ 433', artikelNummer: null } }
+        : {}),
+    },
+    { art: 'index', eintrag: bgb, quelle: 'de-bund' },
+    {
+      art: 'installiert',
+      ...suchtrefferKopfangaben(stgb),
+      ...(q.includes('433')
+        ? { norm: { xmlId: '433', bezeichnung: '§ 433', artikelNummer: null } }
+        : {}),
+    },
+  ]);
+});
+
+it('stellt den direkten Kurztitel vor alternativen Namen und EG-Varianten', () => {
+  const alternative = { ...angebot('A', 'eu'), alternativen: ['GstEG'] };
+  const installiert = [gesetz('GstEG', 'de-bw'), gesetz('EGGst')];
+  const index = {
+    'de-bund': [angebot('GstEG')],
+    'de-bw': [],
+    eu: [alternative],
+  };
+  expect(mitRangliste('GstEG', installiert, index)).toEqual([
+    'installiert:GstEG',
+    'GstEG/de-bund',
+    'A/eu',
+    'installiert:EGGst',
+  ]);
+});
+
+it.each(['', '§', '433', 'g'])('entscheidet bei %j nach Anzeige, Rang und Kollation', (q) => {
+  const bestand = ['GZ', 'GVG', 'GA', 'GG'].map((k) => gesetz(k));
+  expect(namen(q, bestand, null, new Map())).toEqual(['GG', 'GVG', 'GA', 'GZ']);
+  expect(
+    namen(
+      q,
+      bestand,
+      null,
+      zeiten([
+        ['GZ', 2],
+        ['GVG', 1],
+        ['GG', 1],
+      ]),
+    ),
+  ).toEqual(['GZ', 'GG', 'GVG', 'GA']);
 });

@@ -167,7 +167,7 @@
     },
     "src/desktop/hooks/eingabe/useTastenkuerzel.helpers.ts": {
       "nichtNull": 2,
-      "cast": 1,
+      "cast": 0,
       "doppelCast": 0
     },
     "src/desktop/hooks/einstellungen/useAktiverEinstellungenAbschnitt.ts": {
@@ -332,11 +332,6 @@
       "cast": 0,
       "doppelCast": 0
     },
-    "src/lib/import/importindex/importindexErstellungBund.ts": {
-      "nichtNull": 1,
-      "cast": 0,
-      "doppelCast": 0
-    },
     "src/lib/import/intern/bund/parseP.ts": {
       "nichtNull": 35,
       "cast": 7,
@@ -357,22 +352,22 @@
       "cast": 0,
       "doppelCast": 0
     },
-    "src/lib/import/importindex/importindexErstellungBW.abgleich.ts": {
+    "src/lib/import/intern/importindex-erstellung/bwImportindexKern.abgleich.ts": {
       "nichtNull": 3,
       "cast": 0,
       "doppelCast": 0
     },
-    "src/lib/import/intern/importindexbestand/importindexBWBlock.ts": {
+    "src/lib/import/intern/importindex-erstellung/importindexBWBlock.ts": {
       "nichtNull": 1,
       "cast": 0,
       "doppelCast": 0
     },
-    "src/lib/import/intern/importindexbestand/importindexBWRohxml.ts": {
+    "src/lib/import/intern/importindex-erstellung/importindexBWRohxml.ts": {
       "nichtNull": 2,
       "cast": 2,
       "doppelCast": 0
     },
-    "src/lib/import/intern/importindexbestand/importindexBWRohxml.nachbearbeitung.ts": {
+    "src/lib/import/intern/importindex-erstellung/importindexBWRohxml.nachbearbeitung.ts": {
       "nichtNull": 7,
       "cast": 0,
       "doppelCast": 1
@@ -402,16 +397,6 @@
       "cast": 0,
       "doppelCast": 0
     },
-    "src/lib/import/importindex/importindexErstellungEU.ts": {
-      "nichtNull": 1,
-      "cast": 3,
-      "doppelCast": 0
-    },
-    "src/lib/import/importindex/kurztitelEU.ts": {
-      "nichtNull": 1,
-      "cast": 0,
-      "doppelCast": 0
-    },
     "src/lib/import/intern/importabschluss/gesetzReferenzen.ts": {
       "nichtNull": 1,
       "cast": 0,
@@ -427,29 +412,14 @@
       "cast": 1,
       "doppelCast": 1
     },
-    "src/lib/import/intern/importindexbestand/importindexErstellung.persistenz.ts": {
-      "nichtNull": 2,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/lib/import/intern/importindexbestand/importindexErstellung.ts": {
+    "src/lib/import/intern/importindex-erstellung/importindexErstellung.ts": {
       "nichtNull": 11,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/lib/import/intern/importindexbestand/importindexValidierung.ts": {
-      "nichtNull": 2,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/lib/import/entwicklerlauf/praefixlauf/praefixlauf.ts": {
-      "nichtNull": 1,
       "cast": 0,
       "doppelCast": 0
     },
     "src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts": {
       "nichtNull": 2,
-      "cast": 2,
+      "cast": 1,
       "doppelCast": 0
     },
     "src/lib/markierungen/intern/markierungsspeicher/markierungSpeicher.hinzufuegen.ts": {
@@ -505,16 +475,6 @@
     "src/lib/persistenz/nutzerdaten/aktivierungSpeicher.ts": {
       "nichtNull": 0,
       "cast": 1,
-      "doppelCast": 0
-    },
-    "src/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher.ts": {
-      "nichtNull": 2,
-      "cast": 0,
-      "doppelCast": 0
-    },
-    "src/lib/plattform/entwicklerlaufAuftrag.ts": {
-      "nichtNull": 1,
-      "cast": 2,
       "doppelCast": 0
     },
     "src/lib/plattform/tastenkuerzel/tastenkuerzelKatalog.ts": {
@@ -620,8 +580,8 @@
     }
   },
   "tests": {
-    "nichtNull": 2296,
-    "cast": 385,
-    "doppelCast": 37
+    "nichtNull": 2285,
+    "cast": 383,
+    "doppelCast": 35
   }
 }

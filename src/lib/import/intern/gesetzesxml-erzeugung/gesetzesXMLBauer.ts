@@ -59,11 +59,7 @@ function baueFassung(fassung: GesetzInfosFuerXML['fassung']): string[] {
 /** Baut die <infos>-Zeilen aus den GesetzInfos (optionale Felder erscheinen nur,
  *  wenn gesetzt – falsy-Check, nicht nur undefined-Check). Ausgelagert aus
  *  baueGesetzesXML(), um dessen Verzweigungstiefe gering zu halten. */
-function baueInfosZeilen(
-  infos: GesetzInfosFuerXML,
-  isoNow: string,
-  isoLetzteNeuerung: string,
-): string[] {
+function baueInfosZeilen(infos: GesetzInfosFuerXML): string[] {
   const lines: string[] = [];
   lines.push('  <infos>');
   if (infos.langtitel) lines.push(`    <langtitel>${esc(infos.langtitel)}</langtitel>`);
@@ -84,8 +80,11 @@ function baueInfosZeilen(
   const url = datenquelle.url !== undefined ? ` url="${esc(datenquelle.url)}"` : '';
   lines.push(`    <datenquelle${name}${url}/>`);
   lines.push(`    <normgeber>${infos.normgeber}</normgeber>`);
-  lines.push(`    <verarbeitungszeit>${isoNow}</verarbeitungszeit>`);
-  lines.push(`    <letzteNeuerung>${isoLetzteNeuerung}</letzteNeuerung>`);
+  if (infos.quellabrufzeit)
+    lines.push(`    <quellabrufzeit>${isoZeitstempel(infos.quellabrufzeit)}</quellabrufzeit>`);
+  if (infos.letzteNeuerung)
+    lines.push(`    <letzteNeuerung>${isoZeitstempel(infos.letzteNeuerung)}</letzteNeuerung>`);
+  if (infos.importweg) lines.push(`    <importweg>${infos.importweg}</importweg>`);
   lines.push('  </infos>');
   return lines;
 }
@@ -155,13 +154,10 @@ function baueNormZeilen(
 
 /** Baut den vollständigen GesetzesXML-String aus GesetzInfos + Normenliste. */
 export function baueGesetzesXML(infos: GesetzInfosFuerXML, normen: GesammelteNorm[]): string {
-  const now = infos.verarbeitungszeit ?? new Date();
-  const isoNow = isoZeitstempel(now);
-
   const lines: string[] = [];
   lines.push('<?xml version="1.0" encoding="UTF-8"?>');
   lines.push('<gesetz version="1">');
-  lines.push(...baueInfosZeilen(infos, isoNow, isoZeitstempel(infos.letzteNeuerung ?? new Date())));
+  lines.push(...baueInfosZeilen(infos));
   lines.push('  <inhalt>');
 
   const idVergabe = new IdVergabe();

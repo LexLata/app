@@ -20,7 +20,6 @@ import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
 import {
   ladeAlleGesetzeskurzbefehle,
-  setzeReservierteTastenkuerzel,
   speichereGesetzeskurzbefehl,
 } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
 import { aktuellerTextAnPfad, ermittleAuswahl } from '@/lib/domain/textpfad/textpfad.index';
@@ -48,7 +47,6 @@ beforeEach(() => {
   // JSDOM besitzt keine native Canvasmessung; der echte Renderer nutzt seinen Fallback.
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
   aufbau.bereiteNativeAttrappeVor();
-  setzeReservierteTastenkuerzel([]);
 });
 afterEach(async () => {
   await aufbau.raeumeTestFensterAuf(wurzeln);
@@ -79,7 +77,7 @@ it('erhält importiertes Gesetz, ZIP-Kurzbefehl und verschachtelte Textstelle bi
   expect(gesetz!.normgeber).toBe('de-bund');
   const textstelle = structuredClone(aufbau.beispielTextstelle);
   expect(aktuellerTextAnPfad(gesetz!.elemente[0]!.data, textstelle)).toBe('Wort');
-  const kombination = { taste: 't', meta: true, ctrl: false, shift: true, alt: false };
+  const kombination = { taste: 'b', meta: true, ctrl: false, shift: true, alt: false };
   await speichereGesetzeskurzbefehl(gesetz!, kombination);
   localStorage.setItem('lexlata.markierungenDeaktiviert', 'false');
   expect(await exportiere(new Set(['gesetzeskurzbefehle', 'einstellungen']), {})).toBe(
@@ -103,8 +101,8 @@ it('erhält importiertes Gesetz, ZIP-Kurzbefehl und verschachtelte Textstelle bi
   await oeffneHauptfenster('zwei');
   const geladen = await ladeAlleGesetzeskurzbefehle();
   const event = {
-    key: 'T',
-    code: 'KeyT',
+    key: 'B',
+    code: 'KeyB',
     metaKey: true,
     ctrlKey: false,
     shiftKey: true,

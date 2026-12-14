@@ -6,6 +6,7 @@
 // Plattformbezogen: Desktop zeigt die App-Update-Suche, Leisten- und Fensteroptionen;
 // Mobile zeigt die Gesetzestext-Vorschau, die Seitenleistenoptionen und die Tastatur.
 
+import type { AppUpdateZustaendigkeitMeldung } from '@/lib/domain/app/appUpdate';
 import type { Einstellungsbearbeitung } from '@/hooks/einstellungen/useEinstellungsbearbeitung';
 import { useStilPlattformart } from '@/hooks/einstellungen/useUiGroesse';
 import type { MobileTastaturModus } from '@/lib/einstellungen/einstellungen.index';
@@ -21,7 +22,11 @@ import type { MobileErweitertOptionen } from './TastaturOption';
 
 /** Plattformbezogene Teile, die nicht aus dem Bearbeitungszustand folgen. */
 type EinstellungskategorienPlattform =
-  | { art: 'desktop'; istLinux: boolean }
+  | {
+      art: 'desktop';
+      istLinux: boolean;
+      appUpdateZustaendigkeit: AppUpdateZustaendigkeitMeldung | null;
+    }
   | {
       art: 'mobile';
       /** Wirksamer Tastaturmodus (ausdrückliche Wahl oder Geräte-Standard). */
@@ -96,6 +101,7 @@ export function Einstellungskategorien({
           appUpdates={
             plattform.art === 'desktop'
               ? {
+                  zustaendigkeit: plattform.appUpdateZustaendigkeit,
                   automatischSuchen: werte.appUpdatesAutomatischSuchen,
                   onAendern: (wert) => aendere('appUpdatesAutomatischSuchen', wert),
                 }
@@ -142,9 +148,15 @@ export function Einstellungskategorien({
 
       <EinstellungenKategorieAbschnitt id={`${idPraefix}werkzeuge`} titel="Werkzeuge">
         <WerkzeugeAbschnitt
-          autoAktualisierungsIntervall={werte.autoAktualisierungsIntervall}
-          onAutoAktualisierungsIntervallAendern={(wert) =>
-            aendere('autoAktualisierungsIntervall', wert)
+          datenbankVerwenden={werte.datenbankVerwenden}
+          onDatenbankVerwendenAendern={(wert) => aendere('datenbankVerwenden', wert)}
+          datenbankAktualisierungsintervall={werte.datenbankAktualisierungsintervall}
+          onDatenbankAktualisierungsintervallAendern={(wert) =>
+            aendere('datenbankAktualisierungsintervall', wert)
+          }
+          direktAktualisierungsintervall={werte.direktAktualisierungsintervall}
+          onDirektAktualisierungsintervallAendern={(wert) =>
+            aendere('direktAktualisierungsintervall', wert)
           }
           markierungenDeaktiviert={werte.markierungenDeaktiviert}
           onMarkierungenDeaktiviertAendern={(wert) => aendere('markierungenDeaktiviert', wert)}

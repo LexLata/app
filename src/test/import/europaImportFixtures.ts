@@ -21,7 +21,7 @@ export function importindexFixture(
   normgeber = 'eu',
   inhalt = '<gesetz typ="verordnung"><kurztitel>VO 2016/679</kurztitel><langtitel>Datenschutz</langtitel><abrufkennung>32016R0679</abrufkennung></gesetz>',
 ) {
-  return `<importindex version="1"><infos><verarbeitungszeit herkunft="standard">2026-10-01T00:00:00.000Z</verarbeitungszeit><normgeber>${normgeber}</normgeber><datenquelle/></infos><inhalt>${inhalt}</inhalt></importindex>`;
+  return `<importindex version="1"><infos><quellabrufzeit>2026-10-01T00:00:00.000Z</quellabrufzeit><letzteNeuerung herkunft="standard">2026-10-01T00:00:00.000Z</letzteNeuerung><normgeber>${normgeber}</normgeber><datenquelle/></infos><inhalt>${inhalt}</inhalt></importindex>`;
 }
 export function europaRessourceFixture(pfad: string): string {
   if (pfad.endsWith('europaKuratiert.json')) return JSON.stringify(kuratierteEuropaFixture);

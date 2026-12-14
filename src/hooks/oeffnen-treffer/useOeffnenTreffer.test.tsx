@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Gemeinsame Vorschlagsermittlung für Öffnen-Overlay und mobile Öffnen-Ansichten:
+// Gemeinsame Vorschlagsermittlung für Suchoverlay und mobile Öffnen-Ansichten:
 // Treffer, Importindex bei Bedarf, Hinweise, Auswahlprüfung und Artikelkontext.
 import {
   importindexAnsichtNativ,
@@ -15,7 +15,7 @@ import { gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import { leseImportindexZwischenspeicher } from '@/lib/import/importindex/importindex.index';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { SucheTreffer } from '@/lib/domain/app/oeffnen/oeffnen.index';
-import { useOeffnenTreffer } from './oeffnen-treffer.index';
+import { useOeffnenTreffer } from './useOeffnenTreffer';
 
 type Ergebnis = ReturnType<typeof useOeffnenTreffer>;
 interface Eingaben {
@@ -72,7 +72,7 @@ const indexLesungen = () =>
 function fremdeAenderung() {
   const handler = importindexAnsichtNativ.listener.get('importindex-geaendert');
   if (!handler) throw Error('Ereignisanmeldung fehlt');
-  handler({ payload: { kategorie: 'de-bund', absender: 'fenster-a' } });
+  handler({ payload: { kategorie: 'de-bund', inhaltGeaendert: true, absender: 'fenster-a' } });
 }
 function haltebereitesLesen() {
   let freigeben!: () => void;
@@ -144,12 +144,31 @@ it('sperrt jede Auswahl, solange der benötigte Importindex lädt, und ergänzt 
   for (const { treffer } of ergebnis.zeilen) expect(ergebnis.waehlbar(treffer)).toBe(true);
 });
 
+it('lässt einen reinen Normtreffer während der Indexprüfung einer früheren Eingabe sofort wählen', async () => {
+  const freigeben = haltebereitesLesen();
+  const gesetze = [gesetzMitNormen(['§ 1'], { kurztitel: 'BauGB' })];
+  try {
+    await zeige({ suchtext: 'baugb', gesetze });
+    expect(ergebnis.hinweise.importindexWirdGeladen).toBe(true);
+    await zeige({ suchtext: '1', gesetze });
+    expect(ergebnis.hinweise.importindexWirdGeladen).toBe(false);
+    expect(kurztitel()).toEqual(['BauGB']);
+    const [erste] = ergebnis.zeilen;
+    if (!erste) throw Error('Normtreffer fehlt');
+    expect(ergebnis.waehlbar(erste.treffer)).toBe(true);
+  } finally {
+    await act(async () => freigeben());
+  }
+  expect(kurztitel()).toEqual(['BauGB']);
+});
+
 it('meldet einen fehlgeschlagenen Importindex statt „Kein Treffer“ und lässt installierte Treffer wählbar', async () => {
   importindexAnsichtNativ.lesen.mockRejectedValue(Error('unlesbar'));
   importindexAnsichtNativ.ressourcen.mockRejectedValue(Error('unlesbar'));
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
   vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-  await zeige({ suchtext: 'test', gesetze: [gesetzMitNormen(['§ 1'])] });
+  const gesetze = [gesetzMitNormen(['§ 1'])];
+  await zeige({ suchtext: 'test', gesetze });
   await act(async () => {
     await vi.waitFor(() => expect(ergebnis.hinweise.importindexFehler).toBe(true));
   });
@@ -159,6 +178,12 @@ it('meldet einen fehlgeschlagenen Importindex statt „Kein Treffer“ und läss
   const [erste] = ergebnis.zeilen;
   if (!erste) throw Error('Treffer fehlt');
   expect(ergebnis.waehlbar(erste.treffer)).toBe(true);
+  await zeige({ suchtext: '1', gesetze });
+  expect(ergebnis.hinweise.importindexFehler).toBe(false);
+  expect(kurztitel()).toEqual(['TestG']);
+  const [norm] = ergebnis.zeilen;
+  if (!norm) throw Error('Normtreffer fehlt');
+  expect(ergebnis.waehlbar(norm.treffer)).toBe(true);
 });
 
 it('behandelt ein ungelesenes Suchverzeichnis auch mit eingegebenem Text als unbekannt', async () => {

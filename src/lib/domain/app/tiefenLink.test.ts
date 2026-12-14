@@ -241,7 +241,7 @@ describe('Öffnung und Formathinweis', () => {
       /^Der Link konnte nicht geöffnet werden\. Das gültige Format ist: /,
     );
     expect(TIEFENLINK_FORMATHINWEIS).toContain(
-      'lexlata://[normgeber]/[gesetz]/[norm], z.B. lexlata://de-bund/bgb/433',
+      'lexlata://[normgeber]/[gesetz]/[norm], z. B. lexlata://de-bund/bgb/433',
     );
     expect(TIEFENLINK_FORMATHINWEIS.endsWith(', oder lexlata://oeffnen/433%20BGB.')).toBe(true);
   });

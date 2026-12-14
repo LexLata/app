@@ -102,7 +102,7 @@ it.each(['Kommentar', 'Verweis'] as const)(
       expect(ref.current!.value).toBe(original);
       expect(ref.current!.disabled).toBe(laeuft || gespeichert);
       expect(dom.host.querySelector('label')!.textContent).toBe(
-        'Bezug auf markierten Text ("Art.\u00a01 Abs.\u00a01")',
+        'Bezug auf markierten Text („Art.\u00a01 Abs.\u00a01“)',
       );
       if (!laeuft) expect(dom.host.textContent).toContain('§\u00a09999 ist nicht auffindbar.');
       expect(props.kontext.auswahl.bezugstext).toBe(bezugstext);
@@ -128,7 +128,7 @@ it('kürzt einen langen Bezugstext vor dem angebrochenen Wort auf höchstens 60 
     ),
   );
   expect(dom.host.querySelector('label')?.textContent).toBe(
-    'Bezug auf markierten Text ("Der Wohnsitz kann gleichzeitig an mehreren Orten bestehen.…")',
+    'Bezug auf markierten Text („Der Wohnsitz kann gleichzeitig an mehreren Orten bestehen.…“)',
   );
 });
 
@@ -163,6 +163,6 @@ it('erklärt den erhaltenen Bezug und sperrt ausschließlich die Bezugsteuerung'
   expect(dom.host.querySelector<HTMLInputElement>('input[type=checkbox]')!.disabled).toBe(true);
   expect(ref.current!.disabled).toBe(false);
   expect(dom.host.textContent).toContain(
-    'Die Ausgangsstelle ist nicht eindeutig zuordenbar. Der gespeicherte Bezug bleibt erhalten.',
+    'Die Ausgangsstelle kann nicht eindeutig zugeordnet werden. Der gespeicherte Bezug bleibt erhalten.',
   );
 });

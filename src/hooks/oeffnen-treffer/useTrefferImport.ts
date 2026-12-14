@@ -60,9 +60,9 @@ interface Zustand {
   fehler?: Oeffnungsfehleranzeige;
 }
 
-const importText = (kurztitel: string) => `„${kurztitel}" wird importiert …`;
+const importText = (kurztitel: string) => `„${kurztitel}“ wird importiert …`;
 const sperrText = (kurztitel: string) =>
-  `„${kurztitel}" wird gerade an anderer Stelle gespeichert. Es wird danach geöffnet …`;
+  `„${kurztitel}“ wird gerade an anderer Stelle gespeichert. Es wird danach geöffnet …`;
 const zielkennung = ({ schluessel, suche }: TrefferImportwahl) =>
   JSON.stringify([schluessel, suche]);
 

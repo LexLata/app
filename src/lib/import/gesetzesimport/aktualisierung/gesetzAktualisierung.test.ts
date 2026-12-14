@@ -1,7 +1,7 @@
-const pruefeGesetzExistenz = vi.fn<() => Promise<'vorhanden' | 'fehlt' | 'unbekannt'>>();
+const leseGesetz = vi.fn<(referenz: Gesetzesreferenz) => Promise<GesetzLeseErgebnis>>();
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
   ...(await original<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
-  pruefeGesetzExistenz: () => pruefeGesetzExistenz(),
+  leseGesetz: (referenz: Gesetzesreferenz) => leseGesetz(referenz),
 }));
 const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { alsSuchverzeichniseintrag } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
@@ -43,7 +43,7 @@ vi.mock('@tauri-apps/api/path', () => ({
 vi.mock('@tauri-apps/plugin-fs', () => ({
   readTextFile: async (pfad: string) => {
     if (pfad.endsWith('europaKuratiert.json')) return '[]';
-    return '<importindex version="1"><infos><verarbeitungszeit>2026-10-01T00:00:00Z</verarbeitungszeit><normgeber>eu</normgeber><datenquelle name="EUR-Lex"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>32016R0679</abrufkennung></gesetz></inhalt></importindex>';
+    return '<importindex version="1"><infos><quellabrufzeit>2026-10-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-01T00:00:00Z</letzteNeuerung><normgeber>eu</normgeber><datenquelle name="EUR-Lex"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>32016R0679</abrufkennung></gesetz></inhalt></importindex>';
   },
 }));
 
@@ -89,9 +89,12 @@ vi.mock('@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index', () 
 
 import { aktualisiereGesetz, aktualisiereGesetze } from './gesetzAktualisierung';
 import { aktualisierungVomInternetEU } from '@/lib/import/intern/eu/eu.index';
-import { aktualisiereGesetzeAutomatisch } from './gesetzAktualisierung';
+import { aktualisiereGesetzeAutomatisch } from './automatischeAktualisierung';
 import type { AutomatischeAktualisierungErgebnis } from './aktualisierung.types';
-import { LANDESRECHT_BW_QUELLE } from '@/lib/persistenz/gesetz/gesetz.index';
+import {
+  LANDESRECHT_BW_QUELLE,
+  type GesetzLeseErgebnis,
+} from '@/lib/persistenz/gesetz/gesetz.index';
 import { aktualisierungVomInternet } from '@/lib/import/intern/bund/bund.index';
 import { aktualisierungGesetzVomInternetBW } from '@/lib/import/intern/bw/bw.index';
 import type { AktualisierungsErgebnis } from '@/lib/import/intern/importvertrag.types';
@@ -106,6 +109,7 @@ function baueGesetz(overrides: Partial<GesetzDarstellung> = {}): GesetzDarstellu
     datenquelle: overrides.datenquelle,
     normgeber: overrides.normgeber ?? 'de-bund',
     hatGliederungsartikel: false,
+    quellabrufzeitVorhanden: true,
     elemente: [],
     ...overrides,
   };
@@ -114,7 +118,11 @@ function baueGesetz(overrides: Partial<GesetzDarstellung> = {}): GesetzDarstellu
 beforeEach(() => {
   aktualisierungVomInternetMock.mockReset();
   aktualisierungGesetzVomInternetBWMock.mockReset();
-  pruefeGesetzExistenz.mockReset().mockResolvedValue('vorhanden');
+  leseGesetz.mockReset().mockImplementation(async (gesetz) => ({
+    status: 'geladen',
+    gesetz: baueGesetz(gesetz),
+    befunde: [],
+  }));
   versucheGesetzSperreZuErhalten.mockReset().mockResolvedValue(true);
   gibGesetzSperreFrei.mockReset().mockResolvedValue(undefined);
 });
@@ -338,6 +346,41 @@ describe('aktualisiereGesetze – Aggregation (jeweils EIN Kandidat pro Aufruf, 
     });
   });
 
+  it.each([false, true])(
+    'P2-A1: Einzelabschluss ohne Übernahme (Signal: %s) endet neutral mit Fortschritt ok',
+    async (mitSignal) => {
+      const g = baueGesetz(gesetzesreferenz({ kurztitel: 'Einzeln' }));
+      aktualisierungVomInternetMock.mockResolvedValue({ art: 'keineUebernahme' });
+      const fortschritt = vi.fn();
+      const ergebnis = mitSignal
+        ? await aktualisiereGesetz(g, fortschritt, undefined, new AbortController().signal)
+        : await aktualisiereGesetz(g, fortschritt);
+      expect(ergebnis).toEqual({ art: 'keineUebernahme' });
+      expect(fortschritt).toHaveBeenLastCalledWith('ok');
+      expect(fortschritt).not.toHaveBeenCalledWith('fehler');
+      expect(gibGesetzSperreFrei).toHaveBeenCalledWith(g);
+    },
+  );
+
+  it('P2-A1: verbucht eine Prüfung ohne Übernahme als geprüft, aber weder als Fehler noch mit Q', async () => {
+    const g = baueGesetz(gesetzesreferenz({ kurztitel: 'Ohne' }));
+    aktualisierungVomInternetMock.mockResolvedValue({ art: 'keineUebernahme' });
+    const fortschritt = vi.fn();
+
+    const result = await aktualisiereGesetze([g], fortschritt);
+
+    expect(result).toMatchObject({
+      art: 'abgeschlossen',
+      gepruefteReferenzen: [referenzVon(g)],
+      aktualisierteReferenzen: [],
+      unveraenderteGesetze: [],
+      fehlgeschlagene: [],
+      neueQuellabrufzeiten: [],
+      nachricht: null,
+    });
+    expect(fortschritt).toHaveBeenCalledWith(expect.anything(), 'ok', { keineUebernahme: true });
+  });
+
   it('mehrere SEQUENTIELLE Aufrufe verarbeiten jeweils ihren eigenen Kandidaten korrekt (kein globaler Zustand zwischen Aufrufen)', async () => {
     for (let i = 0; i < 10; i++) {
       const g = baueGesetz(gesetzesreferenz({ kurztitel: `G${i}` }));
@@ -443,7 +486,7 @@ describe('Sammelaktualisierung mit vollständiger Ausgangsreferenz', () => {
 
   it('überspringt den unter Sperre als gelöscht erkannten Kandidaten ohne Prüfversuch', async () => {
     const gesetz = baueGesetz();
-    pruefeGesetzExistenz.mockResolvedValueOnce('fehlt');
+    leseGesetz.mockResolvedValueOnce({ status: 'fehlt', befunde: [] });
     const fortschritt = vi.fn();
     const ergebnis = await aktualisiereGesetze([gesetz], fortschritt);
     expect(ergebnis.fehlgeschlagene).toEqual([]);
@@ -603,9 +646,31 @@ describe('aktualisiereGesetzeAutomatisch – Erreichbarkeitsvorabprüfung', () =
     );
     expect(aktualisierungGesetzVomInternetBWMock).not.toHaveBeenCalled();
     expect(aktualisierungVomInternetEU).toHaveBeenCalledTimes(1);
+    // P1-A7: Der automatische Direktlauf fragt die LexLata-Datenbank nicht ab.
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('lexlata/gesetze'))).toBe(
+      false,
+    );
     expect(ergebnis).toMatchObject({
       art: 'ausgefuehrt',
       ergebnis: { aktualisierteReferenzen: [referenzVon(eu)] },
+    });
+  });
+
+  it('P2-A3: zählt eine Prüfung ohne Übernahme als ausgeführt, ohne Fehler und ohne Q', async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 200 }));
+    const eu = baueGesetz({ normgeber: 'eu', kurztitel: 'TestG' });
+    vi.mocked(aktualisierungVomInternetEU).mockResolvedValue({ art: 'keineUebernahme' });
+    const ergebnis = await aktualisiereGesetzeAutomatisch([alsSuchverzeichniseintrag(eu)]);
+    expect(ergebnis).toMatchObject({
+      art: 'ausgefuehrt',
+      ergebnis: {
+        art: 'abgeschlossen',
+        gepruefteReferenzen: [referenzVon(eu)],
+        aktualisierteReferenzen: [],
+        unveraenderteGesetze: [],
+        fehlgeschlagene: [],
+        neueQuellabrufzeiten: [],
+      },
     });
   });
 });

@@ -1,17 +1,17 @@
 // entwicklerlaufStart.integration.test.ts
 // Tatsächlicher Adapter-Diagnoseweg bleibt bis Terminalabschluss vor dem Exit offen.
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import type { fuehrePraefixlaufAus } from './praefixlauf/praefixlaufNachladen';
-
-type PraefixlaufUmgebung = Parameters<typeof fuehrePraefixlaufAus>[1];
 const f = vi.hoisted(() => ({ invoke: vi.fn(), taggen: vi.fn() }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: f.invoke }));
-vi.mock('@/lib/import/intern/bund/bund.index', () => ({
+vi.mock('@/lib/import/intern/bundquelle/bundquelle.index', () => ({
   ladeUndEntpackeVonGesetzeImInternet: async () => ({ xmlString: 'roh' }),
+}));
+vi.mock('@/lib/import/intern/bund/bund.index', () => ({
   importiereBundXML: () => ({ xmlString: 'konvertiert' }),
 }));
 vi.mock('@/lib/import/intern/importindexbestand/importindexbestand.index', () => ({
   alleImportindexEintraege: vi.fn(),
+  leseImportindexRoh: vi.fn(),
 }));
 vi.mock('@/lib/import/intern/quellenabruf/quellenabruf.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -20,8 +20,14 @@ vi.mock('@/lib/import/intern/quellenabruf/quellenabruf.index', async (importOrig
 vi.mock('@/lib/darstellung/darstellung.index', () => ({
   parseGesetzesXML: () => ({ kurztitel: 'GG', elemente: [] }),
 }));
+vi.mock(
+  '@/lib/import/intern/gesetzesxml-nachbereitung/gesetzesxml-nachbereitung.index',
+  async (importOriginal) => ({
+    ...(await importOriginal<Record<string, unknown>>()),
+    taggeGesetzesXMLMitKontext: f.taggen,
+  }),
+);
 vi.mock('@/lib/import/intern/importabschluss/importabschluss.index', () => ({
-  taggeGesetzesXMLMitKontext: f.taggen,
   mitReferenzKontext: async (
     arbeit: (kontext: object) => Promise<unknown>,
     empfangen: (meldung: { text: string }) => void,
@@ -33,17 +39,6 @@ vi.mock('@/lib/import/intern/importabschluss/importabschluss.index', () => ({
       },
     }),
 }));
-vi.mock('./praefixlauf/praefixlaufNachladen', async (original) => {
-  const { erzeugeTauriPraefixlaufUmgebung } =
-    await original<typeof import('./praefixlauf/praefixlaufNachladen')>();
-  return {
-    erzeugeTauriPraefixlaufUmgebung,
-    fuehrePraefixlaufAus: async (_: unknown, umgebung: PraefixlaufUmgebung) => {
-      await umgebung.ladeGesetz('de-bund', { kurztitel: 'GG', langtitel: '', abrufkennung: 'gg' });
-      return { gespeichert: 1, teilerfolge: [], fehlgeschlagen: [] };
-    },
-  };
-});
 import { starteEntwicklerlauf } from './entwicklerlauf.index';
 // Warte die Modulinitialisierung vor den zeitgesteuerten Laufprüfungen ab.
 import './entwicklerlaufStart';
@@ -72,14 +67,16 @@ it.each([false, true])(
       ablehnen = reject;
     });
     f.invoke.mockImplementation(async (command: string, args: { zeile?: string }) => {
+      if (command === 'entwicklerlauf_arbeitsdatei_lesen') return 'roh';
       if (command === 'entwicklerlauf_ausgabe' && args.zeile === 'Tagging-Diagnose')
         await diagnoseAusgabe;
     });
     const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {});
     const lauf = starteEntwicklerlauf({
-      modus: 'praefix',
+      modus: 'gesetzesxml',
       normgeber: 'de-bund',
-      anzahl: 1,
+      kennung: 'test',
+      gesetze: [{ kurztitel: 'GG', langtitel: '', abrufkennung: 'gg' }],
     });
     try {
       await vi.waitFor(() =>

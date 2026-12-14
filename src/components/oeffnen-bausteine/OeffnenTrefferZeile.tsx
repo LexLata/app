@@ -1,18 +1,18 @@
 // OeffnenTrefferZeile.tsx
-// Einzelne Ergebniszeile in OeffnenOverlay.tsx – ausgelagert, weil die
+// Einzelne Ergebniszeile der Normmodus-Ergebnisliste – ausgelagert, weil die
 // Zeilen-Darstellung (Norm-Label, Gesetzeskurzbefehl-Kasten, Importindex-Quelle-Kasten) recht
 // umfangreich ist und rein präsentational ist (keine eigene Such-/Import-
-// Logik), daher unabhängig von OeffnenOverlay.tsx testbar/lesbar.
+// Logik), daher unabhängig von Suchoverlay testbar/lesbar.
 
 import { NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
 import { TextAnzeige, TextAttributElement } from '@/components/textanzeige/textanzeige.index';
-import {
-  type Gesetzeskurzbefehl,
-  gesetzeskurzbefehlAlsText,
-} from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
 import { IMPORTINDEX_QUELLE_TEXT, type SucheTreffer } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { usePlattform } from '@/hooks/utils/usePlattform';
-import { tastenkuerzelAnzeige } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
+import {
+  gesetzeskurzbefehlAlsText,
+  tastenkuerzelAnzeige,
+  type Gesetzeskurzbefehl,
+} from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
 import { useIconGroessen, useTextRollen } from '@/hooks/stil/useTextRollen';
 import { useStilPlattformart, useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
 import { Listenzeile } from '@/components/bedienbausteine/listenzeile/listenzeile.index';
@@ -46,17 +46,20 @@ export interface TrefferZeileProps {
 /** Kleiner Hinweis-Kasten, der zeigt, von welcher Quelle ein Importindex-Treffer
  *  bei Auswahl importiert wird (Bund/BW) – optisch wie der Gesetzeskurzbefehl-Kasten. */
 function QuelleKasten({ treffer }: { treffer: Extract<SucheTreffer, { art: 'index' }> }) {
-  const quelle =
-    treffer.quelle === NORMGEBER_EU && treffer.eintrag.abrufkennung.toLowerCase().endsWith('.xml')
-      ? 'vorinstalliert'
-      : IMPORTINDEX_QUELLE_TEXT[treffer.quelle];
+  const mitgeliefert =
+    treffer.quelle === NORMGEBER_EU && treffer.eintrag.abrufkennung.toLowerCase().endsWith('.xml');
+  const quelle = mitgeliefert ? 'mitgeliefert' : IMPORTINDEX_QUELLE_TEXT[treffer.quelle];
   const textRollen = useTextRollen();
   const uiFaktor = useUiSkalierungsFaktor();
   const radiusRollen = useRadiusRollen();
   return (
     <TextAttributElement
       element="kbd"
-      title={`Wird bei Auswahl von ${quelle} importiert`}
+      title={
+        mitgeliefert
+          ? 'Wird bei Auswahl aus mitgelieferten Daten importiert'
+          : `Wird bei Auswahl von ${quelle} importiert`
+      }
       style={{
         ...textRollen.mikrotext,
         padding: badgePadding(uiFaktor),
@@ -92,12 +95,7 @@ export function TrefferZeile({
   const uiFaktor = useUiSkalierungsFaktor();
   const abstandRollen = useAbstandRollen();
   const radiusRollen = useRadiusRollen();
-  // Weder textRollen.standardtext (13px) noch -Betont treffen hier exakt –
-  // Norm-/Gesetzesbezeichnung in der Trefferzeile ist bewusst 14px. Einmal
-  // berechnet, an den zwei Stellen unten verwendet (vorher zweimal einzeln
-  // berechnet).
-  const bezeichnungGroesse = Math.round(14 * uiFaktor);
-  const { istMac } = usePlattform();
+  const { istMac, plattform } = usePlattform();
   const kurztitel =
     treffer.gefundenUeber ??
     (treffer.art === 'installiert'
@@ -182,10 +180,7 @@ export function TrefferZeile({
                   )}
                   <span
                     style={{
-                      ...(artikelNummer
-                        ? { ...textRollen.standardtext, color: 'var(--text-sekundaer)' }
-                        : textRollen.standardtextBetont),
-                      fontSize: bezeichnungGroesse,
+                      ...textRollen.standardtextBetont,
                       whiteSpace: 'nowrap',
                       ...kuerzungBeiUeberbreite,
                     }}
@@ -195,8 +190,6 @@ export function TrefferZeile({
                   <span
                     style={{
                       ...textRollen.standardtextBetont,
-                      color: 'var(--text-sekundaer)',
-                      fontSize: bezeichnungGroesse,
                       whiteSpace: 'nowrap',
                       ...kuerzungBeiUeberbreite,
                     }}
@@ -237,7 +230,7 @@ export function TrefferZeile({
                         flexShrink: 0,
                       }}
                     >
-                      <TextAnzeige text={gesetzeskurzbefehlAlsText(kurzbefehl)} />
+                      <TextAnzeige text={gesetzeskurzbefehlAlsText(kurzbefehl, plattform)} />
                     </kbd>
                   )}
                   {treffer.art === 'index' && <QuelleKasten treffer={treffer} />}

@@ -22,7 +22,7 @@ export async function ladeGesetzeMitGepruefterAusgangsquelle(
   const ergebnis = await ladeGesetz(gesetz, meldungEmpfangen);
   if (ergebnis.status === 'nicht-lesbar')
     throw new Error(
-      'Die Ausgangsquelle konnte nicht zuverlässig gelesen werden. Bitte beheben Sie den Ladefehler und versuchen Sie es erneut.',
+      'Die Datei mit der Ausgangsstelle konnte nicht zuverlässig gelesen werden. Bitte beheben Sie den Ladefehler und versuchen Sie es erneut.',
     );
   return ergebnis.status === 'geladen' ? [ergebnis.gesetz] : [];
 }

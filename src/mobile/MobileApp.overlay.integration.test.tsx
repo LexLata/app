@@ -15,6 +15,8 @@ import {
   offeneOverlayArten,
   drueckeMobileTaste as drueckeTaste,
   tippe,
+  kontrollierteUhr,
+  warteAufRuhendeTextansicht,
 } from '@/test/mobile/mobileAppTestumgebung';
 import MobileApp from './MobileApp';
 
@@ -54,6 +56,7 @@ async function oeffneBgb() {
 }
 
 it('zeigt Öffnen als Hauptansicht ohne Zurück und als Vollbildoverlay, das den Lesekontext erhält', async () => {
+  kontrollierteUhr();
   await starten();
   expect(finde('[role="region"][aria-label="Gesetz oder Norm öffnen"] input')).not.toBeNull();
   expect(finde('[aria-label="Menü"]')).not.toBeNull();
@@ -62,6 +65,7 @@ it('zeigt Öffnen als Hauptansicht ohne Zurück und als Vollbildoverlay, das den
   expect(finde('[aria-label="Zurück"]')).toBeNull();
   expect(hauptansicht()?.hasAttribute('inert')).toBe(false);
   await oeffneBgb();
+  await warteAufRuhendeTextansicht(dom.host);
 
   const textstelle = finde('[aria-label="Gesetzestext"]');
   assert(textstelle);
@@ -75,9 +79,9 @@ it('zeigt Öffnen als Hauptansicht ohne Zurück und als Vollbildoverlay, das den
   });
 
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  expect(overlayArten()).toEqual(['oeffnen']);
+  expect(overlayArten()).toEqual(['suche']);
   expect(hauptansicht()?.hasAttribute('inert')).toBe(true);
-  const overlay = finde('[data-overlay-art="oeffnen"]');
+  const overlay = finde('[data-overlay-art="suche"]');
   assert(overlay);
   expect(
     overlay.querySelector('[role="dialog"][aria-label="Gesetz oder Norm öffnen"]'),
@@ -111,7 +115,7 @@ it('zeigt im Menü drei Gruppen und öffnet die Einstellungen per Tastatur', asy
       [...gruppe.querySelectorAll('[role="button"]')].map((zeile) => zeile.textContent),
     ),
   ).toEqual([
-    ['Gesetzesübersicht', 'Volltextsuche'],
+    ['Gesetzesübersicht'],
     ['Gesetze aktualisieren', 'Import / Export', 'Markierungskonflikte'],
     ['Einstellungen', 'Tastenkürzel', 'Datenschutz', 'Über LexLata'],
   ]);
@@ -151,13 +155,13 @@ it.each(['Hauptansicht', 'Vollbildoverlay'])(
       await oeffneBgb();
       await klicke(finde('.mobile-seitenleiste [aria-label="Gesetz oder Norm öffnen"]'));
     }
-    const bereich = vollbild ? finde('[data-overlay-art="oeffnen"]') : hauptansicht();
+    const bereich = vollbild ? finde('[data-overlay-art="suche"]') : hauptansicht();
     const eingabe = bereich?.querySelector('input');
     assert(eingabe);
     await vi.waitFor(() => expect(document.activeElement).toBe(eingabe));
     await tippe(eingabe, 'BGB');
     await klicke(bereich?.querySelector('[aria-label="Menü"]'));
-    expect(overlayArten()).toEqual(vollbild ? ['oeffnen', 'menue'] : ['menue']);
+    expect(overlayArten()).toEqual(vollbild ? ['suche', 'menue'] : ['menue']);
     const menue = finde('[role="dialog"][aria-label="Menü"]');
     assert(menue);
 
@@ -173,7 +177,7 @@ it.each(['Hauptansicht', 'Vollbildoverlay'])(
         menue.dispatchEvent(event);
       }
     });
-    expect(overlayArten()).toEqual(vollbild ? ['oeffnen'] : []);
+    expect(overlayArten()).toEqual(vollbild ? ['suche'] : []);
     expect(bereich?.querySelector('input')).toBe(eingabe);
     expect(eingabe.value).toBe('BGB');
     await vi.waitFor(() => expect(document.activeElement).toBe(eingabe));
@@ -259,7 +263,7 @@ it('schließt den Stapel erst beim erfolgreichen Zielwechsel und erhält ihn bei
   const leiste = finde('.mobile-seitenleiste-scroll');
   assert(leiste);
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  const overlay = finde('[data-overlay-art="oeffnen"]');
+  const overlay = finde('[data-overlay-art="suche"]');
   assert(overlay);
   const eingabe = overlay.querySelector('input');
   assert(eingabe);
@@ -272,8 +276,8 @@ it('schließt den Stapel erst beim erfolgreichen Zielwechsel und erhält ihn bei
   io.dateien.delete('gesetze/A_de-bund.xml');
   await klicke(zeileA());
   await vi.waitFor(() => expect(text()).toContain('Gesetz nicht mehr vorhanden.'));
-  expect(overlayArten()).toEqual(['oeffnen']);
-  expect(finde<HTMLInputElement>('[data-overlay-art="oeffnen"] input')?.value).toBe('1');
+  expect(overlayArten()).toEqual(['suche']);
+  expect(finde<HTMLInputElement>('[data-overlay-art="suche"] input')?.value).toBe('1');
   expect(finde('[aria-label="Gesetzestext"]')).toBe(ausgang);
   // Erfolg: Stapel schließt mit dem bestätigten Wechsel.
   io.dateien.set('gesetze/A_de-bund.xml', xmlA);
@@ -309,7 +313,7 @@ it('zeigt Banner in Lade-, Öffnen- und Gesetzesansicht über genau einen mobile
     await halten;
   });
   await vi.waitFor(() => expect(text()).not.toContain('Lädt …'));
-  // Öffnen-Hauptansicht: derselbe Banner bleibt im selben einzigen Host.
+  // Suchansicht als Hauptansicht: derselbe Banner bleibt im selben einzigen Host.
   pruefeEinenBannerhost('Meldung beim Laden');
   expect(finde('[data-mobile-bannerhost]')).toBe(host);
   await oeffneBgb();
@@ -377,9 +381,9 @@ it('bietet in der Gesetzesansicht Öffnen und Menü über die Seitenleiste statt
   expect(finde('.mobile-seitenleiste [aria-label="Zurück"]:disabled')).not.toBeNull();
   expect(finde('[aria-label="Zurück"]:not(:disabled)')).toBeNull();
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  expect(overlayArten()).toEqual(['oeffnen']);
-  expect(finde('[data-overlay-art="oeffnen"] input')).not.toBeNull();
-  await klicke(finde('[data-overlay-art="oeffnen"] [aria-label="Zurück"]'));
+  expect(overlayArten()).toEqual(['suche']);
+  expect(finde('[data-overlay-art="suche"] input')).not.toBeNull();
+  await klicke(finde('[data-overlay-art="suche"] [aria-label="Zurück"]'));
   await klicke(finde('.mobile-seitenleiste [aria-label="Menü"]'));
   expect(overlayArten()).toEqual(['menue']);
   await klicke(finde('[data-overlay-art="menue"] [aria-label="Zurück"]'));
@@ -388,8 +392,10 @@ it('bietet in der Gesetzesansicht Öffnen und Menü über die Seitenleiste statt
 
 it('öffnet die Gesetzesinformation am fokussierbaren Gesetzeskopf und erhält den Lesekontext', async () => {
   document.body.append(dom.host);
+  kontrollierteUhr();
   await starten();
   await oeffneBgb();
+  await warteAufRuhendeTextansicht(dom.host);
   const kopf = finde<HTMLButtonElement>('button[aria-label="BGB – Gesetzesinformation öffnen"]');
   const textstelle = finde('[aria-label="Gesetzestext"]');
   assert(kopf && textstelle);
@@ -409,7 +415,7 @@ it('öffnet die Gesetzesinformation am fokussierbaren Gesetzeskopf und erhält d
   expect(info.querySelector('h1')?.textContent).toBe('Gesetzesinformation');
   expect(info.textContent).toContain('KurztitelBGBNormgeberBund');
   expect(info.textContent).toContain('UmfangNormen2');
-  expect(info.textContent).toContain('ImportImportiert amunbekannt');
+  expect(info.textContent).toContain('ImportZuletzt geprüftunbekanntLetzte Neuerungunbekannt');
   expect(info.textContent).not.toContain('Fundstelle');
   expect(hauptansicht()?.hasAttribute('inert')).toBe(true);
   await klicke(info.querySelector('[aria-label="Zurück"]'));
@@ -456,7 +462,7 @@ it('bindet Cmd+I an die unüberdeckte Gesetzestextansicht und zeigt nach einem G
   eingabe.remove();
 
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  const suchdialog = finde('[data-overlay-art="oeffnen"]');
+  const suchdialog = finde('[data-overlay-art="suche"]');
   assert(suchdialog);
   const suche = suchdialog.querySelector('input');
   assert(suche);
@@ -566,7 +572,7 @@ it('ignoriert verspätete Versionen geschlossener Über-Ansichten und meldet den
 it('wendet die gemeinsame EU-Einstellung auf Vorschläge und exakte Kurztitel an', async () => {
   io.dateien.set(
     'resources/importindizes/eu.xml',
-    '<importindex version="1"><infos><verarbeitungszeit>2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>eu</normgeber><datenquelle name="Test"/></infos><inhalt><gesetz typ="durchfuehrungsverordnung"><kurztitel>DVO 2019/947</kurztitel><langtitel>Regeln für den Drohnenbetrieb</langtitel><abrufkennung>32019R0947</abrufkennung></gesetz></inhalt></importindex>',
+    '<importindex version="1"><infos><quellabrufzeit>2026-10-26T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-26T00:00:00Z</letzteNeuerung><normgeber>eu</normgeber><datenquelle name="Test"/></infos><inhalt><gesetz typ="durchfuehrungsverordnung"><kurztitel>DVO 2019/947</kurztitel><langtitel>Regeln für den Drohnenbetrieb</langtitel><abrufkennung>32019R0947</abrufkennung></gesetz></inhalt></importindex>',
   );
   document.body.append(dom.host);
   await starten();

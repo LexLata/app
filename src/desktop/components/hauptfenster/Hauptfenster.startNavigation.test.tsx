@@ -37,7 +37,7 @@ vi.mock('@/desktop/lib/persistenz/fenster/fenster.index', () => ({
   FensterUebernahmeFehler: class extends Error {},
 }));
 vi.mock('@/lib/import/importindex/importindex.index', () => ({
-  synchronisiereStartupImportindizes: async () => {},
+  bereiteImportindizesVor: async () => ({ art: 'vollstaendig' }),
 }));
 vi.mock('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index', () => ({
   pruefeMarkierungenNachQuellenaktualisierung: async () => {},

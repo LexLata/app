@@ -172,7 +172,9 @@ it('prüft den Kandidaten erneut und übernimmt keine überholte Antwort aus Tab
   const invalidiere = io.global.get('importindex-geaendert');
   assert(invalidiere);
   await act(async () =>
-    invalidiere({ payload: { kategorie: 'de-bund', absender: 'anderes-fenster' } }),
+    invalidiere({
+      payload: { kategorie: 'de-bund', inhaltGeaendert: true, absender: 'anderes-fenster' },
+    }),
   );
   expect(istAktiv(menueId)).toBe(false);
   await menue();
@@ -342,15 +344,15 @@ it.each([
     name: 'fehlt',
     gesetzSperre: true,
     art: 'bedienhinweis',
-    text: 'TestG (de-bund) ist nicht mehr installiert.',
+    ursache: 'nicht mehr auf dem Gerät',
   },
   {
     name: 'bereits bearbeitet',
     gesetzSperre: false,
     art: 'bedienhinweis',
-    text: 'TestG (de-bund) wird bereits bearbeitet.',
+    ursache: 'bereits bearbeitet',
   },
-])('räumt bei $name den Fortschritt ohne Erfolg auf', async ({ gesetzSperre, art, text }) => {
+])('räumt bei $name den Fortschritt ohne Erfolg auf', async ({ gesetzSperre, art, ursache }) => {
   const basis = io.invoke.getMockImplementation();
   assert(basis);
   io.invoke.mockImplementation((name, args) =>
@@ -358,7 +360,10 @@ it.each([
   );
   await mount(gesetz);
   await menue();
-  expect(leseBannerStand()).toEqual([expect.objectContaining({ art, text })]);
+  const banner = leseBannerStand();
+  expect(banner).toEqual([expect.objectContaining({ art })]);
+  expect(banner[0]?.text).toContain('TestG (de-bund)');
+  expect(banner[0]?.text).toContain(ursache);
   expect(io.fetch).not.toHaveBeenCalled();
 });
 

@@ -4,7 +4,10 @@ export {
   type GeladeneGesetzeOptionen,
   type GesetzLader,
 } from './geladeneGesetze';
-export { bereinigeGesetzeskurzbefehleNachAbgleich } from './gesetzeskurzbefehlStartAbgleich';
+export {
+  bereinigeGesetzeskurzbefehleNachAbgleich,
+  bereinigeAusgewaehlteGesetzeNachAbgleich,
+} from './startbereinigung';
 export {
   bereiteSuchverzeichnisVor,
   pruefeGesetzdateienNachImport,
@@ -13,6 +16,6 @@ export {
   loeseNormzielNachImportAuf,
 } from './suchverzeichnisVorbereitung';
 
-export { gleicheGesetzesdatenAb } from './gesetzesdaten';
+export { gleicheGesetzesdatenAb, uebernehmeGesetzImportmetadaten } from './gesetzesdaten';
 
-export { gleicheGesetzHintergrundtitelAb } from './gesetzTitelabgleich';
+export { gleicheTitelBeimStartAb } from './gesetzTitelabgleich';

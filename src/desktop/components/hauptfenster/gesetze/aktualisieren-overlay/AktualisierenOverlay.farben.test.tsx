@@ -27,7 +27,8 @@ it('unterscheidet keine Neuerungen von Aktualisiert in der Haupttextfarbe', asyn
         einzelaktionGesperrt={false}
         sammelaktionGesperrt={false}
         sammelbeschriftung="Alle aktualisieren"
-        zuletztAktualisiert={null}
+        zuletztGeprueft={null}
+        direktwarnung={false}
         abschluss={null}
         onEinzeln={() => {}}
         onAlle={() => {}}

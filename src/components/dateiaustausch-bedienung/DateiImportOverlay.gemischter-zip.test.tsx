@@ -15,7 +15,6 @@ import {
 import { importierePfade } from '@/test/import/dateiImportTesthilfe';
 import { initialisiereMarkierungen } from '@/lib/markierungen/markierungskonflikte/markierungskonflikte.index';
 import { ladeMarkierungen } from '@/lib/markierungen/eintrag/eintrag.index';
-import { setzeReservierteTastenkuerzel } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
 
 const gesetz = { normgeber: 'de-bund', kurztitel: 'BGB' };
 const favoriten = 'favoriten/BGB_de-bund-favoriten.xml';
@@ -33,7 +32,7 @@ function dateien(teilweise = false, version = '1') {
     'Daten/lesezeichen.xml':
       '<lesezeichen version="1"><inhalt><eintrag><gesetz normgeber="de-bund">BGB</gesetz><bezeichnung>1</bezeichnung></eintrag></inhalt></lesezeichen>',
     'Daten/Kurzbefehle.xml':
-      '<gesetzeskurzbefehle version="1"><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">e</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>',
+      '<gesetzeskurzbefehle version="1"><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">g</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>',
     'Titel/BGB.xml':
       '<nichtamtlicheTitel version="1"><infos><gesetz normgeber="de-bund">BGB</gesetz></infos><inhalt><norm><bezeichnung>§ 1</bezeichnung><titel>Mein Titel</titel></norm></inhalt></nichtamtlicheTitel>',
     'Optionen/Einstellungen.xml':
@@ -47,7 +46,6 @@ beforeEach(() => {
   vorbereiten();
   alleBannerSchliessen();
   initialisiereMarkierungen();
-  setzeReservierteTastenkuerzel([]);
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -249,7 +247,7 @@ it('übernimmt aus einer mobilen Sammlung alle drei Importindizes und gemeinsame
     (normgeber) =>
       [
         `Importindizes/${normgeber}.xml`,
-        `<importindex version="1"><infos><verarbeitungszeit>2030-01-01T00:00:00Z</verarbeitungszeit><normgeber>${normgeber}</normgeber><datenquelle name="Behörde"/></infos><inhalt/></importindex>`,
+        `<importindex version="1"><infos><quellabrufzeit>2026-11-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-11-01T00:00:00Z</letzteNeuerung><normgeber>${normgeber}</normgeber><datenquelle name="Behörde"/></infos><inhalt/></importindex>`,
       ] as const,
   );
   const ergebnis = await importieren(false, '1', {

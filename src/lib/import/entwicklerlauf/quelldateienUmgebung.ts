@@ -1,63 +1,47 @@
 // quelldateienUmgebung.ts
-// Tauri-Anbindung der Bundes- und BW-Quelle ohne Zugriff auf PräfixstrukturXML oder App-Speicher.
+// Tauri-Anbindung der reinen Bund- und BW-Quellenbeschaffung eines Dateiauftrags: Erreichbarkeit,
+// Abruf (BW über das Hintergrundfenster) und Speicherung der Quelle. Kein GesetzesXML, kein
+// Referenzkontext; die physischen Dateinamen ordnet der native Teil anhand des Auftrags zu.
 import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW } from '@/lib/domain/gesetz/normgeber';
-import { erzeugeArbeitsdateinamen } from './arbeitsdateienLesen';
 import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
-import { alleImportindexEintraege } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
-import {
-  ladeUndEntpackeVonGesetzeImInternet,
-  importiereBundXML,
-} from '@/lib/import/intern/bund/bund.index';
-import {
-  taggeGesetzesXMLMitKontext,
-  type ReferenzKontext,
-} from '@/lib/import/intern/importabschluss/importabschluss.index';
-import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
+import { ladeUndEntpackeVonGesetzeImInternet } from '@/lib/import/intern/bundquelle/bundquelle.index';
 import { pruefeQuelleErreichbar } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
-import { ladeGesetzHTMLBW, parseGeladenesGesetz } from '@/lib/import/intern/bw/bw.index';
+import { ladeGesetzHTMLBW } from '@/lib/import/intern/bw/bw.index';
 import { beobachteEntwicklerlauf } from './entwicklerlaufDiagnose';
-import {
-  erzeugeGesetzesXML,
-  beschaffeBundQuelldatei,
-  beschaffeBWQuelldatei,
-  type BeschaffungsUmgebung,
-  type BeschaffungsErgebnis,
-} from './beschaffung';
-import type { GesetzesXMLUmgebung } from './gesetzesxmlLauf';
+import { beschaffeBundQuelle, beschaffeBWQuelle, type QuellenUmgebung } from './beschaffung';
 import type { QuelldateienUmgebung } from './quelldateienLauf';
+import type { ImportindexSucheEintrag } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
+import type { ImportErgebnis } from '@/lib/import/intern/gesetzesxml-erzeugung/gesetzesxml-erzeugung.index';
+
+/** Lädt die Quelle eines Bundes- oder BW-Gesetzes (BW über das Hintergrundfenster). */
+async function ladeQuelleAusDemNetz(
+  normgeber: typeof NORMGEBER_DE_BUND | typeof NORMGEBER_DE_BW,
+  e: ImportindexSucheEintrag,
+  ausgabe: (zeile: string) => void | Promise<void>,
+): Promise<ImportErgebnis> {
+  if (normgeber === NORMGEBER_DE_BW) {
+    await ausgabe(`${e.kurztitel}: Abruf (BW-Hintergrundfenster)`);
+    const geladen = await ladeGesetzHTMLBW(e);
+    return 'fehler' in geladen
+      ? { fehler: geladen.fehler.meldung }
+      : { xmlString: geladen.gesamtausgabeHTML };
+  }
+  return ladeUndEntpackeVonGesetzeImInternet(
+    e.abrufkennung,
+    e.kurztitel,
+    `Gesetz „${e.kurztitel}“ konnte nicht geladen werden.`,
+  );
+}
 
 export function erzeugeTauriQuelldateienUmgebung(
-  kontext: ReferenzKontext,
-  normgeber: typeof NORMGEBER_DE_BUND | typeof NORMGEBER_DE_BW = NORMGEBER_DE_BUND,
-  anbindung?: Pick<BeschaffungsUmgebung, 'pause' | 'zufall'> & {
-    ausgabe(zeile: string): void | Promise<void>;
-  },
-): GesetzesXMLUmgebung<Awaited<ReturnType<typeof erzeugeGesetzesXML>>> &
-  QuelldateienUmgebung<BeschaffungsErgebnis> {
-  const dateinamen = erzeugeArbeitsdateinamen();
-  let gesetzesxml = new Set<string>();
-  const umgebung: GesetzesXMLUmgebung<Awaited<ReturnType<typeof erzeugeGesetzesXML>>> &
-    QuelldateienUmgebung<BeschaffungsErgebnis> = {
-    async erzeuge(eintrag) {
-      const quelle = await rufeBefehl('entwicklerlauf_arbeitsdatei_lesen', {
-        art: 'quelle',
-        kurztitel: dateinamen.fuer('quelle', eintrag.kurztitel),
-      });
-      if (quelle === null) throw new Error(`${eintrag.kurztitel}: Quelldatei fehlt beim Lesen.`);
-      return erzeugeGesetzesXML(quelle, eintrag, beschaffung);
-    },
-    async leseDateistand() {
-      const stand = await rufeBefehl('entwicklerlauf_dateistand');
-      dateinamen.uebernehme(stand);
-      gesetzesxml = new Set(stand.gesetzesxml.map((k) => k.toLowerCase()));
-      return stand;
-    },
-    ladeKandidaten: () => alleImportindexEintraege(normgeber),
+  normgeber: typeof NORMGEBER_DE_BUND | typeof NORMGEBER_DE_BW,
+): QuelldateienUmgebung {
+  const umgebung: QuelldateienUmgebung = {
     async pruefeErreichbarkeit() {
       return (await pruefeQuelleErreichbar(normgeber)).fehler ?? null;
     },
     async beschaffe(eintrag) {
-      if (normgeber === NORMGEBER_DE_BUND) return beschaffeBundQuelldatei(eintrag, beschaffung);
+      if (normgeber === NORMGEBER_DE_BUND) return beschaffeBundQuelle(eintrag, quellen);
       const diagnose = beobachteEntwicklerlauf(eintrag.kurztitel, (zeile) =>
         umgebung.ausgabe(zeile),
       );
@@ -67,61 +51,15 @@ export function erzeugeTauriQuelldateienUmgebung(
         diagnose.beenden();
       }
     },
-    ausgabe: (zeile) =>
-      anbindung ? anbindung.ausgabe(zeile) : rufeBefehl('entwicklerlauf_ausgabe', { zeile }),
+    ausgabe: (zeile) => rufeBefehl('entwicklerlauf_ausgabe', { zeile }),
   };
-  const beschaffung: BeschaffungsUmgebung = {
-    laden: async (e) => {
-      if (normgeber === NORMGEBER_DE_BW) {
-        await umgebung.ausgabe(`${e.kurztitel}: Abruf (BW-Hintergrundfenster)`);
-        const geladen = await ladeGesetzHTMLBW(e);
-        return 'fehler' in geladen
-          ? { fehler: geladen.fehler.meldung }
-          : { xmlString: geladen.gesamtausgabeHTML };
-      }
-      return ladeUndEntpackeVonGesetzeImInternet(
-        e.abrufkennung,
-        `Gesetz „${e.kurztitel}“ konnte nicht geladen werden.`,
-      );
-    },
-    async loescheGesetzesXML(kurztitel) {
-      await rufeBefehl('entwicklerlauf_arbeitsdatei_loeschen', {
-        art: 'gesetzesxml',
-        kurztitel: dateinamen.fuer('gesetzesxml', kurztitel),
-      });
-      return gesetzesxml.delete(kurztitel.toLowerCase());
-    },
+  const quellen: QuellenUmgebung = {
+    laden: (e) => ladeQuelleAusDemNetz(normgeber, e, (z) => umgebung.ausgabe(z)),
     schreibeQuelle: (kurztitel, inhalt) =>
-      rufeBefehl('entwicklerlauf_arbeitsdatei_schreiben', {
-        art: 'quelle',
-        kurztitel: dateinamen.fuer('quelle', kurztitel),
-        inhalt,
-      }),
-    konvertieren: (quelle, e) =>
-      normgeber === NORMGEBER_DE_BUND
-        ? importiereBundXML(quelle, 'Gesetze im Internet', e.kurztitel)
-        : parseGeladenesGesetz(quelle, e.kurztitel),
-    nachbereiten: (xml, e) => taggeGesetzesXMLMitKontext(xml, e.kurztitel, normgeber, kontext),
-    parsen: parseGesetzesXML,
-    async schreibeGesetzesXML(kurztitel, inhalt) {
-      await rufeBefehl('entwicklerlauf_arbeitsdatei_schreiben', {
-        art: 'gesetzesxml',
-        kurztitel: dateinamen.fuer('gesetzesxml', kurztitel),
-        inhalt,
-      });
-      gesetzesxml.add(kurztitel.toLowerCase());
-    },
-    pause: (ms) =>
-      anbindung ? anbindung.pause(ms) : new Promise((resolve) => setTimeout(resolve, ms)),
-    zufall: () => (anbindung ? anbindung.zufall() : Math.random()),
+      rufeBefehl('entwicklerlauf_arbeitsdatei_schreiben', { art: 'quelle', kurztitel, inhalt }),
+    pause: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    zufall: Math.random,
   };
-  const beschaffeBW = beschaffeBWQuelldatei(beschaffung);
+  const beschaffeBW = beschaffeBWQuelle(quellen);
   return umgebung;
-}
-
-export function erzeugeTauriGesetzesXMLUmgebung(
-  kontext: ReferenzKontext,
-  normgeber: typeof NORMGEBER_DE_BUND | typeof NORMGEBER_DE_BW,
-): GesetzesXMLUmgebung {
-  return erzeugeTauriQuelldateienUmgebung(kontext, normgeber);
 }

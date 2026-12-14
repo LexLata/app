@@ -93,19 +93,15 @@ export async function appDatenSchreiben(
   });
 }
 
-/** Ausschließlich unveränderter Gesetzbestand mit aufgefrischter Verarbeitungszeit.
- * Native Prüfung des aktuellen Dateiinhalts erfolgt unter beiden Sperren. */
-export async function appDatenVerarbeitungszeitAuffrischen(
+/** Ersetzt oder ergänzt Q/N im GesetzesXML. Die native Operation verweigert
+ * Änderungen am übrigen XML oder bei einem seit der Prüfung veränderten Dateistand. */
+export async function appDatenGesetzesmetadatenAktualisieren(
   relativerPfad: string,
   inhalt: string,
   token: string,
+  erwartet: string,
 ): Promise<void> {
-  await rufeBefehl('atomar_datei_schreiben', {
-    relativerPfad,
-    inhalt,
-    token,
-    nurVerarbeitungszeit: true,
-  });
+  await rufeBefehl('aktualisiere_gesetzesmetadaten', { relativerPfad, inhalt, token, erwartet });
 }
 
 /** Löscht eine Datei nativ koordiniert; native Fehler werden durchgereicht. */
@@ -135,6 +131,11 @@ export async function appDatenExistiert(
   optionen?: Omit<ExistsOptions, 'baseDir'>,
 ): Promise<boolean> {
   return exists(await appDatenPfad(relativerPfad), optionen);
+}
+
+/** Prüft bei Importindizes auch Fehler beim Lesen der Dateimetadaten. */
+export function appDatenImportindexExistiert(relativerPfad: string): Promise<boolean> {
+  return rufeBefehl('importindex_existiert', { relativerPfad });
 }
 
 /** Gemeinsamer AppData-Unterordner für gesetzeskurzbefehle.xml und die beiden

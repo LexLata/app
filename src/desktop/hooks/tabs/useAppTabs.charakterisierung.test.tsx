@@ -132,11 +132,11 @@ it('aktualisiert und patcht ausschließlich benannte Gesetze', async () => {
   const elemente = tabs.holeTabGesetz(tabs.tabs[0])?.elemente;
   await act(async () =>
     tabs.gesetzInfoInTabsPatchen(
-      [{ ...frisch, verarbeitungszeit: new Date('2026-10-20') }],
+      [{ ...frisch, quellabrufzeit: new Date('2026-10-20') }],
       [referenzVon(gesetz)],
     ),
   );
-  expect(tabs.holeTabGesetz(tabs.tabs[0])?.verarbeitungszeit).toEqual(new Date('2026-10-20'));
+  expect(tabs.holeTabGesetz(tabs.tabs[0])?.quellabrufzeit).toEqual(new Date('2026-10-20'));
   expect(tabs.holeTabGesetz(tabs.tabs[0])?.elemente).toBe(elemente);
   expect(tabs.tabs[0]?.reloadVersion).toBe(1);
   expect(tabs.tabs[1]).toBe(unberuehrt);
@@ -197,7 +197,7 @@ it.each(['de-bund', 'unbekannt'])(
     expect(tabs.scrollPositionenRef.current[key]).toBe(scroll);
     expect(tabs.einklappZustandRef.current[key]).toBe(klappen);
     expect(tabs.verlaufLesen(erster!)?.eintraege).toEqual([eintrag]);
-    const frisch = { ...andersGeschrieben, verarbeitungszeit: new Date('2026-10-20') };
+    const frisch = { ...andersGeschrieben, quellabrufzeit: new Date('2026-10-20') };
     await act(async () => tabs.gesetzeAktualisierenInTabs([frisch], [referenzVon(frisch)]));
     expect(tabs.holeTabGesetz(tabs.tabs[0])).toBe(frisch);
     expect(tabs.tabs[0]?.reloadVersion).toBe(1);

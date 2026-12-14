@@ -12,7 +12,7 @@ it('verlangt den Kurztitel, lässt bislang nicht zugesagte Angaben optional', ()
   expectTypeOf<Omit<GesetzInfos, 'kurztitel'>>().not.toExtend<GesetzInfos>();
   expectTypeOf<GesetzInfos['langtitel']>().toEqualTypeOf<string | undefined>();
   expectTypeOf<GesetzInfos['normgeber']>().toEqualTypeOf<string>();
-  expectTypeOf<GesetzInfos['verarbeitungszeit']>().toEqualTypeOf<Date | undefined>();
+  expectTypeOf<GesetzInfos['quellabrufzeit']>().toEqualTypeOf<Date | undefined>();
   expectTypeOf<GesetzInfos['ausfertigung']>().toEqualTypeOf<string | undefined>();
   expectTypeOf<ReturnType<typeof leseGesetzInfos>>().toEqualTypeOf<GesetzInfos | null>();
 });

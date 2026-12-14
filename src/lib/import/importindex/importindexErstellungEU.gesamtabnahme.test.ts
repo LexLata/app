@@ -2,11 +2,17 @@
 // Gesamtabnahme: EU-Erstellung, gespeichertes XML, Suche und kuratierte Überlagerung.
 import { kuratierteEuropaFixture } from '@/test/import/europaImportFixtures';
 import { expect, it, vi } from 'vitest';
+import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fuehreCloudLaufAus } from '@/lib/import/cloud/cloud.index';
 import { pruefeSchema } from '@/../scripts/pruefungen/fachlogik/schema/schema-hilfe';
 
 const m = vi.hoisted(() => ({ dateien: new Map<string, string>(), fetch: vi.fn() }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: m.fetch }));
 vi.mock('@/lib/persistenz/kern/kern.index', () => ({
+  mitDateiSperre: (_pfad: string, aktion: (token: string) => Promise<unknown>) => aktion('sperre'),
+  appDatenImportindexExistiert: async (pfad: string) => m.dateien.has(pfad),
   appDatenLesen: async (pfad: string) => {
     const xml = m.dateien.get(pfad);
     if (xml === undefined) throw new Error(`Testdatei fehlt: ${pfad}`);
@@ -29,6 +35,7 @@ import { aktualisiereImportindex } from './importindex.index';
 import {
   alleImportindexEintraege,
   parseImportindex,
+  validiereCloudImportindex,
   leseImportindexAbgleichsSnapshot,
 } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
 import { berechneTreffer } from '@/lib/domain/app/oeffnen/oeffnen.index';
@@ -42,13 +49,23 @@ it('führt den erzeugten EU-Index durch Validierung, Suche und DSGVO-Überlageru
       value: i === 678 ? 'Verordnung zum Schutz personenbezogener Daten' : `Verordnung ${i + 1}`,
     },
   }));
-  m.fetch.mockResolvedValue(Response.json({ results: { bindings } }));
-
-  expect(await aktualisiereImportindex('eu')).toEqual({ erfolg: true, anzahl: 1000 });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
+  m.fetch.mockImplementationOnce(async () => {
+    vi.setSystemTime(new Date('2026-01-01T12:01:00Z'));
+    return Response.json({ results: { bindings } });
+  });
+  try {
+    expect(await aktualisiereImportindex('eu')).toEqual({ erfolg: true, anzahl: 1000 });
+  } finally {
+    vi.useRealTimers();
+  }
   const gespeichert = m.dateien.get('importindizes/eu.xml');
   expect(gespeichert).toBeDefined();
   const { xml } = await leseImportindexAbgleichsSnapshot('eu');
   expect(xml).toBe(gespeichert);
+  expect(xml).toContain('<quellabrufzeit>2026-01-01T12:00:00Z</quellabrufzeit>');
+  expect(xml).toContain('<letzteNeuerung herkunft="nutzer">2026-01-01T12:00:00Z</letzteNeuerung>');
   const schema = await pruefeSchema('importindex', xml);
   expect(schema.valid, JSON.stringify(schema.errors)).toBe(true);
 
@@ -73,4 +90,51 @@ it('führt den erzeugten EU-Index durch Validierung, Suche und DSGVO-Überlageru
   // Die Überlagerung verändert die Suchsicht, nicht das erzeugte XML.
   expect((await leseImportindexAbgleichsSnapshot('eu')).xml).toBe(xml);
   expect(m.fetch).toHaveBeenCalledOnce();
+
+  const basis = await mkdtemp(join(tmpdir(), 'lexlata-eu-app-und-cloud-'));
+  try {
+    const bestand = join(basis, 'bestand');
+    const ausgabe = join(basis, 'staging');
+    const repository = join(basis, 'app');
+    const schema = 'docs/schema/importindex.rng';
+    const datei = 'importindizes/eu.xml';
+    const ressourcen = join(repository, 'src-tauri', 'resources');
+    await Promise.all([
+      mkdir(bestand),
+      mkdir(join(repository, 'docs/schema'), { recursive: true }),
+      mkdir(join(ressourcen, 'importindizes'), { recursive: true }),
+    ]);
+    await Promise.all([
+      writeFile(
+        join(bestand, 'grundbestand.xml'),
+        await readFile('docs/doku/testdaten/grundbestand.xml', 'utf8'),
+      ),
+      writeFile(join(repository, schema), await readFile(schema, 'utf8')),
+      writeFile(
+        join(ressourcen, datei),
+        xml.replace('Verordnung zum Schutz personenbezogener Daten', 'Vorheriger Titel'),
+      ),
+    ]);
+    const ausgaben: string[] = [];
+    const exitcode = await fuehreCloudLaufAus(
+      { normgeber: 'eu', importindex: true, bestand, ausgabe },
+      {
+        repository,
+        env: {},
+        abrufen: async () => Response.json({ results: { bindings } }),
+        signal: new AbortController().signal,
+        ausgeben: (zeile) => ausgaben.push(zeile),
+        melden: (zeile) => ausgaben.push(zeile),
+        erstellePruefPR: async () => {},
+      },
+    );
+    expect(exitcode).toBe(0);
+    expect(ausgaben).toContain('Importindex Europarecht: neu');
+    const cloud = await readFile(join(ausgabe, datei), 'utf8');
+    expect(validiereCloudImportindex(cloud, 'eu').doc.querySelector('inhalt')?.outerHTML).toBe(
+      new DOMParser().parseFromString(xml, 'application/xml').querySelector('inhalt')?.outerHTML,
+    );
+  } finally {
+    await rm(basis, { recursive: true, force: true });
+  }
 });

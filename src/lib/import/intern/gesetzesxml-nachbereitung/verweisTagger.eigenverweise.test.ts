@@ -2,7 +2,8 @@
 // Vereinbartes XML-Format für Eigenverweise und unveränderte Fremdverweise.
 import { bereiteGesetzesbezeichnungenVor } from '@/lib/domain/verweiserkennung/verweiserkennung.index';
 import { expect, it } from 'vitest';
-import { entferneBestehendeVerweise, taggeVerweise } from './gesetzesxml-nachbereitung.index';
+import { entferneBestehendeVerweise } from './gesetzesxml-nachbereitung.index';
+import { taggeVerweise } from './verweisTagger';
 
 const bgb = { kurztitel: 'BGB', normgeber: 'de-bund', langtitel: 'Bürgerliches Gesetzbuch' };
 

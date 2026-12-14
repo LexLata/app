@@ -40,6 +40,7 @@ const schluessel = 'tab-' + gesetzesreferenzSchluessel(gesetz);
 const einklappZustandRef: { current: Record<string, EinklappZustand> } = { current: {} };
 let ablauf: ReturnType<typeof useEinfuehrungsAblauf>;
 let overlay: AktivesOverlay | null;
+const NORMMODUS = { modus: 'normmodus' } as const;
 let warFavorit: boolean;
 const zuklappen = vi.fn();
 const aufklappen = vi.fn();
@@ -63,6 +64,8 @@ function Probe() {
     klappstufenStatus: status.klappstufenStatus,
     klappstufenStatusRef: status.klappstufenStatusRef,
     aktivesOverlay: overlay,
+    // Die Tests öffnen die Suche nur in Norm öffnen.
+    suchziel: overlay === 'suche' ? NORMMODUS : null,
     handleFavoritSpeichern: speicher.handleFavoritSpeichern,
     handleLesezeichenSpeichern: speicher.handleLesezeichenSpeichern,
     leistenTauschen,
@@ -86,7 +89,7 @@ async function norm(aktivesElementId: string) {
   await zeichne();
 }
 async function bisFavorit() {
-  overlay = 'oeffnen';
+  overlay = 'suche';
   await zeichne();
   await act(async () => ablauf.onOeffnenNavigation());
   expect(ablauf.einfuehrungTeilaktion).toBe(2);
@@ -383,7 +386,7 @@ it.each([false, true])(
 );
 
 it('löscht den Verbindungshinweis beim Schließen und beim Wechsel der Teilaktion', async () => {
-  overlay = 'oeffnen';
+  overlay = 'suche';
   await zeichne();
   expect(ablauf.einfuehrungTeilaktion).toBe(1);
   await act(async () => ablauf.onKeineVerbindung(true));
@@ -392,7 +395,7 @@ it('löscht den Verbindungshinweis beim Schließen und beim Wechsel der Teilakti
   overlay = null;
   await zeichne();
   expect(ablauf.keineVerbindung).toBe(false);
-  overlay = 'oeffnen';
+  overlay = 'suche';
   await zeichne();
   await act(async () => ablauf.onKeineVerbindung(true));
   await act(async () => ablauf.onOeffnenNavigation());

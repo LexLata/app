@@ -1,9 +1,9 @@
 // Prüft die umkehrbare Dateinamenbildung für vollständige Gesetzesreferenzen.
+import { kurztitelDateiname } from '@/lib/domain/gesetz/gesetzDateinamenKodierung';
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
   dateiBasis,
-  kurztitelDateiname,
   referenzAusDateiBasis,
   nichtamtlicheTitelRessourcenPfad,
 } from './gesetzDateiname';

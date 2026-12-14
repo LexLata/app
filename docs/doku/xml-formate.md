@@ -1,31 +1,30 @@
 # XML-Formate der App – Referenz
 
-Verbindliche Referenz für die von der App geschriebenen und mitgelieferten
-XML-Formate (Ist-Zustand); der Datenbankindex ist ein Entwurf. Beispiele erläutern einzelne Strukturen;
-Einrückung von Mixed Content ist keine Vorlage zum Umformatieren von Dateien.
-Begriffe: [GLOSSAR](../GLOSSAR.md).
+Verbindliche Referenz für die XML-Formate der App und den Datenbankindex.
+Die Beispiele zeigen einzelne Strukturen. Die Einrückung von Mixed Content
+dient der Lesbarkeit.
+Begriffe: [GLOSSAR](../GLOSSAR.md). Abläufe der Datenbankaktualisierung: [LexLata-Datenbank](datenbank.md).
 
 Das abgeleitete Suchverzeichnis ist die JSON-Ausnahme und kein XML-Format;
 Dateivertrag und Wiederaufbau: [Abgeleitete Daten](abgeleitete-daten.md).
 
 ## Formate
 
-| Format                   | Wurzel                 | Datei                                                                                                                             | Details                                                                      | Schema                                                         |
-| ------------------------ | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
-| Gesetz                   | `gesetz`               | `gesetze/{Kurztitel}_{Normgeber}.xml`; Ressource: `europa/EMRK_europarat.xml`                                                     | [gesetz.md](xml-formate/gesetz.md)                                           | [gesetz.rng](../schema/gesetz.rng)                             |
-| Markierungen             | `markierungen`         | `markierungen/{Kurztitel}_{Normgeber}-markierungen.xml`                                                                           | [markierungen.md](xml-formate/markierungen.md)                               | [markierungen.rng](../schema/markierungen.rng)                 |
-| Markierungskonflikte     | `markierungskonflikte` | `markierungskonflikte.xml` (AppData-Wurzel)                                                                                       | [markierungen.md](xml-formate/markierungen.md#markierungskonflikte)          | [markierungskonflikte.rng](../schema/markierungskonflikte.rng) |
-| Favoriten                | `favoriten`            | `favoriten/{Kurztitel}_{Normgeber}-favoriten.xml`                                                                                 | [nutzerdaten.md](xml-formate/nutzerdaten.md#favoriten)                       | [favoriten.rng](../schema/favoriten.rng)                       |
-| Lesezeichen              | `lesezeichen`          | `lesezeichen/lesezeichen.xml`                                                                                                     | [nutzerdaten.md](xml-formate/nutzerdaten.md#lesezeichen)                     | [lesezeichen.rng](../schema/lesezeichen.rng)                   |
-| Ausgewählte Gesetze      | `ausgewaehlteGesetze`  | `ausgewaehlte-gesetze/ausgewaehlte-gesetze.xml`                                                                                   | [nutzerdaten.md](xml-formate/nutzerdaten.md#ausgewählte-gesetze)             | [ausgewaehlte-gesetze.rng](../schema/ausgewaehlte-gesetze.rng) |
-| Gesetzeskurzbefehle      | `gesetzeskurzbefehle`  | `einstellungen/gesetzeskurzbefehle.xml`                                                                                           | [nutzerdaten.md](xml-formate/nutzerdaten.md#gesetzeskurzbefehle)             | [gesetzeskurzbefehle.rng](../schema/gesetzeskurzbefehle.rng)   |
-| Einstellungen            | `einstellungen`        | Export und `einstellungen/einstellungen-backup.xml`                                                                               | [nutzerdaten.md](xml-formate/nutzerdaten.md#einstellungen-export)            | [einstellungen.rng](../schema/einstellungen.rng)               |
-| Importindex              | `importindex`          | `importindizes/de-bund.xml`, `importindizes/de-bw.xml`, `importindizes/eu.xml`                                                    | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#importindex)         | [importindex.rng](../schema/importindex.rng)                   |
-| Nichtamtliche Titel      | `nichtamtlicheTitel`   | `nichtamtliche-titel/{Kurztitel}_{Normgeber}-nichtamtliche-titel.xml`; Ressource unter `src-tauri/resources/nichtamtliche-titel/` | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#nichtamtliche-titel) | [nichtamtliche-titel.rng](../schema/nichtamtliche-titel.rng)   |
-| PräfixstrukturXML        | `praefixstrukturen`    | Datengrundlage `docs/daten/praefixstrukturen/de-bund.xml`, `de-bw.xml`; von der App derzeit nicht genutzt                         | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#präfixstrukturxml)   | [praefixstrukturen.rng](../schema/praefixstrukturen.rng)       |
-| Datenbankindex (Entwurf) | `datenbankindex`       | `datenbankindex.xml`                                                                                                              | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#datenbankindex)      | [datenbankindex.rng](../schema/datenbankindex.rng)             |
-| Grundbestand             | `grundbestand`         | frei wählbar (Entwicklerlauf); mitgeliefert: `docs/doku/testdaten/wichtigste-gesetze.xml`                                         | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#grundbestand)        | [grundbestand.rng](../schema/grundbestand.rng)                 |
-| Verweisaliase            | `verweisaliase`        | Ressource: `src/lib/domain/verweiserkennung/verweisaliase.xml`                                                                    | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#verweisaliase)       | [verweisaliase.rng](../schema/verweisaliase.rng)               |
+| Format               | Wurzel                 | Datei                                                                                                                             | Details                                                                      | Schema                                                         |
+| -------------------- | ---------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Gesetz               | `gesetz`               | `gesetze/{Kurztitel}_{Normgeber}.xml`; Ressource: `europa/EMRK_europarat.xml`                                                     | [gesetz.md](xml-formate/gesetz.md)                                           | [gesetz.rng](../schema/gesetz.rng)                             |
+| Markierungen         | `markierungen`         | `markierungen/{Kurztitel}_{Normgeber}-markierungen.xml`                                                                           | [markierungen.md](xml-formate/markierungen.md)                               | [markierungen.rng](../schema/markierungen.rng)                 |
+| Markierungskonflikte | `markierungskonflikte` | `markierungskonflikte.xml` (AppData-Wurzel)                                                                                       | [markierungen.md](xml-formate/markierungen.md#markierungskonflikte)          | [markierungskonflikte.rng](../schema/markierungskonflikte.rng) |
+| Favoriten            | `favoriten`            | `favoriten/{Kurztitel}_{Normgeber}-favoriten.xml`                                                                                 | [nutzerdaten.md](xml-formate/nutzerdaten.md#favoriten)                       | [favoriten.rng](../schema/favoriten.rng)                       |
+| Lesezeichen          | `lesezeichen`          | `lesezeichen/lesezeichen.xml`                                                                                                     | [nutzerdaten.md](xml-formate/nutzerdaten.md#lesezeichen)                     | [lesezeichen.rng](../schema/lesezeichen.rng)                   |
+| Ausgewählte Gesetze  | `ausgewaehlteGesetze`  | `ausgewaehlte-gesetze/ausgewaehlte-gesetze.xml`                                                                                   | [nutzerdaten.md](xml-formate/nutzerdaten.md#ausgewählte-gesetze)             | [ausgewaehlte-gesetze.rng](../schema/ausgewaehlte-gesetze.rng) |
+| Gesetzeskurzbefehle  | `gesetzeskurzbefehle`  | `einstellungen/gesetzeskurzbefehle.xml`                                                                                           | [nutzerdaten.md](xml-formate/nutzerdaten.md#gesetzeskurzbefehle)             | [gesetzeskurzbefehle.rng](../schema/gesetzeskurzbefehle.rng)   |
+| Einstellungen        | `einstellungen`        | Export und `einstellungen/einstellungen-backup.xml`                                                                               | [nutzerdaten.md](xml-formate/nutzerdaten.md#einstellungen-export)            | [einstellungen.rng](../schema/einstellungen.rng)               |
+| Nichtamtliche Titel  | `nichtamtlicheTitel`   | `nichtamtliche-titel/{Kurztitel}_{Normgeber}-nichtamtliche-titel.xml`; Ressource unter `src-tauri/resources/nichtamtliche-titel/` | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#nichtamtliche-titel) | [nichtamtliche-titel.rng](../schema/nichtamtliche-titel.rng)   |
+| PräfixstrukturXML    | `praefixstrukturen`    | Datengrundlage `docs/daten/praefixstrukturen/de-bund.xml`, `de-bw.xml`; von der App derzeit nicht genutzt                         | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#präfixstrukturxml)   | [praefixstrukturen.rng](../schema/praefixstrukturen.rng)       |
+| Datenbankindex       | `datenbankindex`       | `datenbankindex.xml`                                                                                                              | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#datenbankindex)      | [datenbankindex.rng](../schema/datenbankindex.rng)             |
+| Grundbestand         | `grundbestand`         | frei wählbar (Entwicklerlauf); mitgeliefert: `docs/doku/testdaten/grundbestand.xml`                                               | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#grundbestand)        | [grundbestand.rng](../schema/grundbestand.rng)                 |
+| Verweisaliase        | `verweisaliase`        | Ressource: `src/lib/domain/verweiserkennung/verweisaliase.xml`                                                                    | [indizes-und-titel.md](xml-formate/indizes-und-titel.md#verweisaliase)       | [verweisaliase.rng](../schema/verweisaliase.rng)               |
 
 Querschnittsthema: [Textaufbereitung](xml-formate/textaufbereitung.md)
 (Leerraum und Zeichenkoordinaten im Fließtext; Teil des Markierungsformats,
@@ -78,8 +77,8 @@ eingefroren).
   Ausgenommen sind Gesetze, Importindizes und nichtamtliche Titel (erneut
   beschaffbar), Markierungskonflikte (abgeleitet), Einstellungen (Export und
   Backup), Präfixstrukturen (weisen fehlende oder abweichende Version zurück),
-  der nicht implementierte Datenbankindex und der Grundbestand (weist
-  fehlende oder abweichende Version zurück).
+  der Datenbankindex und der Grundbestand (beide weisen eine fehlende oder
+  abweichende Version zurück).
   Für Markierungen, Favoriten, Lesezeichen und Gesetzeskurzbefehle erhöht jede
   neue gespeicherte Angabe die Version: zusätzliche Elemente oder Attribute,
   neue Markierungsarten und neue Werte. Ihre Schreiber bauen die Dateien aus
@@ -116,27 +115,29 @@ Einstellungen-Vertrag.
   (`2026-09-20T10:15:30Z`).
 - `<verarbeitungszeit>`: Verarbeitungszeitpunkt der App; Schreiber verwenden
   `isoZeitstempel()` aus `xmlVerarbeitung.ts`. Bedeutung je Format: siehe Tabelle.
-- `<letzteNeuerung>`: Zeitpunkt der letzten gespeicherten Inhaltsänderung
-  eines Gesetzes; setzt der Code.
+- Bei Gesetz, [Importindex](xml-formate/indizes-und-titel.md#importindex) und
+  [Datenbankindex](xml-formate/indizes-und-titel.md#datenbankindex) enthält
+  `<quellabrufzeit>` (Q) den Beginn des letzten bestätigten Quellenabrufs,
+  `<letzteNeuerung>` (N) den Abrufbeginn der letzten Inhaltsänderung; Regeln:
+  [LexLata-Datenbank](datenbank.md#4-aktualität-und-zeitstempel).
 - `<geaendert>` bei nichtamtlichen Titeln und beim
   [Grundbestand](xml-formate/indizes-und-titel.md#grundbestand): von Hand gepflegter
   Bearbeitungszeitpunkt.
   Zeitstempel von Markierungen: [Markierungsregel](xml-formate/markierungen.md#zeitstempel).
 - Fachliche Datumsfelder sind keine Zeitstempel: `<stand><aenderungsvermerk>`
   ist Text („Geändert 2023“), `<ausfertigung>` ein Datum ohne Uhrzeit.
-- Lesen: Ein vollständiger Datum-Uhrzeit-Wert in `<verarbeitungszeit>` oder
-  `<letzteNeuerung>` ohne Zeitzone gilt als UTC; eine explizite Zeitzone bleibt
+- Lesen: Ein vollständiger Datum-Uhrzeit-Wert in `<verarbeitungszeit>` ohne Zeitzone gilt als UTC; eine explizite Zeitzone bleibt
   maßgeblich; ein ungültiger Wert ergibt keinen Zeitpunkt. `<geaendert>` nichtamtlicher Titel wird nicht als Datum geparst; `<geaendert>` des
-  Grundbestands muss die Form oben haben, sonst wird die Liste abgewiesen.
+  Grundbestands sowie Q und N in Gesetz, [Importindex](xml-formate/indizes-und-titel.md#importindex) und
+  [Datenbankindex](xml-formate/indizes-und-titel.md#datenbankindex) erfordern die UTC-Form mit `Z`;
+  zukünftige Q und N gelten als ungültig.
 
-| Format                                                    | Bedeutung von `verarbeitungszeit`                                                                                            |
-| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| Gesetz                                                    | Letzte Verarbeitung bzw. Aktualitätsprüfung, auch ohne Inhaltsänderung.                                                      |
-| Markierungen, Favoriten, Lesezeichen, Gesetzeskurzbefehle | Erzeugung des XML beim Speichern des jeweiligen Bestands.                                                                    |
-| Importindex                                               | Erstellung bzw. Auffrischung des Importindex, auch ohne Inhaltsänderung; bloßes Kopieren der Ressource erhält den Zeitpunkt. |
-| Einstellungen                                             | Export: Erstellung des Exports; Backup: Zeitpunkt des Schreibens (letzte Veränderung der Datei).                             |
-| PräfixstrukturXML                                         | Letzte inhaltliche Änderung der geprüften Liste.                                                                             |
-| Datenbankindex (Entwurf)                                  | Vorgesehen: Erzeugung der Datei bei inhaltlicher Änderung.                                                                   |
+| Format                                                    | Bedeutung von `verarbeitungszeit`                                                                |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Markierungen, Favoriten, Lesezeichen, Gesetzeskurzbefehle | Erzeugung des XML beim Speichern des jeweiligen Bestands.                                        |
+| Einstellungen                                             | Export: Erstellung des Exports; Backup: Zeitpunkt des Schreibens (letzte Veränderung der Datei). |
+| PräfixstrukturXML                                         | Letzte inhaltliche Änderung der geprüften Liste.                                                 |
+| Datenbankindex                                            | Erzeugungszeitpunkt der Indexdatei.                                                              |
 
 Markierungskonflikte haben keinen solchen Zeitstempel.
 
@@ -177,8 +178,8 @@ erzeugte Ausgaben des Bauers und deren Nachbereitung. Das Leseschema erlaubt
 zusätzliche Metadaten und unbekannte Textblöcke; bleiben solche Erweiterungen
 bei der Nachbereitung erhalten, gilt für die Ausgabe weiterhin das Leseschema. Die Schemaprüfung läuft nur in Tests mit `xmllint-wasm` und
 ist Teil von `npm run pruefen`. Sie prüft die mitgelieferten XML-Dateien und
-die Ausgaben der Schreiber; für den Datenbankindex gibt es nur Entwurfsbeispiele.
-Er gehört nicht zu den Release-Verträgen; maßgeblich ist sein [Entwurfsstatus](xml-formate/indizes-und-titel.md#datenbankindex). Negativproben sichern Pflichtangaben,
+die Ausgaben der Schreiber und die vollständigen XML-Beispiele in dieser
+Dokumentation. Negativproben sichern Pflichtangaben,
 bekannte Einzelangaben und zulässige Werte. Unbekannte Metadaten und Attribute
 sind an den vorgesehenen Erweiterungsstellen erlaubt, ersetzen aber keine
 Pflichtangaben.

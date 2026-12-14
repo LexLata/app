@@ -8,17 +8,20 @@ import {
   holeInstalliertVorbereitung,
   type VorbereitetesGesetz,
 } from './suchbestand/oeffnenInstallierte';
-import { sortiereNachAnzeige, type Anzeigezeitpunkte } from './oeffnenAnzeige';
+import type { Anzeigezeitpunkte } from './oeffnenAnzeige';
+import { priorisiereGesetze } from './oeffnenTitel';
 import { parseSuchanfrage, type Suchanfrage } from './oeffnenAnfrage';
-import { RANGLISTENREFERENZEN, gesetzesrang } from './gesetzesrangliste';
+import { RANGLISTENREFERENZEN } from './gesetzesrangliste';
 import {
   holeImportindexVorbereitung,
   type ImportindexEintraege,
+  type ImportindexKandidat,
 } from './suchbestand/oeffnenVorberechnung';
 import {
   berechneSuchtreffer,
   brauchtIndexFuerAnfrage,
   MAX_TREFFER,
+  leereInstallierteTreffer,
   type SucheTreffer,
 } from './oeffnen';
 
@@ -65,7 +68,7 @@ export function berechneVorlaeufigeVorschlaege(
   const holeInstallierteTreffer = () =>
     (installierteTreffer ??=
       art === 'leer'
-        ? leereVorschlaege(vorbereitung.gesetze, anzeigezeitpunkte)
+        ? leereInstallierteTreffer(vorbereitung.gesetze, anzeigezeitpunkte, true)
         : suche(null, false));
   const brauchtImportindex =
     art === 'leer'
@@ -89,6 +92,7 @@ export function berechneVorlaeufigeVorschlaege(
         index,
         eu,
         anzahl,
+        anzeigezeitpunkte,
       ),
     neuberechnung: suche,
   });
@@ -128,35 +132,6 @@ function anfrageart(anfrage: Suchanfrage, indexpruefung: boolean): Anfrageart {
   return !indexpruefung && !anfrage.gesetzQuery && norm ? 'reine-norm' : 'allgemein';
 }
 
-/** Zuletzt angezeigte lesbare Gesetze (neueste zuerst), danach weitere aus der
- * Gesetzesrangliste in Rangfolge. */
-function leereVorschlaege(
-  lesbar: readonly VorbereitetesGesetz[],
-  zeitpunkte?: Anzeigezeitpunkte,
-): SucheTreffer[] {
-  const angezeigt = (g: VorbereitetesGesetz) => zeitpunkte?.get(g.referenz) ?? 0;
-  const historie = sortiereNachAnzeige(
-    lesbar.filter((g) => angezeigt(g) > 0),
-    zeitpunkte,
-  );
-  const inRangliste = lesbar
-    .filter((g) => !(angezeigt(g) > 0) && gesetzesrang(g.eintrag) < RANGLISTENREFERENZEN.length)
-    .sort((a, b) => gesetzesrang(a.eintrag) - gesetzesrang(b.eintrag));
-  const gesehen = new Set<string>();
-  const treffer: SucheTreffer[] = [];
-  for (const { eintrag: g, referenz: schluessel } of [...historie, ...inRangliste]) {
-    if (gesehen.has(schluessel)) continue;
-    gesehen.add(schluessel);
-    treffer.push({
-      art: 'installiert',
-      gesetzesreferenz: { kurztitel: g.kurztitel, normgeber: g.normgeber },
-      langtitel: g.langtitel,
-    });
-    if (treffer.length >= MAX_TREFFER) break;
-  }
-  return treffer;
-}
-
 /** Importangebote aus der Gesetzesrangliste ohne lesbare installierte Repräsentation, direkt
  * über die Referenz; Sichtbarkeit wie in der bisherigen Suche (Durchführungsaktfilter). */
 function ranglistenImportangebote(
@@ -165,18 +140,24 @@ function ranglistenImportangebote(
   index: ImportindexEintraege,
   euDurchfuehrungsaktSuche: boolean,
   anzahl: number,
+  anzeigezeitpunkte?: Anzeigezeitpunkte,
 ): SucheTreffer[] {
   if (anzahl <= 0) return [];
   const q = kurztitelVergleichsform(suchtext);
   const vorbereitung = holeImportindexVorbereitung(index);
-  const angebote: SucheTreffer[] = [];
+  const angebote: ImportindexKandidat[] = [];
   for (const referenz of RANGLISTENREFERENZEN) {
     if (lesbareReferenzen.has(referenz)) continue;
     const k = vorbereitung
       .map((v) => v.nachReferenz.get(referenz))
       .find((k) => k && (euDurchfuehrungsaktSuche || !k.durchfuehrungsakt || k.titel.kurz === q));
-    if (k) angebote.push({ art: 'index', eintrag: k.eintrag, quelle: k.quelle });
-    if (angebote.length >= anzahl) break;
+    if (k) angebote.push(k);
+    if (!anzeigezeitpunkte?.size && angebote.length >= anzahl) break;
   }
-  return angebote;
+  const reihenfolge = anzeigezeitpunkte?.size
+    ? priorisiereGesetze(angebote, anzeigezeitpunkte)
+    : angebote;
+  return reihenfolge
+    .slice(0, anzahl)
+    .map(({ eintrag, quelle }) => ({ art: 'index', eintrag, quelle }));
 }

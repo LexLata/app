@@ -5,7 +5,6 @@ import { useMobileGeraeteklasse } from './useMobileGeraeteklasse';
 import { useTiefenlinkEmpfang } from '@/hooks/useTiefenlinkEmpfang';
 import type { Navigationsziel } from '@/lib/domain/app/appTypes';
 import type { OeffnenLinkZiel } from '@/lib/domain/app/tiefenLink';
-import { synchronisiereStartupImportindizes } from '@/lib/import/importindex/importindex.index';
 import { zuletztAngezeigteReferenz } from './zielnavigation/zuletztAngezeigtesGesetz';
 import type { useZielnavigation } from './zielnavigation/useZielnavigation';
 
@@ -15,6 +14,8 @@ export function useMobilerAppStart(
   bestandBereit: boolean,
   ziele: Zielnavigation,
   oeffnenLinkAusfuehren: (ziel: OeffnenLinkZiel) => void,
+  /** Startet die gemeinsamen App-Startaufgaben nach der ersten Anzeige. */
+  startaufgabenStarten: () => void,
 ) {
   const [bereit, setBereit] = useState(false);
   const geraeteklasse = useMobileGeraeteklasse();
@@ -42,6 +43,9 @@ export function useMobilerAppStart(
     start.current = null;
     empfang.startAbschliessen();
     setBereit(true);
+    // Nach der ersten Anzeige bzw. bei Importbeginn eines Startlinks; ein Importindexbedarf
+    // davor hat seine Arbeit bereits begonnen und wird vom regulären Schritt übernommen.
+    startaufgabenStarten();
   }
   // Ein Link öffnet über die Zielnavigation; während des Starts wartet dieser auf ihn,
   // bis der Import beginnt. Danach erkennt die Zielnavigation eine erneute Zustellung
@@ -84,8 +88,8 @@ export function useMobilerAppStart(
     if (!bestandBereit || !zustand) return;
     void (async () => {
       try {
-        await synchronisiereStartupImportindizes();
-        if (start.current !== zustand) return;
+        // Kein Warten auf den Importindexabgleich: Installierte Ziele brauchen ihn nicht,
+        // importbedürftige Ziele warten in der Öffnungssteuerung selbst auf ihn.
         const ziel = await empfang.leseStartziel();
         if (start.current !== zustand) return;
         if (ziel) oeffneStartziel(ziel);

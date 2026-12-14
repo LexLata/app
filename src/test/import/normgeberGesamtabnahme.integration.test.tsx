@@ -180,7 +180,7 @@ it('importiert Bundes- und Landesrecht über ihre Indizes bis zu den gespeichert
   ]) {
     gemischterZipNativ.dateien.set(
       `importindizes/${code}.xml`,
-      `<importindex version="1"><infos><verarbeitungszeit>2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>${code}</normgeber><datenquelle name="${datenquellenname}"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>`,
+      `<importindex version="1"><infos><quellabrufzeit>2026-10-26T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-26T00:00:00Z</letzteNeuerung><normgeber>${code}</normgeber><datenquelle name="${datenquellenname}"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>`,
     );
   }
   const bundXML =

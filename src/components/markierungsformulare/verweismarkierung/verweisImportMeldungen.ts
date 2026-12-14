@@ -157,7 +157,9 @@ export async function verarbeiteImportMeldungen(
             abschluss.ergebnis.kategorie === 'unveraendert'
             ? `${titel} ist inhaltlich unverändert; der Prüfzeitpunkt wurde aktualisiert.`
             : `${titel} wurde aktualisiert.`
-          : `Eine Quelldatei für ${titel} wurde geändert.`;
+          : abschluss.art === 'aktualisierung' && abschluss.ergebnis.art === 'keineUebernahme'
+            ? `Für ${titel} ist keine geeignete Aktualisierung verfügbar.`
+            : `Eine Quelldatei für ${titel} wurde geändert.`;
       await verarbeiteBuendel(
         abschluss.meldungen,
         ersterSatz,

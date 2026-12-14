@@ -12,6 +12,8 @@ import {
   mobileAppTestumgebung,
   offeneOverlayArten,
   tippe,
+  kontrollierteUhr,
+  warteAufRuhendeTextansicht,
 } from '@/test/mobile/mobileAppTestumgebung';
 
 const native = vi.hoisted(() => ({ getCurrent: vi.fn() }));
@@ -151,7 +153,7 @@ it('getaggte Verweise: fremdes Gesetz, fehlende Norm mit Startelement und Banner
   // Nicht importiertes Gesetz: Ansicht bleibt.
   await klicke(verweis('Fremdfehl'));
   await vi.waitFor(() =>
-    expect(bannerTexte()).toContain('‚Fehlt‘ ist für den Import nicht verfügbar.'),
+    expect(bannerTexte()).toContain('„Fehlt“ ist für den Import nicht verfügbar.'),
   );
   expect(finde('[aria-label="Gesetzestext"]')).toBe(textA);
 });
@@ -171,17 +173,17 @@ it('fehlende Norm per Tiefenlink über einem Overlay: Startelement, Banner und S
   expect(text()).toContain('Das Linkziel konnte nicht geöffnet werden');
 });
 
-it('nicht ladbares Gesetz über dem Öffnen-Overlay: Stapel, Eingabe und Lesekontext bleiben', async () => {
+it('nicht ladbares Gesetz über dem Suchoverlay: Stapel, Eingabe und Lesekontext bleiben', async () => {
   await starten('lexlata://de-bund/bgb/433');
   const ausgang = finde('[aria-label="Gesetzestext"]');
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  const eingabe = finde<HTMLInputElement>('[data-overlay-art="oeffnen"] input');
+  const eingabe = finde<HTMLInputElement>('[data-overlay-art="suche"] input');
   assert(eingabe);
   await tippe(eingabe, 'Suchtext');
   await warm('lexlata://de-bund/fehlt/1');
   await vi.waitFor(() => expect(text()).toContain('Das Linkziel konnte nicht geöffnet werden'));
-  expect(overlayArten()).toEqual(['oeffnen']);
-  expect(finde<HTMLInputElement>('[data-overlay-art="oeffnen"] input')?.value).toBe('Suchtext');
+  expect(overlayArten()).toEqual(['suche']);
+  expect(finde<HTMLInputElement>('[data-overlay-art="suche"] input')?.value).toBe('Suchtext');
   expect(finde('[aria-label="Gesetzestext"]')).toBe(ausgang);
   expect(aktiv('p433')).toBe(true);
 });
@@ -207,7 +209,7 @@ it('speichert die aktive Stelle über den Klapp-Callback ohne Klappsets und erh�
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
   expect(finde('[data-mobile-hauptansicht]')?.hasAttribute('inert')).toBe(true);
   expect(liesSpeicherbareNorm()).toBe(norm);
-  await klicke(finde('[data-overlay-art="oeffnen"] [aria-label="Zurück"]'));
+  await klicke(finde('[data-overlay-art="suche"] [aria-label="Zurück"]'));
   expect(liesSpeicherbareNorm()).toBe(norm);
 
   // Wechsel: Norm des neuen Gesetzes; Überschrift ist nicht speicherbar.
@@ -234,7 +236,9 @@ it('speichert die aktive Stelle über den Klapp-Callback ohne Klappsets und erh�
 });
 
 it('erhält beim erneuten Öffnen ohne Normziel die laufende Lesestelle und zeigt eine geänderte Fassung', async () => {
+  kontrollierteUhr();
   await starten('lexlata://de-bund/bgb/433');
+  await warteAufRuhendeTextansicht(dom.host);
   await tippeNorm('p1');
   expect(aktiv('p1')).toBe(true);
   const bisher = finde('[aria-label="Gesetzestext"]');
@@ -277,7 +281,9 @@ it('behält ohne Öffnungsauftrag bei einer neuen Fassung die aktive Norm trotz 
 });
 
 it('behält bei aktualisiertem Prüfzeitpunkt die Ansicht und verwendet bei entfallener XML-ID die Rückfallregel', async () => {
+  kontrollierteUhr();
   await starten('lexlata://de-bund/bgb/433');
+  await warteAufRuhendeTextansicht(dom.host);
   const vorher = finde('[aria-label="Gesetzestext"]');
   assert(vorher);
   vorher.scrollTop = 137;
@@ -291,7 +297,7 @@ it('behält bei aktualisiertem Prüfzeitpunkt die Ansicht und verwendet bei entf
   };
   io.dateien.set(
     datei,
-    xml.replace('</infos>', '<verarbeitungszeit>2026-11-30T12:00:00Z</verarbeitungszeit></infos>'),
+    xml.replace('</infos>', '<quellabrufzeit>2026-11-30T12:00:00Z</quellabrufzeit></infos>'),
   );
   await gesetzGeaendert('BGB');
   await vi.waitFor(() => expect(gelesen).toBe(true));
@@ -725,7 +731,7 @@ it('führt nach Nutzerscrollen eine Norm als Leseschritt nach und erhält den Ei
   }
 });
 
-it('übergibt dem Öffnen-Vollbildoverlay das aktive Element als Artikelkontext', async () => {
+it('übergibt dem Suchoverlay das aktive Element als Artikelkontext', async () => {
   io.dateien.set(
     'gesetze/EG_de-bund.xml',
     '<gesetz><infos><kurztitel>EG</kurztitel><normgeber>de-bund</normgeber></infos><inhalt>' +
@@ -740,10 +746,10 @@ it('übergibt dem Öffnen-Vollbildoverlay das aktive Element als Artikelkontext'
   await tippeNorm('246a-3');
   expect(aktiv('246a-3')).toBe(true);
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  const eingabe = finde<HTMLInputElement>('[data-overlay-art="oeffnen"] input');
+  const eingabe = finde<HTMLInputElement>('[data-overlay-art="suche"] input');
   assert(eingabe);
   await tippe(eingabe, '§ 4');
-  const ersterTreffer = finde('[data-overlay-art="oeffnen"] [data-idx="0"]');
+  const ersterTreffer = finde('[data-overlay-art="suche"] [data-idx="0"]');
   expect(ersterTreffer?.textContent).toMatch(/^Art\.\s246a\s?§\s4/);
   await klicke(ersterTreffer);
   await vi.waitFor(() => expect(aktiv('246a-4')).toBe(true));

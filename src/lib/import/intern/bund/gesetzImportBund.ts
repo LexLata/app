@@ -14,7 +14,7 @@ import {
   type ImportindexSucheEintrag,
 } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
 import { pruefeAktualisierungsabbruch } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
-import { ladeUndEntpackeVonGesetzeImInternet } from './gesetzDownloadBund';
+import { ladeUndEntpackeVonGesetzeImInternet } from '@/lib/import/intern/bundquelle/bundquelle.index';
 import {
   pruefeDateibestandVorErstimport,
   taggeUndSpeichereGesetzesXML,
@@ -75,9 +75,11 @@ async function verarbeiteUndSpeichere(
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
   signal?: AbortSignal,
 ): Promise<ImportEinzelErgebnis | AktualisierungsErgebnis> {
+  const abrufbeginn = new Date();
   const download = await ladeUndEntpackeVonGesetzeImInternet(
     eintrag.abrufkennung,
-    `Gesetz „${eintrag.kurztitel}" konnte nicht von gesetze-im-internet.de heruntergeladen werden.`,
+    eintrag.kurztitel,
+    `Gesetz „${eintrag.kurztitel}“ konnte nicht von gesetze-im-internet.de heruntergeladen werden.`,
     fortschritt,
     signal,
   );
@@ -94,6 +96,7 @@ async function verarbeiteUndSpeichere(
     return taggeUndSpeichereGesetzesXML(
       ergebnis.xmlString!,
       ergebnis.kurztitel ?? '',
+      abrufbeginn,
       fortschritt,
       'Importiertes XML konnte nicht gelesen werden.',
       true,
@@ -107,6 +110,7 @@ async function verarbeiteUndSpeichere(
   return taggeUndSpeichereGesetzesXML(
     ergebnis.xmlString!,
     ergebnis.kurztitel ?? '',
+    abrufbeginn,
     fortschritt,
     'Importiertes XML konnte nicht gelesen werden.',
     false,
@@ -131,7 +135,10 @@ export async function importiereVomInternet(
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<ImportEinzelErgebnis> {
-  fortschritt?.({ phase: 'download', meldung: `Suche „${kuerzel}" im Importindex …` });
+  fortschritt?.({
+    phase: 'download',
+    meldung: `Importindex wird nach „${kuerzel}“ durchsucht …`,
+  });
   const suche = await sucheBundeseintrag(kuerzel);
   if ('fehler' in suche) return { art: 'fehler', fehler: suche.fehler };
   const { eintrag } = suche;
@@ -140,7 +147,7 @@ export async function importiereVomInternet(
       art: 'fehler',
       fehler: {
         grund: 'nichtImIndex',
-        meldung: `„${kuerzel}" wurde im Importindex Bundesrecht nicht gefunden. Bitte Kürzel prüfen oder Importindex aktualisieren.`,
+        meldung: `„${kuerzel}“ wurde im Importindex Bundesrecht nicht gefunden. Bitte Kürzel prüfen oder Importindex aktualisieren.`,
       },
     };
   }
@@ -175,7 +182,10 @@ export async function aktualisierungVomInternet(
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
   signal?: AbortSignal,
 ): Promise<AktualisierungsErgebnis> {
-  fortschritt?.({ phase: 'download', meldung: `Suche „${gesetz.kurztitel}" im Importindex …` });
+  fortschritt?.({
+    phase: 'download',
+    meldung: `Importindex wird nach „${gesetz.kurztitel}“ durchsucht …`,
+  });
   const suche = await sucheBundeseintrag(gesetz.kurztitel);
   if ('fehler' in suche) return { art: 'fehler', fehler: suche.fehler };
   const { eintrag } = suche;
@@ -184,7 +194,7 @@ export async function aktualisierungVomInternet(
       art: 'fehler',
       fehler: {
         grund: 'nichtImIndex',
-        meldung: `„${gesetz.kurztitel}" wurde im Importindex Bundesrecht nicht gefunden. Bitte Importindex aktualisieren.`,
+        meldung: `„${gesetz.kurztitel}“ steht nicht im Importindex Bundesrecht und kann deshalb nicht aktualisiert werden.`,
       },
     };
   }

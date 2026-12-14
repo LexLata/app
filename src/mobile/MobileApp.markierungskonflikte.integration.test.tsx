@@ -212,7 +212,7 @@ it('zeigt Laden, ausstehende Prüfung, Lesefehler und leeren Bestand mit aktivem
   const menueeintrag = zeile(overlay('menue'), 'Markierungskonflikte');
   await klicke(menueeintrag);
   const uebersicht = overlay('markierungskonflikte');
-  expect(text(uebersicht)).toContain('Wird geladen…');
+  expect(text(uebersicht)).toContain('Wird geladen …');
   await act(async () => resolve());
   await warteAuf(() => expect(text(uebersicht)).toContain('Keine Markierungskonflikte vorhanden.'));
   expect(text(menueeintrag ?? null)).toBe('Markierungskonflikte');
@@ -666,8 +666,8 @@ async function springeZurZielnorm() {
 }
 
 it('restauriert Eingabe, Klappzustand und Scrollpositionen des gesamten Stacks nach weiterer Navigation', async () => {
-  const suchfeld = () => overlay('oeffnen')?.querySelector('input');
-  const menu = () => overlay('oeffnen')?.querySelector<HTMLElement>('[aria-label="Menü"]');
+  const suchfeld = () => overlay('suche')?.querySelector('input');
+  const menu = () => overlay('suche')?.querySelector<HTMLElement>('[aria-label="Menü"]');
   const scroll = (art: string) => {
     const element = overlay(art)?.querySelector<HTMLElement>(
       art === 'menue' ? '.mobile-menue' : '.mobile-suchtreffer-scroll',
@@ -679,7 +679,7 @@ it('restauriert Eingabe, Klappzustand und Scrollpositionen des gesamten Stacks n
     get: () => 900,
   });
   const positionen = [
-    ['oeffnen', 55],
+    ['suche', 55],
     ['menue', -25],
     ['markierungskonflikte', 200],
     ['konfliktdetail', 13],
@@ -700,9 +700,8 @@ it('restauriert Eingabe, Klappzustand und Scrollpositionen des gesamten Stacks n
     await springeZurZielnorm();
     const [id] = rueckkehrIds();
     expect(rueckkehrbanner()?.closest('[role="status"]')?.textContent).toBe(RUECKKEHR);
-    await klicke(finde('.mobile-seitenleiste [aria-label="Menü"]'));
-    await klicke(zeile(overlay('menue'), 'Volltextsuche'));
-    expect(offen()).toEqual(['menue', 'volltextsuche']);
+    await klicke(finde('.mobile-seitenleiste [aria-label="Gesetz oder Norm öffnen"]'));
+    expect(offen()).toEqual(['suche']);
     for (const visibilityState of ['hidden', 'visible'] as const) {
       const zustand = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue(visibilityState);
       await act(async () => document.dispatchEvent(new Event('visibilitychange')));
@@ -714,7 +713,7 @@ it('restauriert Eingabe, Klappzustand und Scrollpositionen des gesamten Stacks n
     expect(rueckkehrIds()).toEqual([id]);
     await klicke(finde('.mobile-seitenleiste [aria-label="Menü"]'));
     await klicke(zeile(overlay('menue'), 'Markierungskonflikte'));
-    expect(offen()).toEqual(['oeffnen', ...konfliktstapel]);
+    expect(offen()).toEqual(['suche', ...konfliktstapel]);
     expect(suchfeld()?.value).toBe('§ 2 BGB');
     expect(zeile(overlay('markierungskonflikte'), 'Zielnorm verändert')).toBeDefined();
     for (const [art, position] of positionen) {
@@ -724,7 +723,7 @@ it('restauriert Eingabe, Klappzustand und Scrollpositionen des gesamten Stacks n
     }
     expect(rueckkehrIds()).toEqual([]);
     expect(aktiv('p2')).toBe(true);
-    for (const art of ['konfliktdetail', 'markierungskonflikte', 'menue', 'oeffnen']) {
+    for (const art of ['konfliktdetail', 'markierungskonflikte', 'menue', 'suche']) {
       await klicke(knopf(overlay(art), art === 'konfliktdetail' ? 'Schließen' : 'Zurück'));
     }
     expect(offen()).toEqual([]);
@@ -742,10 +741,10 @@ it.each([
   'stellt Eingabe, %s Linkmeldung und Suchkontext des Öffnen-Links per Rückkehrbanner her',
   async (_fall, eingabe) => {
     const MELDUNG = 'Kein Treffer für diesen Link.';
-    const suchfeld = () => overlay('oeffnen')?.querySelector('input');
-    const meldung = () => text(overlay('oeffnen')).includes(MELDUNG);
+    const suchfeld = () => overlay('suche')?.querySelector('input');
+    const meldung = () => text(overlay('suche')).includes(MELDUNG);
     const treffer = () =>
-      [...(overlay('oeffnen')?.querySelectorAll<HTMLElement>('[role="button"]') ?? [])].map(text);
+      [...(overlay('suche')?.querySelectorAll<HTMLElement>('[role="button"]') ?? [])].map(text);
     document.body.append(dom.host);
     gibImportsperrenFrei();
     io.dateien.set(DATEI, LEER);
@@ -775,7 +774,7 @@ it.each([
     await warteAuf(() => expect(zielknopf()).toBeDefined());
     await springeZurZielnorm();
     await klicke(rueckkehrbanner());
-    await warteAuf(() => expect(offen()).toEqual(['oeffnen', ...konfliktstapel]));
+    await warteAuf(() => expect(offen()).toEqual(['suche', ...konfliktstapel]));
     expect(suchfeld()?.value).toBe(eingabe ?? 'Unbekannt');
     expect(meldung()).toBe(!eingabe);
     expect(treffer()).toEqual(vorher);
@@ -1161,22 +1160,22 @@ it('kündigt neue Befunde einmal und ohne automatisches Overlay an und öffnet d
 it('öffnet den Hinweis ohne Rückkehrkontext über der vorhandenen Öffnen-Ansicht', async () => {
   await starteKonfliktnavigation();
   await klicke(finde('.mobile-seitenleiste [aria-label="Gesetz oder Norm öffnen"]'));
-  const oeffnen = overlay('oeffnen');
+  const oeffnen = overlay('suche');
   const suchfeld = oeffnen?.querySelector('input');
   assert(suchfeld);
   await tippe(suchfeld, '§ 2 BGB');
 
   await erzeugeNeuenKonflikt();
   await warteAuf(() => expect(hinweisOeffnen()).toBeDefined());
-  expect(offen()).toEqual(['oeffnen']);
+  expect(offen()).toEqual(['suche']);
   await klicke(hinweisOeffnen());
-  expect(offen()).toEqual(['oeffnen', 'markierungskonflikte']);
+  expect(offen()).toEqual(['suche', 'markierungskonflikte']);
   expect(oeffnen?.hasAttribute('inert')).toBe(true);
   expect(konfliktbanner()).toHaveLength(0);
 
   await klicke(knopf(overlay('markierungskonflikte'), 'Zurück'));
-  expect(offen()).toEqual(['oeffnen']);
-  expect(overlay('oeffnen')).toBe(oeffnen);
+  expect(offen()).toEqual(['suche']);
+  expect(overlay('suche')).toBe(oeffnen);
   expect(suchfeld.value).toBe('§ 2 BGB');
   expect(oeffnen?.hasAttribute('inert')).toBe(false);
 });
@@ -1273,3 +1272,29 @@ it.each(['Kreuz', 'Wischen', 'Alle löschen'])(
   },
   10_000,
 );
+
+it('stellt Suchmodus, Suchbereich und Suchtext der Suchebene per Rückkehrbanner her', async () => {
+  const suchfeld = () => overlay('suche')?.querySelector('input');
+  const gruppenknopf = (beschriftung: string) =>
+    [...(overlay('suche')?.querySelectorAll<HTMLElement>('[role="group"] button') ?? [])].find(
+      (element) => text(element) === beschriftung,
+    );
+  await oeffneZielkonflikt(async () => {
+    await klicke(finde('.mobile-seitenleiste [aria-label="Gesetz oder Norm öffnen"]'));
+    const feld = suchfeld();
+    assert(feld);
+    await tippe(feld, 'Zieltext');
+    await klicke(gruppenknopf('Volltextsuche'));
+    await klicke(gruppenknopf('Alle Gesetze'));
+    expect(gruppenknopf('Nur BGB')).toBeDefined();
+  });
+  await springeZurZielnorm();
+  await klicke(rueckkehrbanner());
+  await warteAuf(() => expect(offen()).toEqual(['suche', ...konfliktstapel]));
+  expect(overlay('suche')?.querySelector('[role="dialog"]')?.getAttribute('aria-label')).toBe(
+    'Volltextsuche',
+  );
+  // Der Suchbereich „alle Gesetze“ bleibt; das aktive Gesetz ist inzwischen das GG.
+  expect(gruppenknopf('Nur GG')).toBeDefined();
+  expect(suchfeld()?.value).toBe('Zieltext');
+});

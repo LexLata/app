@@ -89,9 +89,15 @@ it('speichert jede Werkzeug-Option sofort und zeigt nur die Desktop-Seitenleiste
   const faelle: [() => Promise<void>, string, string][] = [
     [
       () => waehle('auto-aktualisierung-select', 'nie'),
-      'lexlata.autoAktualisierungIntervall',
+      'lexlata.direktAktualisierungsintervall',
       'nie',
     ],
+    [
+      () => waehle('datenbank-aktualisierung-select', 'taeglich'),
+      'lexlata.datenbankAktualisierungsintervall',
+      'taeglich',
+    ],
+    [() => klicke('LexLata-Datenbank verwenden'), 'lexlata.datenbankVerwenden', 'false'],
     [() => waehle('markierungsfarbe-select', 'rot'), 'lexlata.markierungsfarbe', 'rot'],
     [() => klicke('Markierungen deaktivieren'), 'lexlata.markierungenDeaktiviert', 'true'],
     [() => waehle('leisten-schriftgroesse-select', '16'), 'lexlata.leistenSchriftgroesse', '16'],

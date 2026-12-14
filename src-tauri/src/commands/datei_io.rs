@@ -1,6 +1,6 @@
 // commands/datei_io.rs
 // Prüft App-Daten-Pfade und bündelt Dateisperre sowie Tauri-Commands.
-// Schreiben, Verarbeitungszeit und Archivieren liegen in Begleitdateien.
+// Schreiben, Gesetzesmetadaten und Archivieren liegen in Begleitdateien.
 
 use std::fs;
 use std::path::{Component, Path, PathBuf};
@@ -8,15 +8,17 @@ use std::sync::Mutex;
 
 mod archivieren;
 pub(crate) mod dateistempel;
+pub(crate) mod datenbankindex;
+mod gesetzesmetadaten;
+pub(crate) mod importindex;
 mod schreiben;
-mod verarbeitungszeit;
 
 use archivieren::archiviere_in_basis;
+use gesetzesmetadaten::aktualisiere_gesetzesmetadaten_in_basis;
 // Byteweises Schreiben nutzt nur der Entwicklerlauf (nur im Entwicklungsbau).
 #[cfg(all(desktop, debug_assertions))]
 pub(crate) use schreiben::atomar_bytes_in_basis_schreiben;
 pub(crate) use schreiben::atomar_in_basis_schreiben;
-use verarbeitungszeit::{auffrische_verarbeitungszeit_in_basis, pruefe_auffrischungs_zugriff};
 
 // Die Sperre stimmt nur Zugriffe dieses LexLata-Prozesses ab. Sie ersetzt
 // keine Dateisperre gegenüber anderen Instanzen oder externen Programmen.
@@ -161,7 +163,6 @@ pub async fn atomar_datei_schreiben(
     window: tauri::Window,
     token: Option<String>,
     vorgang: Option<String>,
-    nur_verarbeitungszeit: Option<bool>,
     relativer_pfad: String,
     inhalt: String,
 ) -> Result<(), String> {
@@ -173,21 +174,11 @@ pub async fn atomar_datei_schreiben(
     let basis = crate::app_daten_basis_pfad(&app)
         .map_err(|fehler| format!("App-Daten-Ordner konnte nicht ermittelt werden: {fehler}"))?;
 
-    let auffrischen = nur_verarbeitungszeit.unwrap_or(false);
-    let mut quell_guard = if auffrischen {
-        pruefe_auffrischungs_zugriff(&relativer_pfad, token.as_deref(), vorgang.as_deref())?;
-        None
-    } else {
-        sperren.quell_operation(sitzung, &relativer_pfad, vorgang.as_deref())?
-    };
+    let mut quell_guard = sperren.quell_operation(sitzung, &relativer_pfad, vorgang.as_deref())?;
     tauri::async_runtime::spawn_blocking(move || {
         let ergebnis =
             mit_token_datei_io_sperre(&sperren, sitzung, &relativer_pfad, token.as_deref(), || {
-                if auffrischen {
-                    auffrische_verarbeitungszeit_in_basis(&basis, &relativer_pfad, &inhalt)
-                } else {
-                    atomar_in_basis_schreiben(&basis, &relativer_pfad, &inhalt)
-                }
+                atomar_in_basis_schreiben(&basis, &relativer_pfad, &inhalt)
             });
         if ergebnis.is_ok() {
             if let Some(g) = quell_guard.as_mut() {
@@ -198,6 +189,47 @@ pub async fn atomar_datei_schreiben(
     })
     .await
     .map_err(|fehler| format!("Datei-Schreibvorgang wurde unerwartet abgebrochen: {fehler}"))?
+}
+
+#[tauri::command]
+pub async fn aktualisiere_gesetzesmetadaten(
+    app: tauri::AppHandle,
+    window: tauri::Window,
+    token: String,
+    relativer_pfad: String,
+    erwartet: String,
+    inhalt: String,
+) -> Result<(), String> {
+    let sitzung = super::datei_sperre::fenster_sitzung(&window)?;
+    let sperren = tauri::Manager::state::<super::DateiSperren>(&app)
+        .inner()
+        .clone();
+    let pfad = validiere_relativen_pfad(&relativer_pfad)?;
+    pruefe_metadatenpfad(&pfad)?;
+    let basis = crate::app_daten_basis_pfad(&app)
+        .map_err(|fehler| format!("App-Daten-Ordner konnte nicht ermittelt werden: {fehler}"))?;
+
+    tauri::async_runtime::spawn_blocking(move || {
+        mit_token_datei_io_sperre(&sperren, sitzung, &pfad, Some(&token), || {
+            aktualisiere_gesetzesmetadaten_in_basis(&basis, &pfad, &erwartet, &inhalt)
+        })
+    })
+    .await
+    .map_err(|fehler| format!("Metadatenaktualisierung wurde unerwartet abgebrochen: {fehler}"))?
+}
+
+fn pruefe_metadatenpfad(pfad: &Path) -> Result<(), String> {
+    let mut segmente = pfad.iter();
+    if segmente.next().is_some_and(|teil| teil == "gesetze")
+        && segmente.next().is_some()
+        && segmente.next().is_none()
+        && pfad
+            .extension()
+            .is_some_and(|endung| endung.eq_ignore_ascii_case("xml"))
+    {
+        return Ok(());
+    }
+    Err("Die Metadatenaktualisierung benötigt den Pfad einer Gesetzesdatei.".into())
 }
 
 #[tauri::command]
@@ -311,10 +343,10 @@ mod tests {
         let ordner = TestOrdner::neu();
         fs::create_dir(ordner.0.join("gesetze")).unwrap();
         let pfad = PathBuf::from("gesetze/BGB.xml");
-        let alt = "<gesetz><infos><verarbeitungszeit>2025-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt>Alt</inhalt></gesetz>";
+        let alt = "<gesetz><infos><quellabrufzeit>2025-01-01T00:00:00Z</quellabrufzeit></infos><inhalt>Alt</inhalt></gesetz>";
         fs::write(ordner.0.join(&pfad), alt).unwrap();
         let neu = alt.replace("2025", "2026");
-        let aktuell = alt.replace("Alt", "Zwischenzeitlich geändert");
+        let aktuell = alt.replace("2025", "2024");
         let s = super::super::DateiSperren::default();
         let token = tauri::async_runtime::block_on(s.erwerben(
             1,
@@ -326,10 +358,10 @@ mod tests {
         let basis = ordner.0.clone();
         let (bereit, wartet) = std::sync::mpsc::channel();
         let task = std::thread::spawn(move || {
-            pruefe_auffrischungs_zugriff(&pfad, Some(&token), None).unwrap();
+            pruefe_metadatenpfad(&pfad).unwrap();
             bereit.send(()).unwrap();
             mit_token_datei_io_sperre(&s, 1, &pfad, Some(&token), || {
-                auffrische_verarbeitungszeit_in_basis(&basis, &pfad, &neu)
+                aktualisiere_gesetzesmetadaten_in_basis(&basis, &pfad, alt, &neu)
             })
         });
         wartet
@@ -391,16 +423,14 @@ mod tests {
     #[test]
     fn auffrischungsweg_bewahrt_pfadsitzungs_und_tokenpflicht() {
         let pfad = Path::new("gesetze/BGB.XML");
-        assert!(pruefe_auffrischungs_zugriff(pfad, Some("t"), None).is_ok());
-        assert!(pruefe_auffrischungs_zugriff(pfad, None, None).is_err());
-        assert!(pruefe_auffrischungs_zugriff(pfad, Some("t"), Some("v")).is_err());
+        assert!(pruefe_metadatenpfad(pfad).is_ok());
         for falsch in [
             "markierungen/BGB.xml",
             "nichtamtliche-titel/BGB.xml",
             "gesetze/BGB.json",
             "gesetze/unter/BGB.xml",
         ] {
-            assert!(pruefe_auffrischungs_zugriff(Path::new(falsch), Some("t"), None).is_err());
+            assert!(pruefe_metadatenpfad(Path::new(falsch)).is_err());
         }
         let s = super::super::DateiSperren::default();
         let t = tauri::async_runtime::block_on(s.erwerben(

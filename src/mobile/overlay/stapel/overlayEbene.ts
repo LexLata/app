@@ -22,6 +22,7 @@ export interface OverlayEbenenKontext {
       | 'zurueck'
       | 'schliesseOberste'
       | 'registriereOberflaeche'
+      | 'istGesperrt'
     >;
   };
 }

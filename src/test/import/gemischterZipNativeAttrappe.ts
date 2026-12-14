@@ -135,6 +135,7 @@ export function vorbereiten() {
       const pfad = args?.relativerPfad ?? '';
       if (name === 'gesetz_dateistempel_lesen')
         return gesetzDateistempelAttrappe(gemischterZipNativ.dateien);
+      if (name === 'importindex_existiert') return gemischterZipNativ.dateien.has(pfad);
       if (name === 'atomar_datei_schreiben') {
         if (pfad === gemischterZipNativ.schreibfehler) throw Error('Schreiben verweigert');
         gemischterZipNativ.dateien.set(pfad, args.inhalt ?? '');

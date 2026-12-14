@@ -3,12 +3,14 @@
 
 import type { Dispatch, SetStateAction } from 'react';
 import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
+import type { Suchziel } from '@/hooks/suchsteuerung/suchsteuerung.index';
 
 /** Aktionen, die natives Menü und Tastenkürzel gemeinsam auslösen. */
 export interface MenueUndTastenAktionen {
   setAktivesOverlay: Dispatch<SetStateAction<AktivesOverlay | null>>;
-  setOeffnenOverlayInitial: (text: string) => void;
-  sucheAufrufen: (ziel: 'oeffnen' | 'volltextSuche' | 'volltextAlle', umschalten?: boolean) => void;
+  belegeSucheVor: (text: string) => void;
+  /** Ruft die Suche mit einem Suchziel auf; `umschalten`: das wirksame Ziel schließt sie. */
+  sucheAufrufen: (ziel: Suchziel, umschalten?: boolean) => void;
   handleExportOeffnen: () => void;
   tabOderFensterSchliessen: () => void;
   fensterSchliessen: () => void;

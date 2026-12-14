@@ -4,8 +4,8 @@
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { TrefferZeile } from './oeffnen-bausteine.index';
-import { SuchleisteKeinErgebnis } from '@/components/suchanzeige/suchanzeige.index';
+import { TrefferZeile } from './OeffnenTrefferZeile';
+import { SuchleisteKeinErgebnis } from '@/components/suchansicht/suchansicht.index';
 
 vi.mock('@/hooks/einstellungen/useUiGroesse', () => ({
   useUiSkalierungsFaktor: () => 1,
@@ -44,9 +44,6 @@ it('schützt vollständige Treffertexte und Normhinweise bei ursprünglicher Aus
   expect(host.textContent).not.toContain('229');
   expect(host.textContent).toContain('Art.\u00a01');
   expect(host.textContent).toContain('Gesetz zu §\u00a09999 Abs.\u00a01');
-  expect(host.querySelector('kbd')?.title).toBe(
-    'Wird bei Auswahl von gesetze-im-internet.de importiert',
-  );
   expect(host.textContent).toContain('neuer Tab');
   await act(async () => {
     host.querySelector<HTMLElement>('[data-idx="2"]')!.click();

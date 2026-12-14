@@ -12,16 +12,8 @@ import type { Textstelle, ListenEintragEbene } from './textpfadTypes';
 export type { TextpfadEintrag, ListenEintragEbene } from './textpfadTypes';
 import type { NormPraefixFamilie } from './normPraefixe';
 
-export interface GesetzDarstellung {
-  kurztitel: string;
+export interface GesetzDarstellung extends GesetzInfos {
   langtitel: string;
-  fundstelle?: string;
-  ausfertigung?: string;
-  aenderungsvermerk?: string;
-  neugefasst?: string;
-  fassung?: GesetzInfos['fassung'];
-  datenquelle?: GesetzInfos['datenquelle'];
-  normgeber: Normgeber;
   /** ISO-639-1-Code, z. B. "de"/"en"/"es". Optional, fehlt bei allen
    *  bisherigen Importquellen (Bundesrecht/Landesrecht BW sind deutsch) –
    *  nur bei manuell nachgepflegten fremdsprachigen Texten gesetzt. Steuert
@@ -32,8 +24,6 @@ export interface GesetzDarstellung {
   sprache?: string;
   /** Manuell gepflegtes Profil aus infos/normpraefix; nur canon aktiviert Canon-Grammatik. */
   normpraefix?: NormPraefixFamilie;
-  verarbeitungszeit?: Date;
-  letzteNeuerung?: Date;
   hatGliederungsartikel: boolean;
   elemente: DarstellungsElement[];
 }

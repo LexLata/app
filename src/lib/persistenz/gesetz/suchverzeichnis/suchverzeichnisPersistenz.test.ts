@@ -21,7 +21,6 @@ import {
   speichereGesetz,
   loescheGesetz,
   warteAufSpeicherBatchAbschluss,
-  leseAbgeglichenesSuchverzeichnis,
 } from '@/lib/persistenz/gesetz/gesetz.index';
 
 it('pflegt beim ersten Schreibvorgang genau einmal vor der Meldung an andere Fenster', async () => {
@@ -136,7 +135,7 @@ it('stellt Datumsfelder wieder her und liest nur geänderte Gesetze erneut', asy
   suchverzeichnisNativ.dateien.set('gesetze/Probe_de-bund.xml', xml);
   await gleicheSuchverzeichnisAb();
   const [eintrag] = (await leseSuchverzeichnis()).eintraege;
-  expect(eintrag?.status === 'in-ordnung' && eintrag.verarbeitungszeit).toEqual(
+  expect(eintrag?.status === 'in-ordnung' && eintrag.quellabrufzeit).toEqual(
     new Date('2025-01-02T03:04:05Z'),
   );
   suchverzeichnisNativ.dateien.set(
@@ -353,11 +352,7 @@ it('gibt bei unveränderten Dateien nicht je Datei ab', async () => {
 it('startet keinen zweiten parallelen Vollabgleich, sondern wartet auf den laufenden', async () => {
   for (let i = 0; i < 5; i++)
     suchverzeichnisNativ.dateien.set(`gesetze/G${i}_de-bund.xml`, xml.replace('Probe', `G${i}`));
-  const laeufe = await Promise.all([
-    gleicheSuchverzeichnisAb(),
-    leseAbgeglichenesSuchverzeichnis(),
-    gleicheSuchverzeichnisAb(),
-  ]);
+  const laeufe = await Promise.all([gleicheSuchverzeichnisAb(), gleicheSuchverzeichnisAb()]);
   expect(laeufe.every((s) => s.abgeglichen)).toBe(true);
   // Jede Datei genau einmal gelesen: der zweite Vollabgleich liest nach dem ersten nichts mehr.
   const gelesen = suchverzeichnisNativ.lesen.mock.calls
@@ -466,12 +461,11 @@ it('pflegt auch den reinen Prüfzeitpunkt ohne inhaltliche Gesetzesänderung', a
   await gleicheSuchverzeichnisAb();
   await speichereGesetz(ref, xml.replace('2025-01-02T03:04:05Z', '2026-02-03T04:05:06Z'), {
     inhaltGeaendert: false,
+    erwartetesXML: xml,
   });
   await warteAufSpeicherBatchAbschluss();
   const [e] = (await leseSuchverzeichnis()).eintraege;
-  expect(e?.status === 'in-ordnung' && e.verarbeitungszeit).toEqual(
-    new Date('2026-02-03T04:05:06Z'),
-  );
+  expect(e?.status === 'in-ordnung' && e.quellabrufzeit).toEqual(new Date('2026-02-03T04:05:06Z'));
 });
 it('behandelt unvollständige native Stempelantworten als unbekannt und sendet keinen Pfad', async () => {
   suchverzeichnisNativ.invoke.mockResolvedValueOnce([

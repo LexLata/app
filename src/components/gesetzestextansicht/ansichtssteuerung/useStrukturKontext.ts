@@ -159,7 +159,7 @@ export function useStrukturKontext(params: {
 
   // Für die Zielvorbereitung der Ansichtssteuerung: setzt die effektive Höhe sofort
   // auf die aktuelle echte Höhe zurück, ohne jedes Polster. Ein gezielter
-  // Sprung (Öffnen-Overlay, zuletzt aktiviertes Element, Klick auf einen
+  // Sprung (Suchoverlay, zuletzt aktiviertes Element, Klick auf einen
   // Leisten-Eintrag) soll immer exakt unter der Ziel-Leiste landen, nicht
   // unter einem zufällig noch laufenden Abbau von vorherigem Scrollen – und
   // soll dabei (wie ein Tab-Wechsel) nicht animiert hochwachsen, sondern

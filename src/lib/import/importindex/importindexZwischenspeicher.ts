@@ -69,9 +69,12 @@ function invalidiere(): void {
 
 function sichereAnmeldung(): Promise<void> {
   if (anmeldung) return anmeldung;
-  const lokalAbmelden = beiImportindexGeschrieben(invalidiere);
+  // Reine Metadatenbestätigungen ändern keine Sucheinträge.
+  const lokalAbmelden = beiImportindexGeschrieben(({ inhaltGeaendert }) => {
+    if (inhaltGeaendert) invalidiere();
+  });
   const global = hoereGlobal('importindex-geaendert', ({ payload }) => {
-    if (payload.absender !== importindexAbsender) invalidiere();
+    if (payload.absender !== importindexAbsender && payload.inhaltGeaendert) invalidiere();
   });
   anmeldung = global.bereit
     .then(() => {

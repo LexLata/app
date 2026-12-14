@@ -10,7 +10,7 @@ import { gleicheSuchverzeichnisAb } from '@/lib/persistenz/gesetz/gesetz.index';
 
 import { tabVerlaeufeLesen } from '@/test/hauptfenster/tabVerlaeufeLesen';
 import { normaleNorm } from '@/test/gesetz/gesetzFabriken';
-import { act, StrictMode, useEffect, useRef } from 'react';
+import { act, StrictMode, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { parseHTML } from 'linkedom';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
@@ -40,7 +40,7 @@ const native = vi.hoisted(() => ({
   invoke: vi.fn(),
   indexLaden: vi.fn(),
   importieren: vi.fn(),
-  startIndizes: vi.fn(async () => {}),
+  startIndizes: vi.fn(async (): Promise<unknown> => ({ art: 'vollstaendig' })),
   referenzImportieren: vi.fn(),
   label: 'fenster-navigation-test',
   getCurrent: vi.fn(),
@@ -105,7 +105,7 @@ vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', async (original) => 
 }));
 vi.mock('@/lib/import/importindex/importindex.index', async (original) => ({
   ...(await original<typeof import('@/lib/import/importindex/importindex.index')>()),
-  synchronisiereStartupImportindizes: native.startIndizes,
+  bereiteImportindizesVor: native.startIndizes,
   istImportindexSuchbestandAktuell: () => true,
   sucheKandidatenAlleQuellen: native.indexLaden,
 }));
@@ -203,11 +203,6 @@ let container: HTMLElement;
 let zustand: ReturnType<typeof useAppTabs> & ReturnType<typeof useGesetzVerwaltung>;
 let gestartet = false;
 function Hauptfenster() {
-  const importindexVorbereitungRef = useRef<Promise<void> | null>(null);
-  const oeffnenLinkAusfuehren = useOeffnenLinkNavigation({
-    importindexVorbereitungRef,
-    zeigeSuchfehler: native.suchfehler,
-  });
   const tabs = useAppTabs();
   const verwaltung = useGesetzVerwaltung(tabs);
   const oeffnen = useGesetzOeffnen({ ...tabs, ...verwaltung });
@@ -225,8 +220,7 @@ function Hauptfenster() {
     tabs.verlaufLesen,
     tabs.verlaufSetzen,
   );
-  const { startAbgeschlossen } = useFensterstartInitialisierung({
-    importindexVorbereitungRef,
+  const { startAbgeschlossen, importindizesVorbereiten } = useFensterstartInitialisierung({
     ladeGesetz: tabs.ladeGesetz,
     tabAusUebertragungUebernehmen: tabs.tabAusUebertragungUebernehmen,
     tabWiederherstellen: oeffnen.tabWiederherstellen,
@@ -234,6 +228,10 @@ function Hauptfenster() {
     setAktiverTabId: tabs.setAktiverTabId,
     fensterRestore: restore,
     tiefenLinks,
+  });
+  const oeffnenLinkAusfuehren = useOeffnenLinkNavigation({
+    importindizesVorbereiten,
+    zeigeSuchfehler: native.suchfehler,
   });
   useInterneNavigation({
     gesetzesreferenzOeffnen: (ziel, ...weitere) => {
@@ -329,7 +327,7 @@ beforeEach(() => {
   native.label = 'fenster-navigation-test';
   native.getCurrent.mockResolvedValue(null);
   native.indexLaden.mockResolvedValue({ 'de-bund': [], 'de-bw': [], eu: [] });
-  native.startIndizes.mockResolvedValue(undefined);
+  native.startIndizes.mockResolvedValue({ art: 'vollstaendig' });
   // Importe der Öffnungssteuerung laufen über die Importangebots-Attrappe; Übernahmen
   // landen als native Datei im Bestand.
   native.referenzImportieren
@@ -398,7 +396,7 @@ beforeEach(() => {
   });
   const startaufgaben = startaufgabenBefehlsgrenze(true);
   native.invoke.mockImplementation(async (command: string, args?: Record<string, unknown>) => {
-    if (command.startsWith('startaufgaben_')) return startaufgaben(command);
+    if (command.startsWith('startaufgaben_')) return startaufgaben(command, args);
     if (command === 'gesetz_dateistempel_lesen') {
       await native.ordnerLesen('gesetze');
       return nativeGesetzDateistempel();
@@ -745,7 +743,9 @@ it.each([false, true])(
     native.dateien.set('gesetze/EGStGB_de-bund.xml', xml('EGStGB'));
     const startindex = sperre();
     const index = sperre();
-    native.startIndizes.mockImplementationOnce(() => startindex.promise);
+    native.startIndizes.mockImplementationOnce(() =>
+      startindex.promise.then(() => ({ art: 'vollstaendig' })),
+    );
     native.indexLaden.mockImplementationOnce(async () => {
       await index.promise;
       return {

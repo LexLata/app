@@ -18,7 +18,7 @@ import { nutzerdatenAenderungMelden } from './nutzerdatenAenderungMelden';
 export const GESETZESKURZBEFEHLE_DATEIPFAD = `${EINSTELLUNGEN_ORDNER}/${GESETZESKURZBEFEHLE_DATEINAME}`;
 
 /** Entfernt nur Einträge, deren vollständige Gesetzesreferenz oder Taste ungültig ist. */
-function bereinigeGesetzeskurzbefehleXML(
+export function bereinigeGesetzeskurzbefehleXML(
   xml: string,
   fehlt?: (gesetz: Gesetzesreferenz) => boolean,
   entfernte?: string[],

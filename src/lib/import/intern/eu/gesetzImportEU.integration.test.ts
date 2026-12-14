@@ -3,6 +3,9 @@
 // Echter Formex-Erstimport einschließlich Nachbereitung und Gesetzpersistenz; nur native I/O ersetzt.
 const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { readFileSync } from 'node:fs';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { dateiAttrappen, gesetzDateistempelAttrappe } from '@/test/plattform/dateiAttrappen';
 const io = vi.hoisted(() => ({
@@ -33,6 +36,14 @@ vi.mock('@tauri-apps/plugin-fs', () =>
 import { registrierePruefpflichtigeAenderung } from '@/lib/persistenz/kern/kern.index';
 import { ladeAlleGesetze } from '@/test/tabs/gesetzSpeicherTestzugang';
 
+import { fuehreCloudLaufAus } from '@/lib/import/cloud/cloud.index';
+import { gesetzesXMLOhneVeraenderlicheFelder } from '@/lib/domain/gesetz/gesetzesXMLReferenz';
+import { mitReferenzKontext } from '@/lib/import/intern/importabschluss/importabschluss.index';
+import {
+  parseImportindex,
+  ueberlagereEuImportangebote,
+} from '@/lib/import/intern/importindexbestand/importindexbestand.index';
+
 import { importiereVomInternetEU, aktualisierungVomInternetEU } from './eu.index';
 const pruefempfaenger = { vormerken: io.vormerken, abschliessen: async () => {} };
 registrierePruefpflichtigeAenderung(pruefempfaenger);
@@ -50,7 +61,7 @@ beforeEach(() => {
       if (name === 'gesetz_dateistempel_lesen') return gesetzDateistempelAttrappe(io.dateien);
       if (name === 'datei_sperre_erwerben') return 'token';
       if (name === 'datei_sperre_freigeben') return;
-      if (name === 'atomar_datei_schreiben') {
+      if (name === 'atomar_datei_schreiben' || name === 'aktualisiere_gesetzesmetadaten') {
         io.dateien.set(args.relativerPfad, args.inhalt);
         return;
       }
@@ -68,7 +79,6 @@ it('speichert Rom I und erkennt den zweiten Import aus dem gespeicherten Bestand
   );
   const eintrag = { kurztitel: 'Rom I', langtitel: 'Verordnung Rom I', abrufkennung: '32008R0593' };
   const kontext = {
-    merkeGespeichertesGesetz: () => {},
     mitMeldungsempfaenger: async () => {
       throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
     },
@@ -259,7 +269,6 @@ for (const gesetz of gesetze) {
         undefined,
         undefined,
         {
-          merkeGespeichertesGesetz: () => {},
           mitMeldungsempfaenger: async () => {
             throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
           },
@@ -348,7 +357,6 @@ it('vergleicht echte EU-Aktualisierungen und meldet Prüfbedarf nur bei geänder
       }),
   );
   const kontext = {
-    merkeGespeichertesGesetz: () => {},
     mitMeldungsempfaenger: async () => {
       throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
     },
@@ -367,11 +375,11 @@ it('vergleicht echte EU-Aktualisierungen und meldet Prüfbedarf nur bei geänder
   });
   expect(io.vormerken).not.toHaveBeenCalled();
   expect(io.dateien.get('gesetze/Rom I_eu.xml')).toContain(
-    '<verarbeitungszeit>2026-10-26T13:30:00Z</verarbeitungszeit>',
+    '<quellabrufzeit>2026-10-26T13:30:00Z</quellabrufzeit>',
   );
   const ohnePruefzeitpunkt = (xml: string | undefined) => {
     if (!xml) throw new Error('Gespeicherte Datei erwartet');
-    return xml.replace(/<verarbeitungszeit>[^<]*<\/verarbeitungszeit>/, '');
+    return xml.replace(/<quellabrufzeit>[^<]*<\/quellabrufzeit>/, '');
   };
   expect(ohnePruefzeitpunkt(io.dateien.get('gesetze/Rom I_eu.xml'))).toBe(
     ohnePruefzeitpunkt(gespeichertesXML),
@@ -420,7 +428,6 @@ function ergaenzungsDownloads(original: () => Response | Promise<Response>) {
   });
 }
 const ergaenzungsKontext = {
-  merkeGespeichertesGesetz: () => {},
   mitMeldungsempfaenger: async () => {
     throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
   },
@@ -465,19 +472,24 @@ it.each([404, 406, 500, 'verbindung', 'zip', 'xml', 'leer'] as const)(
     });
     expect(
       await aktualisierungVomInternetEU(importiert.gesetz, undefined, ergaenzungsKontext),
-    ).toMatchObject({
-      art: 'fehler',
-      fehler: {
-        grund:
-          fehler === 'verbindung'
-            ? 'keineVerbindung'
-            : fehler === 'zip'
-              ? 'entpacken'
-              : fehler === 'leer' || fehler === 'xml'
-                ? 'format'
-                : 'download',
-      },
-    });
+    ).toMatchObject(
+      // Fehlende oder leere Erwägungsgründe: fachlich nicht verfügbar, normaler Abschluss.
+      fehler === 404 || fehler === 406 || fehler === 'leer'
+        ? { art: 'keineUebernahme' }
+        : {
+            art: 'fehler',
+            fehler: {
+              grund:
+                fehler === 'verbindung'
+                  ? 'keineVerbindung'
+                  : fehler === 'zip'
+                    ? 'entpacken'
+                    : fehler === 'xml'
+                      ? 'format'
+                      : 'download',
+            },
+          },
+    );
     expect(io.dateien).toEqual(vorher);
     expect(io.vormerken).not.toHaveBeenCalled();
     ergaenzungsDownloads(
@@ -529,13 +541,7 @@ it.each([404, 406, 'leer'] as const)(
     );
     expect(
       await aktualisierungVomInternetEU(bestand.gesetz, undefined, ergaenzungsKontext),
-    ).toMatchObject({
-      art: 'fehler',
-      fehler: {
-        grund: fehler === 'leer' ? 'format' : 'download',
-        meldung: expect.stringContaining('Bestehende Fassung wurde beibehalten'),
-      },
-    });
+    ).toEqual({ art: 'keineUebernahme' });
     expect(io.dateien).toEqual(vorher);
     expect(io.vormerken).not.toHaveBeenCalled();
   },
@@ -554,7 +560,6 @@ it.each([404, 406, 'leer', 'verbindung'] as const)(
     );
     if (bestand.art !== 'erfolg') throw new Error('Erstimport erwartet');
     localStorage.setItem('lexlata.euFassung', 'konsolidiert-mit-erwaegungsgruenden');
-    const vorher = new Map(io.dateien);
     io.vormerken.mockClear();
     ergaenzungsDownloads(() => {
       if (typeof fehler === 'number') return new Response(null, { status: fehler });
@@ -566,8 +571,8 @@ it.each([404, 406, 'leer', 'verbindung'] as const)(
       undefined,
       ergaenzungsKontext,
     );
-    expect(ergebnis.art).toBe(fehler === 'verbindung' ? 'fehler' : 'erfolg');
-    if (fehler === 'verbindung') expect(io.dateien).toEqual(vorher);
+    // Eine brauchbare K wird trotz gescheiterter Ergänzung regulär geprüft (kein Fehler).
+    expect(ergebnis).toMatchObject({ art: 'erfolg', kategorie: 'unveraendert' });
     expect(io.dateien.get('gesetze/DSGVO_eu.xml')).not.toContain(
       'erwaegungsgruendeErgaenzt="true"',
     );
@@ -690,7 +695,7 @@ it('übernimmt neue DSGVO-Konsolidierung mit Markierungen und erkennt den anschl
   expect(io.vormerken).toHaveBeenCalled();
 }, 30_000);
 
-it('meldet den ersten GRCh-Rückfall, bleibt bei gespeichertem Originaltext ruhig und zeigt Fehler weiter', async () => {
+it('importiert GRCh ohne bekannte Konsolidierung ohne Fassungshinweis, bleibt bei gespeichertem Originaltext ruhig und zeigt Fehler weiter', async () => {
   const eintrag = { kurztitel: 'GRCh', langtitel: 'Grundrechtecharta', abrufkennung: '12016P/TXT' };
   io.suche.mockResolvedValue(eintrag);
   io.fetch.mockImplementation(async (url: string) =>
@@ -709,9 +714,11 @@ it('meldet den ersten GRCh-Rückfall, bleibt bei gespeichertem Originaltext ruhi
     melden,
   );
   if (importiert.art !== 'erfolg') throw new Error('Erstimport erwartet');
-  expect(melden).toHaveBeenCalledWith(
-    expect.objectContaining({ text: expect.stringContaining('Originaltext importiert.') }),
-  );
+  // Reguläre Nichtverfügbarkeit der Konsolidierung ist kein Hinweisanlass (P3-A1); die
+  // tatsächliche Fassung steht in den gespeicherten Gesetzesinfos.
+  expect(melden.mock.calls.map(([m]) => m.grund).filter((g) => g?.startsWith('eu'))).toEqual([]);
+  expect(importiert.gesetz.fassung).toMatchObject({ art: 'original' });
+  expect(io.dateien.get('gesetze/GRCh_eu.xml')).toContain('<fassung art="original"/>');
   melden.mockClear();
   const veraltetesGesetz = {
     ...importiert.gesetz,
@@ -727,13 +734,13 @@ it('meldet den ersten GRCh-Rückfall, bleibt bei gespeichertem Originaltext ruhi
       .get('gesetze/GRCh_eu.xml')!
       .replace('<fassung art="original"/>', '<fassung art="konsolidiert" stichtag="2020-01-01"/>'),
   );
+  // Ohne Angebot der gewünschten oder der installierten Fassungsart bleibt der Bestand erhalten.
+  const vorher = new Map(io.dateien);
   expect(
     await aktualisierungVomInternetEU(importiert.gesetz, undefined, ergaenzungsKontext, melden),
-  ).toMatchObject({ art: 'erfolg', kategorie: 'aktualisiert' });
-  expect(melden).toHaveBeenCalledWith(
-    expect.objectContaining({ text: expect.stringContaining('Originaltext importiert.') }),
-  );
-  melden.mockClear();
+  ).toEqual({ art: 'keineUebernahme' });
+  expect(io.dateien).toEqual(vorher);
+  expect(melden).not.toHaveBeenCalled();
   io.fetch.mockResolvedValueOnce(new Response(null, { status: 500 }));
   expect(
     await aktualisierungVomInternetEU(importiert.gesetz, undefined, ergaenzungsKontext, melden),
@@ -741,7 +748,7 @@ it('meldet den ersten GRCh-Rückfall, bleibt bei gespeichertem Originaltext ruhi
 });
 
 it.each([500, 'zip', 'xml'] as const)(
-  'erhält unergänzten Bestand bei ergänzendem Originalfehler %s ohne Speichern',
+  'prüft unergänzten Bestand bei ergänzendem Originalfehler %s regulär ohne Ergänzung',
   async (fehler) => {
     localStorage.setItem('lexlata.euFassung', 'konsolidiert');
     ergaenzungsDownloads(() => new Response(null, { status: 404 }));
@@ -752,7 +759,6 @@ it.each([500, 'zip', 'xml'] as const)(
       ergaenzungsKontext,
     );
     if (bestand.art !== 'erfolg') throw new Error('Erstimport erwartet');
-    const vorher = new Map(io.dateien);
     io.vormerken.mockClear();
     localStorage.setItem('lexlata.euFassung', 'konsolidiert-mit-erwaegungsgruenden');
     ergaenzungsDownloads(() =>
@@ -762,11 +768,10 @@ it.each([500, 'zip', 'xml'] as const)(
     );
     expect(
       await aktualisierungVomInternetEU(bestand.gesetz, undefined, ergaenzungsKontext),
-    ).toMatchObject({
-      art: 'fehler',
-      fehler: { meldung: expect.stringContaining('Bestehende Fassung wurde beibehalten') },
-    });
-    expect(io.dateien).toEqual(vorher);
+    ).toMatchObject({ art: 'erfolg', kategorie: 'unveraendert' });
+    expect(io.dateien.get('gesetze/DSGVO_eu.xml')).not.toContain(
+      'erwaegungsgruendeErgaenzt="true"',
+    );
     expect(io.vormerken).not.toHaveBeenCalled();
   },
 );
@@ -835,3 +840,62 @@ it('meldet beim Fassungsrückfall auch einen allein geänderten Stichtag', async
     }),
   );
 });
+
+it('erzeugt in App und Cloud bei identischen Formex- und Referenzquellen denselben Inhalt', async () => {
+  const repository = process.cwd();
+  const bestand = await mkdtemp(join(tmpdir(), 'lexlata-eu-inhaltsvergleich-'));
+  const liesRessource = (pfad: string) =>
+    readFile(join(repository, pfad.startsWith('resources/') ? 'src-tauri' : '', pfad), 'utf8');
+  const normgeber = 'eu';
+  const kurztitel = 'Rom-I-VO';
+  try {
+    await writeFile(
+      join(bestand, 'grundbestand.xml'),
+      '<grundbestand version="1"><infos><geaendert>2026-01-01T00:00:00Z</geaendert></infos><inhalt><eu><gesetz>Rom-I-VO</gesetz></eu></inhalt></grundbestand>',
+    );
+    const index = parseImportindex(
+      await liesRessource('resources/importindizes/eu.xml'),
+      normgeber,
+    );
+    const { eintraege } = await ueberlagereEuImportangebote(index, liesRessource);
+    const eintrag = eintraege.find((angebot) => angebot.kurztitel === kurztitel);
+    if (!eintrag) throw new Error('Rom-I-VO fehlt im Importindex.');
+    const archiv = new Uint8Array(readFileSync(`${archivOrdner}32008R0593.fmx4`));
+    const abrufen: typeof fetch = async (url) =>
+      String(url).includes('/sparql?')
+        ? Response.json({ results: { bindings: [] } })
+        : new Response(archiv, { headers: { 'content-type': 'application/zip' } });
+    io.fetch.mockImplementation(abrufen);
+    const app = await mitReferenzKontext(
+      (kontext) =>
+        importiereVomInternetEU(eintrag, undefined, undefined, kontext, undefined, 'original'),
+      undefined,
+      liesRessource,
+    );
+    expect(app.art).toBe('erfolg');
+    const appXML = io.dateien.get('gesetze/Rom-I-VO_eu.xml');
+    if (!appXML) throw new Error('Das App-GesetzesXML fehlt.');
+    const ausgabe = join(bestand, 'staging');
+    const ausgaben: string[] = [];
+    await fuehreCloudLaufAus(
+      { normgeber: 'eu', bestand, ausgabe },
+      {
+        repository,
+        env: {},
+        abrufen,
+        signal: new AbortController().signal,
+        ausgeben: (zeile) => ausgaben.push(zeile),
+        melden: (zeile) => ausgaben.push(zeile),
+        erstellePruefPR: async () => {},
+      },
+    );
+    expect(ausgaben).toContain(`${kurztitel} (original): neu`);
+    const cloudXML = await readFile(join(ausgabe, 'eu', 'original', 'Rom-I-VO.xml'), 'utf8');
+    const referenz = { normgeber, kurztitel };
+    expect(gesetzesXMLOhneVeraenderlicheFelder(cloudXML, referenz)).toBe(
+      gesetzesXMLOhneVeraenderlicheFelder(appXML, referenz),
+    );
+  } finally {
+    await rm(bestand, { recursive: true, force: true });
+  }
+}, 15_000);

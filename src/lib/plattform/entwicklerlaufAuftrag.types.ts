@@ -1,34 +1,48 @@
 // entwicklerlaufAuftrag.types.ts
-// Gemeinsamer Modusvertrag ohne Rückabhängigkeit auf native Befehle.
-import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW } from '@/lib/domain/gesetz/normgeber';
+// Auftragsvertrag ohne Rückabhängigkeit auf native Befehle: Dateiaufträge aus `npm run gesetze`
+// mit konkret geplanten Gesetzen samt Abschlussantwort.
 import type { ImportindexKategorie } from '@/lib/domain/gesetz/normgeber';
-type Auswahl = { kurztitel?: string[]; debug?: boolean };
+
+/** Aktionen, die `npm run gesetze` als Dateiauftrag an die App übergibt. */
+export const DATEIAUFTRAG_MODI = ['gesetzesxml', 'quelldateien', 'praefixstrukturen'] as const;
+
+/** Ein konkret geplantes Gesetz; Angaben aus dem mitgelieferten Indexstand der Planung. */
+interface AuftragsGesetz {
+  kurztitel: string;
+  langtitel: string;
+  abrufkennung: string;
+}
+
+/**
+ * Abschlussantwort eines Dateiauftrags (`arbeitsdaten/auftraege/<kennung>-<normgeber>.antwort.json`):
+ * schreibt die App über den nativen Teil, liest und prüft `npm run gesetze`. Die Auftragsdatei selbst
+ * schreibt `npm run gesetze` und liest der native Teil.
+ */
+export interface LaufAntwort {
+  kennung: string;
+  normgeber: string;
+  /** Regulärer Laufabschluss ohne schweren Fehler; sonst sind nicht genannte Gesetze unbestätigt. */
+  abgeschlossen: boolean;
+  bericht: {
+    /** Einzeln bestätigt gespeicherte Gesetze (Kurztitel). */
+    gespeicherteGesetze: string[];
+    teilerfolge: { kurztitel: string; meldung: string }[];
+    fehlgeschlagen: { kurztitel: string; meldung: string }[];
+  };
+}
+
+/**
+ * Dateiauftrag genau für die geplanten Gesetze: lokale GesetzesXML-Erzeugung (`gesetzesxml`),
+ * reine Quellenbeschaffung (`quelldateien`) oder Präfixbefunde aus vorhandenem GesetzesXML
+ * (`praefixstrukturen`, nur Bund/BW).
+ */
 export type EntwicklerlaufAuftrag =
-  | (Auswahl & {
-      modus: 'praefix';
-      normgeber: typeof NORMGEBER_DE_BUND | typeof NORMGEBER_DE_BW;
-      anzahl: number;
-      gescheitert?: boolean;
-      neu?: never;
-    })
-  | (Auswahl & {
-      modus: 'auswerten';
-      normgeber: typeof NORMGEBER_DE_BUND | typeof NORMGEBER_DE_BW;
-      anzahl?: never;
-      gescheitert?: never;
-      neu?: never;
-    })
-  | (Auswahl & {
-      modus: 'quelldateien';
-      normgeber: ImportindexKategorie;
-      anzahl: number;
-      gescheitert?: never;
-      neu?: true;
-    })
-  | (Auswahl & {
-      modus: 'gesetzesxml';
-      normgeber: ImportindexKategorie;
-      anzahl: number;
-      gescheitert?: never;
-      neu?: true;
-    });
+  Dateiauftrag<'gesetzesxml'> | Dateiauftrag<'quelldateien'> | Dateiauftrag<'praefixstrukturen'>;
+
+type Dateiauftrag<M extends (typeof DATEIAUFTRAG_MODI)[number]> = {
+  modus: M;
+  normgeber: ImportindexKategorie;
+  kennung: string;
+  gesetze: AuftragsGesetz[];
+  debug?: boolean;
+};

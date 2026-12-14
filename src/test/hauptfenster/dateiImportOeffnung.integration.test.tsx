@@ -16,7 +16,7 @@ import { useMenueEvents } from '@/desktop/hooks/eingabe/useMenueEvents';
 import { initialisiereFensterFarbschema } from '@/hooks/einstellungen/farbschemaAnwendung';
 import { useDateiImportAktionen } from '@/components/dateiaustausch-bedienung/dateiaustausch-bedienung.index';
 import { useGesetzVerwaltung } from '@/desktop/hooks/tabs/useGesetzVerwaltung';
-import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import type { AktivesOverlay, Tab } from '@/lib/domain/app/appTypes';
 import {
@@ -53,7 +53,9 @@ const noop = () => {};
 const steuerung: { overlay: (ziel: AktivesOverlay | null) => void } = { overlay: noop };
 function Anwendung() {
   const tabsRef = useRef<Tab[]>([]);
-  const { aktivesOverlay, leseAktivesOverlay, setAktivesOverlay } = useAktivesOverlay('uebersicht');
+  const { aktivesOverlay, leseAktivesOverlay, setAktivesOverlay } = useAktivesOverlay({
+    initial: 'uebersicht',
+  });
   steuerung.overlay = setAktivesOverlay;
   const verwaltung = useGesetzVerwaltung({
     ...useTabGesetzBestand(tabsRef),
@@ -71,7 +73,7 @@ function Anwendung() {
     fensterSchliessen: noop,
     setAktivesOverlay,
     sucheAufrufen: noop,
-    setOeffnenOverlayInitial: noop,
+    belegeSucheVor: noop,
     handleFavoritSpeichern: noop,
     handleLesezeichenSpeichern: noop,
     handleAlleLesezeichenEntfernen: noop,
@@ -88,7 +90,7 @@ function Anwendung() {
     einfuehrungTeilaktion: 0,
   });
   return (
-    <AppOverlayHost
+    <OverlayHostMitSucheingabe
       {...appOverlayHostFixture({
         aktivesOverlay,
         onSchliessen: () => setAktivesOverlay(null),

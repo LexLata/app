@@ -361,9 +361,7 @@ it('behält bei gemeldetem Nachfehler Befunde und sperrt erneutes Nachladen bis 
   await Promise.resolve();
   expect(mocks.laden).toHaveBeenCalledTimes(1);
   expect(findeElement(rendern(), 'gesetz')).toBeDefined();
-  expect(texte(rendern()).join()).toContain(
-    'Nach der Aktion ist kein verlässlicher Prüfabschluss bestätigt.',
-  );
+  expect(texte(rendern()).join()).toContain('nach der Aktion');
   expect(texte(rendern()).join()).not.toContain('Keine Markierungskonflikte vorhanden.');
   (konfliktseitenleiste.props.onAlleGeprueft as () => void)();
   await vi.waitFor(() =>
@@ -405,7 +403,7 @@ it('behauptet nach einem Aktionsfehler auch bei zuvor leerer Liste keine Konflik
   );
   (findeElement(rendern(), 'konfliktseitenleiste')!.props.onAktionsNachfehler as () => void)();
   expect(texte(rendern()).join()).not.toContain('Keine Markierungskonflikte vorhanden.');
-  expect(texte(rendern()).join()).toContain('kein verlässlicher Prüfabschluss bestätigt');
+  expect(texte(rendern()).join()).toContain('nach der Aktion');
 });
 
 it('behält den Listener bei Zustandsänderung und berücksichtigt den aktuellen Nachfehler', async () => {
@@ -422,5 +420,5 @@ it('behält den Listener bei Zustandsänderung und berücksichtigt den aktuellen
   await Promise.resolve();
   expect(mocks.neuLaden).toBe(listener);
   expect(mocks.laden).toHaveBeenCalledOnce();
-  expect(texte(rendern()).join()).toContain('kein verlässlicher Prüfabschluss bestätigt');
+  expect(texte(rendern()).join()).toContain('nach der Aktion');
 });

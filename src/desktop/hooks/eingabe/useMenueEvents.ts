@@ -13,6 +13,7 @@ import {
 } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 import { einstellungenFensterOeffnen } from '@/lib/plattform/tauriHelpers';
 import { useAktuellerWertRef } from '@/hooks/utils/useAktuellerWertRef';
+import { suchzielFuerKuerzel } from '@/hooks/suchsteuerung/suchsteuerung.index';
 import type { MenueUndTastenAktionen } from '@/desktop/hooks/eingabe/eingabeAktionen.types';
 
 interface MenueEventsOptionen extends MenueUndTastenAktionen {
@@ -42,7 +43,7 @@ interface MenueEventsOptionen extends MenueUndTastenAktionen {
 function istEreignisErlaubt(event: string, teilaktion: number): boolean {
   if (event === 'einfuehrung-neu-starten-anfrage') return true;
   const aktionen: Record<string, EinfuehrungsAktion> = {
-    'oeffnen-overlay-oeffnen': 'oeffnen-overlay-zeigen',
+    'oeffnen-overlay-oeffnen': 'suche-zeigen',
     'favorit-speichern': 'favorit-speichern',
     'lesezeichen-speichern': 'lesezeichen-speichern',
   };
@@ -145,13 +146,13 @@ export function useMenueEvents(optionen: MenueEventsOptionen) {
           optionen.setAktivesOverlay('importindizes'),
         );
         registriere('oeffnen-overlay-oeffnen', (optionen) => {
-          optionen.sucheAufrufen('oeffnen');
+          optionen.sucheAufrufen(suchzielFuerKuerzel('oeffnen'));
         });
         registriere('volltext-suche-oeffnen', (optionen) => {
-          optionen.sucheAufrufen('volltextSuche');
+          optionen.sucheAufrufen(suchzielFuerKuerzel('volltext-suche'));
         });
         registriere('volltext-alle-oeffnen', (optionen) => {
-          optionen.sucheAufrufen('volltextAlle');
+          optionen.sucheAufrufen(suchzielFuerKuerzel('volltext-alle'));
         });
         registriere('verlauf-anzeigen-oeffnen', (optionen) => {
           optionen.setAktivesOverlay('verlauf');

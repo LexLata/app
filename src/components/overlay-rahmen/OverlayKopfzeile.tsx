@@ -1,6 +1,6 @@
 // OverlayKopfzeile.tsx
 // Titelzeile der Standardoverlays mit optionalem Icon, Schließen-Knopf und Trennlinie.
-// Öffnen-Overlay und Volltextsuche verwenden an dieser Stelle das Suchfeld.
+// Suchoverlay und Volltextsuche verwenden an dieser Stelle das Suchfeld.
 
 import { useContext } from 'react';
 import { OverlaySchliessen } from './overlaySchliessen';

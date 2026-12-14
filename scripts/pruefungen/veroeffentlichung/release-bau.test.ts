@@ -76,3 +76,32 @@ it('verlangt in der App-Konfiguration eine signierte Update-Version', () => {
   const config = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
   expect(config.plugins.updater.requireSignedVersion).toBe(true);
 });
+
+it('packt das Store-MSIX nach dem einzigen Windows-Bau und lädt es getrennt von NSIS hoch', () => {
+  const [windows, linux] = ohneKommentare(workflow).split(/^ {2}linux:/m);
+  const bau = 'npx tauri build --ci --bundles nsis';
+  const paketierung = 'run: ./scripts/werkzeuge/msix/windows-msix.ps1';
+  expect(windows.match(/npx tauri build\b/g)).toHaveLength(1);
+  expect(windows).toContain(
+    `${bau} --config '{"bundle":{"createUpdaterArtifacts":false}}' -- --locked`,
+  );
+  expect(windows).toContain(paketierung + '\n');
+  expect(windows.indexOf(bau)).toBeLessThan(windows.indexOf(paketierung));
+  expect(windows).toContain('name: lexlata-windows\n');
+  expect(windows).toContain('path: src-tauri/target/release/bundle/nsis/*-setup.exe');
+  expect(windows).toContain('name: lexlata-windows-store\n');
+  expect(windows).toContain(
+    'path: src-tauri/target/release/msix-store/LexLata_*_x64-store-unsigned.msix',
+  );
+  expect(linux).toContain('npx tauri build --ci --bundles appimage,deb,rpm');
+  expect(linux).not.toContain('msix');
+});
+
+it('verwendet die Windows-SDK-Werkzeuge aus dem festgelegten Pfad und prüft ihre Signaturen', () => {
+  const skript = readFileSync('scripts/werkzeuge/msix/windows-msix.ps1', 'utf8');
+  expect(skript).toContain('Windows Kits\\10\\bin\\10.0.26100.0\\x64');
+  expect(skript).toContain('Get-AuthenticodeSignature -LiteralPath $pfad');
+  expect(skript).toContain("$signatur.Status -ne 'Valid'");
+  expect(skript).toContain('CN=Microsoft (Corporation|Windows|Windows Kits Publisher)');
+  expect(skript).not.toMatch(/Invoke-WebRequest|Invoke-RestMethod|winget/);
+});

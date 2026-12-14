@@ -12,9 +12,9 @@ import {
 import { act, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { OeffnenScreenFixture } from '@/test/suchverzeichnis/OeffnenScreenFixture';
+import { MobileNormmodusErgebnisseFixture } from '@/test/suchverzeichnis/MobileNormmodusErgebnisseFixture';
 import { useSuchverzeichnis } from '@/hooks/useSuchverzeichnis';
-import { useImportindizesBereithalten } from '@/desktop/hooks/useImportindizesBereithalten';
+import { useOeffnenBereithaltung } from '@/hooks/app-start/app-start.index';
 import {
   leseImportindexZwischenspeicher,
   uebernehmeImportindexDatei,
@@ -25,7 +25,7 @@ import { importindexFixture } from '@/test/import/europaImportFixtures';
 import { suchtrefferOeffnenFuerTest } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
 import { erstelleSpeicherbericht } from '@/lib/utils/speicherMessung';
 import { gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
-import { OeffnenOverlayProbe } from '@/test/suchverzeichnis/OeffnenOverlayProbe';
+import { NormmodusSuchProbe } from '@/test/suchverzeichnis/NormmodusSuchProbe';
 
 let root: Root;
 const oeffnen = vi.fn();
@@ -38,7 +38,7 @@ function neuerBund(kurztitel: string) {
 function fremd() {
   const handler = importindexAnsichtNativ.listener.get('importindex-geaendert');
   if (!handler) throw Error('Ereignisanmeldung fehlt');
-  handler({ payload: { kategorie: 'de-bund', absender: 'fenster-a' } });
+  handler({ payload: { kategorie: 'de-bund', inhaltGeaendert: true, absender: 'fenster-a' } });
 }
 beforeEach(async () => {
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
@@ -67,9 +67,9 @@ async function anzeigen(mobil: boolean) {
   await act(async () =>
     root.render(
       mobil ? (
-        <OeffnenScreenFixture onGesetzGewaehlt={oeffnen} />
+        <MobileNormmodusErgebnisseFixture onGesetzGewaehlt={oeffnen} />
       ) : (
-        <OeffnenOverlayProbe
+        <NormmodusSuchProbe
           gesetze={[]}
           aktivesGesetz={null}
           onSchliessen={() => {}}
@@ -103,6 +103,26 @@ async function warteAuf(text: string) {
   });
 }
 const ansichten = [false, true];
+it.each(ansichten)(
+  'zeigt nach der Indexprüfung das relevanteste Angebot vor einem installierten Teiltreffer (mobil: %s)',
+  async (mobil) => {
+    importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', neuerBund('NeuGesetz'));
+    const installiert = gesetzMitNormen(['§ 1'], { kurztitel: 'AltNeuGesetz' });
+    importindexAnsichtNativ.lokal.set(
+      'cache/suchverzeichnis.json',
+      suchverzeichnisTestdatei([installiert]),
+    );
+    await anzeigen(mobil);
+    await suche('neug');
+    await warteAuf('AltNeuGesetz');
+    await vi.waitFor(() => {
+      const zeilen = [...document.querySelectorAll('[data-idx]')];
+      expect(zeilen).toHaveLength(2);
+      expect(zeilen[0]?.textContent).toMatch(/^NeuGesetz/);
+      expect(zeilen[1]?.textContent).toContain('AltNeuGesetz');
+    });
+  },
+);
 it.each(ansichten)(
   'aktualisiert eine offene Suche mit unverändertem Text (mobil: %s)',
   async (mobil) => {
@@ -268,19 +288,25 @@ function Bereithalten({
   vorbereitung,
 }: {
   start: boolean;
-  vorbereitung: React.RefObject<Promise<void> | null>;
+  vorbereitung: () => Promise<void>;
 }) {
-  useImportindizesBereithalten(start, vorbereitung);
+  useOeffnenBereithaltung({
+    fensterstart: start ? 'abgeschlossen' : 'laeuft',
+    startaufgaben: {
+      importindizesVorbereiten: vorbereitung,
+      nachrangigeSchritteZurueckhalten: () => () => {},
+    },
+    vorladen: undefined,
+  });
   return null;
 }
 it('hält erst nach beiden Startbarrieren einmalig und teilt einen bereits laufenden Suchzugriff', async () => {
   vi.useFakeTimers();
   let freigeben!: () => void;
-  const vorbereitung = {
-    current: new Promise<void>((r) => {
-      freigeben = r;
-    }),
-  };
+  const vorbereitet = new Promise<void>((r) => {
+    freigeben = r;
+  });
+  const vorbereitung = () => vorbereitet;
   await act(async () => root.render(<Bereithalten start={false} vorbereitung={vorbereitung} />));
   await act(async () => {
     await vi.advanceTimersByTimeAsync(1000);
@@ -327,7 +353,7 @@ it('hält erst nach beiden Startbarrieren einmalig und teilt einen bereits laufe
 it.each(['Abbau', 'Teilfehler'])('wiederholt Bereithalten nicht nach %s', async (fall) => {
   vi.useFakeTimers();
   importindexAnsichtNativ.fehler = fall === 'Teilfehler';
-  const vorbereitung = { current: Promise.resolve() };
+  const vorbereitung = () => Promise.resolve();
   await act(async () => root.render(<Bereithalten start vorbereitung={vorbereitung} />));
   if (fall === 'Abbau') await act(async () => root.render(null));
   await act(async () => {
@@ -339,6 +365,162 @@ it.each(['Abbau', 'Teilfehler'])('wiederholt Bereithalten nicht nach %s', async 
     await vi.advanceTimersByTimeAsync(10000);
   });
   expect(indexLesungen()).toHaveLength(lesungen);
+});
+
+function BereithaltenMitStand({
+  bedarf,
+  vorbereitung,
+}: {
+  bedarf: boolean;
+  vorbereitung: () => Promise<void>;
+}) {
+  const bereit = useOeffnenBereithaltung({
+    fensterstart: 'abgeschlossen',
+    startaufgaben: {
+      importindizesVorbereiten: vorbereitung,
+      nachrangigeSchritteZurueckhalten: () => () => {},
+    },
+    vorladen: undefined,
+    oeffnenBedarf: bedarf,
+  });
+  return <output data-bereit={bereit} />;
+}
+function bereitStand() {
+  return document.querySelector('[data-bereit]')?.getAttribute('data-bereit');
+}
+it('P3-A1: Nutzerbedarf umgeht die Verzögerung der Bereithaltung', async () => {
+  vi.useFakeTimers();
+  const vorbereitung = () => Promise.resolve();
+  await act(async () => root.render(<BereithaltenMitStand bedarf vorbereitung={vorbereitung} />));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  expect(indexLesungen().length).toBeGreaterThan(0);
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(bereitStand()).toBe('true');
+  });
+});
+it('P3-A3: Teilfehler ergibt keine Bereitschaft; erneuter Bedarf wiederholt erfolgreich', async () => {
+  vi.useFakeTimers();
+  importindexAnsichtNativ.fehler = true;
+  const vorbereitung = () => Promise.resolve();
+  await act(async () =>
+    root.render(<BereithaltenMitStand bedarf={false} vorbereitung={vorbereitung} />),
+  );
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(bereitStand()).toBe('false');
+  importindexAnsichtNativ.fehler = false;
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10000);
+  });
+  expect(bereitStand()).toBe('false');
+  await act(async () => root.render(<BereithaltenMitStand bedarf vorbereitung={vorbereitung} />));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  expect(bereitStand()).toBe('true');
+});
+it('P3-A3: Invalidierung nimmt die Bereitschaft zurück, ohne Bedarf kein Nachladen', async () => {
+  vi.useFakeTimers();
+  const vorbereitung = () => Promise.resolve();
+  await act(async () =>
+    root.render(<BereithaltenMitStand bedarf={false} vorbereitung={vorbereitung} />),
+  );
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1000);
+  });
+  expect(bereitStand()).toBe('true');
+  const lesungen = indexLesungen().length;
+  await act(async () => fremd());
+  expect(bereitStand()).toBe('false');
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10000);
+  });
+  expect(indexLesungen()).toHaveLength(lesungen);
+  await act(async () => root.render(<BereithaltenMitStand bedarf vorbereitung={vorbereitung} />));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(1);
+  });
+  expect(bereitStand()).toBe('true');
+  expect(indexLesungen().length).toBeGreaterThan(lesungen);
+});
+it('P3-A3: Vorbereitungsfehler ergibt keine Bereitschaft und keinen automatischen Nachversuch', async () => {
+  vi.useFakeTimers();
+  const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+  let versuche = 0;
+  const vorbereitung = () => {
+    versuche++;
+    return Promise.reject(new Error('Indexvorbereitung gescheitert'));
+  };
+  try {
+    await act(async () =>
+      root.render(<BereithaltenMitStand bedarf={false} vorbereitung={vorbereitung} />),
+    );
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(bereitStand()).toBe('false');
+    expect(versuche).toBe(1);
+    expect(indexLesungen()).toHaveLength(0);
+  } finally {
+    fehler.mockRestore();
+  }
+});
+
+function BereithaltenMitVorladen({ vorladen }: { vorladen: () => Promise<void> }) {
+  const bereit = useOeffnenBereithaltung({
+    fensterstart: 'abgeschlossen',
+    startaufgaben: {
+      importindizesVorbereiten: () => Promise.resolve(),
+      nachrangigeSchritteZurueckhalten: () => () => {},
+    },
+    vorladen,
+  });
+  return <output data-bereit={bereit} />;
+}
+it('P3-A1: verzögerte Indexcache-Aufbereitung wird nicht durch Vorladen überholt', async () => {
+  vi.useFakeTimers();
+  let ladefreigabe!: () => void;
+  const sperre = new Promise<void>((r) => {
+    ladefreigabe = r;
+  });
+  const lesen = importindexAnsichtNativ.lesen.getMockImplementation();
+  if (!lesen) throw Error('Dateileser fehlt');
+  importindexAnsichtNativ.lesen.mockImplementation(async (p: string) => {
+    if (p.includes('importindizes/')) await sperre;
+    return lesen(p);
+  });
+  // Gespeichertes Suchverzeichnis: Vorladen wartet allein auf den Indexcache.
+  importindexAnsichtNativ.lokal.set(
+    'cache/suchverzeichnis.json',
+    suchverzeichnisTestdatei([gesetzMitNormen(['§ 1'])]),
+  );
+  const vorladen = vi.fn(() => Promise.resolve());
+  await act(async () => root.render(<BereithaltenMitVorladen vorladen={vorladen} />));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10000);
+  });
+  expect(indexLesungen().length).toBeGreaterThan(0);
+  expect(bereitStand()).toBe('false');
+  expect(vorladen).not.toHaveBeenCalled();
+  ladefreigabe();
+  await vi.waitFor(async () => {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10);
+    });
+    expect(vorladen).toHaveBeenCalledTimes(1);
+  });
+  expect(bereitStand()).toBe('true');
+  // Spätere Invalidierung wiederholt das abgeschlossene Vorladen nicht.
+  await act(async () => fremd());
+  await act(async () => root.render(<BereithaltenMitVorladen vorladen={vorladen} />));
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(10000);
+  });
+  expect(vorladen).toHaveBeenCalledTimes(1);
 });
 
 function FruehesSignal() {
@@ -355,7 +537,7 @@ it('erkennt auch ein Signal zwischen erstem Rendern und Anmeldung der Ansicht', 
     root.render(
       <>
         <FruehesSignal />
-        <OeffnenOverlayProbe
+        <NormmodusSuchProbe
           gesetze={[]}
           aktivesGesetz={null}
           initialInput="Gesetz"
@@ -404,7 +586,7 @@ it('verbindet schnelle Eingabe, Trefferregeln und warme Zweitöffnung im echten 
     );
   }
   const overlay = (
-    <OeffnenOverlayProbe
+    <NormmodusSuchProbe
       gesetze={bestand.gesetze}
       aktivesGesetz={null}
       onSchliessen={() => {}}
@@ -477,7 +659,7 @@ it('übernimmt Installation, Änderung, Lesbarkeit und Löschung bei offenem Ove
   function Fenster({ offen }: { offen: boolean }) {
     const suchverzeichnis = useSuchverzeichnis();
     return offen ? (
-      <OeffnenOverlayProbe
+      <NormmodusSuchProbe
         suchverzeichnis={suchverzeichnis}
         gesetze={[]}
         aktivesGesetz={null}
@@ -490,7 +672,9 @@ it('übernimmt Installation, Änderung, Lesbarkeit und Löschung bei offenem Ove
     importindexAnsichtNativ.lokal.set(cachepfad, dateiinhalt);
     const handler = importindexAnsichtNativ.listener.get('gesetze-geaendert');
     if (!handler) throw Error('Ereignisanmeldung fehlt');
-    await act(async () => handler({ payload: { kategorie: '', absender: 'fenster-a' } }));
+    await act(async () =>
+      handler({ payload: { kategorie: '', inhaltGeaendert: true, absender: 'fenster-a' } }),
+    );
   }
   function entern() {
     return act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })));
@@ -581,7 +765,7 @@ it('übernimmt Installation, Änderung, Lesbarkeit und Löschung bei offenem Ove
 });
 
 it.each([false, true])(
-  'behält eine gültige Tastaturauswahl nach Schrumpfen und Wiederanwachsen (erneut erweitern: %s)',
+  'behält die Tastaturauswahl an ihrer Zeile nach Schrumpfen und Wiederanwachsen (erneut erweitern: %s)',
   async (erweitern) => {
     const index = (titel: string[]) =>
       importindexFixture(
@@ -602,6 +786,15 @@ it.each([false, true])(
     await warteAuf('ZweitGesetz');
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })));
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' })));
+    const markiert = () =>
+      [...document.querySelectorAll<HTMLElement>('[data-idx]')]
+        .filter((zeile) => zeile.style.background.includes('color-mix'))
+        .map((zeile) => zeile.querySelector('span')?.textContent);
+    // Die markierte dritte Zeile (PolG) stammt aus einer unveränderten Landesquelle.
+    const gewaehlt = markiert();
+    expect(gewaehlt).toHaveLength(1);
+    expect(gewaehlt).not.toEqual(['AltGesetz']);
+    expect(gewaehlt).not.toEqual(['ZweitGesetz']);
     importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', index(['NeuGesetz']));
     await act(async () => fremd());
     await warteAuf('NeuGesetz');
@@ -614,10 +807,90 @@ it.each([false, true])(
       await warteAuf('ZweitGesetz');
     }
     expect(document.querySelector('input')?.value).toBe('Gesetz');
-    expect(angebot().style.background).toContain('color-mix');
+    expect(markiert()).toEqual(gewaehlt);
     await act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' })));
     await vi.waitFor(() => expect(importindexAnsichtNativ.netz).toHaveBeenCalled());
-    expect(importindexAnsichtNativ.netz.mock.calls[0]?.[0]).toContain('neugesetz');
+    expect(importindexAnsichtNativ.netz.mock.calls[0]?.[0]).toContain('landesrecht-bw');
+  },
+);
+
+it.each(ansichten)(
+  'markiert vorab die erste Zeile und hält die Markierung bei Listenaktualisierung an der Zeile (mobil: %s)',
+  async (mobil) => {
+    const index = (titel: string[]) =>
+      importindexFixture(
+        'de-bund',
+        titel
+          .map(
+            (t) =>
+              `<gesetz><kurztitel>${t}</kurztitel><langtitel>Gesetz</langtitel><abrufkennung>${t}.xml</abrufkennung></gesetz>`,
+          )
+          .join(''),
+      );
+    const zeilen = () => [...document.querySelectorAll<HTMLElement>('[data-idx]')];
+    const titelDerZeilen = () => zeilen().map((zeile) => zeile.querySelector('span')?.textContent);
+    // Nur die Bundesquelle ändert sich; Treffer anderer Quellen bleiben unberührt.
+    const aktualisiere = async (titel: string[]) => {
+      importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', index(titel));
+      await act(async () => fremd());
+      await act(async () => {
+        await vi.waitFor(() =>
+          expect(
+            titelDerZeilen().filter((t) =>
+              ['NeuGesetz', 'AltGesetz', 'ZweitGesetz'].includes(t ?? ''),
+            ),
+          ).toEqual(expect.arrayContaining(titel)),
+        );
+        await vi.waitFor(() =>
+          expect(
+            titelDerZeilen().filter((t) =>
+              ['NeuGesetz', 'AltGesetz', 'ZweitGesetz'].includes(t ?? ''),
+            ),
+          ).toHaveLength(titel.length),
+        );
+      });
+    };
+    const markiert = () =>
+      zeilen()
+        .filter((zeile) => zeile.style.background.includes('color-mix'))
+        .map((zeile) => zeile.querySelector('span')?.textContent);
+    const taste = (key: string) =>
+      act(async () => window.dispatchEvent(new KeyboardEvent('keydown', { key })));
+    importindexAnsichtNativ.lokal.set(
+      'importindizes/de-bund.xml',
+      index(['AltGesetz', 'ZweitGesetz']),
+    );
+    await anzeigen(mobil);
+    await suche();
+    await warteAuf('ZweitGesetz');
+    const ersteZeile = () => zeilen()[0]?.querySelector('span')?.textContent;
+    expect(markiert()).toEqual([ersteZeile()]);
+    await taste('ArrowDown');
+    const gewaehlt = markiert()[0];
+    expect(gewaehlt).not.toBe(ersteZeile());
+    await taste('ArrowUp');
+    expect(markiert()).toEqual([ersteZeile()]);
+    await taste('ArrowDown');
+    // Eine neue Zeile vor der markierten verschiebt deren Position, nicht die Markierung.
+    await aktualisiere(['NeuGesetz', 'AltGesetz', 'ZweitGesetz']);
+    expect(markiert()).toEqual([gewaehlt]);
+    // Entfällt die markierte Zeile, fällt die Markierung auf die erste zurück.
+    await aktualisiere(['NeuGesetz', 'AltGesetz', 'ZweitGesetz'].filter((t) => t !== gewaehlt));
+    expect(markiert()).toEqual([ersteZeile()]);
+    if (!mobil) {
+      // Desktop: Mausbewegung markiert die Zeile unter dem Zeiger.
+      await act(async () =>
+        zeilen()[1]?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })),
+      );
+      expect(markiert()).toEqual([zeilen()[1]?.querySelector('span')?.textContent]);
+      await act(async () =>
+        zeilen()[0]?.dispatchEvent(new MouseEvent('mousemove', { bubbles: true })),
+      );
+    }
+    const erwartet = ersteZeile()?.toLowerCase();
+    await taste('Enter');
+    await vi.waitFor(() => expect(importindexAnsichtNativ.netz).toHaveBeenCalled());
+    expect(importindexAnsichtNativ.netz.mock.calls[0]?.[0]).toContain(erwartet);
   },
 );
 

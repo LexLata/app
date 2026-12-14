@@ -5,7 +5,7 @@ export function menueUndTastenAktionenFuerTest() {
   return {
     setAktivesOverlay: vi.fn(),
     sucheAufrufen: vi.fn(),
-    setOeffnenOverlayInitial: vi.fn(),
+    belegeSucheVor: vi.fn(),
     handleExportOeffnen: vi.fn(),
     tabOderFensterSchliessen: vi.fn(),
     fensterSchliessen: vi.fn(),

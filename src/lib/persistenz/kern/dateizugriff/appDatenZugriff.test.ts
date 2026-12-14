@@ -263,13 +263,13 @@ it('reicht Vorgangsverweise für Schreiben und Löschen bis zum nativen Command'
   });
 });
 
-it('reicht nur die enge Verarbeitungszeit-Auffrischung mit verpflichtendem Dateitoken durch', async () => {
-  const { appDatenVerarbeitungszeitAuffrischen } = await import('./appDatenZugriff');
-  await appDatenVerarbeitungszeitAuffrischen('gesetze/BGB.XML', '<gesetz/>', 'token');
-  expect(invokeMock).toHaveBeenCalledWith('atomar_datei_schreiben', {
+it('reicht die Metadatenoperation mit Dateisperre und geprüftem Stand durch', async () => {
+  const { appDatenGesetzesmetadatenAktualisieren } = await import('./appDatenZugriff');
+  await appDatenGesetzesmetadatenAktualisieren('gesetze/BGB.XML', '<gesetz/>', 'token', 'Basis');
+  expect(invokeMock).toHaveBeenCalledWith('aktualisiere_gesetzesmetadaten', {
     relativerPfad: 'gesetze/BGB.XML',
     inhalt: '<gesetz/>',
     token: 'token',
-    nurVerarbeitungszeit: true,
+    erwartet: 'Basis',
   });
 });

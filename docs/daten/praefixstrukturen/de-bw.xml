@@ -1,23 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <praefixstrukturen version="1">
     <infos>
-        <verarbeitungszeit>2026-10-18T16:41:54Z</verarbeitungszeit>
+        <verarbeitungszeit>2026-12-11T20:39:59Z</verarbeitungszeit>
         <normgeber>de-bw</normgeber>
     </infos>
     <inhalt>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">1. RBerVO</gesetz>
         <gesetz>1BKFHVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">1BKSPVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">2. HRÄG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">2. KIT-WG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">2. RBerG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">2. RBerVO</gesetz>
         <gesetz>2BFS-VO</gesetz>
         <gesetz>2BKKaufVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">3. HRÄG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">3. RBerG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">4. HRÄG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">4. RBerG</gesetz>
         <gesetz>AAnwPrGStGEinrStVtrG</gesetz>
         <gesetz>AAVO</gesetz>
         <gesetz>AAZuVO</gesetz>
@@ -26,10 +16,8 @@
         <gesetz>AbdGymV</gesetz>
         <gesetz>AbdRealSchulV</gesetz>
         <gesetz>ABezInstUmwG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">AbfVerbrG§6Abs1StVtrG</gesetz>
         <gesetz>AbfWPlV</gesetz>
         <gesetz>AbgEntG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">AbgEntschKPBek</gesetz>
         <gesetz>AbgG</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">AbgGÄndG</gesetz>
         <gesetz>ABPVO</gesetz>
@@ -150,8 +138,6 @@
         <gesetz>ArchG</gesetz>
         <gesetz>ArchGEintrV</gesetz>
         <gesetz>ARD-StV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">ARD/DLRHörFVeröff</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">ARD/ZDFTeleAVeröff</gesetz>
         <gesetz praefixstruktur="unklar" diagnosegrund="nur-ueberschriften">ARDTelemRL</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">Art91cGGAStVtrG</gesetz>
         <gesetz praefixstruktur="artikel">Art91cGGAStVtrÄStVtrG</gesetz>
@@ -169,25 +155,20 @@
         <gesetz>AufbGymAufnO</gesetz>
         <gesetz>AufbGymHeimGebV</gesetz>
         <gesetz>AufbGymHeimOV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">AufenthG§78Bek</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">AufenthG§78G</gesetz>
         <gesetz>AufnV</gesetz>
         <gesetz>AufwEntG</gesetz>
         <gesetz>AufwErstZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">AujeszkKrSchV</gesetz>
         <gesetz>AusbPersVLIMV</gesetz>
         <gesetz>AusbPersVLJMV</gesetz>
         <gesetz>AusbPersVLKMV</gesetz>
         <gesetz>AusbPersVLWissMV</gesetz>
         <gesetz>AusglTransfG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">AusgStGZuVO</gesetz>
         <gesetz>AuslBeauftrInfoEV</gesetz>
         <gesetz>AuswSGAVO</gesetz>
         <gesetz>AuszG</gesetz>
         <gesetz>AVD-VO</gesetz>
         <gesetz>AVO SGG</gesetz>
         <gesetz>AWGZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">AWG§ 43Abs5V</gesetz>
         <gesetz>AzUVO</gesetz>
         <gesetz>BacknGemVbAuflV</gesetz>
         <gesetz>BadegVO</gesetz>
@@ -203,12 +184,10 @@
         <gesetz>BauSVO</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">BayApoVersorgVtrG</gesetz>
         <gesetz>BBergGZuVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">BBetVertV</gesetz>
         <gesetz>BBiG-ZuVO</gesetz>
         <gesetz>BeamtZuVO</gesetz>
         <gesetz>BedGVO</gesetz>
         <gesetz>BEEGZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BefrG WB</gesetz>
         <gesetz>BeglV</gesetz>
         <gesetz>BerAkadTriNatZulV</gesetz>
         <gesetz>BerAufbSchulAPV</gesetz>
@@ -217,15 +196,12 @@
         <gesetz>BergWStilluaZustV</gesetz>
         <gesetz>BerOSchulAPrV</gesetz>
         <gesetz>BerSchulAPV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BerufsHZVO</gesetz>
         <gesetz>BerVorbJV</gesetz>
         <gesetz>BesGemRefG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">BesGÄndG</gesetz>
         <gesetz praefixstruktur="artikel">BesRÄndG</gesetz>
         <gesetz>BesSchulV</gesetz>
         <gesetz>BestattG</gesetz>
         <gesetz>BestattVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">BesVersAnpG</gesetz>
         <gesetz>BetFoG</gesetz>
         <gesetz>BetFoVO</gesetz>
         <gesetz>BetrAngV</gesetz>
@@ -237,24 +213,18 @@
         <gesetz>BFischAufzV</gesetz>
         <gesetz praefixstruktur="artikel">BFSGAufgStVtr</gesetz>
         <gesetz>BFSGAufgStVtrG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BGB§§ 1059aNr2uaV</gesetz>
         <gesetz>BGVO</gesetz>
         <gesetz>BGÄndG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BHV1V</gesetz>
         <gesetz>BiberVO</gesetz>
         <gesetz>BiblGebVO</gesetz>
         <gesetz>BienSeuchDV</gesetz>
         <gesetz praefixstruktur="artikel">BilgEVStVtrG</gesetz>
         <gesetz>BioStoff-ZuVO</gesetz>
         <gesetz>BisamVAV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BistFrpäbstBVerk BA</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BistRoFundInst WÜ</gesetz>
         <gesetz>BITBWG</gesetz>
         <gesetz>BK-I-Verordnung</gesetz>
         <gesetz>BK-II-Verordnung</gesetz>
         <gesetz>BKrFQG-ZuVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BKrFQG§8Abs3V</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BKSPIT-VO</gesetz>
         <gesetz>BliHG</gesetz>
         <gesetz>BliSchulStTafelV</gesetz>
         <gesetz>BliwaGZustV</gesetz>
@@ -278,22 +248,14 @@
         <gesetz>BSHGAG</gesetz>
         <gesetz>BSPO</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">BV AnpG 2008</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BVAnp-ÄG 2022</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BVAnp-ÄG 2024/2025</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BVAnpGBW 2009/2010</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BVAnpGBW 2011</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BVAnpGBW 2015/2016</gesetz>
         <gesetz praefixstruktur="artikel">BVAnpGBW 2017/2018</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BVJVO</gesetz>
         <gesetz>BVO</gesetz>
         <gesetz>BVormVGFrVerl</gesetz>
         <gesetz>BW AGBMG</gesetz>
         <gesetz>BWaldGZustV</gesetz>
         <gesetz>BwBauFöG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">BWG/EuWGZustVO</gesetz>
         <gesetz>BWildSchVZuVO</gesetz>
         <gesetz>BWPatMobG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">BzBlGZustV</gesetz>
         <gesetz>BzG</gesetz>
         <gesetz>BörsRVErmÜtrV</gesetz>
         <gesetz>BürgBG</gesetz>
@@ -306,8 +268,6 @@
         <gesetz>CoHFH-ZVO</gesetz>
         <gesetz>CoronaSoZahlG</gesetz>
         <gesetz>CoronaVHNtragG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">CoronaVLHO§18Abs6G</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">CoronaVPrüfV</gesetz>
         <gesetz>CoronaVSofortHilfAusglG</gesetz>
         <gesetz>CorUnVO</gesetz>
         <gesetz>CoSHG-II-ZVO</gesetz>
@@ -316,15 +276,12 @@
         <gesetz>CSCZuVO</gesetz>
         <gesetz>CSG</gesetz>
         <gesetz>CSVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">D/FGrSchulV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">D/FGymAufnV</gesetz>
         <gesetz>DBG</gesetz>
         <gesetz>DBPVO</gesetz>
         <gesetz>DFGVO</gesetz>
         <gesetz>DGrünV</gesetz>
         <gesetz>DH-ErrichtG</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">DIBtAbkG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">DIBtAbkÜbertrG</gesetz>
         <gesetz>DIBtZustÜV</gesetz>
         <gesetz>DigFahrtGebV</gesetz>
         <gesetz>DiplAFilmAkadPrV</gesetz>
@@ -332,7 +289,6 @@
         <gesetz>DkuAkadUDramaPrV</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">DLRStVtrG</gesetz>
         <gesetz>DolmPrV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">Don/IllLEntwBYStVtrG</gesetz>
         <gesetz>DonauSchiffPV</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">DRG</gesetz>
         <gesetz>DrogKRV</gesetz>
@@ -361,8 +317,6 @@
         <gesetz praefixstruktur="artikel-und-paragraphen">eAktVO</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">EAnpG</gesetz>
         <gesetz>EBewiVZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">EBG§3Abs2V</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">EBG§6aV</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">EDVGBEuaG</gesetz>
         <gesetz>EG-ObstGemüseDV</gesetz>
         <gesetz>EgauqBYStVtrG</gesetz>
@@ -372,7 +326,6 @@
         <gesetz>EglZuVO</gesetz>
         <gesetz>EGovG</gesetz>
         <gesetz>EheAufhzustVwBehV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">EhrBürgMEntschErh2024/25V</gesetz>
         <gesetz>EigBG</gesetz>
         <gesetz>EigBVO-Doppik</gesetz>
         <gesetz>EigBVO-HGB</gesetz>
@@ -392,8 +345,6 @@
         <gesetz>EltBeirV</gesetz>
         <gesetz>EltGrLastVO</gesetz>
         <gesetz>EnSZuG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">EntschÄFortfV WH</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">EnVKG-ZuVO</gesetz>
         <gesetz>EnWGZuVO</gesetz>
         <gesetz>ErbbauRgV</gesetz>
         <gesetz>ERechVOBW</gesetz>
@@ -407,18 +358,11 @@
         <gesetz>ErosionsSchVO</gesetz>
         <gesetz>ErsFrhStrAbwV</gesetz>
         <gesetz>ErV HfPolBW</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">ErzbFrbErVerk WÜ</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">ErzBFrDoUrk BA</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">ErzBFrFundUrk BA</gesetz>
         <gesetz>ErzieherVO</gesetz>
         <gesetz>ESchulStichTV</gesetz>
         <gesetz>EsslsozBetrNeuOV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">EStG§ 14aAbs3V</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">EStG§ 7dV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">EStG§ 7kV</gesetz>
         <gesetz>EthylRohrErG</gesetz>
         <gesetz>EuAuskÜbkGZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">EuAuslVwZ/AuskÜbkAGZustV</gesetz>
         <gesetz>EUErzMittPflG</gesetz>
         <gesetz>EUFinKontrVerlV</gesetz>
         <gesetz praefixstruktur="artikel">EugrFernsÜbkG</gesetz>
@@ -427,13 +371,11 @@
         <gesetz>EULG</gesetz>
         <gesetz>EuroEG</gesetz>
         <gesetz praefixstruktur="artikel">Ev-ProtLKVtrG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">Ev/KathKiVG</gesetz>
         <gesetz praefixstruktur="artikel">EvKiVtrG</gesetz>
         <gesetz>EVPZuVO</gesetz>
         <gesetz>EVTZVODG</gesetz>
         <gesetz>EvVO HfR</gesetz>
         <gesetz>EWärmeG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">EZ2011G</gesetz>
         <gesetz>EZPsychG</gesetz>
         <gesetz>EZulVOBW</gesetz>
         <gesetz>EZuVO</gesetz>
@@ -468,7 +410,6 @@
         <gesetz>FinVwAufbV</gesetz>
         <gesetz>FischAbgV</gesetz>
         <gesetz>FischG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">FischSeuchSchV</gesetz>
         <gesetz>FischVtrG</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">FischVtrV</gesetz>
         <gesetz>FlHGebV</gesetz>
@@ -484,7 +425,6 @@
         <gesetz>FLVO</gesetz>
         <gesetz>FlüAG</gesetz>
         <gesetz>FlüAGErstVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">FlüG§15V</gesetz>
         <gesetz praefixstruktur="artikel">FoltÜbkArt3ProtStVtrG</gesetz>
         <gesetz>ForschUmwG</gesetz>
         <gesetz>ForstBWG</gesetz>
@@ -506,10 +446,6 @@
         <gesetz praefixstruktur="artikel">FunktRefG</gesetz>
         <gesetz>FunktZulV</gesetz>
         <gesetz>FuttMRZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">FVG§ 17Abs2V</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">FVG§ 17Abs3V</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">FVG§ 2Abs2u3V</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">FVG§ 8Abs3V</gesetz>
         <gesetz>FwG</gesetz>
         <gesetz>FzZulVweigG</gesetz>
         <gesetz>FördSchStTafelV</gesetz>
@@ -542,11 +478,9 @@
         <gesetz praefixstruktur="artikel">GBEinsSt8V</gesetz>
         <gesetz praefixstruktur="artikel">GBEinsSt9V</gesetz>
         <gesetz>GBFWVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">GBFührÜV</gesetz>
         <gesetz>GBVO</gesetz>
         <gesetz>GDFG</gesetz>
         <gesetz>GDFGDVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">Geb/SterbBehBek BA</gesetz>
         <gesetz>GebSprBKAPrV</gesetz>
         <gesetz>GebSprBKV</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">GebVNeuOG</gesetz>
@@ -580,9 +514,7 @@
         <gesetz>GemRefGErgG</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">GemRuaAmtsZÄndG</gesetz>
         <gesetz>GemTStrRV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">GenRescript WÜ</gesetz>
         <gesetz>GenTZuVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">GeolD-ZuVO</gesetz>
         <gesetz>GerAtr</gesetz>
         <gesetz>GerGeschStV</gesetz>
         <gesetz>GeroPsychWBildV</gesetz>
@@ -593,13 +525,11 @@
         <gesetz>GewBerFSchulAV</gesetz>
         <gesetz>GewBerKollAPV</gesetz>
         <gesetz>GewOZuVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">GewO§ 36V</gesetz>
         <gesetz>GewStGAV</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">GGArt87Abs2S2StVtrG</gesetz>
         <gesetz>GGZuVO</gesetz>
         <gesetz>GKBFHVO</gesetz>
         <gesetz>GKL-StV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">GKL/GlüÄndStVtrG</gesetz>
         <gesetz>GKV</gesetz>
         <gesetz>GKZ</gesetz>
         <gesetz>GlüStVtr</gesetz>
@@ -614,12 +544,10 @@
         <gesetz>GPO</gesetz>
         <gesetz>GQP</gesetz>
         <gesetz>GrbezVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">GrDienstbG WH</gesetz>
         <gesetz>GrEStFestG</gesetz>
         <gesetz>GrEStStrukturGZustV</gesetz>
         <gesetz>GrSchulStTafelV</gesetz>
         <gesetz>GrSchulVersV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">GrStG/GewStGErmÜV</gesetz>
         <gesetz>GräbGZustV</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">GrÄndBYStrVtr3G</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">GrÄndBYStVtr1G</gesetz>
@@ -629,10 +557,8 @@
         <gesetz>GSJ</gesetz>
         <gesetz>GTVO</gesetz>
         <gesetz>GuAVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">GutMünGr/GewStErh2V</gesetz>
         <gesetz>GutMünNeuGlG</gesetz>
         <gesetz>GVGebAntVO 2010</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">GVGEG§31V</gesetz>
         <gesetz>GVollzAPV</gesetz>
         <gesetz>GVRS</gesetz>
         <gesetz>GVVergVO</gesetz>
@@ -648,36 +574,24 @@
         <gesetz>HafenSiG</gesetz>
         <gesetz>HAGZustV</gesetz>
         <gesetz>HalbiMettNatSchGebV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">Haus/FamPflSchulV</gesetz>
         <gesetz>HauswBerFSchulAPV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">HBegleitG</gesetz>
         <gesetz>HBKG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">HdbguaBez/OMBestV</gesetz>
         <gesetz>HdlReguaMaschFV</gesetz>
         <gesetz>HebBO</gesetz>
         <gesetz>HebGebO</gesetz>
         <gesetz>HebMindEinkV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">Heil/GesBerZustV</gesetz>
         <gesetz praefixstruktur="artikel">HeilStuhlVG</gesetz>
         <gesetz>HeimSoSchulGebV</gesetz>
         <gesetz>HeimSoSchulPflEZustV</gesetz>
         <gesetz>HeizkostenVZuVVO</gesetz>
         <gesetz>HeizkZusch-ZuVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">HFKomVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">HFlV§10Abs3V</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">HFürsAbgZustV</gesetz>
         <gesetz>HilfSysSexMZustV</gesetz>
         <gesetz>HintG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">HkBefrGAnwG WB</gesetz>
         <gesetz praefixstruktur="artikel">HMG</gesetz>
         <gesetz>HNStudAkaErrV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">HNtrag2G</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">HNtrag3G</gesetz>
         <gesetz>HNtrag4G</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">HNtragG</gesetz>
         <gesetz>HNTVO</gesetz>
         <gesetz>HochrheinSchPatV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">HofgutG BA</gesetz>
         <gesetz>HofGWdEinfG</gesetz>
         <gesetz>HopfenVO</gesetz>
         <gesetz>HornspNatSchGebV</gesetz>
@@ -685,14 +599,10 @@
         <gesetz>HSAPO</gesetz>
         <gesetz>HSchulBegabtPrV</gesetz>
         <gesetz>HSchulEssErrichtG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">HSchulFördRefUmsG</gesetz>
         <gesetz>HSchulPflAPrAnlV</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">HSchulQSAkkrStVtrG</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">HSchulZulEErStVtrG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">HSchulZulGÄnd/StVtrG</gesetz>
         <gesetz praefixstruktur="artikel">HSchulZulStVtrG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">HStruktG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">HTSEssMannErrG</gesetz>
         <gesetz>HUntV</gesetz>
         <gesetz>HuV</gesetz>
         <gesetz>HVO</gesetz>
@@ -778,15 +688,11 @@
         <gesetz>KHPauschV</gesetz>
         <gesetz>KinderBFG</gesetz>
         <gesetz>KiPflVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">KirchBesPensV WÜ</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">KirchG WÜ 2025</gesetz>
         <gesetz>KirchgeldVO</gesetz>
         <gesetz>KiSchutzG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">KiStBetrStättV</gesetz>
         <gesetz>KiStG</gesetz>
         <gesetz>KiStKapStBetrStättVO</gesetz>
         <gesetz>KIT-ErrichtG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">KIT-WG</gesetz>
         <gesetz>KiTaG</gesetz>
         <gesetz>KiTaInvG</gesetz>
         <gesetz>KiTaVO</gesetz>
@@ -814,8 +720,6 @@
         <gesetz>KorbuaEinglG</gesetz>
         <gesetz>KornwestGemGrÄndG</gesetz>
         <gesetz>KorVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">KOVVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">KraftStG§15Abs2V</gesetz>
         <gesetz>KrankHZustV</gesetz>
         <gesetz>KrebsRVO</gesetz>
         <gesetz>KreisRefG</gesetz>
@@ -832,7 +736,6 @@
         <gesetz>L-BGG</gesetz>
         <gesetz>L-BGG-DVO</gesetz>
         <gesetz>LadÖG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">LandGrErhBerV BA</gesetz>
         <gesetz>LandwSachverstVO</gesetz>
         <gesetz>LArchBO</gesetz>
         <gesetz>LArchG</gesetz>
@@ -842,7 +745,6 @@
         <gesetz>LAStrWErrG</gesetz>
         <gesetz>LatPrV</gesetz>
         <gesetz>LbAnVO-BW</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">LBBW/RPVStVtrG</gesetz>
         <gesetz>LBeamtVGBW</gesetz>
         <gesetz>LBesGBW</gesetz>
         <gesetz>LBetrVermBWErrG</gesetz>
@@ -894,7 +796,6 @@
         <gesetz>LHzG</gesetz>
         <gesetz>LIFG</gesetz>
         <gesetz>LipbachNatSchGebV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">LIS/StatLABenGebV</gesetz>
         <gesetz>LJagdG DVO</gesetz>
         <gesetz>LJAufbewVO</gesetz>
         <gesetz>LJKG</gesetz>
@@ -905,11 +806,9 @@
         <gesetz>LKomBesG</gesetz>
         <gesetz>LKrebsRG</gesetz>
         <gesetz>LKredBkG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">LKreisÄndG</gesetz>
         <gesetz>LKreiWiG</gesetz>
         <gesetz>LKrO</gesetz>
         <gesetz>LKurortBzZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">LLG</gesetz>
         <gesetz>LMBetrZulZustV</gesetz>
         <gesetz>LMedienG</gesetz>
         <gesetz>LMG</gesetz>
@@ -935,7 +834,6 @@
         <gesetz>LRiStAG</gesetz>
         <gesetz>LRKfSachvRZustV</gesetz>
         <gesetz>LRKG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">LRLKredBkAufgV</gesetz>
         <gesetz>LRVerpflGZustV</gesetz>
         <gesetz>LRVfMängelBerV</gesetz>
         <gesetz>LSchuldBG</gesetz>
@@ -944,9 +842,7 @@
         <gesetz>LStiftFinG</gesetz>
         <gesetz>LSubvG</gesetz>
         <gesetz>LSÜG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">LTDSAufsO</gesetz>
         <gesetz>LTGO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">LTMG</gesetz>
         <gesetz>LUBW</gesetz>
         <gesetz>LUBWG</gesetz>
         <gesetz>LudwigFHErV</gesetz>
@@ -975,12 +871,10 @@
         <gesetz>LVwVGKO</gesetz>
         <gesetz>LVwZG</gesetz>
         <gesetz>LWaldG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">LWAltHilfG§ 41Abs1uaV</gesetz>
         <gesetz>LwAusbG</gesetz>
         <gesetz>LwEntschAV</gesetz>
         <gesetz>LWG</gesetz>
         <gesetz>LwGrdstVStatV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">LWirtAltHilfG§2aS2V</gesetz>
         <gesetz>LWO</gesetz>
         <gesetz>LWoFG</gesetz>
         <gesetz>LwVfBVertrV</gesetz>
@@ -993,7 +887,6 @@
         <gesetz>MarkelWNatSchGebV</gesetz>
         <gesetz>MarkschG</gesetz>
         <gesetz>MarktStruktG2DV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">MarktStruktGDV</gesetz>
         <gesetz>MedHygV</gesetz>
         <gesetz praefixstruktur="artikel">MedienStVtrG</gesetz>
         <gesetz>MedienZG</gesetz>
@@ -1004,8 +897,6 @@
         <gesetz praefixstruktur="artikel">MedienÄndStVtrG</gesetz>
         <gesetz>MedInstV</gesetz>
         <gesetz>MesseG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">MessEinhG/EichGZustBestV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">MessEinhG/EichGZustV</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">MeßAkkrStAbkG</gesetz>
         <gesetz>MFG</gesetz>
         <gesetz>MietBegrenzVO</gesetz>
@@ -1025,14 +916,12 @@
         <gesetz>MusbachNeubG</gesetz>
         <gesetz>MuSchBVÄndV</gesetz>
         <gesetz>MuSchGDV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">MVO</gesetz>
         <gesetz>MVollzKostZustV</gesetz>
         <gesetz>MZuLKraftStVO</gesetz>
         <gesetz>NachlBenV</gesetz>
         <gesetz>NaFiBWG</gesetz>
         <gesetz>NatSchBehBeirV</gesetz>
         <gesetz>NatSchG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">NatSchVwNO/DSchGÄndG</gesetz>
         <gesetz>NephWeitBiV</gesetz>
         <gesetz>NeuhSchiffV</gesetz>
         <gesetz>NiedSchlWasBesV</gesetz>
@@ -1041,8 +930,6 @@
         <gesetz>NLPG</gesetz>
         <gesetz>NOOTSStVtr</gesetz>
         <gesetz>NOOTSStVtrG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">Not/GBAmtSitzVÄndIIV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">Not/GBAmtSitzVÄndV</gesetz>
         <gesetz>NotarVO</gesetz>
         <gesetz>NotRefAbsG</gesetz>
         <gesetz>NotrufVZuVO</gesetz>
@@ -1050,12 +937,7 @@
         <gesetz>NotVG</gesetz>
         <gesetz>NRG</gesetz>
         <gesetz>NRKVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">NSAhndG WB</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">NSMilBefrV BA</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">NSStrGAufhV BA</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">NSUnrG WB 2</gesetz>
         <gesetz>NVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">OAmtsBezWeinsG WÜ</gesetz>
         <gesetz>ObereGüllNatSchGebV</gesetz>
         <gesetz>ObstbSchädlBekV</gesetz>
         <gesetz>OFDGAusschBerV</gesetz>
@@ -1068,21 +950,14 @@
         <gesetz>OWiZuVO</gesetz>
         <gesetz>ParkgebVOBW</gesetz>
         <gesetz>PartIntG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">PassG/PAuswG</gesetz>
         <gesetz>PBefKostV</gesetz>
         <gesetz>PBefZuVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">Pers/VermKITÜblG</gesetz>
         <gesetz>PersStdGErmÜV</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">PersVGWO1996ÄndV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">PersVRÄndG</gesetz>
         <gesetz>PersÜAöRForstG</gesetz>
         <gesetz>PetAusschG</gesetz>
         <gesetz>PflAbfV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">PflAPrV§7ZPV</gesetz>
         <gesetz>PflBerWeitBiV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">PflBG§7praktAV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">PflBSchieds-VO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">PflBSchStV</gesetz>
         <gesetz>PflegeheimFVO</gesetz>
         <gesetz>PflegeStatG</gesetz>
         <gesetz>PflegeZGZustuaV</gesetz>
@@ -1091,29 +966,23 @@
         <gesetz>PflSchFHSRVO</gesetz>
         <gesetz>PflSchGDV</gesetz>
         <gesetz>PflSchGerätVDV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">PflSchMAnwEinschrG§3V</gesetz>
         <gesetz>PflSchNVO</gesetz>
         <gesetz>PflSchulV</gesetz>
         <gesetz>PflSozBerAnVO</gesetz>
         <gesetz praefixstruktur="artikel">PforzFHErG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">PforzhBez/OMBestV</gesetz>
         <gesetz>PIDEthikKStVtr</gesetz>
         <gesetz>PIDEthikKStVtrG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">PMZuVO</gesetz>
         <gesetz>PO-AEP</gesetz>
         <gesetz>PO-Sofa</gesetz>
         <gesetz>PolBeschStErV</gesetz>
         <gesetz>PolDErsLV</gesetz>
         <gesetz>PolDKlVO</gesetz>
         <gesetz>PolG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">PolRG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">PolSG2020</gesetz>
         <gesetz>PolSäubG</gesetz>
         <gesetz>PopAkadEignPrV</gesetz>
         <gesetz>PopAkadMAMCIPrV</gesetz>
         <gesetz>PopAkadMAPMPrV</gesetz>
         <gesetz>PopAkadPrV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">Preis/APflVZustV</gesetz>
         <gesetz>PresseG</gesetz>
         <gesetz>PrKlSüVfV</gesetz>
         <gesetz>ProdSZuVO</gesetz>
@@ -1148,7 +1017,6 @@
         <gesetz>RahmenVO-KM</gesetz>
         <gesetz praefixstruktur="artikel">RaumOHEuaStVtrGua</gesetz>
         <gesetz>RAVG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">RBerG</gesetz>
         <gesetz>RdFunkBeitrStVtr</gesetz>
         <gesetz>RdFunkGebSa</gesetz>
         <gesetz>RdFunkStVtrErgG</gesetz>
@@ -1165,7 +1033,6 @@
         <gesetz praefixstruktur="artikel">RdFunkÄndStVtr19G</gesetz>
         <gesetz praefixstruktur="artikel">RdFunkÄndStVtr1G</gesetz>
         <gesetz praefixstruktur="artikel">RdFunkÄndStVtr20G</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">RdFunkÄndStVtr21/MDSAnpG</gesetz>
         <gesetz praefixstruktur="artikel">RdFunkÄndStVtr22G</gesetz>
         <gesetz praefixstruktur="artikel">RdFunkÄndStVtr23G</gesetz>
         <gesetz praefixstruktur="artikel">RdFunkÄndStVtr2G</gesetz>
@@ -1184,7 +1051,6 @@
         <gesetz>RefUBeihVO</gesetz>
         <gesetz>RegelstudienzeitverlängerungsVO</gesetz>
         <gesetz>RegGO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">RegiDonauStVtrBY/BWAendStVtrG</gesetz>
         <gesetz>RegieBAPrV</gesetz>
         <gesetz>RegPortalNWStVtrG</gesetz>
         <gesetz>RegSatzV</gesetz>
@@ -1198,10 +1064,7 @@
         <gesetz>RHG</gesetz>
         <gesetz>RichtAufgÜV</gesetz>
         <gesetz>RiFlEtikettGuaZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">RiGÄndG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">RKG§5V</gesetz>
         <gesetz praefixstruktur="artikel">RohrZuVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">ROkA</gesetz>
         <gesetz praefixstruktur="artikel">RottenFHErG</gesetz>
         <gesetz>RotWGebBV</gesetz>
         <gesetz>RPflAufgÜV</gesetz>
@@ -1217,7 +1080,6 @@
         <gesetz>SAbfVO</gesetz>
         <gesetz>SanktAusschV</gesetz>
         <gesetz>SBA-VO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">SchafWG BA</gesetz>
         <gesetz>SchALVO</gesetz>
         <gesetz>SchbEFöG</gesetz>
         <gesetz>SchBerGFestsBehV</gesetz>
@@ -1226,7 +1088,6 @@
         <gesetz praefixstruktur="artikel-und-paragraphen">SchGerBezHEuaAbkG</gesetz>
         <gesetz>SchiedsVO Reha</gesetz>
         <gesetz>SchiedVO SGB V</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">SchifffahrtsVO Rheinf.-Basel</gesetz>
         <gesetz>SchluchtEinglG</gesetz>
         <gesetz>SchLVO</gesetz>
         <gesetz>SchPOWizustBehV</gesetz>
@@ -1248,10 +1109,8 @@
         <gesetz>SchulStiftV</gesetz>
         <gesetz>SchulUV</gesetz>
         <gesetz>SchulVwEinrNStruktG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">SchVErmÜtrV</gesetz>
         <gesetz>SchwAlbBioGebV</gesetz>
         <gesetz>SchwHGZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">SchwWNatP/ÄndG</gesetz>
         <gesetz>SeefelderAachNatSchGebV</gesetz>
         <gesetz>SeeRVAGHHZustAbkG</gesetz>
         <gesetz>SehBehSchulStTafelV</gesetz>
@@ -1260,17 +1119,11 @@
         <gesetz>Sek I PO 2014</gesetz>
         <gesetz>SemV</gesetz>
         <gesetz>SEVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">SexÜKr/TbKostG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">SexÜKr/TbÄKostV</gesetz>
         <gesetz>SFBWG</gesetz>
         <gesetz>SFP-VO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">SGB11§7cSchiedV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">SGB11§92V</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">SGB11§ 76V</gesetz>
         <gesetz>SGB1G</gesetz>
         <gesetz>SGB4V</gesetz>
         <gesetz>SGB6ZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">SGB9§133SchiedsV</gesetz>
         <gesetz>SGGVollstrBehV</gesetz>
         <gesetz>SGVwDAufsV</gesetz>
         <gesetz>SiKBPVO</gesetz>
@@ -1288,7 +1141,6 @@
         <gesetz>SpGVO</gesetz>
         <gesetz>Spiel77V</gesetz>
         <gesetz>SPO 2014</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">SportWettGDV WB</gesetz>
         <gesetz>SprachBV</gesetz>
         <gesetz>SprachFöGrV</gesetz>
         <gesetz>SprBehSchulStTafelV</gesetz>
@@ -1297,26 +1149,10 @@
         <gesetz>SpWO</gesetz>
         <gesetz>StAHiBV</gesetz>
         <gesetz>StAkkrVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StallDesinfV BA</gesetz>
         <gesetz>StAngZustV</gesetz>
         <gesetz>StBAZuVO</gesetz>
         <gesetz>StBVG</gesetz>
         <gesetz>StGBEGArt293V</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2002/03</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2004</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2005/06</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2007/08</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2009</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2010/11</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2012</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2013/14</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2015/16</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2017</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2018/19</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2020/21</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2022</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2023/2024</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StHG 2025/2026</gesetz>
         <gesetz>StiftG</gesetz>
         <gesetz>StO</gesetz>
         <gesetz>StOGVO</gesetz>
@@ -1327,7 +1163,6 @@
         <gesetz>StrlSchZuVO</gesetz>
         <gesetz>StrPflWdGG</gesetz>
         <gesetz praefixstruktur="artikel">StrRG1AnpG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StrRG2/StGBEGAnpG</gesetz>
         <gesetz>StrUBG</gesetz>
         <gesetz>StrVerfFinZustV</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">StrVollzZustAbkG</gesetz>
@@ -1341,10 +1176,8 @@
         <gesetz>StufenVO</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">StuGebAbschG</gesetz>
         <gesetz>StuttgFHErG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StuttguaBez/OMBestV</gesetz>
         <gesetz>StVDAErmächtVO</gesetz>
         <gesetz>StVDAZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">StVerm/HBVwOFDZustV</gesetz>
         <gesetz>StVincentUmwG</gesetz>
         <gesetz>StVOZuG</gesetz>
         <gesetz>StVwRZV</gesetz>
@@ -1355,14 +1188,12 @@
         <gesetz>Super6V</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">SWRStVtrG</gesetz>
         <gesetz praefixstruktur="unklar" diagnosegrund="nur-ueberschriften">SWRTelemRL</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">SyrOrthöRVerlBek</gesetz>
         <gesetz>SÜVO</gesetz>
         <gesetz>TAVO</gesetz>
         <gesetz>TechnikerVO</gesetz>
         <gesetz>TGBPVO</gesetz>
         <gesetz>ThUGVollzG</gesetz>
         <gesetz>TierGesAG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">TierHaltKennzZuVO</gesetz>
         <gesetz>TierKBAnstVZustV</gesetz>
         <gesetz>TierNebPrEinzBV</gesetz>
         <gesetz>TierNebZuVO</gesetz>
@@ -1372,13 +1203,11 @@
         <gesetz>TilCo-II-ZVO</gesetz>
         <gesetz>TilCo-III-ZVO</gesetz>
         <gesetz>TilCo-ZVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">TKZuVO</gesetz>
         <gesetz praefixstruktur="ohne-praefix">TMKonzVeröff</gesetz>
         <gesetz>TPQG</gesetz>
         <gesetz>TPQGAVO</gesetz>
         <gesetz>TrochtelEinglG</gesetz>
         <gesetz>TSEVerhV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">Tüb/HohGemStudWV</gesetz>
         <gesetz>TÜVOrgV</gesetz>
         <gesetz>UAG</gesetz>
         <gesetz>UEVOBW</gesetz>
@@ -1401,8 +1230,6 @@
         <gesetz>USGZustV</gesetz>
         <gesetz>USOVO Schule</gesetz>
         <gesetz>UstA-VO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">UStG§4Nr20fZustV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">UStG§4ZustV</gesetz>
         <gesetz>UVergVO</gesetz>
         <gesetz>UVwG</gesetz>
         <gesetz>VAbstG</gesetz>
@@ -1410,13 +1237,11 @@
         <gesetz>VAStuttgGUVV</gesetz>
         <gesetz>VatAnfberBehBestV</gesetz>
         <gesetz>VAwS</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">VDSRVtrG</gesetz>
         <gesetz>VerdOStiftBek</gesetz>
         <gesetz>VereinsGGemV</gesetz>
         <gesetz>VerfArt15Abs2AG</gesetz>
         <gesetz>VerfGGO</gesetz>
         <gesetz>VerfGHG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">VerfStudG</gesetz>
         <gesetz>VerhältnismPrG</gesetz>
         <gesetz>VerkG</gesetz>
         <gesetz>VermG</gesetz>
@@ -1440,7 +1265,6 @@
         <gesetz>VkVO</gesetz>
         <gesetz>VNPVO</gesetz>
         <gesetz>VO BzG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">VO zu § 18 LHO</gesetz>
         <gesetz>VOAPLandw</gesetz>
         <gesetz>VODüVGebiete</gesetz>
         <gesetz>VOFPHandwMilch</gesetz>
@@ -1460,9 +1284,7 @@
         <gesetz>VtdgLZustV</gesetz>
         <gesetz>VuDZu-VO</gesetz>
         <gesetz praefixstruktur="unklar" diagnosegrund="nur-ueberschriften">VVPSchG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">VwGO§26V</gesetz>
         <gesetz>VwPraktUBV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="identifikation">VwRefG</gesetz>
         <gesetz>VwVGZustV</gesetz>
         <gesetz>WaffVerbZSubdelV</gesetz>
         <gesetz>WaffVerbZÜV</gesetz>
@@ -1478,32 +1300,24 @@
         <gesetz>WasBauPVO</gesetz>
         <gesetz>WasJagdAufhV</gesetz>
         <gesetz>WasWiSachvStV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">WeideRAAblG WÜ</gesetz>
         <gesetz>WeinLaV</gesetz>
         <gesetz>Weinrechts-DVO</gesetz>
         <gesetz>WeitBiFöG</gesetz>
         <gesetz>WeitBiFöGDV</gesetz>
         <gesetz>WerkVErsFzgV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">WertAusglG§9V</gesetz>
         <gesetz>WG</gesetz>
         <gesetz>WGrGErhG</gesetz>
         <gesetz>WGymHeidenhV</gesetz>
         <gesetz praefixstruktur="artikel">WiFöNOG</gesetz>
         <gesetz>WildTManagGUV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">WiPr/BPrVersorgNWStVtrG</gesetz>
         <gesetz>WMeßVO</gesetz>
         <gesetz>WochMArtV</gesetz>
         <gesetz>WoFürsVerzinsV</gesetz>
         <gesetz>WoGDVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">WoGGAG</gesetz>
         <gesetz>WohlfVbdAuflG</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">WohnWFördRefUmsG</gesetz>
         <gesetz>WollmatNatSchGebV</gesetz>
         <gesetz>WPapBörsRatWV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">WRM-ZuVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">WRSAPO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">WRSVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">WStättVAG</gesetz>
         <gesetz>WVO-Pflegeberufe</gesetz>
         <gesetz>ZaPrOmDJu</gesetz>
         <gesetz>ZaPrOmVwJV</gesetz>
@@ -1526,14 +1340,8 @@
         <gesetz>ZVZuG</gesetz>
         <gesetz>Zweite GAPRefVO</gesetz>
         <gesetz>ZwEWG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">ZwVerbuaHE/RPStVtrG</gesetz>
         <gesetz praefixstruktur="artikel-und-paragraphen">ZwVerbuaVtrG</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">ZZVO Universitäten 2025/2026</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">ZZVO Zentrales Vergabeverfahren 2025/2026</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">ZZVO-HAW 2025/2026</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">ZZVO-PH 2025/2026</gesetz>
         <gesetz>ZÜSVO</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="tablink-zeitueberschreitung">§12PflAFinV</gesetz>
         <gesetz>ÄVersorgAnstG</gesetz>
         <gesetz>ÖbVI-BO</gesetz>
         <gesetz>ÖGDG</gesetz>
@@ -1542,7 +1350,6 @@
         <gesetz>ÖPNV-VO</gesetz>
         <gesetz>ÖPNVG</gesetz>
         <gesetz>ÖVwGVertrAufhV</gesetz>
-        <gesetz ermittlungsstatus="gescheitert" fehlerart="keine-normen">ÜAnlZuVO</gesetz>
         <gesetz>ÜZVO</gesetz>
     </inhalt>
 </praefixstrukturen>

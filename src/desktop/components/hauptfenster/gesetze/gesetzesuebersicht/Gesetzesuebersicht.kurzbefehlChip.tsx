@@ -1,146 +1,222 @@
-// Gesetzesuebersicht.kurzbefehlChip.tsx
-//
-// KurzbefehlChip – verwaltet den Recording-Zustand vollständig selbst.
-// Tastatureingaben werden über tabIndex + onKeyDown abgefangen; durch
-// e.nativeEvent.stopImmediatePropagation() erreichen sie weder den
-// Gesetzesuebersicht-Handler noch App.tsx, solange der Chip fokussiert ist.
-//
-// Ausgelagert aus Gesetzesuebersicht.tsx (500-Zeilen-Richtwert): vollständig
-// eigenständige, in sich geschlossene Präsentationskomponente – kennt nur
-// schluessel/kurzbefehl und die vom Parent übergebenen Callbacks, hält keinen
-// Zustand außerhalb ihrer selbst (Rekonfiguration der Zeile passiert im
-// Parent über onRecordingStart/onRecordingStop).
+// Der Chip erfasst Tastendrücke während der Aufnahme in der Capture-Phase.
 
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
-import { useState, useEffect, useRef } from 'react';
 import {
-  type Gesetzeskurzbefehl,
-  type SpeicherErgebnis,
-  gesetzeskurzbefehlAlsText,
-  gesetzeskurzbefehlVonEvent,
+  useState,
+  useEffect,
+  useRef,
+  useImperativeHandle,
+  type RefObject,
+  type FocusEvent,
+} from 'react';
+import {
   speichereGesetzeskurzbefehl,
   loescheGesetzeskurzbefehl,
 } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
+import {
+  gesetzeskurzbefehlAlsText,
+  gesetzeskurzbefehlVonEvent,
+  type Gesetzeskurzbefehl,
+  type KurzbefehlPruefung,
+  tastenkuerzelAnzeige,
+} from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
+import { usePlattform } from '@/hooks/utils/usePlattform';
 import { useTextRollen } from '@/hooks/stil/useTextRollen';
 import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
 import { badgePadding, pxSkaliert } from '@/lib/stil/paddingRollen';
 import { useRadiusRollen } from '@/hooks/stil/useRadiusRollen';
 
+function aufnahmefehler(
+  grund: Exclude<KurzbefehlPruefung, 'ok'>,
+  plattform: ReturnType<typeof usePlattform>['plattform'],
+): string {
+  const fehlertexte: Record<Exclude<KurzbefehlPruefung, 'ok'>, string> = {
+    'app-belegt': 'Von der App belegt',
+    'system-belegt': 'Vom Betriebssystem belegt',
+    'primaertaste-fehlt':
+      plattform === 'macos' ? 'Command oder Control erforderlich' : 'Strg erforderlich',
+    altgr: 'AltGr ist nicht zulässig',
+    'strg-alt': 'Strg+Alt ist nicht zulässig',
+    meta:
+      plattform === 'linux' ? 'Super-Taste ist nicht zulässig' : 'Windows-Taste ist nicht zulässig',
+    'taste-unbekannt': 'Taste nicht erkannt',
+    doppelt: 'Bereits vergeben',
+  };
+  return fehlertexte[grund];
+}
+
+function wechsleTabFokus(
+  e: KeyboardEvent,
+  chip: HTMLDivElement | null,
+  fusszeile: HTMLDivElement | null | undefined,
+) {
+  const ersterButton = fusszeile?.querySelector('button');
+  const quelle = e.shiftKey ? ersterButton : chip;
+  const ziel = e.shiftKey ? chip : ersterButton;
+  if (document.activeElement === quelle && ziel) {
+    e.preventDefault();
+    ziel.focus();
+  }
+}
+
+export interface KurzbefehlAufnahme {
+  beispiel: string | null;
+  fusszeile?: RefObject<HTMLDivElement | null>;
+  aktionen?: RefObject<{ abbrechen: () => void; loeschen: () => void } | null>;
+}
+
 interface KurzbefehlChipProps {
-  schluessel: string;
+  aufnahme: KurzbefehlAufnahme | null;
   gesetz: Gesetzesreferenz;
   kurzbefehl: Gesetzeskurzbefehl | null;
   /** Hover-Zustand der übergeordneten Zeile */
   rowHovered: boolean;
+  aktiv: boolean;
   /** Eine andere Zeile nimmt gerade auf → + Kurzbefehl ausblenden */
   anyRecording: boolean;
   onGesetzeskurzbefehleGeaendert: () => void;
   /** Zeile als selektiert markieren (beim Start des Recordings) */
   onSelektieren: () => void;
   /** Meldet dem Parent: diese Zeile nimmt auf */
-  onRecordingStart: (id: string) => void;
+  onRecordingStart: () => void;
   /** Meldet dem Parent: diese Zeile ist fertig */
-  onRecordingStop: (id: string) => void;
+  onRecordingStop: () => void;
 }
 
 export function KurzbefehlChip({
-  schluessel,
+  aufnahme,
   gesetz,
   kurzbefehl,
   rowHovered,
+  aktiv,
   anyRecording,
   onGesetzeskurzbefehleGeaendert,
   onSelektieren,
   onRecordingStart,
   onRecordingStop,
 }: KurzbefehlChipProps) {
+  const { plattform, istMac } = usePlattform();
   const textRollen = useTextRollen();
   const uiFaktor = useUiSkalierungsFaktor();
   const radiusRollen = useRadiusRollen();
-  const [recording, setRecording] = useState(false);
+  const recording = aufnahme !== null;
   const [fehler, setFehler] = useState<string | null>(null);
   const [hovered, setHovered] = useState(false);
   const chipRef = useRef<HTMLDivElement>(null);
 
+  // Die Referenz sperrt den Auftrag synchron, auch zwischen zwei Renderzyklen.
+  const aufnahmeRef = useRef<{ schreibt: boolean } | null>(null);
+
   function startRecording() {
+    aufnahmeRef.current = { schreibt: false };
     setFehler(null);
-    setRecording(true);
     onSelektieren();
-    onRecordingStart(schluessel);
+    onRecordingStart();
   }
 
-  function stopRecording() {
-    setRecording(false);
-    onRecordingStop(schluessel);
-  }
+  useEffect(() => {
+    return () => {
+      aufnahmeRef.current = null;
+    };
+  }, []);
 
-  // Fokus setzen sobald Recording startet
   useEffect(() => {
     if (recording) chipRef.current?.focus();
   }, [recording]);
 
-  // Capture-Phase-Listener während des Recordings:
-  // Feuert VOR allen Bubble-Listenern (inkl. window-Handler in Gesetzesuebersicht),
-  // sodass Tastatureingaben zuverlässig abgefangen werden.
+  function beendeAufnahme(fehlertext: string | null) {
+    aufnahmeRef.current = null;
+    setFehler(fehlertext);
+    onRecordingStop();
+  }
+
+  async function schreibeAufnahme(kurzbefehl?: Gesetzeskurzbefehl, ereignis?: KeyboardEvent) {
+    const auftrag = aufnahmeRef.current;
+    if (!auftrag || auftrag.schreibt) return;
+    auftrag.schreibt = true;
+    let fehlertext: string | null = null;
+    try {
+      if (kurzbefehl) {
+        const ergebnis = await speichereGesetzeskurzbefehl(gesetz, kurzbefehl, ereignis);
+        if (ergebnis !== 'ok') fehlertext = aufnahmefehler(ergebnis, plattform);
+      } else {
+        await loescheGesetzeskurzbefehl(gesetz);
+      }
+    } catch (ausnahme) {
+      console.error('Gesetzeskurzbefehl konnte nicht gespeichert werden:', gesetz, ausnahme);
+      fehlertext = 'Konnte nicht gespeichert werden';
+    }
+    if (fehlertext === null) onGesetzeskurzbefehleGeaendert();
+    if (aufnahmeRef.current === auftrag) beendeAufnahme(fehlertext);
+  }
+
+  function abbrechen() {
+    if (aufnahmeRef.current && !aufnahmeRef.current.schreibt) beendeAufnahme(null);
+  }
+
+  useImperativeHandle(aufnahme?.aktionen, () => ({
+    abbrechen,
+    loeschen: () => void schreibeAufnahme(),
+  }));
+
+  function verarbeiteTaste(e: KeyboardEvent, ohneModifier: boolean) {
+    if (ohneModifier && e.key === 'Escape') {
+      abbrechen();
+      return;
+    }
+    if (ohneModifier && (e.key === 'Delete' || e.key === 'Backspace')) {
+      void schreibeAufnahme();
+      return;
+    }
+    const eingabe = gesetzeskurzbefehlVonEvent(e, plattform);
+    if (eingabe.art === 'abgelehnt') beendeAufnahme(aufnahmefehler(eingabe.grund, plattform));
+    if (eingabe.art === 'kandidat') void schreibeAufnahme(eingabe.kurzbefehl, e);
+  }
+
   useEffect(() => {
-    if (!recording) return;
+    if (!aufnahme) return;
 
-    const handler = async (e: KeyboardEvent) => {
+    const handler = (e: KeyboardEvent) => {
+      const fokus = document.activeElement;
+      const fusszeileHatFokus = aufnahme.fusszeile?.current?.contains(fokus);
+      if (!aufnahmeRef.current || (chipRef.current !== fokus && !fusszeileHatFokus)) return;
+      const ohneModifier =
+        !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && !e.getModifierState('AltGraph');
+      if (e.key === 'Tab' && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        wechsleTabFokus(e, chipRef.current, aufnahme.fusszeile?.current);
+        return;
+      }
+      if (fusszeileHatFokus && ohneModifier && (e.key === 'Enter' || e.key === ' ')) return;
+
       e.stopImmediatePropagation();
-      e.stopPropagation();
       e.preventDefault();
+      if (aufnahmeRef.current.schreibt || e.repeat || e.isComposing) return;
 
-      if (e.key === 'Escape') {
-        setRecording(false);
-        onRecordingStop(schluessel);
-        return;
-      }
-
-      if (e.key === 'Delete' || e.key === 'Backspace') {
-        try {
-          await loescheGesetzeskurzbefehl(gesetz);
-          onGesetzeskurzbefehleGeaendert();
-          setFehler(null);
-        } catch (ausnahme) {
-          console.error('Gesetzeskurzbefehl konnte nicht gelöscht werden:', gesetz, ausnahme);
-          setFehler('Konnte nicht gespeichert werden');
-        }
-        setRecording(false);
-        onRecordingStop(schluessel);
-        return;
-      }
-
-      const k = gesetzeskurzbefehlVonEvent(e);
-      if (!k) return; // nur Modifier gedrückt – warten
-
-      // e.code zusätzlich übergeben: nötig für die schmale, code-basierte
-      // Zusatzprüfung in istTastenkuerzelReserviert (siehe Kopfkommentar in
-      // gesetzeskurzbefehlSpeicher.ts) – fängt ⌥-Tastenkürzel ab, bei denen e.key
-      // layoutabhängig ein anderes Zeichen liefert als erwartet.
-      try {
-        const ergebnis: SpeicherErgebnis = await speichereGesetzeskurzbefehl(gesetz, k, e.code);
-        if (ergebnis === 'ok') {
-          onGesetzeskurzbefehleGeaendert();
-          setFehler(null);
-        } else {
-          setFehler(ergebnis === 'reserviert' ? 'Von der App belegt' : 'Bereits vergeben');
-        }
-      } catch (ausnahme) {
-        console.error('Gesetzeskurzbefehl konnte nicht gespeichert werden:', gesetz, ausnahme);
-        setFehler('Konnte nicht gespeichert werden');
-      }
-      setRecording(false);
-      onRecordingStop(schluessel);
+      verarbeiteTaste(e, ohneModifier);
     };
 
-    window.addEventListener('keydown', handler, true /* capture */);
-    return () => window.removeEventListener('keydown', handler, true);
-  }, [recording, gesetz, schluessel, onGesetzeskurzbefehleGeaendert, onRecordingStop]);
+    const fusszeile = aufnahme.fusszeile?.current;
+    const verlasseFusszeile = (e: globalThis.FocusEvent) => {
+      if (e.relatedTarget === chipRef.current) return;
+      if (!(e.relatedTarget instanceof Node) || !fusszeile?.contains(e.relatedTarget)) abbrechen();
+    };
+    fusszeile?.addEventListener('focusout', verlasseFusszeile);
+    window.addEventListener('keydown', handler, true);
+    return () => {
+      fusszeile?.removeEventListener('focusout', verlasseFusszeile);
+      window.removeEventListener('keydown', handler, true);
+    };
+  });
 
-  function handleBlur() {
-    // Abbrechen wenn Fokus das Chip verlässt (z. B. Klick außerhalb)
-    if (recording) stopRecording();
+  function handleBlur(e: FocusEvent<HTMLDivElement>) {
+    if (
+      e.relatedTarget instanceof Node &&
+      aufnahme?.fusszeile?.current?.contains(e.relatedTarget)
+    ) {
+      return;
+    }
+    abbrechen();
   }
 
   const base: React.CSSProperties = {
@@ -158,10 +234,9 @@ export function KurzbefehlChip({
   };
 
   // 1. Aufnahme-Modus: fokussierbar für Blur-Erkennung; Tastatur via capture-Listener
-  if (recording) {
+  if (aufnahme) {
     return (
-      <TextAnzeige
-        element="div"
+      <div
         ref={chipRef}
         tabIndex={0}
         onBlur={handleBlur}
@@ -171,11 +246,13 @@ export function KurzbefehlChip({
           background: 'var(--bg-leiste)',
           color: 'var(--text-primaer)',
           cursor: 'default',
-          minWidth: pxSkaliert(110, uiFaktor),
-          overflow: 'hidden',
+          flex: '1 1 max-content',
+          minWidth: 0,
+          whiteSpace: 'normal',
         }}
-        text="Welche Tasten?"
-      />
+      >
+        <AufnahmeHinweis beispiel={aufnahme.beispiel} />
+      </div>
     );
   }
 
@@ -206,7 +283,7 @@ export function KurzbefehlChip({
     return (
       <TextAnzeige
         element="div"
-        title="Klicken, um Kurzbefehl zu ändern · Entf löscht es"
+        title={`Klicken, um Kurzbefehl zu ändern · ${tastenkuerzelAnzeige('gesetzesuebersicht-loeschen-entf', istMac)} löscht den Kurzbefehl`}
         onClick={(e) => {
           e.stopPropagation();
           startRecording();
@@ -222,13 +299,14 @@ export function KurzbefehlChip({
           color: hovered ? 'var(--akzent)' : 'var(--text-sekundaer)',
           cursor: 'pointer',
         }}
-        text={gesetzeskurzbefehlAlsText(kurzbefehl)}
+        text={gesetzeskurzbefehlAlsText(kurzbefehl, plattform)}
       />
     );
   }
 
   // 4. Kein Kurzbefehl – bei Zeilen-Hover sichtbar (außer wenn eine andere Zeile aufnimmt)
   const sichtbar = rowHovered && !anyRecording;
+  const farbe = aktiv ? 'var(--auswahl-text)' : 'var(--text-primaer)';
   return (
     <TextAnzeige
       element="div"
@@ -239,15 +317,27 @@ export function KurzbefehlChip({
       }}
       style={{
         ...base,
-        border: '1px dashed color-mix(in srgb, var(--text-primaer) 40%, transparent)',
+        border: aktiv
+          ? `1px dashed ${farbe}`
+          : `1px dashed color-mix(in srgb, ${farbe} 40%, transparent)`,
         background: 'transparent',
-        color: 'var(--text-primaer)',
+        color: farbe,
         cursor: 'pointer',
-        opacity: sichtbar ? 0.7 : 0,
+        opacity: sichtbar ? (aktiv ? 1 : 0.7) : 0,
         pointerEvents: sichtbar ? 'auto' : 'none',
         transition: 'opacity 0.1s',
       }}
       text="+ Kurzbefehl"
     />
+  );
+}
+
+function AufnahmeHinweis({ beispiel }: { beispiel: string | null }) {
+  if (beispiel === null) return <TextAnzeige text="Drücken Sie eine Tastenkombination." />;
+  return (
+    <>
+      <TextAnzeige text="Drücken Sie eine Tastenkombination, z. B. " />
+      <TextAnzeige text={beispiel} style={{ whiteSpace: 'nowrap' }} />
+    </>
   );
 }

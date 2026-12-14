@@ -26,7 +26,7 @@ beforeEach(() => {
   const bisher = io.invoke.getMockImplementation();
   assert(bisher);
   io.invoke.mockImplementation(async (name, args) => {
-    if (name === 'startaufgaben_fortschritt') return 5;
+    if (name === 'startaufgaben_fortschritt') return { schritt: 5, fehler: null, vorbehalte: [] };
     if (name === 'startaufgaben_lesen') return null;
     if (
       [

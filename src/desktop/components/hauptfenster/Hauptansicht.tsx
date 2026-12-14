@@ -44,7 +44,7 @@ export function Hauptansicht(props: HauptansichtProps) {
     props.darstellung;
   const { leistenSchriftgroesse } = textDarstellung;
   const { favoritenStatus, klappstufenStatus } = props.status;
-  const { verlaufSchrittUndOeffnen, onUebersichtOeffnen, onOeffnenOverlayUmschalten } = props;
+  const { verlaufSchrittUndOeffnen, onUebersichtOeffnen, onSucheUmschalten } = props;
   const aktiverTab = tabs.find((t) => t.id === aktiverTabId) ?? null;
   const aktivesGesetz = holeTabGesetz(aktiverTab);
   const {
@@ -143,7 +143,7 @@ export function Hauptansicht(props: HauptansichtProps) {
           onZuklappenKlick: klappstufenStatus.zuklappen,
           kannAufklappen: klappstufenStatus.kannAufklappen,
           onAufklappenKlick: klappstufenStatus.aufklappen,
-          onSucheKlick: onOeffnenOverlayUmschalten,
+          onSucheKlick: onSucheUmschalten,
           einfuehrungErlaubt: einfuehrungErlaubtFuerUI,
         }}
         einfuehrungAktiv={einfuehrungAktiv}
@@ -168,11 +168,11 @@ export function Hauptansicht(props: HauptansichtProps) {
             ) : (
               <Willkommensansicht
                 titel={ladefehlerTitel(aktiverTab?.gesetzesreferenz && aktiverTab.ladezustand)}
-                onOeffnenOverlayOeffnen={
+                onSucheOeffnen={
                   einfuehrungAktiv && teilaktion === 0
                     ? undefined
                     : () => {
-                        if (!einfuehrungAktiv) onOeffnenOverlayUmschalten();
+                        if (!einfuehrungAktiv) onSucheUmschalten();
                       }
                 }
               />

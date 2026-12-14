@@ -15,7 +15,7 @@ import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
 import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
 import { useSeitenleistenStatus } from '@/desktop/hooks/useSeitenleistenStatus';
 import { useEinfuehrungsAblauf } from '@/desktop/hooks/einfuehrung/useEinfuehrungsAblauf';
-import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { speichereAktivierung } from '@/lib/persistenz/nutzerdaten/aktivierungSpeicher';
 import { behandleGesetzeskurzbefehl } from '@/desktop/hooks/eingabe/useTastenkuerzel.helpers';
@@ -24,12 +24,24 @@ import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
 import { normaleNorm } from '@/test/gesetz/gesetzFabriken';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import { leseGesetz } from '@/lib/persistenz/gesetz/gesetz.index';
+import type { Suchziel } from '@/hooks/suchsteuerung/suchsteuerung.index';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { VerlaufOverlay } from '@/desktop/components/hauptfenster/verlauf-overlay/verlauf-overlay.index';
 
 let lesesperren: (() => void)[] = [];
 let aktivesOverlay: AktivesOverlay | null = null;
+// Wirksames Suchziel bei Overlay 'suche'.
+let suchsitzung: Suchziel = { modus: 'normmodus' };
+const SUCHZIELE = {
+  normmodus: { modus: 'normmodus' },
+  aktivesGesetz: { modus: 'volltextmodus', bereich: 'aktivesGesetz' },
+  alleGesetze: { modus: 'volltextmodus', bereich: 'alleGesetze' },
+} as const satisfies Record<string, Suchziel>;
+function sucheOeffnen(ziel: keyof typeof SUCHZIELE) {
+  aktivesOverlay = 'suche';
+  suchsitzung = SUCHZIELE[ziel];
+}
 let zeichne: () => Promise<void>;
 let volltextGeschlossen: () => void;
 let suchgesetze: GesetzDarstellung[];
@@ -100,17 +112,19 @@ beforeEach(async () => {
       klappstufenStatus: klappstatus.klappstufenStatus,
       klappstufenStatusRef: klappstatus.klappstufenStatusRef,
       aktivesOverlay,
+      suchziel: aktivesOverlay === 'suche' ? suchsitzung : null,
       handleFavoritSpeichern: speicher.handleFavoritSpeichern,
       handleLesezeichenSpeichern: speicher.handleLesezeichenSpeichern,
       leistenTauschen: false,
       minimalistischerModus: false,
     });
     return (
-      <AppOverlayHost
+      <OverlayHostMitSucheingabe
         {...appOverlayHostFixture({
           aktivesOverlay,
+          suchziel: suchsitzung,
           onSchliessen: () => {
-            if (aktivesOverlay === 'volltextSuche' || aktivesOverlay === 'volltextAlle')
+            if (aktivesOverlay === 'suche' && suchsitzung.modus === 'volltextmodus')
               volltextGeschlossen();
           },
           ladeGesetz: tabs.ladeGesetz,
@@ -227,7 +241,7 @@ it('trägt das Lesezeichenziel nach erfolgreicher Prüfung ein', async () => {
   expect(eintraege()).toEqual(['n2']);
 });
 it.each(['n2', undefined])('führt die Einführung regulär zum Ziel %s', async (xmlId) => {
-  aktivesOverlay = 'oeffnen';
+  sucheOeffnen('normmodus');
   // Der echte Ablauf erreicht Teilaktion 1 über das Öffnen der Suche.
   await act(async () => einfuehrung.einfuehrungNeuStarten());
   await zeichne();
@@ -249,13 +263,13 @@ it('öffnet bei unbekanntem Normziel das Gesetz am Startelement ohne fiktiven Zi
   expect(eintraege()).toEqual(['ueberschrift:001']);
 });
 
-it.each(['oeffnen', 'volltextSuche', 'volltextAlle'] as const)(
+it.each(['normmodus', 'aktivesGesetz', 'alleGesetze'] as const)(
   'trägt ein Ziel aus dem tatsächlichen Overlay-Host ein: %s',
   async (art) => {
     await act(async () => navigation.elementOeffnen({ gesetz }));
-    aktivesOverlay = art;
+    sucheOeffnen(art);
     await zeichne();
-    if (art === 'oeffnen') await suchziel('n2');
+    if (art === 'normmodus') await suchziel('n2');
     else {
       await eingeben('Suchziel');
       await vi.waitFor(async () => {
@@ -269,7 +283,7 @@ it.each(['oeffnen', 'volltextSuche', 'volltextAlle'] as const)(
   },
 );
 it('trägt das Öffnen über das Overlay im neuen Tab ein', async () => {
-  aktivesOverlay = 'oeffnen';
+  sucheOeffnen('normmodus');
   await zeichne();
   await suchziel('n2', true);
   await warteAufOeffnungsabschluss();
@@ -673,7 +687,7 @@ it.each(['norm-fehlt', 'nicht-lesbar', 'geschlossen', 'abgeloest'] as const)(
     await act(async () => navigation.elementOeffnen({ gesetz, xmlId: 'n1' }));
     const id = aktiverTabId();
     const vorher = tabs.verlaufLesen(id);
-    aktivesOverlay = 'volltextSuche';
+    sucheOeffnen('aktivesGesetz');
     await zeichne();
     await eingeben('Suchziel');
     const treffer = document.querySelector<HTMLElement>('[data-idx="0"]');
@@ -754,7 +768,7 @@ it.each([true, false])(
     await act(async () => navigation.elementOeffnen({ gesetz, xmlId: 'n1' }));
     const ursprung = aktiverTabId();
     const vorher = tabs.verlaufLesen(ursprung);
-    aktivesOverlay = 'volltextAlle';
+    sucheOeffnen('alleGesetze');
     await zeichne();
     await eingeben('Anderes Suchziel');
     await vi.waitFor(async () => {

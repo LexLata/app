@@ -136,14 +136,12 @@ describe('importiereBundXML – Gesetz-Metadaten aus der ersten Norm', () => {
     expect(ergebnis.xmlString).toContain('<datenquelle name="Aus XML"/>');
   });
 
-  it('importtime wird als Date geparst und landet als verarbeitungszeit im Ergebnis-XML', () => {
+  it('importtime der Quelldatei ist kein bestätigter Originalquellenabruf', () => {
     const xml = dokument(
       '<jurabk>TestG</jurabk><langue>Testgesetz</langue><importtime>2024-01-01T12:00:00.000Z</importtime>',
     );
     const ergebnis = importiereBundXML(xml);
-    expect(ergebnis.xmlString).toContain(
-      '<verarbeitungszeit>2024-01-01T12:00:00Z</verarbeitungszeit>',
-    );
+    expect(ergebnis.xmlString).not.toContain('<quellabrufzeit>');
   });
 
   it('schreibt die Wurzel ohne technische ID', () => {

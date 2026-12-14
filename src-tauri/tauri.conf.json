@@ -44,7 +44,7 @@
     ],
     "iOS": {
       "minimumSystemVersion": "16.4",
-      "bundleVersion": "1.0",
+      "bundleVersion": "1.1",
       "developmentTeam": "6C48HCQCM3"
     }
   },

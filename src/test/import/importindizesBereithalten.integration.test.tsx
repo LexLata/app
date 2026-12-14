@@ -4,16 +4,23 @@ import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungN
 import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { useImportindizesBereithalten } from '@/desktop/hooks/useImportindizesBereithalten';
+import { useOeffnenBereithaltung } from '@/hooks/app-start/app-start.index';
 import { suchverzeichnisTestdatei } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 import { importindexFixture, emrkFixture } from './europaImportFixtures';
-import { OeffnenOverlayProbe } from '@/test/suchverzeichnis/OeffnenOverlayProbe';
-const vorbereitung = { current: Promise.resolve() };
+import { NormmodusSuchProbe } from '@/test/suchverzeichnis/NormmodusSuchProbe';
+const vorbereitung = () => Promise.resolve();
 function Suche() {
-  const bereit = useImportindizesBereithalten(true, vorbereitung);
+  const bereit = useOeffnenBereithaltung({
+    fensterstart: 'abgeschlossen',
+    startaufgaben: {
+      importindizesVorbereiten: vorbereitung,
+      nachrangigeSchritteZurueckhalten: () => () => {},
+    },
+    vorladen: undefined,
+  });
   return (
     <div data-bereit={bereit}>
-      <OeffnenOverlayProbe
+      <NormmodusSuchProbe
         gesetze={[]}
         aktivesGesetz={null}
         initialInput="Mess"

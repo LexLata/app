@@ -113,18 +113,7 @@ export async function entpackeZip(zipDaten: ArrayBuffer, archivname?: string): P
  *  inhaltlicher Änderung wird dagegen NICHT gespeichert, sondern ein
  *  GesetzKonflikt für die Nutzerentscheidung im DateiImportOverlay
  *  zurückgegeben (siehe Absprache).
- *
- *  `zeigeVerarbeitungszeitDaten`: nur bei bereits-GesetzesXML (Format
- *  'kanonisch-xml', z.B. ein Re-Import eines früheren Exports) spiegelt der
- *  verarbeitungszeit-Tag einen echten, für den Nutzer aussagekräftigen Zeitpunkt.
- *  Bei bja-xml/html-bw wird der Tag dagegen erst beim Vertaggen
- *  (verarbeiteGesetzDatei/gesetzesXMLBauer.ts – diese Quellen haben selbst
- *  keinen verarbeitungszeit-Begriff) mit dem aktuellen Verarbeitungszeitpunkt neu
- *  gesetzt, zeigt also für "Import" praktisch immer "gerade eben" und wäre
- *  irreführend, wenn man es im Konfliktdialog mit dem tatsächlichen (unter
- *  Umständen viel älteren) Erstellungszeitpunkt der bestehenden Version
- *  vergleicht. In diesem Fall werden daher gar keine Datumsangaben gesetzt
- *  (siehe Absprache). */
+ */
 async function klassifiziereGesetzDatei(
   format: GesetzDateiFormat,
   inhalt: string,

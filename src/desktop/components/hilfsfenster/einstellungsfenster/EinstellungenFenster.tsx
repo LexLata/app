@@ -20,6 +20,7 @@
 // Scroll-Spy-Hervorhebung (useAktiverEinstellungenAbschnitt.ts).
 
 import { useEffect, useRef, useState } from 'react';
+import { useAppUpdateZustaendigkeit } from '@/desktop/hooks/useAppUpdateZustaendigkeit';
 import { useFensterSichtbarMachen } from '@/desktop/hooks/fenster/useFensterSichtbarMachen';
 import { Einstellungskategorien } from '@/components/einstellungsinhalte/einstellungsinhalte.index';
 import {
@@ -57,6 +58,7 @@ export default function EinstellungenFenster() {
 
 function EinstellungenFensterInhalt() {
   const { istLinux } = usePlattform();
+  const appUpdateZustaendigkeit = useAppUpdateZustaendigkeit();
   const [backupFehler, setBackupFehler] = useState<string>();
   useEffect(() => registriereEinstellungenBackupMeldung(setBackupFehler), []);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
@@ -122,7 +124,7 @@ function EinstellungenFensterInhalt() {
         <Einstellungskategorien
           bearbeitung={bearbeitung}
           idPraefix=""
-          plattform={{ art: 'desktop', istLinux }}
+          plattform={{ art: 'desktop', istLinux, appUpdateZustaendigkeit }}
         />
       </div>
     </div>

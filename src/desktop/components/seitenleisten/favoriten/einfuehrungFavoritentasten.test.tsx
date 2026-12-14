@@ -39,7 +39,6 @@ it('Favoriten-Tasten folgen in allen Teilaktionen der Normwechsel-Spalte und ble
           <EinfuehrungsOverlay
             teilaktion={teilaktion}
             fertig={teilaktion === 8}
-            appName="LexLata"
             istAktuellFavorit
             onFertig={() => {}}
             onUeberspringen={() => {}}

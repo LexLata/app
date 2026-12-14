@@ -2,17 +2,13 @@
 // Koordiniert Start, Quellenprüfung und Teilabschlüsse aller Aktualisierungen.
 
 import { versucheGesetzSperreZuErhalten } from '@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index';
+import { istVorAktualisierungGeschuetzt } from '@/lib/domain/gesetz/gesetzInfos';
 import type {
   GesetzAktualisierungsBestand,
+  GesetzDarstellung,
   Gesetzesreferenz,
 } from '@/lib/domain/gesetz/gesetzTypes';
-import type { LesbarerSuchverzeichniseintrag } from '@/lib/domain/app/oeffnen/oeffnen.index';
-import {
-  IMPORTINDEX_KATEGORIEN,
-  NORMGEBER_DE_BUND,
-  NORMGEBER_DE_BW,
-  NORMGEBER_EU,
-} from '@/lib/domain/gesetz/normgeber';
+import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW, NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
 import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   mitReferenzKontext,
@@ -24,18 +20,13 @@ import {
   type AktionsMeldungEmpfaenger,
   type MeldungsGrund,
 } from '@/lib/domain/app/aktionsMeldung';
-import {
-  mitManuellerAktualisierung,
-  mitAutomatischemImportVorgang,
-} from '@/lib/import/gesetzesimport/importvorgang/importvorgang.index';
+import { mitManuellerAktualisierung } from '@/lib/import/gesetzesimport/importvorgang/importvorgang.index';
 import {
   AktualisierungAbgebrochen,
   parallelMitLimit,
   pruefeAktualisierungsabbruch,
-  pruefeQuelleErreichbar,
 } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 import { baueAktualisierungsNachricht } from './aktualisierungsNachricht';
-import { ermittleAktualisierbareGesetze } from './aktualisierungsKandidaten';
 import { erstelleFehlersicherenFortschritt } from '@/lib/import/gesetzesimport/fortschritt';
 import type {
   AktualisierungsErgebnis,
@@ -44,20 +35,25 @@ import type {
   ImportFehlerGrund,
 } from '@/lib/import/intern/importvertrag.types';
 import type {
-  AutomatischeAktualisierungErgebnis,
   EinzelaktualisierungsErgebnis,
   ManuellerEinzelabschluss,
   GesetzAktualisierungsErgebnis,
 } from './aktualisierung.types';
-import { pruefeGesetzExistenz } from '@/lib/persistenz/gesetz/gesetz.index';
+import { leseGesetz } from '@/lib/persistenz/gesetz/gesetz.index';
+import type { Datenbankindex } from '@/lib/import/intern/datenbankvertrag/datenbankvertrag.index';
+import {
+  istDatenbankFreigegeben,
+  rufeDatenbankindexAb,
+} from '@/lib/import/intern/datenbankzugriff/datenbankzugriff.index';
+import { pruefeUeberDatenbank } from './sammelDatenbankweg';
 import { meldePersistenzBefund } from '@/lib/persistenz/kern/kern.index';
 
 type Einzelstatus = 'laden' | 'ok' | 'fehler';
 type EinzelFortschritt = (status: Einzelstatus) => void;
-type SammelFortschritt = (
+export type SammelFortschritt = (
   gesetz: Gesetzesreferenz,
-  status: Einzelstatus | 'uebersprungen' | 'abgebrochen',
-  ergebnis?: { kategorie: AktualisierungsKategorie } | ImportFehler,
+  status: Einzelstatus | 'uebersprungen' | 'geschuetzt' | 'abgebrochen',
+  ergebnis?: { kategorie: AktualisierungsKategorie } | { keineUebernahme: true } | ImportFehler,
 ) => void;
 
 function fehlerBeimStart(grund: 'beschaeftigt' | 'nichtBestaetigt'): ImportFehler {
@@ -91,7 +87,14 @@ export async function aktualisiereGesetz(
     () =>
       mitReferenzKontext(
         (kontext) =>
-          pruefeGesetz(gesetz, kontext, () => fortschritt?.('laden'), meldungEmpfangen, signal),
+          pruefeGesetz(
+            gesetz,
+            kontext,
+            () => fortschritt?.('laden'),
+            meldungEmpfangen,
+            signal,
+            true,
+          ),
         meldungEmpfangen,
       ),
     gesetz,
@@ -107,13 +110,13 @@ export async function aktualisiereGesetz(
     if (ergebnis.fehler) meldeAktualisierungsfehler(gesetz, ergebnis.fehler, meldungEmpfangen);
     if (ergebnis.art === 'uebersprungen') return ergebnis;
   }
-  fortschritt?.(ergebnis.art === 'erfolg' ? 'ok' : 'fehler');
+  fortschritt?.(ergebnis.art === 'erfolg' || ergebnis.art === 'keineUebernahme' ? 'ok' : 'fehler');
   return ergebnis.art === 'uebersprungen'
     ? {
         art: 'fehler',
         fehler: ergebnis.fehler ?? {
           grund: 'nichtVerfuegbar',
-          meldung: 'Das Gesetz ist nicht mehr installiert.',
+          meldung: 'Das Gesetz ist nicht mehr auf dem Gerät.',
         },
       }
     : ergebnis;
@@ -125,6 +128,7 @@ async function pruefeGesetz(
   ladebeginn: () => void,
   abschlussMeldung?: AktionsMeldungEmpfaenger,
   signal?: AbortSignal,
+  einzeln = false,
 ): Promise<EinzelaktualisierungsErgebnis> {
   if (signal?.aborted) return { art: 'abgebrochen' };
   const normgeber = gesetz.normgeber;
@@ -153,10 +157,8 @@ async function pruefeGesetz(
   const sammlung = erzeugeAktionsMeldungsSammlung();
   try {
     if (signal?.aborted) return { art: 'abgebrochen' };
-    const existenz = await pruefeGesetzExistenz(gesetz);
-    if (existenz === 'fehlt') return { art: 'uebersprungen' };
-    if (existenz === 'unbekannt')
-      throw new Error('Der Gesetzesbestand konnte nicht geprüft werden.');
+    const bestand = await pruefeBestandVorAktualisierung(gesetz, einzeln, abschlussMeldung);
+    if (bestand.art !== 'geladen') return bestand;
     if (signal?.aborted) return { art: 'abgebrochen' };
     ladebeginn();
 
@@ -170,7 +172,7 @@ async function pruefeGesetz(
     try {
       const quelle = await ladeAktualisierungsquelle(normgeber);
       pruefeAktualisierungsabbruch(signal);
-      return await quelle(gesetz, undefined, kontext, sammlung.meldungEmpfangen, signal);
+      return await quelle(bestand.gesetz, undefined, kontext, sammlung.meldungEmpfangen, signal);
     } catch (ursache) {
       return ursache instanceof AktualisierungAbgebrochen
         ? { art: 'abgebrochen' }
@@ -193,12 +195,39 @@ async function pruefeGesetz(
           anlass: 'dateisperre',
           aenderungsstand: 'keine',
           detail: String(ursache),
-          text: `${gesetz.kurztitel}: Die Freigabe der Gesetzesvorgangssperre konnte nicht bestätigt werden.`,
+          text: `${gesetz.kurztitel}: Es ist unklar, ob die Sperre für die Bearbeitung des Gesetzes aufgehoben wurde.`,
         },
         abschlussMeldung,
       );
     }
   }
+}
+
+async function pruefeBestandVorAktualisierung(
+  gesetz: Gesetzesreferenz,
+  einzeln: boolean,
+  abschlussMeldung?: AktionsMeldungEmpfaenger,
+): Promise<
+  | Extract<EinzelaktualisierungsErgebnis, { art: 'fehler' | 'uebersprungen' }>
+  | { art: 'geladen'; gesetz: GesetzDarstellung }
+> {
+  const bestand = await leseGesetz(gesetz, abschlussMeldung);
+  if (bestand.status !== 'geladen') {
+    if (bestand.status === 'fehlt') return { art: 'uebersprungen' };
+    const ordnerUnlesbar = bestand.befunde.some(({ status }) => status === 'ordner_unlesbar');
+    return {
+      art: 'fehler',
+      fehler: {
+        grund: 'laden',
+        meldung: ordnerUnlesbar
+          ? 'Der Gesetzesbestand konnte nicht geprüft werden.'
+          : 'Das vorhandene Gesetz konnte nicht verlässlich geprüft werden.',
+      },
+    };
+  }
+  if (!einzeln && istVorAktualisierungGeschuetzt(bestand.gesetz))
+    return { art: 'uebersprungen', geschuetzt: true };
+  return { art: 'geladen', gesetz: bestand.gesetz };
 }
 
 async function ladeAktualisierungsquelle(
@@ -218,7 +247,7 @@ function fehlerAusUrsache(ursache: unknown): ImportFehler {
   };
 }
 
-function aktualisierungsfehlerGrund(grund: ImportFehlerGrund): MeldungsGrund {
+export function aktualisierungsfehlerGrund(grund: ImportFehlerGrund): MeldungsGrund {
   if (grund === 'keineVerbindung' || grund === 'beschaeftigt') return grund;
   return grund === 'download' ? 'downloadFehlgeschlagen' : 'aktualisierungFehlgeschlagen';
 }
@@ -244,26 +273,47 @@ function meldeAktualisierungsfehler(
   );
 }
 
+/** Manuelle Sammelaktualisierung. Mit `ueberDatenbank` wird genau ein Datenbankindex abgerufen;
+ * Gesetze mit Eintrag im Index werden nur dort abgeglichen; ausschließlich im Index vollständig
+ * fehlende Gesetze werden direkt geprüft.
+ * Scheitert der Indexabruf, wird kein Gesetz geprüft. Geschützte Gesetze werden übersprungen.
+ * Ohne Datenbankfreigabe werden alle Gesetze direkt geprüft. */
 export async function aktualisiereGesetze(
   kandidaten: GesetzAktualisierungsBestand[],
   fortschritt?: SammelFortschritt,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
   signal?: AbortSignal,
+  optionen: { ueberDatenbank?: boolean } = {},
 ): Promise<GesetzAktualisierungsErgebnis> {
   const auftrag = neueSammelaktualisierung(kandidaten);
   if (signal?.aborted) return auftrag.abschliessen({ art: 'abgebrochen' });
   const start = await mitManuellerAktualisierung(() =>
-    mitReferenzKontext(
-      (kontext) => auftrag.ausfuehren(kontext, fortschritt, meldungEmpfangen, signal),
-      meldungEmpfangen,
-    ),
+    mitReferenzKontext(async (kontext) => {
+      let index: Datenbankindex | undefined;
+      if (optionen.ueberDatenbank && istDatenbankFreigegeben()) {
+        const abruf = await rufeDatenbankindexAb(signal, meldungEmpfangen);
+        if (abruf.art === 'fehler') {
+          if (abruf.fehler.art === 'abbruch' || signal?.aborted)
+            return auftrag.abschliessen({ art: 'abgebrochen' });
+          console.error('Datenbankindex nicht abrufbar:', abruf.fehler);
+          const fehlerhaft = abruf.fehler.art === 'ungueltig' || abruf.fehler.art === 'version';
+          return auftrag.abschliessen({
+            art: 'datenbankindexFehler',
+            indexfehler: fehlerhaft ? 'fehlerhaft' : 'nichtErreichbar',
+          });
+        }
+        index = abruf.index;
+      }
+      return auftrag.ausfuehren(kontext, fortschritt, meldungEmpfangen, signal, index && { index });
+    }, meldungEmpfangen),
   );
   return start.gestartet
     ? start.ergebnis
     : auftrag.abschliessen({ art: 'startAbgelehnt', fehler: fehlerBeimStart(start.grund) });
 }
 
-function neueSammelaktualisierung(kandidaten: GesetzAktualisierungsBestand[]) {
+/** Sammelauftrag mit fester Kandidatenliste; auch von den automatischen Läufen genutzt. */
+export function neueSammelaktualisierung(kandidaten: GesetzAktualisierungsBestand[]) {
   const wartend = new Map(
     kandidaten.map((gesetz) => [gesetzesreferenzSchluessel(gesetz), { ...gesetz }]),
   );
@@ -275,6 +325,7 @@ function neueSammelaktualisierung(kandidaten: GesetzAktualisierungsBestand[]) {
     | 'aktualisierteReferenzen'
     | 'unveraenderteGesetze'
     | 'fehlgeschlagene'
+    | 'neueQuellabrufzeiten'
   > = {
     gepruefteReferenzen: [],
     uebersprungeneReferenzen: [],
@@ -282,12 +333,17 @@ function neueSammelaktualisierung(kandidaten: GesetzAktualisierungsBestand[]) {
     aktualisierteReferenzen: [],
     unveraenderteGesetze: [],
     fehlgeschlagene: [],
+    neueQuellabrufzeiten: [],
   };
   const erfolge: { kurztitel: string; kategorie: AktualisierungsKategorie }[] = [];
 
   function abschliessen(
     ende:
       | Pick<Extract<GesetzAktualisierungsErgebnis, { art: 'startAbgelehnt' }>, 'art' | 'fehler'>
+      | Pick<
+          Extract<GesetzAktualisierungsErgebnis, { art: 'datenbankindexFehler' }>,
+          'art' | 'indexfehler'
+        >
       | { art: 'abgeschlossen' | 'abgebrochen' },
   ): GesetzAktualisierungsErgebnis {
     return {
@@ -308,6 +364,7 @@ function neueSammelaktualisierung(kandidaten: GesetzAktualisierungsBestand[]) {
       fortschritt?: SammelFortschritt,
       meldungEmpfangen?: AktionsMeldungEmpfaenger,
       signal?: AbortSignal,
+      datenbank?: Datenbankweg,
     ): Promise<GesetzAktualisierungsErgebnis> {
       const { melden, wirfErstenFehler } =
         erstelleFehlersicherenFortschritt<Parameters<SammelFortschritt>>(fortschritt);
@@ -316,45 +373,38 @@ function neueSammelaktualisierung(kandidaten: GesetzAktualisierungsBestand[]) {
         const referenz = referenzVon(gesetz);
         wartend.delete(gesetzesreferenzSchluessel(referenz));
         melden(gesetz, 'laden');
-        let ergebnis: EinzelaktualisierungsErgebnis;
-        try {
-          ergebnis = await pruefeGesetz(
-            gesetz,
-            kontext,
-            () => {},
-            erzeugeAktionsMeldungsWeiterleitung(meldungEmpfangen, (meldung) => {
-              const praefix = `${gesetz.kurztitel}: `;
-              const text = meldung.text.startsWith(praefix)
-                ? meldung.text.slice(praefix.length)
-                : meldung.text;
-              meldungEmpfangen?.({
-                ...meldung,
-                betroffen: meldung.betroffen ?? (meldung.grund ? gesetz.kurztitel : undefined),
-                text: `${gesetz.kurztitel} (${gesetz.normgeber}): ${text}`,
-              });
-            }),
-            signal,
-          );
-        } catch (ursache) {
-          ergebnis = { art: 'fehler', fehler: fehlerAusUrsache(ursache) };
-        }
+        const ergebnis = await pruefeSammelkandidat(gesetz, kontext, meldungEmpfangen, {
+          datenbank,
+          signal,
+        });
 
-        if (ergebnis.art === 'abgebrochen' || ergebnis.art === 'uebersprungen') {
-          const referenzen =
-            ergebnis.art === 'abgebrochen'
-              ? ergebnisse.abgebrocheneReferenzen
-              : ergebnisse.uebersprungeneReferenzen;
-          referenzen.push(referenz);
-          if (ergebnis.art === 'uebersprungen' && ergebnis.fehler) {
+        if (ergebnis !== 'aktuell' && ergebnis.art === 'abgebrochen') {
+          ergebnisse.abgebrocheneReferenzen.push(referenz);
+          melden(gesetz, 'abgebrochen');
+          return;
+        }
+        if (ergebnis !== 'aktuell' && ergebnis.art === 'uebersprungen') {
+          ergebnisse.uebersprungeneReferenzen.push(referenz);
+          if (ergebnis.fehler) {
             melden(gesetz, 'uebersprungen', ergebnis.fehler);
             meldeAktualisierungsfehler(gesetz, ergebnis.fehler, meldungEmpfangen);
           } else {
-            melden(gesetz, ergebnis.art);
+            melden(gesetz, ergebnis.geschuetzt ? 'geschuetzt' : 'uebersprungen');
           }
           return;
         }
 
         ergebnisse.gepruefteReferenzen.push(referenz);
+        if (ergebnis === 'aktuell') {
+          erfolge.push({ kurztitel: gesetz.kurztitel, kategorie: 'unveraendert' });
+          melden(gesetz, 'ok', { kategorie: 'unveraendert' });
+          return;
+        }
+        // Regulär geprüft ohne Übernahme: weder Erfolg noch Fehler, keine neue Q.
+        if (ergebnis.art === 'keineUebernahme') {
+          melden(gesetz, 'ok', { keineUebernahme: true });
+          return;
+        }
         if (ergebnis.art === 'fehler') {
           ergebnisse.fehlgeschlagene.push({ gesetz: referenz, fehler: ergebnis.fehler });
           melden(gesetz, 'fehler', ergebnis.fehler);
@@ -362,7 +412,18 @@ function neueSammelaktualisierung(kandidaten: GesetzAktualisierungsBestand[]) {
           return;
         }
 
+        verbucheErfolg(gesetz, referenz, ergebnis);
+      }
+
+      function verbucheErfolg(
+        gesetz: GesetzAktualisierungsBestand,
+        referenz: Gesetzesreferenz,
+        ergebnis: Extract<AktualisierungsErgebnis, { art: 'erfolg' }>,
+      ) {
         erfolge.push({ kurztitel: gesetz.kurztitel, kategorie: ergebnis.kategorie });
+        const { quellabrufzeit } = ergebnis.gesetz;
+        if (quellabrufzeit)
+          ergebnisse.neueQuellabrufzeiten.push({ gesetz: referenz, quellabrufzeit });
         if (ergebnis.kategorie === 'unveraendert')
           ergebnisse.unveraenderteGesetze.push(ergebnis.gesetz);
         else ergebnisse.aktualisierteReferenzen.push(referenz);
@@ -371,58 +432,64 @@ function neueSammelaktualisierung(kandidaten: GesetzAktualisierungsBestand[]) {
 
       await parallelMitLimit([...wartend.values()], 10, bearbeiten, signal);
       wirfErstenFehler();
-      return abschliessen({ art: signal?.aborted ? 'abgebrochen' : 'abgeschlossen' });
+      return abschliessen({
+        art: signal?.aborted || datenbankAbgeschaltet(datenbank) ? 'abgebrochen' : 'abgeschlossen',
+      });
     },
   };
 }
 
-/** Verbindungsausfälle sind still. Jede benötigte Quelle wird einmal geprüft. */
-async function filtereErreichbareQuellen(
-  gesetze: LesbarerSuchverzeichniseintrag[],
-  signal?: AbortSignal,
-): Promise<LesbarerSuchverzeichniseintrag[]> {
-  const erreichbar = new Set<string>();
-  for (const normgeber of IMPORTINDEX_KATEGORIEN) {
-    if (!gesetze.some((gesetz) => gesetz.normgeber === normgeber)) continue;
-    pruefeAktualisierungsabbruch(signal);
-    if (!(await pruefeQuelleErreichbar(normgeber, signal)).fehler) erreichbar.add(normgeber);
-  }
-  return gesetze.filter((gesetz) => erreichbar.has(gesetz.normgeber));
+/** Indexsnapshot eines Sammellaufs. `nurDatenbank`: automatischer Datenbanklauf ohne
+ * Direktabruf; der vorherige gültige Index dient nur dem Erkennen neuer EU-Blockaden. */
+interface Datenbankweg {
+  index: Datenbankindex;
+  nurDatenbank?: { vorherigerIndex: Datenbankindex | null };
 }
 
-export async function aktualisiereGesetzeAutomatisch(
-  faelligeGesetze: LesbarerSuchverzeichniseintrag[],
-  meldungEmpfangen?: AktionsMeldungEmpfaenger,
-  signal?: AbortSignal,
-  beobachtung?: {
-    kandidatenFestgelegt: (kandidaten: LesbarerSuchverzeichniseintrag[]) => void;
-    fortschritt: SammelFortschritt;
-  },
-): Promise<AutomatischeAktualisierungErgebnis> {
-  if (signal?.aborted) return { art: 'abgebrochen' };
-  const gesetze = [...faelligeGesetze];
-  const vorgang = await mitAutomatischemImportVorgang<AutomatischeAktualisierungErgebnis>(
-    async () => {
-      try {
-        const erreichbare = await filtereErreichbareQuellen(gesetze, signal);
-        pruefeAktualisierungsabbruch(signal);
-        if (erreichbare.length === 0) return { art: 'keineVerbindung' };
-        const auswahl = await ermittleAktualisierbareGesetze(erreichbare);
-        pruefeAktualisierungsabbruch(signal);
-        if (auswahl.art === 'importindexNichtLesbar') return auswahl;
-        beobachtung?.kandidatenFestgelegt(auswahl.kandidaten);
-        const auftrag = neueSammelaktualisierung(auswahl.kandidaten);
-        const ergebnis = await mitReferenzKontext(
-          (kontext) =>
-            auftrag.ausfuehren(kontext, beobachtung?.fortschritt, meldungEmpfangen, signal),
+/** Entfällt die Datenbankfreigabe während eines Laufs mit Index, bricht der ganze Lauf ab. */
+function datenbankAbgeschaltet(datenbank: Datenbankweg | undefined): boolean {
+  return datenbank !== undefined && !istDatenbankFreigegeben();
+}
+
+/** Datenbankweg, sofern ein Index vorliegt; nur ein im Index vollständig fehlendes Gesetz
+ * direkt, im automatischen Datenbanklauf stattdessen ohne Übernahme abgeschlossen.
+ * `aktuell`: Datenbankangebot nicht neuer als der Bestand (zählt als unverändert). */
+async function pruefeSammelkandidat(
+  gesetz: GesetzAktualisierungsBestand,
+  kontext: ReferenzKontext,
+  meldungEmpfangen: AktionsMeldungEmpfaenger | undefined,
+  { datenbank, signal }: { datenbank?: Datenbankweg; signal?: AbortSignal },
+): Promise<EinzelaktualisierungsErgebnis | 'aktuell'> {
+  const weiterleitung = erzeugeAktionsMeldungsWeiterleitung(meldungEmpfangen, (meldung) => {
+    const praefix = `${gesetz.kurztitel}: `;
+    const text = meldung.text.startsWith(praefix)
+      ? meldung.text.slice(praefix.length)
+      : meldung.text;
+    meldungEmpfangen?.({
+      ...meldung,
+      betroffen: meldung.betroffen ?? (meldung.grund ? gesetz.kurztitel : undefined),
+      text: `${gesetz.kurztitel} (${gesetz.normgeber}): ${text}`,
+    });
+  });
+  // Kein Wechsel auf den Direktweg, wenn die Datenbank während des Laufs abgeschaltet wurde
+  // (vor und nach dem Datenbankabgleich geprüft).
+  if (datenbankAbgeschaltet(datenbank)) return { art: 'abgebrochen' };
+  try {
+    const ueberDatenbank = datenbank
+      ? await pruefeUeberDatenbank(
+          gesetz,
+          datenbank.index,
+          weiterleitung,
           meldungEmpfangen,
-        );
-        return { art: 'ausgefuehrt', ergebnis };
-      } catch (ursache) {
-        if (ursache instanceof AktualisierungAbgebrochen) return { art: 'abgebrochen' };
-        throw ursache;
-      }
-    },
-  );
-  return vorgang.gestartet ? vorgang.ergebnis : { art: 'zurueckgestellt' };
+          signal,
+          datenbank.nurDatenbank,
+        )
+      : 'direkt';
+    if (ueberDatenbank !== 'direkt') return ueberDatenbank;
+    if (datenbank?.nurDatenbank) return { art: 'keineUebernahme' };
+    if (datenbankAbgeschaltet(datenbank)) return { art: 'abgebrochen' };
+    return await pruefeGesetz(gesetz, kontext, () => {}, weiterleitung, signal);
+  } catch (ursache) {
+    return { art: 'fehler', fehler: fehlerAusUrsache(ursache) };
+  }
 }

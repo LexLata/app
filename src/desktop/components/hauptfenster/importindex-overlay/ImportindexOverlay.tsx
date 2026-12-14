@@ -66,7 +66,7 @@ export interface ImportindexOverlayProps {
  *  (Bugreport, s.u.). */
 function useImportindexStatus(kategorie: ImportindexKategorie) {
   const [status, setStatus] = useState<
-    Pick<ImportindexStatus, 'verarbeitungszeit' | 'herkunft'> | 'laedt'
+    Pick<ImportindexStatus, 'quellabrufzeit' | 'herkunft'> | 'laedt'
   >('laedt');
   // Lazy Initial State statt useState(false): vermeidet ein kurzes
   // Aufblitzen freigeschalteter Buttons beim Öffnen des Overlays, während
@@ -75,8 +75,8 @@ function useImportindexStatus(kategorie: ImportindexKategorie) {
   const [aktiv, setAktiv] = useState(() => istImportindexAktiv(kategorie));
 
   async function neuLaden() {
-    const { verarbeitungszeit, herkunft } = await importindexStatus(kategorie);
-    setStatus({ verarbeitungszeit, herkunft });
+    const { quellabrufzeit, herkunft } = await importindexStatus(kategorie);
+    setStatus({ quellabrufzeit, herkunft });
   }
 
   useEffect(() => {
@@ -88,8 +88,8 @@ function useImportindexStatus(kategorie: ImportindexKategorie) {
     let warAktiv = istImportindexAktiv(kategorie);
 
     async function laden() {
-      const { verarbeitungszeit, herkunft } = await importindexStatus(kategorie);
-      if (!abgebrochen) setStatus({ verarbeitungszeit, herkunft });
+      const { quellabrufzeit, herkunft } = await importindexStatus(kategorie);
+      if (!abgebrochen) setStatus({ quellabrufzeit, herkunft });
     }
     void laden();
     setAktiv(warAktiv);
@@ -237,20 +237,17 @@ function MetaText({
   status,
   aktiv,
 }: {
-  status: Pick<ImportindexStatus, 'verarbeitungszeit' | 'herkunft'> | 'laedt';
+  status: Pick<ImportindexStatus, 'quellabrufzeit' | 'herkunft'> | 'laedt';
   aktiv: boolean;
 }) {
   if (aktiv) return <TextAnzeige text="Wird aktualisiert …" />;
   if (status === 'laedt') return <TextAnzeige text="Lädt …" />;
-  if (!status.verarbeitungszeit) return <TextAnzeige text="Noch kein Importindex vorhanden." />;
-  const datum = formatDatumLang(status.verarbeitungszeit);
-  return (
-    <TextAnzeige
-      text={
-        status.herkunft === 'standard'
-          ? `Standard-Importindex · erstellt am ${datum}`
-          : `Selbst erstellt am ${datum}`
-      }
-    />
-  );
+  if (!status.quellabrufzeit) return <TextAnzeige text="Noch kein Importindex vorhanden." />;
+  const datum = formatDatumLang(status.quellabrufzeit);
+  const herkunft = {
+    standard: 'Standard-Importindex',
+    nutzer: 'Selbst erstellt',
+    datenbank: 'LexLata-Datenbank',
+  }[status.herkunft ?? 'nutzer'];
+  return <TextAnzeige text={`${herkunft} · Zuletzt geprüft am ${datum}`} />;
 }

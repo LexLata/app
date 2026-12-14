@@ -10,7 +10,6 @@ import {
   loeschen,
 } from '@/test/import/nutzerdatenDateiimportAttrappe';
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as f from '@/lib/persistenz/nutzerdaten/favoritenSpeicher';
 import * as l from '@/lib/persistenz/nutzerdaten/lesezeichenSpeicher';
@@ -19,7 +18,6 @@ beforeEach(() => {
   dateien.clear();
   sperrstatusBeimVersand.length = 0;
   vi.clearAllMocks();
-  k.setzeReservierteTastenkuerzel([]);
 });
 afterEach(() => {
   expect(sperrstatusBeimVersand.every((status) => !status)).toBe(true);
@@ -68,14 +66,14 @@ describe('vollständige Nutzerdatenoperationen', () => {
     await l.ersetzeLesezeichenDatei('roh');
     await l.loescheAlleLesezeichen();
     await k.speichereGesetzeskurzbefehl(gesetzesreferenz({ kurztitel: 'BGB' }), {
-      taste: 'e',
+      taste: 'g',
       meta: true,
       ctrl: false,
       shift: false,
       alt: false,
     });
     await k.loescheGesetzeskurzbefehl(gesetzesreferenz({ kurztitel: 'BGB' }));
-    await k.ersetzeGesetzeskurzbefehleDatei('roh');
+    await k.ersetzeGesetzeskurzbefehleDatei(KURZBEFEHL_XML);
     expect(emit).toHaveBeenCalledTimes(10);
   });
   it('meldet nicht nach Dateifehler', async () => {
@@ -137,12 +135,13 @@ it('Export lässt fehlende Dateien, unlesbare Einzeldateien und Ordner aus', asy
   expect(emit).not.toHaveBeenCalled();
 });
 it('Kurzbefehls-No-ops reserviert, doppelt und leerer Merge melden nicht', async () => {
-  const kurzbefehl = { taste: 'e', meta: true, ctrl: false, shift: false, alt: false };
-  k.setzeReservierteTastenkuerzel([kurzbefehl]);
+  const kurzbefehl = { taste: 'g', meta: true, ctrl: false, shift: false, alt: false };
   expect(
-    await k.speichereGesetzeskurzbefehl(gesetzesreferenz({ kurztitel: 'BGB' }), kurzbefehl),
-  ).toBe('reserviert');
-  k.setzeReservierteTastenkuerzel([]);
+    await k.speichereGesetzeskurzbefehl(gesetzesreferenz({ kurztitel: 'BGB' }), {
+      ...kurzbefehl,
+      taste: 'o',
+    }),
+  ).toBe('app-belegt');
   await k.speichereGesetzeskurzbefehl(gesetzesreferenz({ kurztitel: 'BGB' }), kurzbefehl);
   emit.mockClear();
   expect(
@@ -154,17 +153,20 @@ it('Kurzbefehls-No-ops reserviert, doppelt und leerer Merge melden nicht', async
   expect(emit).not.toHaveBeenCalled();
 });
 
-it('Gesetzeskurzbefehle übernehmen XML ohne Reservierungsprüfung und melden genau einmal', async () => {
-  const kurzbefehl = { taste: 'e', meta: true, ctrl: false, shift: false, alt: false };
-  k.setzeReservierteTastenkuerzel([kurzbefehl]);
-  const xml =
-    '<gesetzeskurzbefehle><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">e</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>';
-  await k.zusammenfuehrenGesetzeskurzbefehle(xml);
-  expect(await k.ladeAlleGesetzeskurzbefehle()).toEqual({
-    [gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]: kurzbefehl,
+const KURZBEFEHL_XML =
+  '<gesetzeskurzbefehle><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">g</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>';
+
+it('Gesetzeskurzbefehle prüfen Reservierungen und melden nur bei Speicherung', async () => {
+  const reserviert = KURZBEFEHL_XML.replace('>g</taste>', '>o</taste>');
+  expect(await k.zusammenfuehrenGesetzeskurzbefehle(reserviert)).toEqual({
+    geaendert: false,
+    verwendbar: 0,
+    abgelehnt: 1,
   });
+  expect(emit).not.toHaveBeenCalled();
+  await k.zusammenfuehrenGesetzeskurzbefehle(KURZBEFEHL_XML);
   expect(emit).toHaveBeenCalledExactlyOnceWith('*', 'gesetzeskurzbefehle-geaendert');
-  await k.zusammenfuehrenGesetzeskurzbefehle(xml);
+  await k.zusammenfuehrenGesetzeskurzbefehle(KURZBEFEHL_XML);
   expect(emit).toHaveBeenCalledTimes(1);
 });
 it('Lesezeichen-Merge behält bisherige Duplikatregeln und Sortierung', async () => {
@@ -244,7 +246,7 @@ it.each([
     'Gesetzeskurzbefehle speichern',
     () =>
       k.speichereGesetzeskurzbefehl(gesetzesreferenz({ kurztitel: 'BGB' }), {
-        taste: 'e',
+        taste: 'g',
         meta: true,
         ctrl: false,
         shift: false,
@@ -255,10 +257,10 @@ it.each([
     'Gesetzeskurzbefehle zusammenführen',
     () =>
       k.zusammenfuehrenGesetzeskurzbefehle(
-        '<gesetzeskurzbefehle><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">e</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>',
+        '<gesetzeskurzbefehle><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">g</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>',
       ),
   ],
-  ['Gesetzeskurzbefehle ersetzen', () => k.ersetzeGesetzeskurzbefehleDatei('roh')],
+  ['Gesetzeskurzbefehle ersetzen', () => k.ersetzeGesetzeskurzbefehleDatei(KURZBEFEHL_XML)],
 ] as const)('%s meldet nach Schreibfehler keine Änderung', async (_name, aktion) => {
   schreiben.mockRejectedValueOnce(Error('Dateifehler'));
   await expect(aktion()).rejects.toThrow('Dateifehler');
@@ -284,7 +286,7 @@ it.each([
     'Kurzbefehl löschen',
     async () => {
       await k.speichereGesetzeskurzbefehl(gesetzesreferenz({ kurztitel: 'BGB' }), {
-        taste: 'e',
+        taste: 'g',
         meta: true,
         ctrl: false,
         shift: false,

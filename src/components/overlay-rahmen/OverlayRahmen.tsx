@@ -2,7 +2,7 @@
 // Zentrale Shell für alle Overlays der App: Backdrop + Panel.
 // Zwei visuelle Varianten:
 //   'standard' – leichtes Blur, für Info- und Aktions-Overlays
-//   'suche'    – stärkeres Blur und Schatten, für GesetzesucheOverlay und VolltextSucheOverlay
+//   'suche'    – stärkeres Blur und Schatten, für das Suchoverlay (Suchansicht)
 //
 // Escape-Handling ist eingebaut (via useEscapeKey).
 // kannSchliessen=false sperrt Escape, Hintergrundklick und Schließen-Knopf (z. B. während Import läuft).
@@ -84,7 +84,7 @@ export function OverlayRahmen({
       // data-overlay-aktiv: einziger zentraler Marker für "irgendein Overlay
       // ist offen" – wird von PfeilNavigation.ts per document.querySelector
       // abgefragt, um Kollisionen mit den eigenen ArrowUp/Down-Handlern der
-      // Such-Overlays (OeffnenOverlay, VolltextSucheOverlay,
+      // Such-Overlays (Suchoverlay,
       // Gesetzesuebersicht) zu vermeiden, ohne dass Gesetzestextansicht/App.tsx
       // den Offen-Zustand jedes einzelnen Overlays kennen müsste.
       data-overlay-aktiv="true"

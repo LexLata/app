@@ -7,3 +7,13 @@ export {
   tastenkuerzelFamilie,
   tastenkuerzelKatalog,
 } from './tastenkuerzelKatalog';
+export {
+  gesetzeskurzbefehlAlsText,
+  gesetzeskurzbefehlGleich,
+  gesetzeskurzbefehlVonEvent,
+  pruefeGesetzeskurzbefehl,
+  findeGesetzFuerEvent,
+  schlageGesetzeskurzbefehlVor,
+  type Gesetzeskurzbefehl,
+  type KurzbefehlPruefung,
+} from './gesetzeskurzbefehl';

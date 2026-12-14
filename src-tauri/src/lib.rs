@@ -43,14 +43,10 @@ use tauri::Emitter;
 use tauri::Manager;
 use tauri_plugin_deep_link::DeepLinkExt;
 
-/// Absoluter Pfad zum LexLata-Datenordner. Bewusst NICHT über
-/// `app_data_dir()`, das nach dem Identifier ("org.lexlata") benannt wäre
-/// statt sprechend "LexLata" – siehe Umbenennung Gesetze -> LexLata.
-/// `local_data_dir()` liefert das Basisverzeichnis OHNE Identifier-Suffix
-/// (macOS: ~/Library/Application Support). iOS verwendet direkt `Documents`.
-/// Einzige maßgebliche
-/// Auflösung auf allen Plattformen: Die Oberfläche bezieht den Pfad über den
-/// Befehl `datenordner_pfad` (commands/datenordner.rs) und hat keine eigene Regel.
+/// Einzige Pfadauflösung für LexLata-Daten. Die Oberfläche nutzt `datenordner_pfad`.
+/// `local_data_dir()` liefert den Basispfad. Der Ordner heißt „LexLata“.
+/// `app_data_dir()` würde dagegen den Identifier „org.lexlata“ anhängen.
+/// iOS verwendet direkt das freigegebene Verzeichnis `Documents`.
 pub(crate) fn app_daten_basis_pfad<R: tauri::Runtime>(
     app: &tauri::AppHandle<R>,
 ) -> Result<std::path::PathBuf, tauri::Error> {
@@ -60,9 +56,8 @@ pub(crate) fn app_daten_basis_pfad<R: tauri::Runtime>(
     return app.path().document_dir();
     #[cfg(all(not(test), not(target_os = "ios")))]
     return Ok(app.path().local_data_dir()?.join("LexLata"));
-    // Testbetrieb: niemals den echten Datenordner des Nutzers berühren, sondern
-    // einen je Testlauf eindeutigen Wegwerfordner. Parallele Tests im selben
-    // Lauf teilen ihn und verwenden deshalb eindeutige Dateinamen.
+    // Ein Wegwerfordner je Testlauf schützt die Nutzerdaten.
+    // Parallele Tests im selben Lauf verwenden eindeutige Dateinamen.
     #[cfg(test)]
     {
         let _ = app;
@@ -102,10 +97,12 @@ pub fn run() {
         .manage(commands::ImportAktualisierungVorgaenge::default())
         .manage(commands::GesetzVorgangsSperre::default())
         .manage(commands::DateiSperren::default())
+        .manage(commands::app_vorgang::AppVorgaenge::default())
         .manage(commands::startaufgaben::Startaufgaben::default())
         .on_window_event(|window, event| {
             if matches!(event, tauri::WindowEvent::Destroyed) {
                 commands::fensteranfragen::fenster_zerstoert(window);
+                commands::app_vorgang::fenster_zerstoert(window);
                 commands::startaufgaben::fenster_zerstoert(window);
                 #[cfg(desktop)]
                 fenster::beenden_anfrage::fenster_zerstoert(window);
@@ -117,7 +114,8 @@ pub fn run() {
         builder = fenster::beenden_anfrage::einrichten(commands::app_update::einrichten(builder))
             .manage(fenster::ziehvorschau::Ziehvorschau::<tauri::Wry>::default())
             .manage(Navigation::default())
-            .manage(HauptfensterHinweise::default());
+            .manage(HauptfensterHinweise::default())
+            .manage(fenster::FensterImBau::default());
     }
 
     // Unsichtbare native Browseransicht für den Landesrecht-BW-Import.
@@ -142,8 +140,6 @@ pub fn run() {
             #[cfg(debug_assertions)]
             commands::entwicklerlauf::entwicklerlauf_auftrag,
             #[cfg(debug_assertions)]
-            commands::entwicklerlauf::arbeitsdateien::entwicklerlauf_dateistand,
-            #[cfg(debug_assertions)]
             commands::entwicklerlauf::arbeitsdateien::entwicklerlauf_arbeitsdatei_lesen,
             #[cfg(debug_assertions)]
             commands::entwicklerlauf::arbeitsdateien::entwicklerlauf_arbeitsdatei_schreiben,
@@ -158,18 +154,23 @@ pub fn run() {
             #[cfg(debug_assertions)]
             commands::entwicklerlauf::entwicklerlauf_datei_schreiben,
             #[cfg(debug_assertions)]
-            commands::entwicklerlauf::entwicklerlauf_gesetz_schreiben,
-            #[cfg(debug_assertions)]
             commands::entwicklerlauf::entwicklerlauf_bericht_schreiben,
             #[cfg(debug_assertions)]
             commands::entwicklerlauf::entwicklerlauf_ausgabe,
             #[cfg(debug_assertions)]
             commands::entwicklerlauf::entwicklerlauf_beenden,
+            #[cfg(debug_assertions)]
+            commands::entwicklerlauf::entwicklerlauf_antwort_schreiben,
             commands::startaufgaben::startaufgaben_anmelden,
             commands::startaufgaben::startaufgaben_lesen,
             commands::startaufgaben::startaufgaben_fortschritt,
             commands::startaufgaben::startaufgaben_abschliessen,
             commands::startaufgaben::startaufgaben_abmelden,
+            commands::startaufgaben::startaufgaben_fehlschlagen,
+            commands::startaufgaben::startaufgaben_wiederholen,
+            commands::startaufgaben::startaufgaben_vorbehalt_aufheben,
+            commands::app_update::app_update_zustaendigkeit,
+            commands::app_update::app_update_store_produktseite_oeffnen,
             commands::app_update::app_update_zustand,
             commands::app_update::app_update_pruefen,
             commands::app_update::app_update_ausblenden,
@@ -181,7 +182,12 @@ pub fn run() {
             fenster::beenden::hauptfenster_schliessen_freigeben,
             commands::datei_io::dateistempel::gesetz_dateistempel_lesen,
             commands::datei_io::atomar_datei_schreiben,
+            commands::datei_io::aktualisiere_gesetzesmetadaten,
             commands::datei_io::app_daten_loeschen,
+            commands::datei_io::importindex::importindex_existiert,
+            commands::datei_io::datenbankindex::datenbankindex_lesen,
+            commands::app_vorgang::app_vorgang_beginnen,
+            commands::app_vorgang::app_vorgang_abschliessen,
             commands::datei_sperre::datei_sperre_erwerben,
             commands::datei_sperre::datei_sperre_freigeben,
             commands::datei_sperre::datei_sperre_unterbrechen,
@@ -270,9 +276,17 @@ pub fn run() {
             commands::startaufgaben::startaufgaben_fortschritt,
             commands::startaufgaben::startaufgaben_abschliessen,
             commands::startaufgaben::startaufgaben_abmelden,
+            commands::startaufgaben::startaufgaben_fehlschlagen,
+            commands::startaufgaben::startaufgaben_wiederholen,
+            commands::startaufgaben::startaufgaben_vorbehalt_aufheben,
             commands::datei_io::dateistempel::gesetz_dateistempel_lesen,
             commands::datei_io::atomar_datei_schreiben,
+            commands::datei_io::aktualisiere_gesetzesmetadaten,
             commands::datei_io::app_daten_loeschen,
+            commands::datei_io::importindex::importindex_existiert,
+            commands::datei_io::datenbankindex::datenbankindex_lesen,
+            commands::app_vorgang::app_vorgang_beginnen,
+            commands::app_vorgang::app_vorgang_abschliessen,
             commands::datei_sperre::datei_sperre_erwerben,
             commands::datei_sperre::datei_sperre_freigeben,
             commands::datei_sperre::datei_sperre_unterbrechen,
@@ -435,19 +449,13 @@ pub fn run() {
                 let urls = event.urls();
                 #[cfg(desktop)]
                 {
-                    if let Some(url) = urls.first() {
-                        match fenster::navigation::oeffnen_link_aus_url_empfangen(
+                    if urls.first().is_some_and(|url| {
+                        fenster::navigation::oeffnen_link_im_hintergrund_empfangen(
                             &app_handle,
                             url.as_str(),
-                            false,
-                        ) {
-                            Ok(true) => return,
-                            Err(fehler) => {
-                                eprintln!("Öffnen-Link konnte nicht übergeben werden: {fehler}");
-                                return;
-                            }
-                            Ok(false) => {}
-                        }
+                        )
+                    }) {
+                        return;
                     }
                     if let Some(label) = tiefenlink_zielfenster_vordergrund(&app_handle) {
                         fenster::tiefenlinks_an_fenster(

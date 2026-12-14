@@ -159,7 +159,7 @@ it('erhält alle Aktionen und ihre barrierefreien Namen in der mobilen Seitenlei
         verlaufPfeile={GESETZ_TEXT_SCREEN_TESTPROPS.verlaufPfeile}
         navigiereImVerlauf={GESETZ_TEXT_SCREEN_TESTPROPS.navigiereImVerlauf}
         groesse={44}
-        onOeffnenOverlayOeffnen={suche}
+        onSucheOeffnen={suche}
         onMenueOeffnen={einstellungen}
         onFavoritenOeffnen={favoriten}
         onLesezeichenOeffnen={lesezeichen}

@@ -76,7 +76,7 @@ export function MobilerSuchcursor({
           fontFamily: 'var(--schrift)',
         }}
       >
-        {/* eslint-disable-next-line lexlata/textanzeige-verbindlich -- Keine Textanzeige: unsichtbarer aria-hidden-Messspan enthält den originalen Suchslice für offsetWidth; OeffnenScreen.test.tsx prüft Unsichtbarkeit, Originalslice und Cursorposition. */}
+        {/* eslint-disable-next-line lexlata/textanzeige-verbindlich -- Keine Textanzeige: unsichtbarer aria-hidden-Messspan enthält den originalen Suchslice für offsetWidth; MobileNormmodusErgebnisse.test.tsx prüft Unsichtbarkeit, Originalslice und Cursorposition. */}
         {suchtext.slice(0, cursorPosition)}
       </span>
       <span

@@ -5,7 +5,7 @@
 // Vergleich ohne vollständige Darstellung. mitGesetzDateiImport registriert
 // den Vorgang; seine Dateioperation speichert neue Gesetze und gibt Änderungen
 // als Konflikt zurück.
-// Der Vergleich ignoriert den Verarbeitungszeitpunkt.
+// Der Vergleich ignoriert den Quellabrufzeitpunkt.
 
 import { versucheGesetzSperreZuErhalten } from '@/lib/plattform/gesetz-vorgangssperre/gesetz-vorgangssperre.index';
 import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW } from '@/lib/domain/gesetz/normgeber';
@@ -42,6 +42,7 @@ import type {
   GesetzDateiImport,
 } from './dateiimport.types';
 import { mitManuellemImportVorgang } from '@/lib/import/gesetzesimport/importvorgang/importvorgang.index';
+import { meldeDateiuebernahmen, type Dateiuebernahme } from './dateiuebernahmen';
 
 type RohGesetzImport = {
   xmlString?: string;
@@ -209,8 +210,8 @@ export async function verarbeiteGesetzDatei(
 /**
  * Vergleicht ein bereits getaggtes/geparstes Gesetz mit einer evtl.
  * bestehenden, bereits gespeicherten Version (Vergleich ignoriert den
- * verarbeitungszeit-Tag – ein rein zeitlich aufgefrischter Bestand gilt als
- * 'unveraendert', siehe gesetzesXMLOhneVeraenderlicheFelder). SPEICHERT NICHTS, reine Auskunft.
+ * Zeitstempelwerte und Importweg bleiben beim Inhaltsvergleich außer Betracht.
+ * Ein Wechsel des Aktualisierungsschutzes erfordert eine Konfliktentscheidung.
  */
 export async function vergleicheMitBestand(
   getaggtesXML: string,
@@ -226,6 +227,19 @@ export async function vergleicheMitBestand(
  * gestarteten Dateiimporte einmal abschließt. */
 export async function mitGesetzDateiImport<T>(
   arbeit: (importiereDatei: GesetzDateiImport) => Promise<T>,
+): Promise<T> {
+  const uebernommen: Dateiuebernahme[] = [];
+  try {
+    return await mitGesetzDateiImportVorgang(arbeit, uebernommen);
+  } finally {
+    // Erst nach Ende des manuellen Vorgangs: die gezielte Prüfung startet sonst nicht.
+    meldeDateiuebernahmen(uebernommen);
+  }
+}
+
+async function mitGesetzDateiImportVorgang<T>(
+  arbeit: (importiereDatei: GesetzDateiImport) => Promise<T>,
+  uebernommen: Dateiuebernahme[],
 ): Promise<T> {
   return mitManuellemImportVorgang(() =>
     mitReferenzKontext((kontext) =>
@@ -244,7 +258,9 @@ export async function mitGesetzDateiImport<T>(
               )
             : importiereGesetzDateiImKontext(format, inhalt, optionen, kontext, batch);
           gestartet.push(aufruf);
-          return aufruf;
+          const ergebnis = await aufruf;
+          if (ergebnis.art === 'neu' && ergebnis.gesetz) uebernommen.push(ergebnis.gesetz);
+          return ergebnis;
         };
         try {
           return await arbeit(importiereDatei);
@@ -262,7 +278,6 @@ async function speichereNeuesGesetz(
   gesetz: GesetzInfos,
   getaggtesXML: string,
   bericht: { nachbereitungsfehler?: string[] },
-  kontext: ReferenzKontext,
   batch: SpeicherSammelbatch,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<GesetzDateiErgebnis> {
@@ -275,7 +290,6 @@ async function speichereNeuesGesetz(
         meldungEmpfangen,
         zielGeschrieben: () => {
           geschrieben = true;
-          kontext.merkeGespeichertesGesetz(gesetz);
         },
         sammelbatch: batch,
       }),
@@ -294,7 +308,7 @@ async function speichereNeuesGesetz(
           detail: meldung,
           text: `Das Gesetz wurde gespeichert. Beim anschließenden Abschluss: ${meldung}`,
         });
-      return { art: 'neu', kurztitel: gesetz.kurztitel, ...bericht };
+      return { art: 'neu', kurztitel: gesetz.kurztitel, gesetz, ...bericht };
     }
     return {
       art: 'fehler',
@@ -304,7 +318,7 @@ async function speichereNeuesGesetz(
       },
     };
   }
-  return { art: 'neu', kurztitel: gesetz.kurztitel, ...bericht };
+  return { art: 'neu', kurztitel: gesetz.kurztitel, gesetz, ...bericht };
 }
 
 async function gibDateiImportsperreFrei(
@@ -368,7 +382,6 @@ async function importiereGesetzDateiImKontext(
           gesetz,
           getaggtesXML,
           bericht,
-          kontext,
           batch,
           optionen?.meldungEmpfangen,
         );
@@ -390,9 +403,8 @@ async function importiereGesetzDateiImKontext(
         neuesXML: getaggtesXML,
         neuesGesetz: gesetz,
         ...bericht,
-        bestehendeVerarbeitungszeit: bestehendes?.verarbeitungszeit,
-        importierteVerarbeitungszeit:
-          format === 'kanonisch-xml' ? gesetz.verarbeitungszeit : undefined,
+        bestehendeQuellabrufzeit: bestehendes?.quellabrufzeit,
+        importierteQuellabrufzeit: format === 'kanonisch-xml' ? gesetz.quellabrufzeit : undefined,
       };
     } finally {
       await gibDateiImportsperreFrei(freigeben, gespeichert, optionen?.meldungEmpfangen);

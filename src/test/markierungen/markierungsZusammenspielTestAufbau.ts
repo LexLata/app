@@ -147,6 +147,8 @@ export function bereiteNativeAttrappeVor() {
         native.texte.delete(pfad);
         return { status: 'archiviert', sicherungspfad };
       }
+      case 'importindex_existiert':
+        return native.texte.has(basis + String(args?.relativerPfad));
       case 'atomar_datei_schreiben':
         native.texte.set(basis + String(args!.relativerPfad), String(args!.inhalt));
         return;

@@ -29,7 +29,7 @@ async function richteStartfehlerEin(n: ReturnType<typeof startaufgabenGrenze>, b
       label === 'main' && pfad.startsWith('resources/importindizes/') ? warten : undefined,
     );
     const a = await n.kontext('main');
-    const e = a.start.empfangeAppStartAufgaben(() => {});
+    const e = a.start.anmelden();
     altenEmpfangBeenden = e.abmelden;
     await e.bereit;
   }
@@ -88,19 +88,18 @@ it.each([
         tabs.verlaufSetzen,
         tabs.uebernehmeTabGesetz,
       );
-      const importindexVorbereitungRef = useRef<Promise<void> | null>(null);
-      const { startAbgeschlossen: gestartet } = useFensterstartInitialisierung({
-        ...tabs,
-        // Dieser Start fordert keine Tabwiederöffnung an.
-        tabWiederherstellen: () => {},
-        fensterRestore,
-        importindexVorbereitungRef,
-        tiefenLinks: {
-          leseAppStartZiel: async () => null,
-          oeffneTiefenLinkZiel: () => {},
-          appStartAbschliessen: () => {},
-        },
-      });
+      const { startAbgeschlossen: gestartet, importindizesVorbereiten } =
+        useFensterstartInitialisierung({
+          ...tabs,
+          // Dieser Start fordert keine Tabwiederöffnung an.
+          tabWiederherstellen: () => {},
+          fensterRestore,
+          tiefenLinks: {
+            leseAppStartZiel: async () => null,
+            oeffneTiefenLinkZiel: () => {},
+            appStartAbschliessen: () => {},
+          },
+        });
       const [meldung, setMeldung] = useState('wartend');
       const [beendet, setBeendet] = useState(false);
       const zeigeSuchfehler = useCallback(
@@ -108,7 +107,7 @@ it.each([
           setMeldung(typeof zustand === 'string' ? zustand : (zustand.meldung ?? 'ohne Meldung')),
         [],
       );
-      const ausfuehren = useOeffnenLinkNavigation({ importindexVorbereitungRef, zeigeSuchfehler });
+      const ausfuehren = useOeffnenLinkNavigation({ importindizesVorbereiten, zeigeSuchfehler });
       const begonnen = useRef(false);
       useEffect(() => {
         if (!gestartet || begonnen.current) return;
@@ -133,9 +132,12 @@ it.each([
         expect(container.textContent).toBe('beendet: Importangebote konnten nicht geladen werden.');
       });
       expect(szenario.abgelehnt).toBe(true);
-      expect(n.schritt).toBe(0);
       expect(oeffnen).not.toHaveBeenCalled();
-      expect(n.protokoll.some((p) => p.name === 'gesetz_dateistempel_lesen')).toBe(false);
+      // Ein nur beim Lesen des Stands abgelehnter Bedarf hält die Startaufgaben nicht an.
+      if (befehl !== 'startaufgaben_fortschritt') {
+        expect(n.schritt).toBe(0);
+        expect(n.protokoll.some((p) => p.name === 'gesetz_dateistempel_lesen')).toBe(false);
+      }
     } finally {
       await act(async () => root.unmount());
       await szenario.beenden();
@@ -144,3 +146,28 @@ it.each([
     }
   },
 );
+
+it('meldet einen transienten Fehler beim Bestätigen als Fehlschlag; der nächste Bedarf wiederholt erfolgreich', async () => {
+  const n = startaufgabenGrenze();
+  let ablehnungen = 0;
+  n.vorBefehl((label, name) => {
+    if (label !== 'main' || name !== 'startaufgaben_abschliessen' || ablehnungen > 0)
+      return undefined;
+    ablehnungen++;
+    return Promise.reject(new Error('IPC vorübergehend gestört'));
+  });
+  const fehlerprotokoll = vi.spyOn(console, 'error').mockImplementation(() => {});
+  try {
+    const a = await n.kontext('main');
+    const fenster = a.start.anmelden();
+    await fenster.bereit;
+    await vi.waitFor(() => expect(n.stand.fehler).toMatchObject({ schritt: 0 }));
+    expect(ablehnungen).toBe(1);
+    await expect(fenster.importindizesVorbereiten()).resolves.toBeUndefined();
+    await vi.waitFor(() => expect(n.schritt).toBe(5));
+    expect(n.stand.fehler).toBeNull();
+    await fenster.abmelden();
+  } finally {
+    fehlerprotokoll.mockRestore();
+  }
+});

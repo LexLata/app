@@ -6,13 +6,14 @@
 export {
   EINSTELLUNGEN_ORDNER,
   appDatenExistiert,
+  appDatenImportindexExistiert,
   appDatenLesen,
   appDatenLesenOderNull,
   appDatenLesenOhneHinweis,
   appDatenLoeschen,
   appDatenOrdnerLesen,
   appDatenSchreiben,
-  appDatenVerarbeitungszeitAuffrischen,
+  appDatenGesetzesmetadatenAktualisieren,
   sicherstelleOrdner,
 } from './appDatenZugriff';
 

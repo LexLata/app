@@ -517,7 +517,8 @@
     "accelerator": "CmdOrCtrl+X",
     "menue": false,
     "physisch": false,
-    "behandlung": "A"
+    "behandlung": "A",
+    "plattformen": ["macos", "windows", "linux"]
   },
   {
     "id": "system-c",
@@ -527,7 +528,8 @@
     "accelerator": "CmdOrCtrl+C",
     "menue": false,
     "physisch": false,
-    "behandlung": "A"
+    "behandlung": "A",
+    "plattformen": ["macos", "windows", "linux"]
   },
   {
     "id": "system-v",
@@ -537,7 +539,8 @@
     "accelerator": "CmdOrCtrl+V",
     "menue": false,
     "physisch": false,
-    "behandlung": "A"
+    "behandlung": "A",
+    "plattformen": ["macos", "windows", "linux"]
   },
   {
     "id": "system-a",
@@ -547,7 +550,8 @@
     "accelerator": "CmdOrCtrl+A",
     "menue": false,
     "physisch": false,
-    "behandlung": "A"
+    "behandlung": "A",
+    "plattformen": ["macos", "windows", "linux"]
   },
   {
     "id": "system-m",
@@ -557,7 +561,8 @@
     "accelerator": "CmdOrCtrl+M",
     "menue": false,
     "physisch": false,
-    "behandlung": "A"
+    "behandlung": "A",
+    "plattformen": ["macos"]
   },
   {
     "id": "system-q",
@@ -567,7 +572,8 @@
     "accelerator": "CmdOrCtrl+Q",
     "menue": false,
     "physisch": false,
-    "behandlung": "A"
+    "behandlung": "A",
+    "plattformen": ["macos"]
   },
   {
     "id": "system-h",
@@ -577,7 +583,426 @@
     "accelerator": "CmdOrCtrl+H",
     "menue": false,
     "physisch": false,
-    "behandlung": "A"
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-andere-ausblenden-h",
+    "bezeichnung": "Andere Apps ausblenden (H)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "CmdOrCtrl+Alt+H",
+    "menue": false,
+    "physisch": true,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-appwechsel-tab",
+    "bezeichnung": "Appwechsel (Tab)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "CmdOrCtrl+Tab",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-appwechsel-rueckwaerts-tab",
+    "bezeichnung": "Appwechsel rückwärts (Tab)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "CmdOrCtrl+Shift+Tab",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-spotlight-space",
+    "bezeichnung": "Spotlight-Suche (Leertaste)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "CmdOrCtrl+Space",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-a",
+    "bezeichnung": "Textsteuerung (A)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+A",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-b",
+    "bezeichnung": "Textsteuerung (B)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+B",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-d",
+    "bezeichnung": "Textsteuerung (D)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+D",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-e",
+    "bezeichnung": "Textsteuerung (E)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+E",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-f",
+    "bezeichnung": "Textsteuerung (F)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+F",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-h",
+    "bezeichnung": "Textsteuerung (H)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+H",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-k",
+    "bezeichnung": "Textsteuerung (K)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+K",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-l",
+    "bezeichnung": "Textsteuerung (L)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+L",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-n",
+    "bezeichnung": "Textsteuerung (N)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+N",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-o",
+    "bezeichnung": "Textsteuerung (O)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+O",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-p",
+    "bezeichnung": "Textsteuerung (P)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+P",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-t",
+    "bezeichnung": "Textsteuerung (T)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+T",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-v",
+    "bezeichnung": "Textsteuerung (V)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+V",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-y",
+    "bezeichnung": "Textsteuerung (Y)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Y",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-umschalt-a",
+    "bezeichnung": "Textsteuerung (A)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Shift+A",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-umschalt-b",
+    "bezeichnung": "Textsteuerung (B)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Shift+B",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-umschalt-e",
+    "bezeichnung": "Textsteuerung (E)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Shift+E",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-umschalt-f",
+    "bezeichnung": "Textsteuerung (F)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Shift+F",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-umschalt-n",
+    "bezeichnung": "Textsteuerung (N)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Shift+N",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-umschalt-p",
+    "bezeichnung": "Textsteuerung (P)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Shift+P",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-umschalt-v",
+    "bezeichnung": "Textsteuerung (V)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Shift+V",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-option-b",
+    "bezeichnung": "Textsteuerung (B)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Alt+B",
+    "menue": false,
+    "physisch": true,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-option-f",
+    "bezeichnung": "Textsteuerung (F)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Alt+F",
+    "menue": false,
+    "physisch": true,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-option-umschalt-b",
+    "bezeichnung": "Textsteuerung (B)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Alt+Shift+B",
+    "menue": false,
+    "physisch": true,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-textsteuerung-option-umschalt-f",
+    "bezeichnung": "Textsteuerung (F)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Alt+Shift+F",
+    "menue": false,
+    "physisch": true,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-eingabequelle-space",
+    "bezeichnung": "Eingabequelle wechseln (Leertaste)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Space",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-eingabequelle-weitere-space",
+    "bezeichnung": "Weitere Eingabequelle wählen (Leertaste)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+Alt+Space",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-navigation-arrowup",
+    "bezeichnung": "Systemnavigation (Pfeil nach oben)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+ArrowUp",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-navigation-arrowdown",
+    "bezeichnung": "Systemnavigation (Pfeil nach unten)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+ArrowDown",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-navigation-arrowleft",
+    "bezeichnung": "Systemnavigation (Pfeil nach links)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+ArrowLeft",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-navigation-arrowright",
+    "bezeichnung": "Systemnavigation (Pfeil nach rechts)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Ctrl+ArrowRight",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["macos"]
+  },
+  {
+    "id": "system-fenster-schliessen-f4",
+    "bezeichnung": "Fenster schließen (F4)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Alt+F4",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["windows", "linux"]
+  },
+  {
+    "id": "system-fensterwechsel-tab",
+    "bezeichnung": "Fensterwechsel (Tab)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Alt+Tab",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["windows", "linux"]
+  },
+  {
+    "id": "system-fensterwechsel-rueckwaerts-tab",
+    "bezeichnung": "Fensterwechsel rückwärts (Tab)",
+    "bereich": "system",
+    "thema": "System",
+    "accelerator": "Alt+Shift+Tab",
+    "menue": false,
+    "physisch": false,
+    "behandlung": "A",
+    "plattformen": ["windows", "linux"]
   },
   {
     "id": "oeffnen-neuer-tab",

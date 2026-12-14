@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // grundbestandImport.integration.test.ts
-// P2-A3: Das GesetzesXML des Quelldateienlaufs, wie es in `grundbestand/` landet, wird über den Datei-Import installiert.
+// P2-A3: Das GesetzesXML aus Beschaffung (`quelldateien`) und Erzeugung (`gesetzesxml`), wie es in `grundbestand/` landet, wird über den Datei-Import installiert.
 import { gemischterZipNativ, vorbereiten } from '@/test/import/gemischterZipNativeAttrappe';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import {
@@ -63,16 +63,15 @@ beforeEach(() => {
 
 it('P2-A3: die erzeugte Datei wird ohne Konflikt und Importfehler als Gesetz installiert', async () => {
   vi.useFakeTimers();
-  const lauf = starteEntwicklerlauf({
-    modus: 'quelldateien',
-    normgeber: 'de-bund',
-    anzahl: 1,
-    kurztitel: ['G 10'],
-  });
-  await vi.runAllTimersAsync();
-  await lauf;
+  const gesetze = [{ kurztitel: 'G 10', langtitel: 'Artikel 10-Gesetz', abrufkennung: 'g10' }];
+  for (const modus of ['quelldateien', 'gesetzesxml'] as const) {
+    gemischterZipNativ.invoke.mockClear();
+    const lauf = starteEntwicklerlauf({ modus, normgeber: 'de-bund', kennung: 'k', gesetze });
+    await vi.runAllTimersAsync();
+    await lauf;
+    expect(gemischterZipNativ.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 0 });
+  }
   vi.useRealTimers();
-  expect(gemischterZipNativ.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 0 });
   // Das Startskript kopiert diese Arbeitsdatei unverändert als `G 10_de-bund.xml`.
   const xml = arbeitsdateien.get('gesetzesxml/G 10');
   if (!xml) throw new Error(`GesetzesXML fehlt: ${[...arbeitsdateien.keys()].join(', ')}`);

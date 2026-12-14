@@ -18,7 +18,7 @@ function gesichert(n: number): AktionsMeldung {
     typ: 'warnung',
     grund: 'imDatenordnerGesichert',
     betroffen: `Datei${n}.xml`,
-    text: `Die Datei ‚Datei${n}.xml' wurde wegen Beschädigung gesichert.`,
+    text: `Die Datei „Datei${n}.xml“ wurde wegen Beschädigung gesichert.`,
   };
 }
 
@@ -27,7 +27,7 @@ function unlesbar(n: number): AktionsMeldung {
     typ: 'fehler',
     grund: 'nichtLesbar',
     betroffen: `Fremd${n}.xml`,
-    text: `Die Datei ‚Fremd${n}.xml' konnte nicht gelesen werden.`,
+    text: `Die Datei „Fremd${n}.xml“ konnte nicht gelesen werden.`,
   };
 }
 

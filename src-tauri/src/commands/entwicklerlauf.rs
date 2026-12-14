@@ -1,6 +1,7 @@
 // commands/entwicklerlauf.rs
 // Ausschließlich entwicklungsseitige Repository-Dateien; keine AppData-Ziele.
 pub mod arbeitsdateien;
+mod auftragsdatei;
 mod terminal;
 
 use std::fs;
@@ -15,24 +16,23 @@ pub enum Ausgabeart {
     Status,
 }
 
-#[derive(Debug, serde::Serialize)]
+/// Geladener Dateiauftrag aus `npm run gesetze`: Aktion, Normgeber, Laufkennung und konkret
+/// geplante Gesetze; Pfade werden nicht an die App weitergegeben.
+#[derive(Debug, Clone, serde::Serialize)]
 pub struct Auftrag {
     normgeber: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     debug: Option<bool>,
     modus: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    anzahl: Option<usize>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    neu: Option<bool>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    kurztitel: Option<Vec<String>>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    gescheitert: Option<bool>,
+    kennung: String,
+    gesetze: Vec<auftragsdatei::Gesetzauftrag>,
+    /// Nur `praefixstrukturen`: Präfixliste des Normgebers.
     #[serde(skip)]
     datei: Option<PathBuf>,
     #[serde(skip)]
     arbeitsdaten: PathBuf,
+    #[serde(skip)]
+    antwort: PathBuf,
 }
 
 fn absoluter_pfad(wert: Option<String>) -> Result<PathBuf, String> {
@@ -62,94 +62,14 @@ fn absoluter_pfad(wert: Option<String>) -> Result<PathBuf, String> {
     Ok(pfad)
 }
 
+/// Entwicklerläufe starten ausschließlich mit einer Auftragsdatei; ohne sie normaler Start.
 fn auftrag_aus<F>(mut lesen: F) -> Result<Option<Auftrag>, String>
 where
     F: FnMut(&str) -> Option<String>,
 {
-    let Some(normgeber) = lesen("LEXLATA_ENTWICKLERLAUF") else {
-        return Ok(None);
-    };
-    let modus = lesen("LEXLATA_ENTWICKLERLAUF_MODUS").ok_or("Modus fehlt.")?;
-    if !["praefix", "quelldateien", "gesetzesxml", "auswerten"].contains(&modus.as_str()) {
-        return Err("Ungültiger Modus.".into());
-    }
-    if !["de-bund", "de-bw", "eu"].contains(&normgeber.as_str())
-        || (normgeber == "eu" && !["quelldateien", "gesetzesxml"].contains(&modus.as_str()))
-    {
-        return Err("Ungültiger Normgeber im Entwicklerlauf: de-bund, de-bw; eu nur für quelldateien und gesetzesxml.".into());
-    }
-    let anzahl = if modus == "auswerten" {
-        if lesen("LEXLATA_ENTWICKLERLAUF_ANZAHL").is_some() {
-            return Err("Auswertung hat keine Anzahl.".into());
-        }
-        None
-    } else {
-        let wert = lesen("LEXLATA_ENTWICKLERLAUF_ANZAHL").ok_or("Anzahl fehlt.")?;
-        if !wert.bytes().all(|b| b.is_ascii_digit()) {
-            return Err("Ungültige Anzahl.".into());
-        }
-        let zahl = wert.parse::<usize>().map_err(|_| "Ungültige Anzahl.")?;
-        if zahl == 0 || zahl as u128 > 9_007_199_254_740_991 {
-            return Err("Ungültige Anzahl.".into());
-        }
-        Some(zahl)
-    };
-    let debug = match lesen("LEXLATA_ENTWICKLERLAUF_DEBUG").as_deref() {
-        None => None,
-        Some("1") => Some(true),
-        _ => return Err("Ungültige Debugoption.".into()),
-    };
-    let neu = match lesen("LEXLATA_ENTWICKLERLAUF_NEU").as_deref() {
-        None => None,
-        Some("1") if ["gesetzesxml", "quelldateien"].contains(&modus.as_str()) => Some(true),
-        _ => return Err("Ungültige Neuerzeugungsoption.".into()),
-    };
-    let kurztitel = lesen("LEXLATA_ENTWICKLERLAUF_KURZTITEL").map(|s| {
-        s.split(',')
-            .map(|k| k.trim().to_owned())
-            .collect::<Vec<_>>()
-    });
-    if kurztitel
-        .as_ref()
-        .is_some_and(|liste| liste.iter().any(String::is_empty))
-    {
-        return Err("Leerer Kurztitel.".into());
-    }
-    let gescheitert = match lesen("LEXLATA_ENTWICKLERLAUF_GESCHEITERT").as_deref() {
-        None => None,
-        Some("1") if kurztitel.is_none() && modus == "praefix" => Some(true),
-        _ => return Err("Ungültige Fehlerauswahl.".into()),
-    };
-    let datei = match (modus.as_str(), lesen("LEXLATA_ENTWICKLERLAUF_DATEI")) {
-        ("praefix" | "auswerten", wert) => Some(absoluter_pfad(wert)?),
-        (_, None) => None,
-        _ => return Err("Dieser Modus erlaubt keinen Listenpfad.".into()),
-    };
-    let arbeitsdaten = absoluter_pfad(lesen("LEXLATA_ENTWICKLERLAUF_ARBEITSDATEN"))?;
-    if datei.as_ref().is_some_and(|datei| {
-        datei.starts_with(&arbeitsdaten) || arbeitsdaten.starts_with(datei) || datei.is_dir()
-    }) || (arbeitsdaten.exists() && !arbeitsdaten.is_dir())
-    {
-        return Err("Liste und Arbeitsordner müssen getrennte gültige Ziele sein.".into());
-    }
-    Ok(Some(Auftrag {
-        normgeber,
-        debug,
-        modus,
-        neu,
-        anzahl,
-        kurztitel,
-        gescheitert,
-        datei,
-        arbeitsdaten,
-    }))
-}
-
-fn fordere_auftrag<F>(lesen: F) -> Result<Auftrag, String>
-where
-    F: FnMut(&str) -> Option<String>,
-{
-    auftrag_aus(lesen)?.ok_or_else(|| "Kein gültiger Entwicklungsauftrag.".into())
+    lesen("LEXLATA_ENTWICKLERLAUF_AUFTRAG")
+        .map(|pfad| auftragsdatei::lade(&pfad))
+        .transpose()
 }
 
 /// Passt den Kontext vor dem automatischen Fensterbau an. Ungültige Aufträge
@@ -215,8 +135,24 @@ async fn dateiarbeit_im_hintergrund<T: Send + 'static>(
     .await
 }
 
+/// Der Auftrag wird beim ersten Zugriff (Appstart) einmal geladen und bleibt für den Lauf
+/// unverändert, auch wenn sich Umgebung oder Auftragsdatei danach ändern.
+fn einmalig<F>(
+    zelle: &std::sync::OnceLock<Result<Option<Auftrag>, String>>,
+    lesen: F,
+) -> Result<Option<Auftrag>, String>
+where
+    F: FnMut(&str) -> Option<String>,
+{
+    zelle.get_or_init(|| auftrag_aus(lesen)).clone()
+}
+static GELADENER_AUFTRAG: std::sync::OnceLock<Result<Option<Auftrag>, String>> =
+    std::sync::OnceLock::new();
+fn geladener_auftrag() -> Result<Option<Auftrag>, String> {
+    einmalig(&GELADENER_AUFTRAG, |k| std::env::var(k).ok())
+}
 fn aktueller_auftrag() -> Result<Auftrag, String> {
-    fordere_auftrag(|k| std::env::var(k).ok())
+    geladener_auftrag()?.ok_or_else(|| "Kein gültiger Entwicklungsauftrag.".into())
 }
 
 fn schreibe_ziel(ziel: &Path, xml: &str) -> Result<(), String> {
@@ -232,13 +168,6 @@ fn schreibe_ziel(ziel: &Path, xml: &str) -> Result<(), String> {
 }
 
 // Lesbare plattformgerechte Arbeitsdateinamen; Grenzfälle im Rust-Test.
-fn gesetz_pfad(auftrag: &Auftrag, normgeber: &str, kurztitel: &str) -> Result<PathBuf, String> {
-    if normgeber != auftrag.normgeber {
-        return Err("Ungültige Gesetzesreferenz.".into());
-    }
-    arbeitsdateien::dateipfad(auftrag, arbeitsdateien::Dateiart::Gesetzesxml, kurztitel)
-}
-
 fn arbeitsdateiname(kurztitel: &str, endung: &str) -> Result<String, String> {
     if kurztitel.trim().is_empty() {
         return Err("Ungültige Gesetzesreferenz.".into());
@@ -391,7 +320,17 @@ pub(crate) fn beobachte_bw(kuerzel: &str) -> Option<BwDiagnose> {
 
 #[tauri::command]
 pub async fn entwicklerlauf_auftrag() -> Result<Option<Auftrag>, String> {
-    im_hintergrund(|| auftrag_aus(|k| std::env::var(k).ok())).await
+    im_hintergrund(geladener_auftrag).await
+}
+/// Schreibt die strukturierte Abschlussantwort eines Dateiauftrags atomar neben die Auftragsdatei.
+#[tauri::command]
+pub async fn entwicklerlauf_antwort_schreiben(inhalt: String) -> Result<(), String> {
+    dateiarbeit_im_hintergrund("Abschlussantwort schreiben".into(), move |auftrag| {
+        serde_json::from_str::<serde_json::Value>(&inhalt)
+            .map_err(|e| format!("Abschlussantwort ist kein JSON: {e}"))?;
+        schreibe_ziel(&auftrag.antwort, &inhalt)
+    })
+    .await
 }
 #[tauri::command]
 pub async fn entwicklerlauf_datei_lesen() -> Result<Option<String>, String> {
@@ -410,18 +349,6 @@ pub async fn entwicklerlauf_datei_schreiben(xml: String) -> Result<(), String> {
     dateiarbeit_im_hintergrund("PräfixstrukturXML schreiben".into(), move |auftrag| {
         schreibe_ziel(&auftrag.datei.ok_or("Listenpfad fehlt.")?, &xml)
     })
-    .await
-}
-#[tauri::command]
-pub async fn entwicklerlauf_gesetz_schreiben(
-    normgeber: String,
-    kurztitel: String,
-    xml: String,
-) -> Result<(), String> {
-    dateiarbeit_im_hintergrund(
-        format!("GesetzesXML schreiben ({kurztitel})"),
-        move |auftrag| schreibe_ziel(&gesetz_pfad(&auftrag, &normgeber, &kurztitel)?, &xml),
-    )
     .await
 }
 #[tauri::command]
@@ -461,204 +388,58 @@ mod tests {
             let _ = fs::remove_dir_all(&self.0);
         }
     }
-    pub(super) fn variablen(basis: &Path) -> std::collections::HashMap<String, String> {
-        [
-            ("LEXLATA_ENTWICKLERLAUF", "de-bund".into()),
-            ("LEXLATA_ENTWICKLERLAUF_MODUS", "praefix".into()),
-            ("LEXLATA_ENTWICKLERLAUF_ANZAHL", "10".into()),
-            (
-                "LEXLATA_ENTWICKLERLAUF_DATEI",
-                basis
-                    .join("listen/de-bund.xml")
-                    .to_string_lossy()
-                    .into_owned(),
+    /// Schreibt und lädt `arbeitsdaten/auftraege/k-<normgeber>.json` mit einem Gesetz „GG“.
+    pub(super) fn dateiauftrag(
+        o: &Ordner,
+        aktion: &str,
+        normgeber: &str,
+        dateien: &str,
+    ) -> Auftrag {
+        auftrag_aus(|k| {
+            (k == "LEXLATA_ENTWICKLERLAUF_AUFTRAG")
+                .then(|| auftragspfad(o, aktion, normgeber, dateien))
+        })
+        .unwrap()
+        .unwrap()
+    }
+    fn auftragspfad(o: &Ordner, aktion: &str, normgeber: &str, dateien: &str) -> String {
+        let ordner = o.0.join("arbeitsdaten/auftraege");
+        fs::create_dir_all(&ordner).unwrap();
+        let pfad = ordner.join(format!("k-{normgeber}.json"));
+        fs::write(
+            &pfad,
+            format!(
+                r#"{{"kennung":"k","aktion":"{aktion}","normgeber":"{normgeber}","gesetze":[{{"kurztitel":"GG","langtitel":"","abrufkennung":"gg","dateien":{dateien}}}]}}"#
             ),
-            (
-                "LEXLATA_ENTWICKLERLAUF_ARBEITSDATEN",
-                basis.join("gesetze").to_string_lossy().into_owned(),
-            ),
-        ]
-        .into_iter()
-        .map(|(k, v)| (k.into(), v))
-        .collect()
+        )
+        .unwrap();
+        pfad.to_string_lossy().into_owned()
     }
-    pub(super) fn lese(
-        vars: &std::collections::HashMap<String, String>,
-    ) -> Result<Option<Auftrag>, String> {
-        auftrag_aus(|k| vars.get(k).cloned())
-    }
+    const BUND: &str = r#"{"quelle":"GG","gesetzesxml":"GG"}"#;
+
     #[test]
-    fn debugoption_wird_ausdruecklich_weitergegeben() {
-        let ordner = Ordner::neu();
-        let mut vars = variablen(&ordner.0);
-        assert_eq!(lese(&vars).unwrap().unwrap().debug, None);
-        vars.insert("LEXLATA_ENTWICKLERLAUF_DEBUG".into(), "1".into());
-        assert_eq!(lese(&vars).unwrap().unwrap().debug, Some(true));
-    }
-    #[test]
-    fn alte_entwicklerargumente_nennen_die_gueltigen_codes() {
-        let ordner = Ordner::neu();
-        for normgeber in ["bund", "bw", "Bund", "europarat"] {
-            let mut vars = variablen(&ordner.0);
-            vars.insert("LEXLATA_ENTWICKLERLAUF".into(), normgeber.into());
-            let fehler = lese(&vars).unwrap_err();
-            assert!(fehler.contains("de-bund"));
-            assert!(fehler.contains("de-bw"));
-            assert!(fehler.contains("eu"));
-        }
-    }
-    #[test]
-    fn ungueltige_auftraege() {
-        let ordner = Ordner::neu();
-        let vars = variablen(&ordner.0);
+    fn ohne_auftragsdatei_normaler_start_auch_bei_alten_umgebungsvariablen() {
+        // Die früheren Modusvariablen sind kein Auftrag mehr.
+        let alt = |k: &str| {
+            (k.starts_with("LEXLATA_ENTWICKLERLAUF") && k != "LEXLATA_ENTWICKLERLAUF_AUFTRAG")
+                .then(|| "de-bund".to_string())
+        };
+        assert!(auftrag_aus(alt).unwrap().is_none());
         assert!(auftrag_aus(|_| None).unwrap().is_none());
-        fs::write(ordner.0.join("datei-statt-ordner"), "Inhalt").unwrap();
-        for name in [
-            "LEXLATA_ENTWICKLERLAUF_DATEI",
-            "LEXLATA_ENTWICKLERLAUF_ARBEITSDATEN",
-        ] {
-            let mut v = vars.clone();
-            v.insert(
-                name.into(),
-                ordner
-                    .0
-                    .join("datei-statt-ordner/ziel")
-                    .to_string_lossy()
-                    .into_owned(),
-            );
-            assert!(lese(&v).is_err());
-        }
-        let auftrag = lese(&vars).unwrap().unwrap();
-        assert_eq!(auftrag.anzahl, Some(10));
-        assert_eq!(auftrag.normgeber, "de-bund");
-        for (name, werte) in [
-            ("LEXLATA_ENTWICKLERLAUF", vec!["", "eu"]),
-            (
-                "LEXLATA_ENTWICKLERLAUF_ANZAHL",
-                vec!["", "0", "-1", "1.5", "9007199254740992"],
-            ),
-            (
-                "LEXLATA_ENTWICKLERLAUF_KURZTITEL",
-                vec!["", "GG,", "GG, ,BGB"],
-            ),
-            ("LEXLATA_ENTWICKLERLAUF_GESCHEITERT", vec!["", "0", "true"]),
-            ("LEXLATA_ENTWICKLERLAUF_DEBUG", vec!["", "0", "true"]),
-            ("LEXLATA_ENTWICKLERLAUF_DATEI", vec!["", "relativ.xml"]),
-            ("LEXLATA_ENTWICKLERLAUF_ARBEITSDATEN", vec!["", "relativ"]),
-        ] {
-            for wert in werte {
-                let mut v = vars.clone();
-                v.insert(name.into(), wert.into());
-                assert!(lese(&v).is_err(), "{name}={wert}");
-            }
-        }
-        for name in [
-            "LEXLATA_ENTWICKLERLAUF_ANZAHL",
-            "LEXLATA_ENTWICKLERLAUF_DATEI",
-            "LEXLATA_ENTWICKLERLAUF_ARBEITSDATEN",
-        ] {
-            let mut v = vars.clone();
-            v.remove(name);
-            assert!(lese(&v).is_err());
-        }
-        let mut v = vars.clone();
-        v.insert("LEXLATA_ENTWICKLERLAUF_KURZTITEL".into(), "GG, BGB".into());
-        assert_eq!(
-            lese(&v).unwrap().unwrap().kurztitel.unwrap(),
-            vec!["GG", "BGB"]
-        );
-        for ziel in [
-            ordner.0.join("gesetze"),
-            ordner.0.join("gesetze/de-bund.xml"),
-        ] {
-            let mut v = vars.clone();
-            v.insert(
-                "LEXLATA_ENTWICKLERLAUF_DATEI".into(),
-                ziel.to_string_lossy().into_owned(),
-            );
-            assert!(lese(&v).is_err());
-        }
-    }
-    #[test]
-    fn modi_normgeber_pfade_und_optionen_stimmen_ueberein() {
-        let o = Ordner::neu();
-        for modus in ["praefix", "auswerten", "quelldateien", "gesetzesxml"] {
-            for normgeber in ["de-bund", "de-bw", "eu"] {
-                let mut vars = variablen(&o.0);
-                vars.insert("LEXLATA_ENTWICKLERLAUF_MODUS".into(), modus.into());
-                vars.insert("LEXLATA_ENTWICKLERLAUF".into(), normgeber.into());
-                if modus == "auswerten" {
-                    vars.remove("LEXLATA_ENTWICKLERLAUF_ANZAHL");
-                }
-                if ["quelldateien", "gesetzesxml"].contains(&modus) {
-                    vars.remove("LEXLATA_ENTWICKLERLAUF_DATEI");
-                }
-                let gueltig = normgeber != "eu" || ["quelldateien", "gesetzesxml"].contains(&modus);
-                assert_eq!(lese(&vars).is_ok(), gueltig, "{modus}/{normgeber}");
-                if !gueltig {
-                    continue;
-                }
-                for (option, erlaubt) in [
-                    (
-                        "LEXLATA_ENTWICKLERLAUF_NEU",
-                        ["gesetzesxml", "quelldateien"].contains(&modus),
-                    ),
-                    ("LEXLATA_ENTWICKLERLAUF_GESCHEITERT", modus == "praefix"),
-                ] {
-                    let mut v = vars.clone();
-                    v.insert(option.into(), "1".into());
-                    assert_eq!(lese(&v).is_ok(), erlaubt, "{modus}/{option}");
-                }
-                let mut v = vars.clone();
-                v.remove("LEXLATA_ENTWICKLERLAUF_ARBEITSDATEN");
-                assert!(lese(&v).is_err());
-                let mut v = vars.clone();
-                if ["praefix", "auswerten"].contains(&modus) {
-                    v.remove("LEXLATA_ENTWICKLERLAUF_DATEI");
-                } else {
-                    v.insert(
-                        "LEXLATA_ENTWICKLERLAUF_DATEI".into(),
-                        o.0.join("liste.xml").to_string_lossy().into_owned(),
-                    );
-                }
-                assert!(lese(&v).is_err());
-            }
-        }
-        for modus in [None, Some("unbekannt")] {
-            let mut vars = variablen(&o.0);
-            vars.remove("LEXLATA_ENTWICKLERLAUF_MODUS");
-            if let Some(modus) = modus {
-                vars.insert("LEXLATA_ENTWICKLERLAUF_MODUS".into(), modus.into());
-            }
-            assert!(lese(&vars).is_err());
-        }
-    }
-    #[test]
-    fn fehlerauswahl_wird_eindeutig_an_den_prueflauf_weitergegeben() {
-        let o = Ordner::neu();
-        let mut vars = variablen(&o.0);
-        assert!(lese(&vars).unwrap().unwrap().gescheitert.is_none());
-        vars.insert("LEXLATA_ENTWICKLERLAUF_GESCHEITERT".into(), "1".into());
-        let auftrag = lese(&vars).unwrap().unwrap();
-        assert_eq!(auftrag.gescheitert, Some(true));
-        assert_eq!(serde_json::to_value(auftrag).unwrap()["gescheitert"], true);
-        vars.insert("LEXLATA_ENTWICKLERLAUF_KURZTITEL".into(), "GG".into());
-        assert!(lese(&vars).is_err());
+        assert!(auftrag_aus(|_| Some("ungültig".into())).is_err());
     }
     #[test]
     fn sichere_namen_und_atomares_ersetzen() {
         let o = Ordner::neu();
-        let a = lese(&variablen(&o.0)).unwrap().unwrap();
-        assert_eq!(
-            gesetz_pfad(&a, "de-bund", "Ä/CON\\..").unwrap(),
-            a.arbeitsdaten
-                .join("gesetzesxml")
-                .join("de-bund/Ä%2FCON%5C%2E%2E.xml")
+        let a = dateiauftrag(
+            &o,
+            "praefixstrukturen",
+            "de-bund",
+            r#"{"gesetzesxml":"GG"}"#,
         );
-        assert_eq!(
-            gesetz_pfad(&a, "de-bund", "GG").unwrap(),
-            a.arbeitsdaten.join("gesetzesxml").join("de-bund/GG.xml")
-        );
+        let pfad = |kurztitel: &str| {
+            arbeitsdateien::dateipfad(&a, arbeitsdateien::Dateiart::Gesetzesxml, kurztitel)
+        };
         let faelle = [
             ("GG", "GG.xml"),
             ("BAW/BAFAG", "BAW%2FBAFAG.xml"),
@@ -675,23 +456,16 @@ mod tests {
         ];
         for (kurztitel, erwartet) in faelle {
             assert_eq!(
-                gesetz_pfad(&a, "de-bund", kurztitel).unwrap(),
+                pfad(kurztitel).unwrap(),
                 a.arbeitsdaten
                     .join("gesetzesxml")
                     .join("de-bund")
                     .join(erwartet)
             );
         }
-        assert_ne!(
-            gesetz_pfad(&a, "de-bund", "a/b").unwrap(),
-            gesetz_pfad(&a, "de-bund", "ab").unwrap()
-        );
-        assert!(gesetz_pfad(&a, "de-bw", "GG").is_err());
-        assert!(gesetz_pfad(&a, "de-bund", " ").is_err());
-        for ziel in [
-            a.datei.clone().unwrap(),
-            gesetz_pfad(&a, "de-bund", "GG").unwrap(),
-        ] {
+        assert_ne!(pfad("a/b").unwrap(), pfad("ab").unwrap());
+        assert!(pfad(" ").is_err());
+        for ziel in [a.datei.clone().unwrap(), pfad("GG").unwrap()] {
             schreibe_ziel(&ziel, "<alt/>").unwrap();
             schreibe_ziel(&ziel, "<neu/>").unwrap();
             assert_eq!(fs::read_to_string(&ziel).unwrap(), "<neu/>");
@@ -708,12 +482,41 @@ mod tests {
             .contains(".tmp")));
     }
     #[test]
-    fn datei_commands_ohne_auftrag_verweigern() {
+    fn dateiauftrag_wird_einmal_geladen_und_bleibt_unveraendert() {
         let o = Ordner::neu();
-        let vars = variablen(&o.0);
-        assert!(fordere_auftrag(|_| None).is_err());
-        assert!(fordere_auftrag(|_| Some("ungültig".into())).is_err());
-        assert!(fordere_auftrag(|k| vars.get(k).cloned()).is_ok());
+        let ordner = o.0.join("arbeitsdaten/auftraege");
+        fs::create_dir_all(&ordner).unwrap();
+        let pfad = ordner.join("k-de-bw.json");
+        let inhalt = |titel: &str| {
+            format!(
+                r#"{{"kennung":"k","aktion":"gesetzesxml","normgeber":"de-bw","gesetze":[{{"kurztitel":"{titel}","langtitel":"","abrufkennung":"x","dateien":{{"quelle":"{titel}","gesetzesxml":"{titel}"}}}}]}}"#
+            )
+        };
+        fs::write(&pfad, inhalt("LBO")).unwrap();
+        let mut vars = std::collections::HashMap::new();
+        vars.insert(
+            "LEXLATA_ENTWICKLERLAUF_AUFTRAG".to_string(),
+            pfad.to_string_lossy().into_owned(),
+        );
+        let zelle = std::sync::OnceLock::new();
+        let mut zugriffe = 0;
+        let erster = einmalig(&zelle, |k| {
+            zugriffe += 1;
+            vars.get(k).cloned()
+        })
+        .unwrap()
+        .unwrap();
+        fs::write(&pfad, inhalt("Geändert")).unwrap();
+        let zweiter = einmalig(&zelle, |_| panic!("kein erneutes Lesen"))
+            .unwrap()
+            .unwrap();
+        assert!(zugriffe > 0);
+        assert_eq!(
+            serde_json::to_value(&erster).unwrap(),
+            serde_json::to_value(&zweiter).unwrap()
+        );
+        assert_eq!(zweiter.gesetze[0].kurztitel, "LBO");
+        assert_eq!(zweiter.modus, "gesetzesxml");
     }
     #[cfg(unix)]
     #[test]
@@ -735,7 +538,7 @@ mod tests {
     #[test]
     fn fehlerberichte_bleiben_getrennt_und_im_arbeitsordner() {
         let o = Ordner::neu();
-        let a = lese(&variablen(&o.0)).unwrap().unwrap();
+        let a = dateiauftrag(&o, "gesetzesxml", "de-bund", BUND);
         let zeit = "2026-10-18T12-30-00-000Z";
         let erster = schreibe_bericht(&a, zeit, "LBO: Abruf fehlgeschlagen").unwrap();
         let zweiter = schreibe_bericht(&a, zeit, "Keine Gesetzfehler").unwrap();
@@ -749,7 +552,7 @@ mod tests {
             .unwrap()
             .to_str()
             .unwrap()
-            .starts_with("fehler-praefix-de-bund-2026-10-18"));
+            .starts_with("fehler-gesetzesxml-de-bund-2026-10-18"));
         assert_eq!(
             fs::read_to_string(erster).unwrap(),
             "LBO: Abruf fehlgeschlagen"
@@ -762,12 +565,12 @@ mod tests {
     fn fehlerbericht_verweigert_symlinks() {
         let o = Ordner::neu();
         let ausserhalb = Ordner::neu();
-        let a = lese(&variablen(&o.0)).unwrap().unwrap();
-        fs::remove_dir_all(&o.0).unwrap();
-        std::os::unix::fs::symlink(&ausserhalb.0, &o.0).unwrap();
+        let a = dateiauftrag(&o, "gesetzesxml", "de-bund", BUND);
+        fs::remove_dir_all(&a.arbeitsdaten).unwrap();
+        std::os::unix::fs::symlink(&ausserhalb.0, &a.arbeitsdaten).unwrap();
         assert!(schreibe_bericht(&a, "2026-10-18", "Fehler").is_err());
         assert_eq!(fs::read_dir(&ausserhalb.0).unwrap().count(), 0);
-        fs::remove_file(&o.0).unwrap();
+        fs::remove_file(&a.arbeitsdaten).unwrap();
     }
 
     #[test]
@@ -785,12 +588,20 @@ mod tests {
     #[test]
     fn nur_gueltiger_entwicklungsauftrag_gibt_hauptfenster_hintergrundausfuehrung_frei() {
         let o = Ordner::neu();
-        let vars = variablen(&o.0);
+        let gueltig = auftragspfad(&o, "gesetzesxml", "de-bund", BUND);
+        let vars: std::collections::HashMap<String, String> = [(
+            "LEXLATA_ENTWICKLERLAUF_AUFTRAG".to_string(),
+            gueltig.clone(),
+        )]
+        .into();
         let original: tauri::utils::config::Config =
             serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
         for umgebung in [std::collections::HashMap::new(), {
             let mut v = vars.clone();
-            v.insert("LEXLATA_ENTWICKLERLAUF_ANZAHL".into(), "0".into());
+            v.insert(
+                "LEXLATA_ENTWICKLERLAUF_AUFTRAG".into(),
+                gueltig.replace("k-de-bund", "fehlt-de-bund"),
+            );
             v
         }] {
             let mut konfiguration = original.clone();

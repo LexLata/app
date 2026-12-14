@@ -91,13 +91,13 @@ const faelle = [
     lesen: ladeAlleGesetzeskurzbefehle,
     aendern: (nr: number) =>
       speichereGesetzeskurzbefehl(gesetz, {
-        taste: `F${nr}`,
+        taste: `f${nr}`,
         ctrl: false,
         alt: false,
         shift: false,
-        meta: false,
+        meta: true,
       }),
-    neu: 'F1',
+    neu: 'f1',
   },
 ];
 const sicherungen = () => [...aufbau.native.texte.keys()].filter((pfad) => pfad.endsWith('.bak'));
@@ -209,7 +209,7 @@ it('liefert Versionssicherungen beim Auflisten der Markierungsdateien nicht mit'
   expect(await ermittleGesetzeMitMarkierungen()).toEqual([gesetz]);
 });
 
-it.each(faelle)(
+it.each(faelle.filter((fall) => fall.format !== 'Gesetzeskurzbefehle'))(
   '$format erhält beim Ersetzen das Roh-XML mit Ausnahme des eigenen Versionsattributs',
   async (fall) => {
     const original = fall.xml.replace('version="1"', 'version="2"');
@@ -230,7 +230,7 @@ it.each(faelle)(
   },
 );
 
-it.each(faelle)(
+it.each(faelle.filter((fall) => fall.format !== 'Gesetzeskurzbefehle'))(
   '$format schreibt bekannte und fehlende Versionen sowie fehlende Dateien ohne Sicherung',
   async (fall) => {
     for (const original of [fall.xml, fall.xml.replace(' version="1"', ''), null]) {
@@ -242,6 +242,26 @@ it.each(faelle)(
     }
   },
 );
+it('serialisiert ersetzte Gesetzeskurzbefehle und sichert eine abweichende Bestandsversion nur bei Änderung', async () => {
+  const fall = vorhanden(faelle.find((eintrag) => eintrag.format === 'Gesetzeskurzbefehle'));
+  const original = fall.xml.replace('version="1"', 'version="2"');
+  aufbau.native.texte.set(aufbau.basis + fall.pfad, original);
+  await fall.ersetzen(fall.xml);
+  expect(aufbau.native.texte.get(aufbau.basis + fall.pfad)).toBe(original);
+  expect(sicherungen()).toEqual([]);
+  const importiert = fall.xml.replace('>b</taste>', '>g</taste>');
+  await fall.ersetzen(importiert);
+  expect(await fall.lesen()).toMatchObject({
+    '["de-bund","bgb"]': { taste: 'g' },
+  });
+  const geschrieben = aufbau.native.texte.get(aufbau.basis + fall.pfad);
+  expect(geschrieben).toContain('<gesetzeskurzbefehle version="1">');
+  expect(geschrieben).toContain('<verarbeitungszeit>');
+  expect(aufbau.native.texte.get(vorhanden(sicherungen()[0]))).toBe(original);
+  await fall.ersetzen(importiert);
+  expect(sicherungen()).toHaveLength(1);
+});
+
 it('meldet bei fehlgeschlagenem Schreiben die Sicherung ohne Pfad und erhält beide Originale', async () => {
   const fall = vorhanden(faelle[1]);
   const original = fall.xml.replace('version="1"', 'version="2"');

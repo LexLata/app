@@ -10,9 +10,9 @@ import { describe, it, expect, vi } from 'vitest';
 import fc from 'fast-check';
 import {
   entferneBestehendeVerweise,
-  taggeVerweise,
   type GesetzesreferenzMitLangtitel,
 } from './gesetzesxml-nachbereitung.index';
+import { taggeVerweise } from './verweisTagger';
 
 describe('taggeVerweise – Grundmuster (§, §§, Artikel)', () => {
   it('schreibt einen Eigenverweis ohne Gesetzesname nur mit norm', () => {

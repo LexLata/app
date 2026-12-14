@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <importindex version="1">
     <infos>
-        <verarbeitungszeit herkunft="nutzer">2026-12-08T22:49:57Z</verarbeitungszeit>
+        <quellabrufzeit>2026-12-12T12:43:19Z</quellabrufzeit>
+        <letzteNeuerung>2026-12-12T12:43:19Z</letzteNeuerung>
         <normgeber>de-bund</normgeber>
         <datenquelle name="Gesetze im Internet"/>
     </infos>
@@ -2322,9 +2323,9 @@
             <abrufkennung>bafabgebv</abrufkennung>
         </gesetz>
         <gesetz>
-            <langtitel>Gesetz über die Errichtung des Bundesaufsichtsamtes für Flugsicherung</langtitel>
+            <langtitel>Gesetz über das Bundesaufsichtsamt für Flugsicherung</langtitel>
             <kurztitel>BAFG</kurztitel>
-            <abrufkennung>bafg</abrufkennung>
+            <abrufkennung>bafg_2026</abrufkennung>
         </gesetz>
         <gesetz>
             <langtitel>Verordnung zur Übertragung von Befugnissen zum Erlass von Rechtsverordnungen auf die Bundesanstalt für Finanzdienstleistungsaufsicht</langtitel>
@@ -4387,7 +4388,7 @@
             <abrufkennung>bimschv_35</abrufkennung>
         </gesetz>
         <gesetz>
-            <langtitel>Sechsunddreißigste Verordnung zur Durchführung des Bundes-Immissionsschutzgesetzes (Verordnung zur Durchführung der Regelungen der Biokraftstoffquote)</langtitel>
+            <langtitel>Sechsunddreißigste Verordnung zur Durchführung des Bundes-Immissionsschutzgesetzes</langtitel>
             <kurztitel>36. BImSchV</kurztitel>
             <abrufkennung>bimschv_36</abrufkennung>
         </gesetz>
@@ -5072,7 +5073,7 @@
             <abrufkennung>bmdvdelegatano</abrufkennung>
         </gesetz>
         <gesetz>
-            <langtitel>Besondere Gebührenverordnung des Bundesministeriums für Digitales und Verkehr für telekommunikationsrechtliche Tätigkeiten</langtitel>
+            <langtitel>Besondere Gebührenverordnung des Bundesministeriums für Digitales und Staatsmodernisierung für telekommunikationsrechtliche Tätigkeiten</langtitel>
             <kurztitel>BMDVTKBGebV</kurztitel>
             <abrufkennung>bmdvtkbgebv</abrufkennung>
         </gesetz>
@@ -8145,6 +8146,11 @@
             <langtitel>Verordnung über die Übertragung von Zuständigkeiten im Bereich des technischen Arbeitsschutzes bei Eisenbahnen des Bundes</langtitel>
             <kurztitel>EBArbSchV</kurztitel>
             <abrufkennung>ebarbschv</abrufkennung>
+        </gesetz>
+        <gesetz>
+            <langtitel>Gesetz über die Europäische Brieftasche für die Digitale Identität</langtitel>
+            <kurztitel>EBDIG</kurztitel>
+            <abrufkennung>ebdig</abrufkennung>
         </gesetz>
         <gesetz>
             <langtitel>Gesetz über die Errichtung einer Stiftung Reichspräsident-Friedrich-Ebert-Gedenkstätte</langtitel>
@@ -15712,6 +15718,11 @@
             <abrufkennung>lasthandhabv</abrufkennung>
         </gesetz>
         <gesetz>
+            <langtitel>Verordnung zur Übertragung von Ermächtigungen zum Erlass von Rechtsverordnungen nach dem Luftverkehrsgesetz auf das Luftfahrt-Bundesamt</langtitel>
+            <kurztitel>LBA-ErmÜbertrV</kurztitel>
+            <abrufkennung>lba-erm_bertrv</abrufkennung>
+        </gesetz>
+        <gesetz>
             <langtitel>Verordnung über die Anerkennung europäischer Berufsqualifikationen als Laufbahnbefähigung *)</langtitel>
             <kurztitel>LBAV</kurztitel>
             <abrufkennung>lbav</abrufkennung>
@@ -21639,7 +21650,7 @@
         <gesetz>
             <langtitel>Gesetz über die Haftung für fehlerhafte Produkte</langtitel>
             <kurztitel>ProdHaftG</kurztitel>
-            <abrufkennung>prodhaftg</abrufkennung>
+            <abrufkennung>prodhaftg_2026</abrufkennung>
         </gesetz>
         <gesetz>
             <langtitel>Verordnung über die Berufsausbildung zum Produktionsmechaniker- Textil/zur Produktionsmechanikerin-Textil</langtitel>

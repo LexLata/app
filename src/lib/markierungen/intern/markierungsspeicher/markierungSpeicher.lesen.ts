@@ -46,7 +46,7 @@ async function leseMarkierungsInhalt(
             aenderungsstand: 'keine',
             grund: 'nichtLesbar',
             betroffen: dateiname(pfad),
-            text: `Die Datei ‚${dateiname(pfad)}' konnte nicht gelesen werden. Änderungen daran werden nicht gespeichert.`,
+            text: `Die Datei „${dateiname(pfad)}“ konnte nicht gelesen werden. Änderungen daran werden nicht gespeichert.`,
           },
           meldungEmpfangen,
         );
@@ -147,7 +147,7 @@ function meldeBereinigt(
       betroffen: dateiname(pfad),
       sicherung: sicherungspfad,
       detail: `${befunde.length} nicht lesbare Markierungseinträge: ${orte}`,
-      text: `Die Datei ‚${dateiname(pfad)}' enthielt ${befunde.length} nicht lesbare Markierungseinträge (${orte}). Die lesbaren Einträge wurden übernommen.`,
+      text: `Die Datei „${dateiname(pfad)}“ enthielt ${befunde.length} nicht lesbare Markierungseinträge (${orte}). Die lesbaren Einträge wurden übernommen.`,
     },
     meldungEmpfangen,
   );
@@ -200,7 +200,7 @@ export async function ladeEintraegeUnterSperre(
           betroffen: dateiname(pfad),
           sicherung: sicherungspfad,
           detail: grund.trim() || undefined,
-          text: `Die Datei ‚${dateiname(pfad)}' wurde wegen unlesbarer oder nicht passender Angaben gesichert.${grund}`,
+          text: `Die Datei „${dateiname(pfad)}“ wurde wegen unlesbarer oder nicht passender Angaben gesichert.${grund}`,
         },
         meldungEmpfangen,
       );
@@ -229,7 +229,7 @@ function nichtBereinigt(
       grund: 'nichtBereinigt',
       betroffen: dateiname(pfad),
       ...(sicherungspfad ? { sicherung: sicherungspfad } : {}),
-      text: `Die Datei ‚${dateiname(pfad)}' konnte nicht bereinigt werden.`,
+      text: `Die Datei „${dateiname(pfad)}“ konnte nicht bereinigt werden.`,
     },
     meldungEmpfangen,
   );

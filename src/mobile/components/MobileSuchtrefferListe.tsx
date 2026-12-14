@@ -4,6 +4,7 @@
 import { useRef, type ReactElement, type RefObject } from 'react';
 import { ScrollFades } from '@/components/bedienbausteine/ScrollFades';
 import { useScrollFades } from '@/hooks/utils/useScrollFades';
+import type { Suchrahmen } from '@/mobile/overlay/MobileSuchrahmen';
 
 /** Gestenerkennung in CSS-px, unabhängig von der gewählten UI-Größe. */
 const BERUEHRUNGSSCHWELLE = 10;
@@ -23,7 +24,7 @@ export function MobileSuchtrefferListe({
   /** Die Liste endet am unteren Bildschirmrand und hält dort die Safe Area frei
    *  (false, solange darunter z. B. die LexLata-Tastatur liegt). */
   reichtBisUnterenRand: boolean;
-  children: ReactElement;
+  children: ReactElement | null;
 }) {
   const { vorAnfang, nachEnde } = useScrollFades(viewportRef, 'vertikal');
   const beruehrung = useRef<{ id: number; x: number; y: number } | null>(null);
@@ -87,5 +88,27 @@ export function MobileSuchtrefferListe({
       </div>
       <ScrollFades achse="vertikal" vorAnfang={vorAnfang} nachEnde={nachEnde} />
     </div>
+  );
+}
+
+/** Trefferliste der Suchansicht: Aktivität und Tastaturausblendung folgen dem Suchrahmen. */
+export function SuchrahmenTrefferliste({
+  rahmen,
+  viewportRef,
+  children,
+}: {
+  rahmen: Pick<Suchrahmen, 'aktiv' | 'tastaturSichtbar' | 'tastaturAusblenden'>;
+  viewportRef: RefObject<HTMLDivElement | null>;
+  children: ReactElement | null;
+}) {
+  return (
+    <MobileSuchtrefferListe
+      viewportRef={viewportRef}
+      aktiv={rahmen.aktiv}
+      beiNutzerscroll={rahmen.tastaturAusblenden}
+      reichtBisUnterenRand={!rahmen.tastaturSichtbar}
+    >
+      {children}
+    </MobileSuchtrefferListe>
   );
 }

@@ -4,6 +4,7 @@ import { kurztitelVergleichsform } from '@/lib/domain/gesetz/kurztitelVergleich'
 import { NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
 import { anfrageFuerKurztitelAbPosition } from '@/lib/domain/app/oeffnen/oeffnenAnfrage';
 import { suchnamensuffixe, type ImportindexKandidat } from './oeffnenVorberechnung';
+import { gesetzesrangNachSchluessel } from '@/lib/domain/app/oeffnen/gesetzesrangliste';
 import type { Suchname } from './oeffnenNamen';
 import type { LesbarerSuchverzeichniseintrag, Suchverzeichniseintrag } from './suchverzeichnis';
 
@@ -11,7 +12,8 @@ export interface VorbereitetesGesetz {
   eintrag: LesbarerSuchverzeichniseintrag;
   referenz: string;
   titel: { kurz: string; lang: string };
-  reihenfolge: number;
+  normgeber: string;
+  rang: number;
 }
 
 interface Vorbereitung {
@@ -48,14 +50,16 @@ export function holeInstalliertVorbereitung(
   };
   for (const eintrag of eintraege) {
     if (eintrag.status !== 'in-ordnung') continue;
+    const referenz = gesetzesreferenzSchluessel(eintrag);
     const gesetz = {
       eintrag,
-      referenz: gesetzesreferenzSchluessel(eintrag),
+      referenz,
+      normgeber: eintrag.normgeber,
+      rang: gesetzesrangNachSchluessel(referenz),
       titel: {
         kurz: kurztitelVergleichsform(eintrag.kurztitel.trim()),
         lang: kurztitelVergleichsform(eintrag.langtitel),
       },
-      reihenfolge: gesetze.length,
     };
     gesetze.push(gesetz);
     zuordnen(nachReferenz, gesetz.referenz, gesetz);

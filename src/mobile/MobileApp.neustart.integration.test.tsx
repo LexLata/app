@@ -8,8 +8,9 @@
 // gegenüber einem noch laufenden Start; warmes Zurückkehren ohne Remount.
 import { io } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { mobileAppTestumgebung, offeneOverlayArten } from '@/test/mobile/mobileAppTestumgebung';
-import { act } from 'react';
-import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
+import { act, StrictMode } from 'react';
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ausstehendesPromise } from '@/test/plattform/ausstehendesPromise';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import MobileApp from './MobileApp';
 
@@ -86,7 +87,7 @@ it('stellt nach Lesen und Klappen das letzte Gesetz mit aktivem Element im Stand
   await klicke(finde('[data-xml-id="p433"] .gt-klapp-zeile'));
   expect(text()).not.toContain('Ziel de-bund');
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  expect(offeneOverlayArten(dom.host)).toEqual(['oeffnen']);
+  expect(offeneOverlayArten(dom.host)).toEqual(['suche']);
 
   await neustart();
   expect(text()).toContain('Ziel de-bund');
@@ -99,7 +100,7 @@ it('stellt nach Lesen und Klappen das letzte Gesetz mit aktivem Element im Stand
   expect(finde('[data-mobile-hauptansicht] input')).toBeNull();
 });
 
-it('öffnet bei fehlendem jüngstem Gesetz die Öffnen-Hauptansicht statt eines älteren Gesetzes', async () => {
+it('öffnet bei fehlendem jüngstem Gesetz die Suchansicht als Hauptansicht statt eines älteren Gesetzes', async () => {
   setzeZuletztAngezeigt({
     [A]: 5,
     [gesetzesreferenzSchluessel({ kurztitel: 'Fehlt', normgeber: 'de-bund' })]: 10,
@@ -109,7 +110,7 @@ it('öffnet bei fehlendem jüngstem Gesetz die Öffnen-Hauptansicht statt eines 
   expect(text()).not.toContain('Text A');
 });
 
-it('öffnet ohne Anzeigezeitpunkte die Öffnen-Hauptansicht mit Autofokus', async () => {
+it('öffnet ohne Anzeigezeitpunkte die Suchansicht als Hauptansicht mit Autofokus', async () => {
   await neustart();
   await erwarteOeffnenMitAutofokus();
 });
@@ -223,3 +224,96 @@ it.each([240, 1024])(
     await suchverzeichnisAbgeglichen();
   },
 );
+
+describe('kritischer Startpfad (Phase 1)', () => {
+  const relativ = (pfad: string) => pfad.replace('/daten/LexLata/', '');
+  const AKTIVIERUNG_433 = JSON.stringify({ [BGB]: { typ: 'norm', bezeichnung: '§ 433' } });
+
+  it('P1-A1: zeigt bei blockiertem Importindexabgleich und blockiertem Suchverzeichnis das zuletzt angezeigte Gesetz am aktiven Element', async () => {
+    setzeZuletztAngezeigt({ [A]: 5, [BGB]: 10 });
+    localStorage.setItem('lexlata.aktivierung', AKTIVIERUNG_433);
+    const blockiert = ausstehendesPromise<void>();
+    const gelesen: string[] = [];
+    io.vorLesen = (pfad) => {
+      gelesen.push(relativ(pfad));
+      return relativ(pfad).startsWith('resources/importindizes/') ||
+        pfad.includes('suchverzeichnis')
+        ? blockiert.promise
+        : undefined;
+    };
+    await act(async () => dom.root.render(<MobileApp key={++neustarts} />));
+    await vi.waitFor(() => expect(aktiv('p433')).toBe(true));
+    expect(text()).toContain('Ziel de-bund');
+    expect(finde('.mobiler-startbildschirm')).toBeNull();
+    // Gelesen wurde nur das jüngste Gesetz; kein älteres Gesetz, kein Import.
+    expect(gelesen.filter((pfad) => pfad.startsWith('gesetze/'))).toEqual([
+      'gesetze/BGB_de-bund.xml',
+    ]);
+    expect(io.invoke.mock.calls.map(([name]) => name)).not.toContain(
+      'import_aktualisierung_starten',
+    );
+    await act(async () => blockiert.resolve());
+    await suchverzeichnisAbgeglichen();
+  });
+
+  it('P1-A3: lädt das jüngste Gesetz unter StrictMode genau einmal', async () => {
+    setzeZuletztAngezeigt({ [BGB]: 10 });
+    // Der spätere Suchverzeichnisabgleich liest Gesetze erneut; er bleibt hier angehalten.
+    const abgleich = ausstehendesPromise<void>();
+    const gelesen: string[] = [];
+    io.vorLesen = (pfad) => {
+      gelesen.push(relativ(pfad));
+      return relativ(pfad).includes('suchverzeichnis') ? abgleich.promise : undefined;
+    };
+    await act(async () =>
+      dom.root.render(
+        <StrictMode>
+          <MobileApp key={++neustarts} />
+        </StrictMode>,
+      ),
+    );
+    await vi.waitFor(() => expect(aktiv('p1')).toBe(true));
+    await act(async () => {});
+    expect(gelesen.filter((pfad) => pfad === 'gesetze/BGB_de-bund.xml')).toHaveLength(1);
+    await act(async () => abgleich.resolve());
+    await suchverzeichnisAbgeglichen();
+  });
+
+  it('P1-A3: navigiert nach Abbau während der Wiederherstellung nicht mehr', async () => {
+    setzeZuletztAngezeigt({ [BGB]: 10 });
+    const laden = ausstehendesPromise<void>();
+    io.vorLesen = (pfad) =>
+      relativ(pfad) === 'gesetze/BGB_de-bund.xml' ? laden.promise : undefined;
+    const fehler = vi.spyOn(console, 'error');
+    await act(async () => dom.root.render(<MobileApp key={++neustarts} />));
+    await vi.waitFor(() => expect(finde('.mobiler-startbildschirm')).not.toBeNull());
+    await act(async () => dom.root.render(<></>));
+    await act(async () => laden.resolve());
+    await act(async () => {});
+    expect(dom.host.textContent).toBe('');
+    expect(fehler).not.toHaveBeenCalled();
+    fehler.mockRestore();
+  });
+
+  it('P1-A3: öffnet bei Referenzkollision des jüngsten Gesetzes die Suchansicht als Hauptansicht ohne Auswahl eines Gesetzes', async () => {
+    io.dateien.set('gesetze/bgb_de-bund.xml', io.dateien.get('gesetze/BGB_de-bund.xml') ?? '');
+    setzeZuletztAngezeigt({ [A]: 5, [BGB]: 10 });
+    await act(async () => dom.root.render(<MobileApp key={++neustarts} />));
+    await vi.waitFor(() => expect(text()).not.toContain('Lädt …'));
+    await erwarteOeffnenMitAutofokus();
+    expect(text()).toContain('Das Gesetz konnte nicht verlässlich geladen werden.');
+    expect(text()).not.toContain('Text A');
+    expect(text()).not.toContain('Ziel de-bund');
+    io.dateien.delete('gesetze/bgb_de-bund.xml');
+  });
+
+  it.each(['kein JSON', '[]', JSON.stringify({ 'kein Schlüssel': 10 })])(
+    'P1-A3: öffnet bei ungültigem Anzeigespeicher %s die Suchansicht als Hauptansicht',
+    async (roh) => {
+      localStorage.setItem('lexlata.zuletztAngezeigt', roh);
+      await neustart();
+      await erwarteOeffnenMitAutofokus();
+      expect(text()).not.toContain('Ziel de-bund');
+    },
+  );
+});

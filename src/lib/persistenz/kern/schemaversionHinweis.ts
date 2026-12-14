@@ -15,6 +15,7 @@ const wurzeln = new Set([
   'markierungskonflikte',
   'einstellungen',
   'importindex',
+  'datenbankindex',
   'nichtamtlichetitel',
 ]);
 

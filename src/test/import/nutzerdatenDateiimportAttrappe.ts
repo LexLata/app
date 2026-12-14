@@ -55,6 +55,7 @@ vi.mock('@/lib/persistenz/kern/dateizugriff/dateizugriff.index', async (importOr
   ...(await importOriginal<Record<string, unknown>>()),
   EINSTELLUNGEN_ORDNER: 'einstellungen',
   sicherstelleOrdner: async () => undefined,
+  appDatenLesenOhneBereinigung: (pfad: string) => Promise.resolve(dateien.get(pfad) ?? null),
   appDatenLesenOderNull: async (pfad: string) => dateien.get(pfad) ?? null,
   appDatenLesen: (pfad: string) => lesen(pfad),
   appDatenLesenOhneHinweis: (pfad: string) => lesen(pfad),

@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const speicher = new Map<string, string>();
 const bundle = new Map<string, string>();
 vi.mock('@/lib/persistenz/kern/kern.index', () => ({
+  mitDateiSperre: (_pfad: string, aktion: (token: string) => Promise<unknown>) => aktion('sperre'),
+  appDatenImportindexExistiert: async (pfad: string) => speicher.has(pfad),
   appDatenLesen: vi.fn(async (pfad: string) => {
     if (!speicher.has(pfad)) throw new Error('fehlt');
     return speicher.get(pfad)!;
@@ -45,7 +47,8 @@ import { mitImportindexSchreibabschnitt } from './importindexSchreibkoordination
 const pfad = 'importindizes/de-bund.xml';
 const resource = 'resources/importindizes/de-bund.xml';
 function xml(jahr: number, normgeber = 'de-bund', name = 'BGB') {
-  return `<importindex version="1"><infos><verarbeitungszeit>${jahr}-01-01T00:00:00Z</verarbeitungszeit><normgeber>${normgeber}</normgeber><datenquelle/></infos><inhalt><gesetz><kurztitel>${name}</kurztitel><abrufkennung>L1</abrufkennung></gesetz></inhalt></importindex>`;
+  const datum = jahr > 2026 ? `2026-02-${String(jahr - 2026).padStart(2, '0')}` : `${jahr}-01-01`;
+  return `<importindex version="1"><infos><quellabrufzeit>${datum}T00:00:00Z</quellabrufzeit><letzteNeuerung>${datum}T00:00:00Z</letzteNeuerung><normgeber>${normgeber}</normgeber><datenquelle/></infos><inhalt><gesetz><kurztitel>${name}</kurztitel><abrufkennung>L1</abrufkennung></gesetz></inhalt></importindex>`;
 }
 function tor() {
   let resolve!: () => void;
@@ -126,7 +129,7 @@ describe('geprüfter Zugriff', () => {
   });
   it('bewahrt gültigen Bestand bei defektem optionalen Standard', async () => {
     speicher.set(pfad, xml(2026, 'de-bund', 'Bestand'));
-    bundle.set(resource, xml(2030).slice(0, -14));
+    bundle.set(resource, xml(2026).slice(0, -14));
     expect(await leseImportindexEintraege('de-bund')).toEqual([
       { kurztitel: 'Bestand', langtitel: '', abrufkennung: 'L1' },
     ]);
@@ -134,13 +137,13 @@ describe('geprüfter Zugriff', () => {
     expect(appDatenSchreiben).not.toHaveBeenCalled();
   });
   it('installiert einen unbrauchbaren Standard niemals', async () => {
-    bundle.set(resource, xml(2030).slice(0, -14));
+    bundle.set(resource, xml(2026).slice(0, -14));
     await expect(leseImportindexEintraege('de-bund')).rejects.toThrow();
     await expect(stelleStandardWieder('de-bund')).rejects.toThrow();
     expect(appDatenSchreiben).not.toHaveBeenCalled();
   });
   it('Metadaten und Export installieren keinen fehlenden Standard', async () => {
-    expect((await importindexStatus('de-bund')).verarbeitungszeit).toBeNull();
+    expect((await importindexStatus('de-bund')).quellabrufzeit).toBeNull();
     expect(await leseImportindizesFuerExport()).toEqual([]);
     expect(readTextFile).not.toHaveBeenCalled();
     expect(appDatenSchreiben).not.toHaveBeenCalled();
@@ -152,10 +155,10 @@ describe('geprüfter Zugriff', () => {
     expect(appDatenSchreiben).not.toHaveBeenCalled();
   });
   it.each([
-    xml(2030).slice(0, -14),
-    xml(2030).replace('</gesetz>', '</inhalt>'),
-    xml(2030).replace('version="1"', 'version="2"'),
-    xml(2030).replace('2030-01-01', 'unlesbar'),
+    xml(2026).slice(0, -14),
+    xml(2026).replace('</gesetz>', '</inhalt>'),
+    xml(2026).replace('version="1"', 'version="2"'),
+    xml(2026).replace('2026-01-01', 'unlesbar'),
   ])('ungültige Datei liest weder Bestand noch Standard und schreibt nichts', async (inhalt) => {
     speicher.set(pfad, xml(2026));
     await expect(uebernehmeImportindexDatei(inhalt)).rejects.toThrow();
@@ -181,7 +184,7 @@ describe('konkurrierende Installationen', () => {
           ? leseImportindexEintraege('de-bund')
           : synchronisiereEineDatei('de-bund.xml');
       await geladen.promise;
-      await speichereImportindexAktualisierung('de-bund', xml(2026));
+      await speichereImportindexAktualisierung('de-bund', xml(2026), new Date());
       const live = speicher.get(pfad);
       weiter.resolve();
       await zugriff;
@@ -207,16 +210,16 @@ describe('konkurrierende Installationen', () => {
     const bwPfad = 'importindizes/de-bw.xml';
     const basis = xml(2025, 'de-bw');
     speicher.set(bwPfad, basis);
-    await uebernehmeImportindexDatei(xml(2030, 'de-bw'));
+    await uebernehmeImportindexDatei(xml(2026, 'de-bw'));
     vi.mocked(appDatenSchreiben).mockClear();
     await expect(
-      speichereImportindexAktualisierung('de-bw', xml(2026, 'de-bw'), {
+      speichereImportindexAktualisierung('de-bw', xml(2026, 'de-bw'), new Date(), {
         erwarteterBestand: basis,
         sichereVorherigeVersion: true,
       }),
     ).rejects.toThrow('erneut');
     expect(appDatenSchreiben).not.toHaveBeenCalled();
-    expect(speicher.get(bwPfad)).toBe(xml(2030, 'de-bw'));
+    expect(speicher.get(bwPfad)).toBe(xml(2026, 'de-bw'));
   });
 });
 
@@ -227,7 +230,7 @@ it('erkennt auch einen veränderten defekten Rohbestand vor Speicherbeginn', asy
   speicher.set(pfad, 'defekt danach');
   const beginneSpeichern = vi.fn();
   await expect(
-    speichereImportindexAktualisierung('de-bund', xml(2026), {
+    speichereImportindexAktualisierung('de-bund', xml(2026), new Date(), {
       erwarteterBestand: basis.bestand,
       beginneSpeichern,
     }),
@@ -253,7 +256,7 @@ it('Abbruch beim Warten auf den Schreibabschnitt verhindert Backup und Speicherb
   await betreten.promise;
   let abgebrochen = false;
   const beginneSpeichern = vi.fn();
-  const speichern = speichereImportindexAktualisierung('de-bund', xml(2026), {
+  const speichern = speichereImportindexAktualisierung('de-bund', xml(2026), new Date(), {
     sichereVorherigeVersion: true,
     pruefeAbbruch: () => abgebrochen,
     beginneSpeichern,
@@ -270,7 +273,7 @@ it('Abbruch beim Warten auf den Schreibabschnitt verhindert Backup und Speicherb
 it('prüft Live-XML vor Backup und Schreiben, einschließlich Quellenwiderspruch', async () => {
   speicher.set(pfad, xml(2025));
   await expect(
-    speichereImportindexAktualisierung('de-bund', xml(2026, 'de-bw'), {
+    speichereImportindexAktualisierung('de-bund', xml(2026, 'de-bw'), new Date(), {
       sichereVorherigeVersion: true,
     }),
   ).rejects.toThrow();
@@ -290,10 +293,7 @@ it('Dateiübernahme erhält BW-Zusatzattribute unverändert', async () => {
 });
 
 it('gültige gleich alte Datei lässt Zeit und Herkunft unangetastet', async () => {
-  const bestand = xml(2026).replace(
-    '<verarbeitungszeit>',
-    '<verarbeitungszeit herkunft="standard">',
-  );
+  const bestand = xml(2026).replace('<letzteNeuerung>', '<letzteNeuerung herkunft="standard">');
   speicher.set(pfad, bestand);
   expect((await uebernehmeImportindexDatei(xml(2026))).aktion).toBe('unveraendert');
   expect(speicher.get(pfad)).toBe(bestand);
@@ -329,7 +329,7 @@ it('vollendet gestartetes Schreiben; verstecktes Speicherbanner bleibt ohne Abbr
     speicher.set(pfad, inhalt);
   });
   const vorgang = mitImportindexVorgang('de-bund', 'Start', async (banner) => {
-    await speichereImportindexAktualisierung('de-bund', xml(2026), {
+    await speichereImportindexAktualisierung('de-bund', xml(2026), new Date(), {
       pruefeAbbruch: () => banner.pruefeAbbruch(),
       beginneSpeichern: () => banner.beginneSpeichern('Speichern'),
     });
@@ -366,7 +366,7 @@ it('exportiert Bund/BW unter neuen Namen und übernimmt beide Dateien erneut', a
 
 it('speichert und exportiert den EU-Index unter eu.xml ohne BW zu überschreiben', async () => {
   speicher.set('importindizes/de-bw.xml', xml(2025, 'de-bw'));
-  await speichereImportindexAktualisierung('eu', xml(2026, 'eu'));
+  await speichereImportindexAktualisierung('eu', xml(2026, 'eu'), new Date());
   expect(speicher.get('importindizes/eu.xml')).toContain('eu');
   expect(speicher.get('importindizes/de-bw.xml')).toContain('de-bw');
   expect(await leseImportindizesFuerExport()).toContainEqual({
@@ -374,3 +374,36 @@ it('speichert und exportiert den EU-Index unter eu.xml ohne BW zu überschreiben
     inhalt: speicher.get('importindizes/eu.xml'),
   });
 });
+
+it.each([
+  ['Standard-Abgleich', () => synchronisiereEineDatei('de-bund.xml')],
+  ['Dateiübernahme', () => uebernehmeImportindexDatei(xml(2025))],
+  [
+    'Live-Abschluss',
+    () =>
+      speichereImportindexAktualisierung(
+        'de-bw',
+        xml(2025, 'de-bw'),
+        new Date('2025-01-01T00:00:00Z'),
+        {
+          sichereVorherigeVersion: true,
+        },
+      ),
+  ],
+  ['BW-Arbeitsgrundlage', () => leseImportindexAbgleichsSnapshot('de-bw')],
+] as const)(
+  'erhält bei einem vorübergehenden Lesefehler den Bestand beim %s',
+  async (_weg, ausfuehren) => {
+    const bund = xml(2026, 'de-bund', 'Bestand Bund');
+    const bwPfad = 'importindizes/de-bw.xml';
+    const bw = xml(2026, 'de-bw', 'Bestand BW');
+    speicher.set(pfad, bund);
+    speicher.set(bwPfad, bw);
+    vi.mocked(appDatenLesen).mockRejectedValueOnce(new Error('Vorübergehender Lesefehler'));
+    await expect(ausfuehren()).rejects.toThrow('Vorübergehender Lesefehler');
+    expect(appDatenSchreiben).not.toHaveBeenCalled();
+    expect(await appDatenLesen(pfad)).toBe(bund);
+    expect(await appDatenLesen(bwPfad)).toBe(bw);
+    expect(speicher.size).toBe(2);
+  },
+);

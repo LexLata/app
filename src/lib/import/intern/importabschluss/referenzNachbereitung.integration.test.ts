@@ -2,6 +2,11 @@
 // Echte Referenzverzeichnisse, Tagger und Persistenzlesen; nur Tauri-I/O simuliert.
 const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { readFileSync } from 'node:fs';
+import { copyFile, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
 import {
   importiereGesetze,
   ladeGesetzeskandidaten,
@@ -39,6 +44,10 @@ vi.mock('@tauri-apps/api/core', () => ({
     async (befehl: string, args: { relativerPfad: string; inhalt: string }) => {
       if (befehl === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
       if (befehl === 'gesetz_vorgangs_sperre_freigeben') return undefined;
+      if (befehl === 'datei_sperre_erwerben') return 'token';
+      if (befehl === 'datei_sperre_freigeben') return undefined;
+      if (befehl === 'importindex_existiert')
+        return io.dateien.has(`/daten/LexLata/${args.relativerPfad}`);
       if (befehl === 'gesetz_dateistempel_lesen')
         return [...io.dateien]
           .filter(([p]) => p.startsWith('/daten/LexLata/gesetze/') && p.endsWith('.xml'))
@@ -54,9 +63,7 @@ vi.mock('@tauri-apps/api/core', () => ({
 vi.mock('@tauri-apps/api/event', () => ({ emitTo: (...args: unknown[]) => io.ereignis(...args) }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
-  ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
   speichereGesetz: (...args: unknown[]) => io.speichern(...args),
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
 }));
 import { taggeUndSpeichereGesetzesXML } from './gesetzImportAbschluss';
 import { taggeGesetzesXML } from './gesetzesXMLVerweise';
@@ -71,11 +78,12 @@ import { importiereVomInternetEU } from '@/lib/import/intern/eu/eu.index';
 import { zipSync, strToU8 } from 'fflate';
 import { vergleicheGesetzesXMLMitBestand } from './gesetzImportAbschluss';
 import { leseGesetzInfos } from '@/lib/persistenz/gesetz/gesetz.index';
+import { gesetzesXMLOhneVeraenderlicheFelder } from '@/lib/domain/gesetz/gesetzesXMLReferenz';
 function gesetz(normgeber = 'de-bund') {
   return `<gesetz version="1"><infos><langtitel>Testgesetz</langtitel><kurztitel>TestG</kurztitel><normgeber>${normgeber}</normgeber></infos><inhalt><norm><bezeichnung>§ 1</bezeichnung><text><absatz>Siehe § 5 BGB. Weiterer Satz.</absatz></text></norm></inhalt></gesetz>`;
 }
 function index(version = '1') {
-  return `<importindex version="${version}"><infos><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><abrufkennung>L</abrufkennung></gesetz></inhalt></importindex>`;
+  return `<importindex version="${version}"><infos><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><abrufkennung>L</abrufkennung></gesetz></inhalt></importindex>`;
 }
 beforeEach(() => {
   vi.clearAllMocks();
@@ -98,6 +106,89 @@ beforeEach(() => {
     return io.dateien.get(pfad)!;
   });
 });
+it('taggt mit identischen Importindizes und Aliasen unabhängig vom installierten Bestand', async () => {
+  io.dateien.set(
+    'resources/importindizes/de-bund.xml',
+    index().replace(
+      '</inhalt>',
+      '<gesetz><kurztitel>KWG</kurztitel><langtitel>Gesetz über das Kreditwesen</langtitel><abrufkennung>kwg</abrufkennung></gesetz></inhalt>',
+    ),
+  );
+  const original = gesetz().replace(
+    'Siehe § 5 BGB. Weiterer Satz.',
+    'Siehe § 5 BGB, § 3 des Kreditwesengesetzes und § 4 PrivatG.',
+  );
+  const leer = await taggeGesetzesXML(original, 'TestG', 'de-bund');
+  const xml = gesetz().replace('<kurztitel>TestG</kurztitel>', '<kurztitel>PrivatG</kurztitel>');
+  io.dateien.set('/daten/LexLata/gesetze/PrivatG_de-bund.xml', xml);
+  io.dateien.set(
+    '/daten/LexLata/cache/suchverzeichnis.json',
+    JSON.stringify({
+      version: 1,
+      abgeglichen: true,
+      eintraege: [
+        {
+          status: 'in-ordnung',
+          normgeber: 'de-bund',
+          kurztitel: 'PrivatG',
+          langtitel: 'Testgesetz',
+          hatNormenOhneTitel: true,
+          hatGliederungsartikel: false,
+          praefixstruktur: 'paragraph',
+          normen: [],
+          dateistempel: { groesse: String(xml.length), aenderungszeit: '1' },
+        },
+      ],
+    }),
+  );
+  io.lesen.mockClear();
+
+  expect(await taggeGesetzesXML(original, 'TestG', 'de-bund')).toBe(leer);
+  expect(leer).toContain('gesetz="BGB" normgeber="de-bund" norm="§ 5"');
+  expect(leer).toContain('gesetz="KWG" normgeber="de-bund" norm="§ 3"');
+  expect(leer).not.toContain('gesetz="PrivatG"');
+  expect(io.lesen).not.toHaveBeenCalledWith('/daten/LexLata/cache/suchverzeichnis.json');
+});
+
+it('taggt in beiden Sammelreihenfolgen mit den gleichen Verweiszielen', async () => {
+  io.dateien.set('resources/importindizes/de-bund.xml', index());
+  const privat = gesetz().replace('<kurztitel>TestG</kurztitel>', '<kurztitel>PrivatG</kurztitel>');
+  const test = gesetz().replace('Weiterer Satz.', 'Siehe auch § 4 PrivatG.');
+  async function importiereInReihenfolge(gesetze: [string, string][]) {
+    io.speichern.mockClear();
+    await mitReferenzKontext(async (kontext) => {
+      for (const [kurztitel, xml] of gesetze) {
+        const ergebnis = await taggeUndSpeichereGesetzesXML(
+          xml,
+          kurztitel,
+          new Date('2026-01-02T00:00:00Z'),
+          undefined,
+          undefined,
+          false,
+          undefined,
+          undefined,
+          kontext,
+          undefined,
+          undefined,
+        );
+        expect(ergebnis.art).toBe('erfolg');
+      }
+    });
+    return new Map(io.speichern.mock.calls.map(([gesetz, xml]) => [gesetz.kurztitel, xml]));
+  }
+  const zuerstPrivat = await importiereInReihenfolge([
+    ['PrivatG', privat],
+    ['TestG', test],
+  ]);
+  const zuletztPrivat = await importiereInReihenfolge([
+    ['TestG', test],
+    ['PrivatG', privat],
+  ]);
+  expect(zuerstPrivat).toEqual(zuletztPrivat);
+  expect(zuerstPrivat.get('TestG')).toContain('gesetz="BGB" normgeber="de-bund" norm="§ 5"');
+  expect(zuerstPrivat.get('TestG')).not.toContain('gesetz="PrivatG"');
+});
+
 it('repariert über echtes Persistenzlesen und erhält den unabhängigen Schemaversionhinweis', async () => {
   io.dateien.set('/daten/LexLata/importindizes/de-bund.xml', index('9'));
   io.dateien.set('resources/importindizes/de-bund.xml', index());
@@ -108,7 +199,7 @@ it('repariert über echtes Persistenzlesen und erhält den unabhängigen Schemav
   expect(io.dateien.get('/daten/LexLata/importindizes/de-bund.xml')).toContain('version="1"');
 });
 it('taggt bei endgültig leerer Referenzliste ausdrücklich mit akzeptierter falscher Eigenzuordnung und speichert', async () => {
-  const ergebnis = await taggeUndSpeichereGesetzesXML(gesetz(), 'TestG');
+  const ergebnis = await taggeUndSpeichereGesetzesXML(gesetz(), 'TestG', new Date());
   expect(ergebnis.art).toBe('erfolg');
   expect(io.speichern).toHaveBeenCalledTimes(1);
   const xml = io.speichern.mock.calls[0]![1];
@@ -124,6 +215,7 @@ it('tokenisiert und taggt auch bei Referenzfehlern; gemeinsamer Kontext meldet e
     await taggeUndSpeichereGesetzesXML(
       gesetz(),
       'TestG',
+      new Date(),
       undefined,
       undefined,
       false,
@@ -138,7 +230,7 @@ it('tokenisiert und taggt auch bei Referenzfehlern; gemeinsamer Kontext meldet e
 it.each(['', 'A_B'])(
   'hält den ungültigen Normgeber %s als Formatfehler vor Quellenlesen fest',
   async (normgeber) => {
-    const ergebnis = await taggeUndSpeichereGesetzesXML(gesetz(normgeber), 'TestG');
+    const ergebnis = await taggeUndSpeichereGesetzesXML(gesetz(normgeber), 'TestG', new Date());
     expect(ergebnis).toMatchObject({ art: 'fehler', fehler: { grund: 'format' } });
     expect(io.lesen).not.toHaveBeenCalled();
     expect(io.speichern).not.toHaveBeenCalled();
@@ -151,7 +243,7 @@ it('taggt mit Europaliste trotz endgültigem Bundesindexfehler', async () => {
     'resources/europa/EMRK_europarat.xml',
     '<gesetz><infos><normgeber>eu</normgeber><kurztitel>BGB</kurztitel><titel>Bürgerliches Gesetzbuch</titel></infos></gesetz>',
   );
-  const ergebnis = await taggeUndSpeichereGesetzesXML(gesetz(), 'TestG');
+  const ergebnis = await taggeUndSpeichereGesetzesXML(gesetz(), 'TestG', new Date());
   expect(ergebnis.art).toBe('erfolg');
   expect(io.speichern.mock.calls[0]![1]).toContain(
     '<verweis gesetz="BGB" normgeber="eu" norm="§ 5">',
@@ -191,7 +283,7 @@ function canonGesetz(mitProfil = true) {
   return `<gesetz version="1"><infos><normgeber>unbekannt</normgeber><langtitel>Codex Iuris Canonici</langtitel><kurztitel>CIC</kurztitel>${mitProfil ? '<normpraefix>Can.</normpraefix>' : ''}</infos><inhalt><norm id="canon-9"><bezeichnung>Can. 9</bezeichnung><text><absatz>Siehe can. 9 § 2 und § 3 BGB.</absatz></text></norm></inhalt></gesetz>`;
 }
 it('importiert Canon-Eigenverweise mit echtem Profil und ohne zusätzliche Referenzquellen', async () => {
-  const ergebnis = await taggeUndSpeichereGesetzesXML(canonGesetz(), 'CIC');
+  const ergebnis = await taggeUndSpeichereGesetzesXML(canonGesetz(), 'CIC', new Date());
   expect(ergebnis.art).toBe('erfolg');
   expect(io.speichern.mock.calls[0]![1]).toContain('can. <verweis norm="Can. 9">9</verweis> § 2');
   expect(io.speichern.mock.calls[0]![1]).not.toContain('norm="§ 3"');
@@ -361,7 +453,7 @@ it.each(importBeispiele)(
     io.dateien.set(pfad, xml);
     await expect(vergleicheGesetzesXMLMitBestand(infos, xml)).resolves.toBe('unveraendert');
     const neueZeiten = xml.replace(
-      /<(verarbeitungszeit|letzteNeuerung)>[^<]*<\/\1>/g,
+      /<(quellabrufzeit|letzteNeuerung)>[^<]*<\/\1>/g,
       '<$1>2099-01-01T00:00:00Z</$1>',
     );
     await expect(vergleicheGesetzesXMLMitBestand(infos, neueZeiten)).resolves.toBe('unveraendert');
@@ -378,6 +470,7 @@ it('liefert echte Referenzdiagnosen beim Import nur an den Vorgang', async () =>
   const ergebnis = await taggeUndSpeichereGesetzesXML(
     gesetz(),
     'TestG',
+    new Date(),
     undefined,
     undefined,
     false,
@@ -400,6 +493,7 @@ it('erhält echte Referenzbefunde neben einem Schreibfehler ohne Speicherung zu 
   const ergebnis = await taggeUndSpeichereGesetzesXML(
     gesetz(),
     'TestG',
+    new Date(),
     undefined,
     undefined,
     false,
@@ -490,6 +584,7 @@ it('trennt parallele Importdiagnosen beim Erfolg und beim Zielfehler', async () 
     taggeUndSpeichereGesetzesXML(
       gesetz(),
       'TestG',
+      new Date(),
       undefined,
       undefined,
       false,
@@ -501,6 +596,7 @@ it('trennt parallele Importdiagnosen beim Erfolg und beim Zielfehler', async () 
     taggeUndSpeichereGesetzesXML(
       gesetz('de-bw'),
       'TestG',
+      new Date(),
       undefined,
       undefined,
       false,
@@ -807,3 +903,87 @@ it.each(['EMRK_europarat.xml', 'TestG_europarat.xml'])(
     expect(io.speichern.mock.calls[0]?.[1]).toBe(xml);
   },
 );
+
+const cloudQuellenXML =
+  '<dokumente doknr="gesetz"><norm doknr="gesetz"><metadaten><jurabk>TestG</jurabk><langue>Testgesetz</langue></metadaten></norm><norm doknr="norm"><metadaten><enbez>§ 1</enbez></metadaten><textdaten><text><Content><P>Ein erster Satz. Siehe § 5 BGB und § 8 SGB VIII.</P></Content></text></textdaten></norm></dokumente>';
+
+it('führt die Cloud-CLI in Node aus und bestätigt nur erfolgreich verarbeitete Staging-Ergebnisse', async () => {
+  for (const pfad of [
+    'importindizes/de-bund.xml',
+    'importindizes/eu.xml',
+    'europa/EMRK_europarat.xml',
+  ]) {
+    io.dateien.set(`resources/${pfad}`, readFileSync(`src-tauri/resources/${pfad}`, 'utf8'));
+  }
+  const konvertiert = importiereBundXML(cloudQuellenXML, 'Gesetze im Internet', 'TestG');
+  assert(konvertiert.xmlString);
+  const app = await taggeUndSpeichereGesetzesXML(konvertiert.xmlString, 'TestG', new Date());
+  expect(app.art).toBe('erfolg');
+  const appXML = io.speichern.mock.calls[0]?.[1];
+  expect(typeof appXML).toBe('string');
+
+  const ordner = await mkdtemp(join(tmpdir(), 'lexlata-cloud-fixture-'));
+  const quellpfad = join(ordner, 'quelle.xml');
+  const grundbestand = join(ordner, 'grundbestand.xml');
+  const ersterAbruf = '2026-03-01T10:00:00Z';
+  const zweiterAbruf = '2026-03-02T10:00:00Z';
+  const starte = (bestand: string, abrufbeginn: string, ausgabe: string) =>
+    promisify(execFile)(process.execPath, [
+      '--import',
+      'data:text/javascript,globalThis.fetch=()=>{throw Error("Netzzugriff");};',
+      'scripts/werkzeuge/cloud/cloudLauf.mjs',
+      '--bestand',
+      bestand,
+      '--quelle',
+      quellpfad,
+      '--kurztitel',
+      'TestG',
+      '--abrufbeginn',
+      abrufbeginn,
+      '--ausgabe',
+      ausgabe,
+    ]);
+
+  try {
+    await writeFile(
+      grundbestand,
+      '<grundbestand version="1"><infos><geaendert>2026-01-01T00:00:00Z</geaendert></infos><inhalt><de-bund><gesetz>TestG</gesetz></de-bund></inhalt></grundbestand>',
+    );
+    await writeFile(quellpfad, cloudQuellenXML);
+    const ersterStand = join(ordner, 'erster-stand');
+    expect((await starte(ordner, ersterAbruf, ersterStand)).stdout.trim()).toBe('neu');
+    const gesetzPfad = join(ersterStand, 'de-bund', 'TestG.xml');
+    const indexPfad = join(ersterStand, 'datenbankindex.xml');
+    const [cloudXML, indexXML] = await Promise.all([
+      readFile(gesetzPfad, 'utf8'),
+      readFile(indexPfad, 'utf8'),
+    ]);
+    expect(gesetzesXMLOhneVeraenderlicheFelder(cloudXML)).toBe(
+      gesetzesXMLOhneVeraenderlicheFelder(appXML),
+    );
+    expect(cloudXML).toContain('gesetz="SGB 8" normgeber="de-bund" norm="§ 8"');
+    expect(cloudXML).toContain(`<letzteNeuerung>${ersterAbruf}</letzteNeuerung>`);
+    expect(cloudXML).not.toMatch(/<(?:quellabrufzeit|importweg)>/);
+    expect(indexXML).toContain(`<quellabrufzeit>${ersterAbruf}</quellabrufzeit>`);
+
+    await copyFile(grundbestand, join(ersterStand, 'grundbestand.xml'));
+    const folgelauf = join(ordner, 'folgelauf');
+    expect((await starte(ersterStand, zweiterAbruf, folgelauf)).stdout.trim()).toBe('unveraendert');
+    expect(await readdir(folgelauf)).toEqual(['datenbankindex.xml']);
+    const folgeIndex = await readFile(join(folgelauf, 'datenbankindex.xml'), 'utf8');
+    expect(folgeIndex).toContain(`<quellabrufzeit>${zweiterAbruf}</quellabrufzeit>`);
+    expect(folgeIndex).toContain(`<letzteNeuerung>${ersterAbruf}</letzteNeuerung>`);
+
+    const fehllauf = join(ordner, 'fehllauf');
+    await writeFile(quellpfad, '<ungueltig>');
+    await expect(starte(ersterStand, zweiterAbruf, fehllauf)).rejects.toMatchObject({
+      code: 1,
+      stderr: expect.stringContaining('XML-Fehler'),
+    });
+    await expect(readdir(fehllauf)).rejects.toMatchObject({ code: 'ENOENT' });
+    expect(await readFile(gesetzPfad, 'utf8')).toBe(cloudXML);
+    expect(await readFile(indexPfad, 'utf8')).toBe(indexXML);
+  } finally {
+    await rm(ordner, { recursive: true, force: true });
+  }
+}, 10_000);

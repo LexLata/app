@@ -1,7 +1,7 @@
 {
   "name": "lexlata",
   "private": true,
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Desktop-Anwendung zum Lesen, Durchsuchen und Annotieren von Rechtstexten",
   "license": "AGPL-3.0-or-later",
   "author": "LexLata <lexlata@mailbox.org>",
@@ -62,14 +62,9 @@
     "audit": "bash scripts/audit/audit.sh",
     "mutation": "bash scripts/werkzeuge/mutation/mutation.sh",
     "lockfile-lint": "lockfile-lint --path package-lock.json --type npm --validate-https --allowed-hosts npm --validate-integrity",
-    "gesetzesxml": "node scripts/werkzeuge/ressourcen/entwicklerlauf.mjs",
-    "quelldateien": "node scripts/werkzeuge/ressourcen/entwicklerlauf.mjs",
-    "grundbestand": "node scripts/werkzeuge/ressourcen/entwicklerlauf.mjs",
-    "praefixstrukturen": "node scripts/werkzeuge/ressourcen/entwicklerlauf.mjs",
+    "gesetze": "node scripts/werkzeuge/entwicklerlauf/gesetze.mjs",
     "titelvergleich": "node scripts/werkzeuge/ressourcen/titelvergleich.mjs",
     "drittlizenzen": "node scripts/werkzeuge/veroeffentlichung/drittlizenzen.mjs",
-    "verweisdiagnose": "node scripts/werkzeuge/ressourcen/verweisdiagnose.mjs",
-    "praefixdiagnose": "node scripts/werkzeuge/ressourcen/praefixdiagnose.mjs",
     "modulauswertung": "node scripts/werkzeuge/architektur/modulauswertung.mjs",
     "pruefen:typzusagen": "node scripts/pruefungen/codequalitaet/typzusagen-pruefen.mjs",
     "pruefen:interface-namen": "node scripts/pruefungen/architektur/interfaces/interface-namen-pruefen.mjs",
@@ -78,16 +73,26 @@
     "pruefen:weiterreichen": "node scripts/pruefungen/architektur/interfaces/weiterreichen-eindeutig.mjs",
     "pruefen:exportnamen": "node scripts/pruefungen/architektur/interfaces/exportnamen-eindeutig.mjs",
     "pruefen:ios-kompatibilitaet": "node scripts/pruefungen/plattform/ios-kompatibilitaet.mjs",
-    "pruefen:rust-appdata": "node scripts/pruefungen/plattform/rust-appdata-guard.mjs"
+    "pruefen:rust-appdata": "node scripts/pruefungen/plattform/rust-appdata-guard.mjs",
+    "pruefen:bw-browser": "node scripts/pruefungen/ablauf/bw-browsertest.mjs",
+    "datenrepository:vorbereiten": "node scripts/werkzeuge/cloud/cloudLauf.mjs --datenrepository-vorbereiten",
+    "cloudpublikation": "node scripts/werkzeuge/cloud/cloudLauf.mjs",
+    "cloudaktualisierung:fixture": "node scripts/werkzeuge/cloud/cloudLauf.mjs",
+    "cloudaktualisierung:bund": "node scripts/werkzeuge/cloud/cloudLauf.mjs --bund",
+    "cloudaktualisierung:eu": "node scripts/werkzeuge/cloud/cloudLauf.mjs --eu",
+    "cloudaktualisierung:bw": "node scripts/werkzeuge/cloud/cloudLauf.mjs --bw",
+    "indexaktualisierung:bund": "node scripts/werkzeuge/cloud/cloudLauf.mjs --index-bund",
+    "indexaktualisierung:bw": "node scripts/werkzeuge/cloud/cloudLauf.mjs --index-bw",
+    "indexaktualisierung:eu": "node scripts/werkzeuge/cloud/cloudLauf.mjs --index-eu"
   },
   "dependencies": {
     "@phosphor-icons/react": "^2.1.10",
     "@tanstack/react-virtual": "^3.13.26",
-    "@tauri-apps/api": "~2.12.5",
+    "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-deep-link": "^2",
-    "@tauri-apps/plugin-dialog": "2.8.4",
-    "@tauri-apps/plugin-fs": "2.7.1",
-    "@tauri-apps/plugin-http": "2.9.0",
+    "@tauri-apps/plugin-dialog": "2.9.0",
+    "@tauri-apps/plugin-fs": "2.8.0",
+    "@tauri-apps/plugin-http": "2.10.0",
     "@tauri-apps/plugin-os": "^2.3.2",
     "fflate": "^0.8.3",
     "react": "^19.2.0",
@@ -99,7 +104,7 @@
     "@mdn/browser-compat-data": "^8.1.11",
     "@stryker-mutator/core": "^10.0.0",
     "@stryker-mutator/vitest-runner": "^10.0.0",
-    "@tauri-apps/cli": "~2.12.6",
+    "@tauri-apps/cli": "^2",
     "@types/culori": "^4.0.1",
     "@types/node": "^26.2.0",
     "@types/react": "^19.1.8",
@@ -124,6 +129,7 @@
     "lint-staged": "^17.3.0",
     "lockfile-lint": "^5.0.1",
     "madge": "^8.0.0",
+    "playwright": "^1.66.0",
     "postcss": "^8.5.34",
     "prettier": "^3.9.6",
     "tsx": "^4.23.12",
@@ -131,11 +137,15 @@
     "typescript-eslint": "^8.67.0",
     "vite": "^8.2.2",
     "vitest": "^4.1.11",
+    "yaml": "^2.9.1",
     "xmllint-wasm": "^5.3.0"
   },
   "overrides": {
     "typed-rest-client": {
       "qs": "^6.17.1"
+    },
+    "@stryker-mutator/core": {
+      "minimatch": "^11.0.13"
     }
   },
   "lint-staged": {

@@ -9,9 +9,6 @@ vi.mock('@/lib/banner/banner.index', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   zeigeBanner: mocks.banner,
 }));
-vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
-}));
 import { mitReferenzKontext, type ReferenzKontext } from './importabschluss.index';
 beforeEach(() => {
   mocks.banner.mockReset();

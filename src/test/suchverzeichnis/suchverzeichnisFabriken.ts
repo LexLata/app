@@ -1,4 +1,4 @@
-// Eingabe- und Trefferformen des Öffnen-Overlays für bestehende Verhaltensbeispiele.
+// Eingabe- und Trefferformen des Suchoverlays für bestehende Verhaltensbeispiele.
 import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { leiteSuchverzeichniseintragAb } from '@/lib/domain/app/oeffnen/oeffnen.index';
 

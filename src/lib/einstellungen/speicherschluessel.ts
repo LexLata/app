@@ -1,7 +1,9 @@
 // speicherschluessel.ts
 // Interne Speicheradressen für Laufzeitzugriff, Export, Import und Zurücksetzen.
 export const APP_AKZENTFARBE_KEY = 'lexlata.appAkzentfarbe';
-export const AUTO_AKTUALISIERUNGS_INTERVALL_KEY = 'lexlata.autoAktualisierungIntervall';
+export const DIREKT_AKTUALISIERUNGSINTERVALL_KEY = 'lexlata.direktAktualisierungsintervall';
+export const DATENBANK_VERWENDEN_KEY = 'lexlata.datenbankVerwenden';
+export const DATENBANK_AKTUALISIERUNGSINTERVALL_KEY = 'lexlata.datenbankAktualisierungsintervall';
 export const LETZTER_EXPORT_ORDNER_KEY = 'lexlata.letzterExportOrdner';
 export const FARBSCHEMA_KEY = 'lexlata.farbschema';
 export const GESETZESTEXT_AKZENTFARBE_KEY = 'lexlata.gesetzestextAkzentfarbe';

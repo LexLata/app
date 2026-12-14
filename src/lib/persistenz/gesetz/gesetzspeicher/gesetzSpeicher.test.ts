@@ -37,7 +37,7 @@ vi.mock('@/lib/persistenz/kern/dateizugriff/dateizugriff.index', async (importOr
     if (inhalt === undefined) return Promise.reject(new Error('Datei nicht gefunden'));
     return Promise.resolve(inhalt);
   }),
-  appDatenVerarbeitungszeitAuffrischen: vi.fn((pfad: string, inhalt: string) => {
+  appDatenGesetzesmetadatenAktualisieren: vi.fn((pfad: string, inhalt: string) => {
     appDatenSpeicher.set(pfad, inhalt);
     return Promise.resolve();
   }),
@@ -221,6 +221,7 @@ describe('speichereGesetz', () => {
   it('gibt ein explizites inhaltGeaendert=false unverändert an nachSpeichernPruefen weiter', async () => {
     await speichereGesetz(gesetzesreferenz({ kurztitel: 'BGB' }), gesetzesXML('BGB', 'BGB'), {
       inhaltGeaendert: false,
+      erwartetesXML: gesetzesXML('BGB', 'BGB'),
     });
 
     expect(nachSpeichernPruefen).toHaveBeenCalledWith(
@@ -794,7 +795,7 @@ describe('Frische nach Schreib- und Titelfehlern', () => {
     await speichereGesetz(
       gesetzesreferenz({ kurztitel: 'A' }),
       gesetzesXML('A', 'A', { langtitel: 'Neu' }),
-      { inhaltGeaendert: false },
+      { inhaltGeaendert: false, erwartetesXML: gesetzesXML('A', 'A') },
     );
     expect((await ladeAlleGesetze())[0]!.langtitel).toBe('Neu');
     await loescheGesetz(gesetzesreferenz({ kurztitel: 'A' }));
@@ -1093,7 +1094,9 @@ it('erhält beim reinen Prüfzeitpunkt-Refresh historische XML-Schreibweise und 
   const xml = gesetzesXML('alt', 'Bgb').replace('</infos>', '<normgeber>bund</normgeber></infos>');
   appDatenSpeicher.set('gesetze/BGB_de-bund.xml', xml);
   const eingabe = { kurztitel: 'Bgb', normgeber: 'de-bund' };
-  expect(await speichereGesetz(eingabe, xml, { inhaltGeaendert: false })).toEqual({
+  expect(
+    await speichereGesetz(eingabe, xml, { inhaltGeaendert: false, erwartetesXML: xml }),
+  ).toEqual({
     kurztitel: 'BGB',
     normgeber: 'de-bund',
   });

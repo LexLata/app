@@ -4,7 +4,8 @@ import { startaufgabenGrenze } from './startaufgabenNativeGrenze';
 import { afterEach, expect, it, vi } from 'vitest';
 const empfaenger: Array<{ abmelden: () => Promise<void> }> = [];
 afterEach(async () => {
-  await Promise.all(empfaenger.splice(0).map((e) => e.abmelden()));
+  // Nacheinander: überlappende act()-Aufrufe derselben React-Instanz sind unzulässig.
+  for (const e of empfaenger.splice(0)) await e.abmelden();
 });
 function sperre() {
   const tor = { fertig: () => {} };
@@ -21,7 +22,7 @@ const kurzbefehlpfad = 'einstellungen/gesetzeskurzbefehle.xml';
 function anmelden(
   start: Awaited<ReturnType<ReturnType<typeof startaufgabenGrenze>['kontext']>>['start'],
 ) {
-  const e = start.empfangeAppStartAufgaben(() => {});
+  const e = start.anmelden();
   empfaenger.push(e);
   return e;
 }
@@ -36,7 +37,6 @@ it('führt bei zwei gleichzeitig startenden Fenstern die gemeinsamen Aufgaben nu
   const a = await n.kontext('main');
   const b = await n.kontext('zweites');
   expect(a.persistenz.leseSuchverzeichnis).not.toBe(b.persistenz.leseSuchverzeichnis);
-  expect(a.start.empfangeAppStartAufgaben).not.toBe(b.start.empfangeAppStartAufgaben);
   await Promise.all([anmelden(a.start).bereit, anmelden(b.start).bereit]);
   await vi.waitFor(() => expect(n.schritt, JSON.stringify(n.protokoll.slice(-12))).toBe(5));
   const abschluesse = n.protokoll.filter((p) => p.name === 'startaufgaben_abschliessen');
@@ -86,7 +86,8 @@ it.each([true, false])(
     expect((await a.persistenz.leseSuchverzeichnis()).eintraege.map((g) => g.kurztitel)).toEqual([
       'A',
     ]);
-    const alterAbschluss = e.abmelden();
+    // Das Abmelden wartet nicht auf den laufenden Schritt des alten Besitzers.
+    await e.abmelden();
     n.zerstoeren('main');
     if (!b) await anmelden((await n.kontext('neues')).start).bereit;
     try {
@@ -109,7 +110,6 @@ it.each([true, false])(
       ).toHaveLength(0);
     } finally {
       weiter.fertig();
-      await alterAbschluss;
     }
   },
 );
@@ -158,7 +158,7 @@ it.each([true, false])(
       if (b) await anmelden(b.start).bereit;
       await vi.waitFor(() =>
         expect(protokoll).toHaveBeenCalledWith(
-          'App-Startaufgaben fehlgeschlagen:',
+          'App-Startaufgabe 1 fehlgeschlagen:',
           expect.any(Error),
         ),
       );
@@ -181,7 +181,7 @@ it.each([true, false])(
     }
   },
 );
-it('legt Hintergrundtitel ohne XML-Laden an und zeigt sie danach im anderen bereits geladenen Fenster', async () => {
+it('legt beim Titelabgleich beim Start Titel ohne XML-Laden an und zeigt sie danach im anderen bereits geladenen Fenster', async () => {
   const n = startaufgabenGrenze();
   for (const titel of ['A', 'B']) n.dateien.set(`gesetze/${titel}_de-bund.xml`, xml(titel));
   const a = await n.kontext('main');
@@ -196,7 +196,7 @@ it('legt Hintergrundtitel ohne XML-Laden an und zeigt sie danach im anderen bere
     for (const titel of ['A', 'B'])
       n.dateien.set(
         `resources/nichtamtliche-titel/de-bund/${titel}.xml`,
-        `<nichtamtlicheTitel version="1"><infos><gesetz normgeber="de-bund">${titel}</gesetz></infos><inhalt><norm><bezeichnung>§ 1</bezeichnung><titel>Hintergrundtitel</titel></norm></inhalt></nichtamtlicheTitel>`,
+        `<nichtamtlicheTitel version="1"><infos><gesetz normgeber="de-bund">${titel}</gesetz></infos><inhalt><norm><bezeichnung>§ 1</bezeichnung><titel>Titel beim Start</titel></norm></inhalt></nichtamtlicheTitel>`,
       );
     const prueflesen = sperre();
     n.vorLesen((_label, pfad) =>
@@ -218,7 +218,7 @@ it('legt Hintergrundtitel ohne XML-Laden an und zeigt sie danach im anderen bere
       const norm = bestand
         .holeGeladenes({ kurztitel: 'B', normgeber: 'de-bund' })
         ?.elemente.find((el) => el.typ === 'norm');
-      expect(norm?.typ === 'norm' && norm.data.titel).toBe('Hintergrundtitel');
+      expect(norm?.typ === 'norm' && norm.data.titel).toBe('Titel beim Start');
     });
   } finally {
     bestand.beenden();
@@ -315,28 +315,39 @@ it('beendet auch im anderen Fenster die Suchvorbereitung nach dem Abgleich eines
     vi.unstubAllGlobals();
   }
 });
-it('beendet die Importindex-Vorbereitung auch bei unlesbarer einzelner Bundle-Datei gemäß bestehendem Abgleichvertrag', async () => {
-  const n = startaufgabenGrenze();
-  const fehler = new Error('Startindizes unlesbar');
-  n.vorLesen((_label, pfad) =>
-    pfad === 'resources/importindizes/de-bund.xml' ? Promise.reject(fehler) : undefined,
-  );
-  const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {});
-  try {
-    const a = await n.kontext('main');
-    const bereit = vi.fn();
-    const fehlgeschlagen = vi.fn();
-    const e = a.start.empfangeAppStartAufgaben(bereit, fehlgeschlagen);
-    empfaenger.push(e);
-    await e.bereit;
-    await vi.waitFor(() => expect(n.schritt).toBe(5));
-    expect(bereit).toHaveBeenCalled();
-    expect(fehlgeschlagen).not.toHaveBeenCalled();
-    expect(protokoll).toHaveBeenCalledWith(expect.stringContaining('de-bund'), fehler);
-  } finally {
-    protokoll.mockRestore();
-  }
-});
+it.each([
+  ['nutzbaren Teilbestand bei unlesbarer einzelner Bundle-Datei', ['de-bund'], true],
+  ['Fehler, wenn keine Bundle-Datei abgeglichen werden kann,', ['de-bund', 'de-bw', 'eu'], false],
+] as const)(
+  'beendet die Importindex-Vorbereitung als %s und führt die übrigen Startaufgaben aus',
+  async (_fall, unlesbar, nutzbar) => {
+    const n = startaufgabenGrenze();
+    const fehler = new Error('Startindizes unlesbar');
+    n.vorLesen((_label, pfad) =>
+      unlesbar.some((k) => pfad === `resources/importindizes/${k}.xml`)
+        ? Promise.reject(fehler)
+        : undefined,
+    );
+    const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const a = await n.kontext('main');
+      const e = a.start.anmelden();
+      empfaenger.push(e);
+      const bedarf = e.importindizesVorbereiten();
+      await e.bereit;
+      await vi.waitFor(() => expect(n.schritt).toBe(5));
+      if (nutzbar) await expect(bedarf).resolves.toBeUndefined();
+      else
+        await expect(bedarf).rejects.toThrow('Die Importindizes konnten nicht abgeglichen werden.');
+      // Der Schritt ist erledigt, aber nicht vollständig bestätigt.
+      const stand = n.stand;
+      expect(stand.vorbehalte).toEqual([expect.objectContaining({ schritt: 0, nutzbar })]);
+      expect(protokoll).toHaveBeenCalledWith(expect.stringContaining('de-bund'), fehler);
+    } finally {
+      protokoll.mockRestore();
+    }
+  },
+);
 it.each(['A', 'B'])(
   'setzt nach einem Titelkopierfehler für %s die übrigen Titel und strenge Prüfung fort und meldet genau einmal',
   async (fehlerName) => {

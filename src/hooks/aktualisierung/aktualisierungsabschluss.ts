@@ -151,6 +151,9 @@ export function einzelabschlussText(
   if (kategorie === 'unveraendert')
     nachricht = `${name} ist bereits auf dem neuesten verfügbaren Stand.`;
   if (kategorie === 'aktualisiert') nachricht = `${name} wurde aktualisiert.`;
+  // Geprüft ohne Übernahme: neutrale Abschlussinformation ohne Aussage über bestätigte Aktualität.
+  if (stand.geprueft && !kategorie)
+    nachricht = `Für ${name} ist keine geeignete Aktualisierung verfügbar.`;
   return { nachricht, vorgangstext: nachricht ?? undefined };
 }
 

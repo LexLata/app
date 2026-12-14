@@ -1,0 +1,51 @@
+/* Horizontale Suchmodusleiste mit neutraler Auswahl und Hover. */
+.suchmodus-leiste::-webkit-scrollbar {
+  display: none;
+}
+
+.suchmodus-knopf {
+  color: var(--text-primaer);
+}
+
+/* Sichtbare Knopffläche: am Desktop der Knopf selbst, auf Mobile die flachere Fläche in der Touchfläche. */
+.suchmodus-flaeche {
+  background: transparent;
+}
+
+.suchmodus-knopf[aria-pressed='false'] {
+  color: var(--text-sekundaer);
+}
+
+.suchmodus-flaeche[aria-pressed='true'],
+.suchmodus-knopf[aria-pressed='true'] > .suchmodus-flaeche {
+  background: var(--hover);
+}
+
+.suchmodus-knopf:focus-visible {
+  outline-color: var(--text-sekundaer);
+}
+
+/* Mobile: Fokusrahmen an der sichtbaren Fläche statt an der unsichtbaren Touchfläche
+   (am Desktop ist der Knopf selbst die Fläche). Langformen wie in :focus-visible (index.css). */
+.suchmodus-knopf:not(.suchmodus-flaeche):focus-visible {
+  outline-style: none;
+}
+
+.suchmodus-knopf:focus-visible > .suchmodus-flaeche {
+  outline-style: solid;
+  outline-width: 2px;
+  outline-color: var(--text-sekundaer);
+  outline-offset: 1px;
+}
+
+@media (hover: hover) {
+  .suchmodus-flaeche:not(:disabled):hover,
+  .suchmodus-knopf:not(:disabled):hover > .suchmodus-flaeche {
+    background: var(--hover);
+  }
+
+  .suchmodus-flaeche[aria-pressed='true']:not(:disabled):hover,
+  .suchmodus-knopf[aria-pressed='true']:not(:disabled):hover > .suchmodus-flaeche {
+    background: var(--rahmen);
+  }
+}

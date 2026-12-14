@@ -69,7 +69,6 @@ it('findet im Einzelbereich Normen mit allen Suchwörtern in Gesetzesreihenfolge
     gesetz: gesetzMitNormen(['§ 1', '§ 2', '§ 3', '§ 4'], { norm: (i) => ({ titel: titel[i] }) }),
   });
   expect(ergebnis.alleGesetze).toBe(false);
-  expect(ergebnis.platzhalter).toBe('Text im geöffneten Gesetz suchen …');
   expect(ergebnis.suchtext).toBe('');
   expect(treffer()).toEqual([]);
   expect(ergebnis.hinweise).toEqual({
@@ -89,7 +88,7 @@ it('findet im Einzelbereich Normen mit allen Suchwörtern in Gesetzesreihenfolge
 
   await tippe('pacht');
   expect(treffer()).toEqual([]);
-  expect(ergebnis.hinweise.keinTreffer).toBe('Kein Treffer im TestG');
+  expect(ergebnis.hinweise.keinTreffer).toContain('TestG');
 });
 
 it('zeigt höchstens 200 Treffer, nennt die weiteren und begrenzt die Markierung auf die sichtbaren', async () => {
@@ -114,7 +113,6 @@ it('meldet den Fortschritt der Gesamtsuche und behauptet „Kein Treffer“ erst
   const a = eintrag('A', 'a1', 'Fundstelle');
   await zeige({ suchstand: stand([], 0, 2, false) });
   expect(ergebnis.alleGesetze).toBe(true);
-  expect(ergebnis.platzhalter).toBe('Text in allen Gesetzen suchen …');
   expect(ergebnis.hinweise.fortschritt).toBe('Durchsucht 0 von 2 Gesetzen …');
   await tippe('fundstelle');
   expect(ergebnis.hinweise.keinTreffer).toBeNull();
@@ -131,7 +129,7 @@ it('meldet den Fortschritt der Gesamtsuche und behauptet „Kein Treffer“ erst
   await zeige({ suchstand: stand([a], 2, 2) });
   expect(ergebnis.hinweise.fortschritt).toBeNull();
   await tippe('nichts');
-  expect(ergebnis.hinweise.keinTreffer).toBe('Kein Treffer');
+  expect(ergebnis.hinweise.keinTreffer).toContain('Gesetzen auf dem Gerät');
 });
 
 it('hält die Markierung beim wachsenden Bestand am Treffer und setzt sie bei Suchtext- und Bereichswechsel zurück', async () => {

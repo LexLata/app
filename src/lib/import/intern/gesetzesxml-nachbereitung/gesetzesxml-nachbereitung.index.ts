@@ -4,11 +4,11 @@
  * Ungültiges XML wird unverändert zurückgegeben. Kein Datei- oder Netzwerkszugriff.
  */
 export { tokenisiereGesetzesXML } from './gesetzesXMLSatzaufbau';
-/** Taggt Normzahlen idempotent mit den übergebenen vorbereiteten Gesetzesbezeichnungen, auch leer.
- * Unbekannte Gesetzesnamen behalten die bisherige Eigenverweis-Zuordnung.
- * Optionale Ausgangsstruktur entscheidet mehrdeutige Eigenverweise. Kein Quellenzugriff.
- */
-export { taggeVerweise } from './verweisTagger';
 /** Entfernt alte Verweis-Hüllen vor erneutem Satzaufbau und Verweistagging. */
 export { entferneBestehendeVerweise } from './verweisTagger.textblaetter';
 export type { GesetzesreferenzMitLangtitel } from './verweisTagger';
+
+/** Taggt ein lesbares GesetzesXML mit den für dessen Normgeber bereitgestellten Bezeichnungen. */
+export { taggeGesetzesXMLMitKontext } from './gesetzesXMLTaggen';
+/** Konvertiert und bereitet eine vorliegende Quelldatei nach; wirft bei fehlerhaftem XML. */
+export { verarbeiteQuellenXML, type QuellenXMLVerarbeitung } from './quellenXMLVerarbeiten';

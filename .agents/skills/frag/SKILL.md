@@ -12,12 +12,12 @@ Ein gemeinsames, ausreichend durchdachtes Verständnis des Vorhabens.
 
 - Gemeinsame Sprache: Begriffe, Beziehungen und Abgrenzungen anhand des Glossars klären; bei neuen oder mehrdeutigen Fachkonzepten Glossarvorschläge formulieren.
 - Ziel und Umfang: Problem, gewünschtes Verhalten und Nicht-Ziele präzisieren.
-- Entscheidungen: Annahmen hinterfragen, Alternativen mit Aufwand, Nutzen und Folgen abwägen, einfachere Wege prüfen sowie konkrete Anwendungs-, Grenz- und Fehlerfälle durchspielen.
+- Entscheidungen: Anforderungen und Lösungsvorschläge des Nutzers kritisch hinterfragen. Nutzen, Implementierungs- und Wartungsaufwand sowie Folgen abwägen; einfachere Alternativen und den Verzicht auf Anforderungen prüfen. Konkrete Anwendungs-, Grenz- und Fehlerfälle durchspielen.
 
 # Vorgehen
 
 Befrage den Nutzer gründlich zu diesen Bereichen. Ermittle relevante Tatsachen und vorhandene Lösungsansätze im Projekt selbst. Arbeite kontextschonend nach [kon](../kon/SKILL.md).
 
-Stelle Klärungsfragen direkt im Chat. Verwende dafür keine interaktiven Frage- oder Auswahlwerkzeuge. Erläutere die Entscheidung und deine Empfehlung verständlich; gehe abhängige Fragen nacheinander durch und bündele unabhängige Fragen.
+Stelle Klärungsfragen direkt im Chat. Verwende dafür keine interaktiven Frage- oder Auswahlwerkzeuge. Erläutere die Entscheidung und deine Empfehlung verständlich; stelle mehrere Fragen auf einmal, soweit sie nicht aufeinander aufbauen.
 
 Wenn ein gemeinsames Verständnis erreicht ist und alle dem Nutzer vorbehaltenen Fragen geklärt sind, schlage [pmd](../pmd/SKILL.md) vor.

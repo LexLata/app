@@ -2,6 +2,7 @@
 
 import type { LesbarerSuchverzeichniseintrag } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import type { ImportindexDatenbankabgleichErgebnis } from '@/lib/import/importindex/importindex.index';
 import type {
   AktualisierungsErgebnis,
   ImportFehler,
@@ -11,7 +12,7 @@ import type {
 export type EinzelaktualisierungsErgebnis =
   | AktualisierungsErgebnis
   | { art: 'abgebrochen' }
-  | { art: 'uebersprungen'; fehler?: ImportFehler };
+  | { art: 'uebersprungen'; fehler?: ImportFehler; geschuetzt?: true };
 
 /** Typisierter manueller Einzelabschluss einschließlich nativer Startentscheidung. */
 export type ManuellerEinzelabschluss =
@@ -26,10 +27,15 @@ export type GesetzAktualisierungsErgebnis = {
   aktualisierteReferenzen: Gesetzesreferenz[];
   unveraenderteGesetze: GesetzDarstellung[];
   fehlgeschlagene: { gesetz: Gesetzesreferenz; fehler: ImportFehler }[];
+  /** Gespeicherte Q erfolgreich geprüfter Gesetze, etwa zur erneuten Auswertung lokaler Kandidaten. */
+  neueQuellabrufzeiten: { gesetz: Gesetzesreferenz; quellabrufzeit: Date }[];
   nachricht: string | null;
 } & (
   | { art: 'abgeschlossen' }
   | { art: 'abgebrochen' }
+  /** Mit Datenbankwahl gestartet, Index nicht abrufbar; kein Gesetz geprüft.
+   * `nichtErreichbar`: Netz- oder Abruffehler; `fehlerhaft`: Format- oder Versionsfehler. */
+  | { art: 'datenbankindexFehler'; indexfehler: 'nichtErreichbar' | 'fehlerhaft' }
   | { art: 'startAbgelehnt'; fehler: ImportFehler }
 );
 
@@ -49,4 +55,18 @@ export type AutomatischeAktualisierungErgebnis =
   /** Keine der benötigten Quellen erreichbar; stiller Abbruch, nächster Durchlauf versucht es erneut. */
   | { art: 'keineVerbindung' }
   | { art: 'importindexNichtLesbar' }
-  | { art: 'ausgefuehrt'; ergebnis: GesetzAktualisierungsErgebnis };
+  /** `nichtErreichbar`: Kandidaten unerreichbarer Quellen, still übergangen und nicht geprüft. */
+  | { art: 'ausgefuehrt'; ergebnis: GesetzAktualisierungsErgebnis; nichtErreichbar: number };
+
+/** Automatischer Datenbanklauf mit einem Indexsnapshot für Importindizes und Gesetze. */
+export type AutomatischeDatenbankaktualisierungErgebnis =
+  | { art: 'zurueckgestellt' }
+  | { art: 'abgebrochen' }
+  /** Index nicht abrufbar; still, kein Gesetz und kein Importindex geprüft. */
+  | { art: 'datenbankindexFehler' }
+  | {
+      art: 'ausgefuehrt';
+      ergebnis: GesetzAktualisierungsErgebnis;
+      /** Abgleichergebnisse der Importindizes; leer, wenn sie nicht abgeglichen wurden. */
+      importindizes: readonly Pick<ImportindexDatenbankabgleichErgebnis, 'art'>[];
+    };

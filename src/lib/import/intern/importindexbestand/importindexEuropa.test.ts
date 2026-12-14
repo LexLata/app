@@ -9,9 +9,10 @@ const { dateien } = vi.hoisted(() => ({ dateien: new Map<string, string>() }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
   ...(await original<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
   ladeAlleGesetze: async () => [],
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
 }));
 vi.mock('@/lib/persistenz/kern/kern.index', () => ({
+  mitDateiSperre: (_pfad: string, aktion: (token: string) => Promise<unknown>) => aktion('sperre'),
+  appDatenImportindexExistiert: async (pfad: string) => dateien.has(pfad),
   appDatenLesen: async (pfad: string) => {
     if (!dateien.has(pfad)) throw new Error('fehlt');
     return dateien.get(pfad)!;
@@ -44,7 +45,7 @@ beforeEach(() => {
   dateien.set('importindizes/eu.xml', dateien.get('resources/importindizes/eu.xml')!);
 });
 it('liefert Suche und Gesamtliste kuratiert und hält abgeleitete Angebote aus Referenzen heraus', async () => {
-  const { serialisiereImportindex } = await import('./importindexErstellung');
+  const { serialisiereImportindex } = await import('./importindexSerialisierung');
   const { alleImportindexEintraege, sucheImImportindex, leseReferenzVerzeichnis } =
     await import('./importindexbestand.index');
   const abgeleitet = {
@@ -66,6 +67,7 @@ it('liefert Suche und Gesamtliste kuratiert und hält abgeleitete Angebote aus R
         abgeleitet,
       ],
       'eu',
+      new Date('2026-10-02T00:00:00Z'),
     ),
   );
   const eintraege = await alleImportindexEintraege('eu');
@@ -89,8 +91,11 @@ it('liefert Suche und Gesamtliste kuratiert und hält abgeleitete Angebote aus R
   expect(referenzen.eintraege.find((e) => e.kurztitel === 'EMRK')?.normgeber).toBe('europarat');
 });
 it('ergänzt auch einen leeren Index um alle kuratierten Angebote', async () => {
-  const { serialisiereImportindex } = await import('./importindexErstellung');
-  dateien.set('importindizes/eu.xml', serialisiereImportindex([], 'eu'));
+  const { serialisiereImportindex } = await import('./importindexSerialisierung');
+  dateien.set(
+    'importindizes/eu.xml',
+    serialisiereImportindex([], 'eu', new Date('2026-10-02T00:00:00Z')),
+  );
   const { alleImportindexEintraege } = await import('./importindexbestand.index');
   expect(await alleImportindexEintraege('eu')).toHaveLength(kuratierteEuropaFixture.length);
 });

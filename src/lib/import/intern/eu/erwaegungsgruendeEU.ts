@@ -17,7 +17,12 @@ export function brauchtEuOriginal(
     !normen.some((norm) => norm.type === 'gliederung' && norm.bez === 'Erwägungsgründe')
   );
 }
-/** Liest nur die Ergänzung, ohne Anforderungen an weitere Normen des Originals. */
+/**
+ * Liest nur die Ergänzung, ohne Anforderungen an weitere Normen des Originals.
+ * Fehler: Original nicht lesbar oder ohne Haupttext mit Artikeln.
+ * Leere `normen`: Original lesbar mit Artikeln, aber ohne `CONSID` in der Präambel; es enthält
+ * nachweislich keine Erwägungsgründe, die Kombination ist regulär nicht verfügbar.
+ */
 export function extrahiereEuErwaegungsgruende(
   zip: Uint8Array,
 ): { normen: GesammelteNorm[] } | { fehler: ImportFehler } {
@@ -27,5 +32,12 @@ export function extrahiereEuErwaegungsgruende(
   const doc = new DOMParser().parseFromString(archiv.hauptdatei, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length)
     return { fehler: { grund: 'format' as const, meldung: 'Ungültiges Formex-Original.' } };
+  const mitArtikeln = Array.from(doc.getElementsByTagName('ENACTING.TERMS')).some(
+    (e) => e.getElementsByTagName('ARTICLE').length > 0,
+  );
+  if (!mitArtikeln)
+    return {
+      fehler: { grund: 'format' as const, meldung: 'Keine Artikel im Formex-Original gefunden.' },
+    };
   return { normen: leseErwaegungsgruende(doc) };
 }

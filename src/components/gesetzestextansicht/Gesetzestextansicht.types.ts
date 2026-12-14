@@ -23,7 +23,7 @@ import type { FavoritenEintrag } from '@/hooks/favoriten/useFavoritenleiste';
 export interface GesetzestextansichtProps {
   gesetz: GesetzDarstellung;
   /**
-   * xmlId eines expliziten Sprungziels aus dem Öffnen-Overlay (oder einem
+   * xmlId eines expliziten Sprungziels aus dem Suchoverlay (oder einem
    * anderen gesetzesübergreifenden Aufrufer in App.tsx). Einmalig konsumiert,
    * dann über onInitialNormScrolled gelöscht oder per initialNormKennung erneut ausgelöst.
    *

@@ -59,17 +59,6 @@
                   <choice>
                     <attribute name="ermittlungsstatus"><value>leer</value></attribute>
                     <group>
-                      <attribute name="ermittlungsstatus"><value>gescheitert</value></attribute>
-                      <attribute name="fehlerart">
-                        <choice>
-                          <value>identifikation</value>
-                          <value>tablink-zeitueberschreitung</value>
-                          <value>keine-normen</value>
-                          <value>gesetz-laden</value>
-                        </choice>
-                      </attribute>
-                    </group>
-                    <group>
                       <attribute name="praefixstruktur"><value>unklar</value></attribute>
                       <optional>
                         <attribute name="diagnosegrund">
@@ -111,6 +100,7 @@
                           <name>praefixstruktur</name>
                           <name>diagnosegrund</name>
                           <name>ermittlungsstatus</name>
+                          <!-- Entfallener Fehlerbefund; auch als Erweiterung unzulässig. -->
                           <name>fehlerart</name>
                         </except>
                       </anyName>

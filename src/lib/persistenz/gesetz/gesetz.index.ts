@@ -53,10 +53,9 @@ export {
 /** Zugriff auf das abgeleitete Suchverzeichnis. Ohne Abgleich bestätigt es kein Fehlen. */
 export {
   leseSuchverzeichnis,
-  mitSuchverzeichnisFuerKurzbefehlsbereinigung,
+  mitSuchverzeichnisFuerStartbereinigung,
   type Suchverzeichnis,
   gleicheSuchverzeichnisAb,
-  leseAbgeglichenesSuchverzeichnis,
   type SuchverzeichnisAbgleichErgebnis,
   type SuchverzeichnisFortschritt,
   vergleicheSuchverzeichnisDateistempel,

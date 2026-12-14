@@ -10,7 +10,7 @@
 // Beide bisherigen Aufrufer von parseGesetzesXML() an diesen Stellen wollten
 // nie "validieren" oder die Darstellung, sondern nur kurztitel
 // (gesetzesXMLNachbereiten.ts, für taggeVerweise) bzw.
-// kurztitel/datenquelle/verarbeitungszeit (dateiImport.ts, für den
+// kurztitel/datenquelle/quellabrufzeit (dateiImport.ts, für den
 // Neu/Unverändert/Konflikt-Vergleich) – siehe Absprache. Die
 // dependency-cruiser-Regel 'import-pipeline-importiert-nicht-aus-darstellung'
 // entfällt dadurch, da kein Modul unter src/lib/import mehr aus
@@ -26,14 +26,13 @@
 // Aktualisierungs-Kategorisierung (verarbeiteGesetzDatei/vergleicheMitBestand)
 // ohne vollen Parse-Aufbau.
 
-import { leseFassung } from '@/lib/domain/gesetz/gesetzInfos';
+import { leseFassung, leseGesetzZeitangaben } from '@/lib/domain/gesetz/gesetzInfos';
 import { liesNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { GesetzInfos } from '@/lib/domain/gesetz/gesetzInfos';
 import type { Normgeber } from '@/lib/domain/gesetz/gesetzTypes';
-import { liesVerarbeitungszeitstempel } from '@/lib/utils/xmlVerarbeitung';
 
 /**
- * Liest kurztitel/datenquelle/verarbeitungszeit aus einem GesetzesXML.
+ * Liest kurztitel/datenquelle/quellabrufzeit aus einem GesetzesXML.
  * Gibt null zurück, wenn das XML nicht parsbar ist, kein <gesetz>-Wurzelement
  * hat, kein <infos>-Block vorhanden ist, oder Kurztitel fehlt (analog zu parseGesetzesXML()).
  *
@@ -84,11 +83,6 @@ export function leseGesetzInfos(xmlString: string): GesetzInfos | null {
   }
   if (normgeber === undefined) return null;
   // Stryker disable next-line OptionalChaining: s. Begründung an kurztitel oben.
-  const verarbeitungszeitText = infosEl
-    .querySelector(':scope > verarbeitungszeit')
-    ?.textContent?.trim();
-  const verarbeitungszeit = liesVerarbeitungszeitstempel(verarbeitungszeitText);
-
   // Stryker disable next-line OptionalChaining: s. Begründung an kurztitel oben.
   const ausfertigung =
     infosEl.querySelector(':scope > ausfertigung')?.textContent?.trim() || undefined;
@@ -104,7 +98,7 @@ export function leseGesetzInfos(xmlString: string): GesetzInfos | null {
     datenquelle,
     fassung: leseFassung(infosEl),
     normgeber,
-    verarbeitungszeit,
+    ...leseGesetzZeitangaben(infosEl),
     ausfertigung,
     aenderungsvermerk,
     neugefasst,

@@ -2,14 +2,9 @@
 // Quellenmatrix, Priorität und Fortsetzen mit verfügbaren Referenzen.
 import { bereiteGesetzesbezeichnungenVor } from '@/lib/domain/verweiserkennung/verweiserkennung.index';
 import { europaRessourceFixture } from '@/test/import/europaImportFixtures';
-import { taggeVerweise } from '@/lib/import/intern/gesetzesxml-nachbereitung/gesetzesxml-nachbereitung.index';
+import { taggeGesetzesXMLMitKontext } from '@/lib/import/intern/gesetzesxml-nachbereitung/gesetzesxml-nachbereitung.index';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const { lesen, sammlung } = vi.hoisted(() => ({ lesen: vi.fn(), sammlung: vi.fn() }));
-vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
-  ladeAlleGesetze: sammlung,
-}));
+const { lesen } = vi.hoisted(() => ({ lesen: vi.fn() }));
 vi.mock(
   '@/lib/import/intern/importindexbestand/importindexbestand.index',
   async (importOriginal) => ({
@@ -27,6 +22,9 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 vi.mock('@tauri-apps/api/path', () => ({ resolveResource: async (pfad: string) => pfad }));
 import { ermittleGesetzRefs } from './gesetzReferenzen';
 
+const euGesetz = (text: string) =>
+  `<gesetz version="1"><infos><kurztitel>EUV</kurztitel><normgeber>eu</normgeber></infos><inhalt><norm id="1"><bezeichnung>Art. 1</bezeichnung><text><absatz><satz>${text}</satz></absatz></text></norm></inhalt></gesetz>`;
+
 beforeEach(() =>
   lesen.mockReset().mockImplementation(async (quelle: string) => ({
     eintraege: [{ kurztitel: ' X ', langtitel: quelle }],
@@ -43,7 +41,6 @@ describe('ermittleGesetzRefs', () => {
     'liest für %s ausschließlich erlaubte Quellen in Priorität',
     async (normgeber, quellen) => {
       const ergebnis = await ermittleGesetzRefs(normgeber);
-      expect(sammlung).not.toHaveBeenCalled();
       expect(lesen.mock.calls.map(([quelle]) => quelle)).toEqual(quellen);
       expect(ergebnis.referenzen).toEqual(
         quellen.map((quelle) => ({ kurztitel: ' X ', langtitel: quelle, normgeber: quelle })),
@@ -63,13 +60,6 @@ describe('ermittleGesetzRefs', () => {
   });
 });
 
-// Aus dem Importabschluss übernommen: Sammlung, Kollisionen und beide Indizes.
-it('verwendet installierte Gesetze auch bei indexseitig fehlenden Zielen niemals', async () => {
-  sammlung.mockResolvedValue([{ kurztitel: 'BGB', langtitel: 'Installierte Fassung' }]);
-  lesen.mockResolvedValue({ eintraege: [], fehler: [] });
-  expect((await ermittleGesetzRefs('de-bw')).referenzen).toEqual([]);
-  expect(sammlung).not.toHaveBeenCalled();
-});
 it('erhält dieselben Kurztitel verschiedener Normgeber als vollständige Referenzen', async () => {
   lesen.mockImplementation(async (quelle: string) => ({
     eintraege: [{ kurztitel: quelle === 'de-bw' ? 'BGB' : ' bgb ', langtitel: quelle }],
@@ -126,13 +116,14 @@ it('übernimmt den EU-Langtitel über den Produktionsleser in die Referenzgrundl
     langtitel: 'Vertrag über die Arbeitsweise der Europäischen Union',
   });
   expect(
-    taggeVerweise(
-      '<text>Siehe Artikel 5 des Vertrags über die Arbeitsweise der Europäischen Union.</text>',
-      { kurztitel: 'EUV', normgeber: 'eu' },
-      bereiteGesetzesbezeichnungenVor(referenzen),
+    await taggeGesetzesXMLMitKontext(
+      euGesetz('Siehe Artikel 5 des Vertrags über die Arbeitsweise der Europäischen Union.'),
+      'EUV',
+      'eu',
+      { gesetzesbezeichnungenFuer: async () => bereiteGesetzesbezeichnungenVor(referenzen) },
     ),
-  ).toBe(
-    '<text>Siehe Artikel <verweis gesetz="AEUV" normgeber="eu" norm="Art. 5">5</verweis> des Vertrags über die Arbeitsweise der Europäischen Union.</text>',
+  ).toContain(
+    'Siehe Artikel <verweis gesetz="AEUV" normgeber="eu" norm="Art. 5">5</verweis> des Vertrags über die Arbeitsweise der Europäischen Union.',
   );
 });
 
@@ -161,11 +152,9 @@ it('liest für EU-Gesetze die EMRK aus dem Europa-Verzeichnis und taggt sie mit 
   expect(ergebnis.referenzen.find((r) => r.kurztitel === 'EMRK')?.normgeber).toBe('europarat');
   expect(ergebnis.referenzen.find((r) => r.kurztitel === 'AEUV')?.normgeber).toBe('eu');
   expect(
-    taggeVerweise(
-      '<text>Artikel 6 EMRK</text>',
-      { kurztitel: 'EUV', normgeber: 'eu' },
-      bereiteGesetzesbezeichnungenVor(ergebnis.referenzen),
-    ),
+    await taggeGesetzesXMLMitKontext(euGesetz('Artikel 6 EMRK'), 'EUV', 'eu', {
+      gesetzesbezeichnungenFuer: async () => bereiteGesetzesbezeichnungenVor(ergebnis.referenzen),
+    }),
   ).toContain('normgeber="europarat"');
 });
 
@@ -174,9 +163,3 @@ it('liest für Gesetze des Europarats keine EU-Referenzen', async () => {
   expect(await ermittleGesetzRefs('europarat')).toEqual({ referenzen: [], fehler: [] });
   expect(lesen).not.toHaveBeenCalled();
 });
-
-// Bestehende Szenarioattrappe des früheren Sammelwegs nur im Testzugang.
-vi.mock('@/test/tabs/gesetzSpeicherTestzugang', async (original) => ({
-  ...(await original<typeof import('@/test/tabs/gesetzSpeicherTestzugang')>()),
-  ladeAlleGesetze: sammlung,
-}));

@@ -476,7 +476,7 @@ describe('Verbindliche Textanzeige: technische native Herkunft (0c.3a)', () => {
     'src/lib/markierungen/markierungskonflikte/konfliktspeicher/markierungskonflikteSpeicher.dateiZugriff.ts',
     'src/lib/import/importindex/importindexErstellungBW.ts',
     'src/desktop/hooks/useTiefenLinks.ts',
-    'src/desktop/components/hauptfenster/oeffnen-overlay/OeffnenOverlay.tsx',
+    'src/desktop/components/hauptfenster/normmodus/NormmodusErgebnisse.tsx',
   ])('bereinigt die nachgewiesenen nativen Bestandsfunde: %s', async (datei) => {
     const code = await readFile(join(wurzel, datei), 'utf8');
     expect((await fehler(code, datei)).filter((m) => m.messageId === 'nativ')).toEqual([]);

@@ -10,6 +10,11 @@ vi.mock('./entwicklerlaufStart', () => {
 it('lädt die Entwicklerlaufsteuerung erst über den Laufauftrag', async () => {
   const fassade = await import('@/lib/import/entwicklerlauf/entwicklerlauf.index');
   await expect(
-    fassade.starteEntwicklerlauf({ modus: 'praefix', normgeber: 'de-bund', anzahl: 1 }),
+    fassade.starteEntwicklerlauf({
+      modus: 'praefixstrukturen',
+      normgeber: 'de-bund',
+      kennung: 'test',
+      gesetze: [{ kurztitel: 'GG', langtitel: '', abrufkennung: 'gg' }],
+    }),
   ).rejects.toMatchObject({ cause: { message: 'Entwicklerlaufsteuerung geladen' } });
 });

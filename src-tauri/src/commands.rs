@@ -5,6 +5,7 @@
 // App-Update (Updater-Plugin) nur am Desktop.
 #[cfg(desktop)]
 pub(crate) mod app_update;
+pub(crate) mod app_vorgang;
 pub(crate) mod datei_io;
 // Datenordnerpfad (alle Plattformen); Öffnen im Dateimanager nur am Desktop.
 pub(crate) mod datenordner;

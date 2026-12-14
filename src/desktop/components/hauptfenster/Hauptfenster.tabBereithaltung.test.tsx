@@ -113,7 +113,7 @@ function Fenster() {
     verlaufAktivierung: tabsteuerung.verlaufAktivierung,
     verlaufBedienung: tabsteuerung.verlaufBedienung,
     onUebersichtOeffnen: noop,
-    onOeffnenOverlayUmschalten: noop,
+    onSucheUmschalten: noop,
   };
   return <Hauptansicht {...props} />;
 }
@@ -547,7 +547,7 @@ it('verwirft bei inhaltlicher Aktualisierung nur die verdeckte Ansicht des Geset
   expect(scrollbereiche()[0]).toBe(neu);
   expect(tabs.einklappZustandRef.current[schluessel]?.aktivesElementId).toBe('a3');
 });
-it('erhält aktive und bereitgehaltene Ansicht bei reiner Metadatenänderung und reicht die neue Verarbeitungszeit weiter', async () => {
+it('erhält aktive und bereitgehaltene Ansicht bei reiner Metadatenänderung und reicht die neue Quellabrufzeit weiter', async () => {
   const erster = await start();
   const bereichA = vorhanden(scrollbereiche()[0]);
   const zweiter = await zweiterTab();
@@ -556,8 +556,8 @@ it('erhält aktive und bereitgehaltene Ansicht bei reiner Metadatenänderung und
   await act(async () =>
     tabs.gesetzInfoInTabsPatchen(
       [
-        { ...a, verarbeitungszeit: zeitpunkt },
-        { ...b, verarbeitungszeit: zeitpunkt },
+        { ...a, quellabrufzeit: zeitpunkt },
+        { ...b, quellabrufzeit: zeitpunkt },
       ],
       [a, b],
     ),
@@ -566,7 +566,7 @@ it('erhält aktive und bereitgehaltene Ansicht bei reiner Metadatenänderung und
   expect(bereichA.isConnected).toBe(true);
   expect(bereichB.isConnected).toBe(true);
   for (const id of [erster, zweiter])
-    expect(tabs.holeTabGesetz(tabs.tabs.find((t) => t.id === id))?.verarbeitungszeit).toEqual(
+    expect(tabs.holeTabGesetz(tabs.tabs.find((t) => t.id === id))?.quellabrufzeit).toEqual(
       zeitpunkt,
     );
   await act(async () => tabs.setAktiverTabId(erster));

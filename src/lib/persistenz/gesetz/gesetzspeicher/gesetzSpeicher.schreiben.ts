@@ -5,7 +5,7 @@ import { mitGesetzesXMLReferenz } from '@/lib/domain/gesetz/gesetzesXMLReferenz'
 import {
   appDatenLoeschen,
   appDatenSchreiben,
-  appDatenVerarbeitungszeitAuffrischen,
+  appDatenGesetzesmetadatenAktualisieren,
   ermittleGesetzDateipfad,
   mitGesetzDateiSperre,
   referenzAusDateiBasis,
@@ -21,10 +21,12 @@ export async function schreibeGesetzDatei(
   inhaltGeaendert: boolean,
   {
     vorgang,
+    erwartetesXML,
     meldungEmpfangen,
     nachSchreiben,
   }: {
     vorgang?: string;
+    erwartetesXML?: string;
     meldungEmpfangen?: AktionsMeldungEmpfaenger;
     nachSchreiben: (referenz: Gesetzesreferenz, xml: string) => Promise<void>;
   },
@@ -39,7 +41,11 @@ export async function schreibeGesetzDatei(
       const referenz = referenzAusDateiBasis(pfad.slice(GESETZE_ORDNER.length + 1, -4))!;
       const xml = inhaltGeaendert ? mitGesetzesXMLReferenz(xmlString, referenz) : xmlString;
       if (inhaltGeaendert) await appDatenSchreiben(pfad, xml, token, vorgang);
-      else await appDatenVerarbeitungszeitAuffrischen(pfad, xml, token);
+      else {
+        if (erwartetesXML === undefined)
+          throw new Error('Der geprüfte Stand der Gesetzesdatei fehlt.');
+        await appDatenGesetzesmetadatenAktualisieren(pfad, xml, token, erwartetesXML);
+      }
       await nachSchreiben(referenz, xml);
     },
     meldungEmpfangen,

@@ -19,8 +19,8 @@ function meldeGlobalenTitelabgleichFehler(gesetz: Gesetzesreferenz) {
   if (!leseBannerStand().some((b) => b.text === text || b.text === lesefehler))
     zeigeBanner({ art: 'systemfehler', typ: 'fehler', text });
 }
-/** Optionale Titelkopie für Referenzen, ohne das Gesetz selbst zu laden. */
-export async function gleicheGesetzHintergrundtitelAb(gesetz: Gesetzesreferenz): Promise<boolean> {
+/** Titelabgleich beim Start: optionale Titelkopie für ein installiertes Gesetz, ohne es zu laden. */
+export async function gleicheTitelBeimStartAb(gesetz: Gesetzesreferenz): Promise<boolean> {
   try {
     return await synchronisiereEinNichtamtlicheTitel(gesetz);
   } catch {

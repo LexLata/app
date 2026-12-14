@@ -60,6 +60,21 @@ export {
   'src/lib/nurTestDatei.ts': `export const x = 1;\n`,
   'src/lib/nurTestDatei.test.ts': `import { x } from './nurTestDatei';\nexport const y = x;\n`,
   'src/lib/verwaist.ts': `export const verwaist = 1;\n`,
+  'src/lib/cli.ts': `export const cliAufruf = 1; export const cliUngenutzterExport = 2;\n`,
+  'src/lib/nurVerwaistesSkript.ts': `export const verwaistesSkript = 1;\n`,
+  'scripts/werkzeuge/entwicklerlauf/gesetze.mjs': `
+const { ausgabe } = await import('./ausgabe.ts');
+console.log(ausgabe);
+`,
+  'scripts/werkzeuge/entwicklerlauf/ausgabe.ts': `
+import { cliAufruf } from '../../../src/lib/cli';
+export const ausgabe = cliAufruf;
+`,
+  'scripts/werkzeuge/entwicklerlauf/verwaist.ts': `
+import { verwaistesSkript } from '../../../src/lib/nurVerwaistesSkript';
+console.log(verwaistesSkript);
+`,
+
   'src/test/testhilfe.ts': `export const testhilfeUngenutzt = 1;\n`,
   'scripts/pruefungen/architektur/interfaces/interface-namen-testzugaenge.json': JSON.stringify({
     testzugaenge: [
@@ -112,6 +127,12 @@ describe('Prüfung auf ungenutzten App-Code', () => {
     expect(fundzeilen()).toMatch(/src\/lib\/verwaist\.ts .*Datei/);
   });
 
+  it('zählt die Nutzung über dynamisch geladene CLI-Module, meldet aber verwaiste Skriptverweise', () => {
+    expect(fundzeilen()).not.toContain('cliAufruf');
+    expect(fundzeilen()).toContain('cliUngenutzterExport');
+    expect(fundzeilen()).toMatch(/nurVerwaistesSkript\.ts .*Datei/);
+  });
+
   it('zählt die Nutzung in der eigenen Datei als Nutzung', () => {
     expect(fundzeilen()).not.toMatch(/\bintern\b/);
     expect(fundzeilen()).not.toMatch(/inEigenerDatei/);
@@ -151,6 +172,7 @@ describe('Prüfung auf ungenutzten App-Code', () => {
         'src/main.tsx': `import { a } from './lib/a';\nconsole.log(a);\n`,
         'src/desktop/components/ziehvorschau/ziehvorschau.start.ts': `export {};\n`,
         'src/lib/a.ts': `export const a = 1;\n`,
+        'scripts/werkzeuge/entwicklerlauf/gesetze.mjs': `export {};\n`,
         'scripts/pruefungen/architektur/interfaces/interface-namen-testzugaenge.json':
           JSON.stringify({
             testzugaenge: [],

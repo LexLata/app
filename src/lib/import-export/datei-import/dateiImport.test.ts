@@ -8,8 +8,8 @@
 // nur noch die Orchestrierung: Verdrahtung Format-String -> Verarbeitungspfad,
 // Weiterleitung an verarbeiteGesetzDatei/vergleicheMitBestand/
 // uebernehmeImportindexDatei/verarbeiteEinfacheDatei, und die
-// Speichern-nur-bei-'neu'-Entscheidung samt zeigeVerarbeitungszeitDaten-Verzweigung
-// (nur bei kanonisch-xml werden bestehendeVerarbeitungszeit/importierteVerarbeitungszeit gesetzt).
+// Speichern-nur-bei-'neu'-Entscheidung samt zeigeQuellabrufzeitDaten-Verzweigung
+// (nur bei kanonisch-xml werden bestehendeQuellabrufzeit/importierteQuellabrufzeit gesetzt).
 //
 // entpackeZip nutzt bewusst die echte 'fflate'-Bibliothek (kein Mock) – sie
 // ist reine, deterministische (De-)Kompression ohne I/O, ein Fake wäre hier
@@ -86,9 +86,9 @@ const importiereGesetzDatei = async (...args: unknown[]) => {
     kurztitel: verarbeitet.gesetz.kurztitel,
     neuesXML: verarbeitet.getaggtesXML,
     neuesGesetz: verarbeitet.gesetz,
-    bestehendeVerarbeitungszeit: bestehendes?.verarbeitungszeit,
-    importierteVerarbeitungszeit:
-      format === 'kanonisch-xml' ? verarbeitet.gesetz.verarbeitungszeit : undefined,
+    bestehendeQuellabrufzeit: bestehendes?.quellabrufzeit,
+    importierteQuellabrufzeit:
+      format === 'kanonisch-xml' ? verarbeitet.gesetz.quellabrufzeit : undefined,
   };
 };
 
@@ -356,17 +356,17 @@ describe('verarbeiteDateien: Gesetz-Formate – Orchestrierung', () => {
     ]);
   });
 
-  it("vergleich 'geaendert' bei kanonisch-xml (zeigeVerarbeitungszeitDaten=true) -> ladeAlleGesetze wird abgefragt, Konflikt trägt bestehendeVerarbeitungszeit/importierteVerarbeitungszeit", async () => {
+  it("vergleich 'geaendert' bei kanonisch-xml (zeigeQuellabrufzeitDaten=true) -> ladeAlleGesetze wird abgefragt, Konflikt trägt bestehendeQuellabrufzeit/importierteQuellabrufzeit", async () => {
     erkenneDateiFormat.mockReturnValue('kanonisch-xml');
-    const verarbeitungszeit = new Date('2026-01-01');
+    const quellabrufzeit = new Date('2026-01-01');
     verarbeiteGesetzDatei.mockResolvedValue({
       getaggtesXML: '<gesetz normgeber="de-bund">neu</gesetz>',
-      gesetz: gesetzInfos({ kurztitel: 'BGB', verarbeitungszeit }),
+      gesetz: gesetzInfos({ kurztitel: 'BGB', quellabrufzeit }),
     });
     vergleicheMitBestand.mockResolvedValue('geaendert');
     const bestehendesGesetz = gesetzDarstellung({
       kurztitel: 'BGB',
-      verarbeitungszeit: new Date('2020-01-01'),
+      quellabrufzeit: new Date('2020-01-01'),
     });
     ladeAlleGesetze.mockResolvedValue([bestehendesGesetz]);
 
@@ -381,14 +381,14 @@ describe('verarbeiteDateien: Gesetz-Formate – Orchestrierung', () => {
         art: 'gesetz',
         kurztitel: 'BGB',
         neuesXML: '<gesetz normgeber="de-bund">neu</gesetz>',
-        neuesGesetz: gesetzInfos({ kurztitel: 'BGB', verarbeitungszeit }),
-        bestehendeVerarbeitungszeit: bestehendesGesetz.verarbeitungszeit,
-        importierteVerarbeitungszeit: verarbeitungszeit,
+        neuesGesetz: gesetzInfos({ kurztitel: 'BGB', quellabrufzeit }),
+        bestehendeQuellabrufzeit: bestehendesGesetz.quellabrufzeit,
+        importierteQuellabrufzeit: quellabrufzeit,
       },
     ]);
   });
 
-  it("vergleich 'geaendert' bei bja-xml (zeigeVerarbeitungszeitDaten=false) -> ladeAlleGesetze wird NICHT abgefragt, keine Datumsangaben im Konflikt", async () => {
+  it("vergleich 'geaendert' bei bja-xml (zeigeQuellabrufzeitDaten=false) -> ladeAlleGesetze wird NICHT abgefragt, keine Datumsangaben im Konflikt", async () => {
     erkenneDateiFormat.mockReturnValue('bja-xml');
     verarbeiteGesetzDatei.mockResolvedValue({
       getaggtesXML: '<getaggt/>',
@@ -405,8 +405,8 @@ describe('verarbeiteDateien: Gesetz-Formate – Orchestrierung', () => {
         kurztitel: 'BGB',
         neuesXML: '<getaggt/>',
         neuesGesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
-        bestehendeVerarbeitungszeit: undefined,
-        importierteVerarbeitungszeit: undefined,
+        bestehendeQuellabrufzeit: undefined,
+        importierteQuellabrufzeit: undefined,
       },
     ]);
   });

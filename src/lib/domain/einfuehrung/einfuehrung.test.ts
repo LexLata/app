@@ -27,7 +27,7 @@ it('ordnet alle Teilaktionen fünf nie fallenden Einführungsschritten ohne Zahl
 // Erwartungen stammen aus der vereinbarten Erlaubt-Matrix, einschließlich Abschluss.
 it('erlaubt jede Bedienaktion genau in den vereinbarten Teilaktionen', () => {
   const matrix: Record<EinfuehrungsAktion, readonly number[]> = {
-    'oeffnen-overlay-zeigen': [0],
+    'suche-zeigen': [0],
     'suche-navigieren': [1],
     'favorit-speichern': [2, 3],
     'lesezeichen-speichern': [4],

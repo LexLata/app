@@ -67,7 +67,7 @@ it.each(['ausnahme', 'wartefrist'] as const)(
 it('erhält vorausgehende rohe Importbefunde im tatsächlichen Verweisabschluss mit registrierter Prüfkoordination', async () => {
   m.dateien.set(
     'importindizes/de-bund.xml',
-    '<importindex version="1"><infos><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>',
+    '<importindex version="1"><infos><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>',
   );
   netz.fetch.mockResolvedValue({
     ok: true,
@@ -130,7 +130,7 @@ async function bereiteImportVor(gesetze = ['TestG'], aktualisieren = false) {
   const titelSperren = new Set<string>();
   m.dateien.set(
     'importindizes/de-bund.xml',
-    `<importindex version="1"><infos><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt>${gesetze.map((titel) => `<gesetz><kurztitel>${titel}</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>${titel}</abrufkennung></gesetz>`).join('')}</inhalt></importindex>`,
+    `<importindex version="1"><infos><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt>${gesetze.map((titel) => `<gesetz><kurztitel>${titel}</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>${titel}</abrufkennung></gesetz>`).join('')}</inhalt></importindex>`,
   );
   netz.fetch.mockImplementation(async (url: string) => {
     const titel = gesetze.find((gesetz) => url.includes(gesetz.toLowerCase())) ?? gesetze[0]!;
@@ -314,13 +314,23 @@ it('bewahrt identische späte Änderungsbefunde paralleler Importgesetze getrenn
     // sämtlichen Importfolgen und deren angenommener Hinweisübergabe.
     await befundeVerarbeitet.warten;
   });
-  const importHinweise = hinweise().filter((h) =>
-    h.hinweis.text.includes(
-      'Das Gesetz wurde gespeichert. Beim Ergänzen der nichtamtlichen Titel: Die Dateisperre',
-    ),
-  );
-  expect(hinweise().map((h) => h.hinweis.text)).toEqual([expect.any(String), expect.any(String)]);
+  const importHinweise = hinweise();
   expect(importHinweise).toHaveLength(2);
+  expect(
+    importHinweise
+      .map(
+        (h) =>
+          h.hinweis.meldungen?.find(
+            (meldung: { grund?: string; typ: string }) =>
+              meldung.grund === 'titelNichtErgaenzt' && meldung.typ === 'fehler',
+          )?.betroffen,
+      )
+      .sort(),
+  ).toEqual(['AnderG', 'TestG']);
+  expect(importHinweise.map((h) => h.hinweis.text)).toEqual([
+    expect.any(String),
+    expect.any(String),
+  ]);
   expect(importHinweise[0].hinweis.text).toBe(importHinweise[1].hinweis.text);
   expect(m.dateien.has('gesetze/TestG_de-bund.xml')).toBe(true);
   expect(m.dateien.has('gesetze/AnderG_de-bund.xml')).toBe(true);
@@ -481,7 +491,8 @@ it('nennt nach unveränderter Aktualisierung und eigener Folge ausschließlich d
   expect(hinweise().some((h) => h.hinweis.text.includes('TestG wurde importiert'))).toBe(false);
   const geschrieben = m.invoke.mock.calls.filter(
     ([name, args]) =>
-      name === 'atomar_datei_schreiben' && args.relativerPfad === 'gesetze/TestG_de-bund.xml',
+      name === 'aktualisiere_gesetzesmetadaten' &&
+      args.relativerPfad === 'gesetze/TestG_de-bund.xml',
   );
   expect(geschrieben).toHaveLength(1);
   pruefeOffenenImportabschluss('§ 999 TestG');
@@ -544,7 +555,7 @@ it.each(['wartefrist', 'ipc'] as const)(
       expect(dom.host.textContent).toContain(
         fehler === 'wartefrist'
           ? 'Die Datei wird noch bearbeitet. Bitte erneut versuchen.'
-          : 'Die Dateisperre konnte nicht erworben werden. Bitte erneut versuchen.',
+          : 'Die Datei konnte nicht für die Bearbeitung gesperrt werden. Bitte erneut versuchen.',
       );
     });
     expect(m.dateien.has('gesetze/TestG_de-bund.xml')).toBe(true);

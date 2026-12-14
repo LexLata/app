@@ -15,6 +15,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { erzeugeImportAbschluss } from '@/lib/domain/app/aktionsMeldung';
 import { ermittleImportAktionen, loeseImportKonflikt } from './dateiImport.aktionen';
 import { GesetzSpeicherFolgefehler } from '@/lib/persistenz/gesetz/gesetz.index';
+import { abonniereDateiuebernahmen } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import type { GesetzKonflikt, DateiKonflikt, ImportKonflikt } from './dateiImport.types';
 
 const speichereGesetz = vi.fn<(...args: unknown[]) => Promise<void>>();
@@ -64,8 +65,9 @@ vi.mock('@/lib/markierungen/dateiaustausch/dateiaustausch.index', () => ({
     entscheideMarkierungsImport(...args),
 }));
 
-const zusammenfuehrenGesetzeskurzbefehle = vi.fn<(...args: unknown[]) => Promise<boolean>>();
-const ersetzeGesetzeskurzbefehleDatei = vi.fn<(...args: unknown[]) => Promise<void>>();
+type KurzbefehleImport = Promise<{ geaendert: boolean; verwendbar: number; abgelehnt: number }>;
+const zusammenfuehrenGesetzeskurzbefehle = vi.fn<(...args: unknown[]) => KurzbefehleImport>();
+const ersetzeGesetzeskurzbefehleDatei = vi.fn<(...args: unknown[]) => KurzbefehleImport>();
 vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', () => ({
   pruefeGesetzeskurzbefehleImport: () => 1,
   zusammenfuehrenGesetzeskurzbefehle: (...args: unknown[]) =>
@@ -96,7 +98,9 @@ beforeEach(() => {
   wendeEinstellungenXMLAn.mockResolvedValue({ aenderungsstand: 'vollstaendig', fehler: [] });
   zusammenfuehrenFavoriten.mockResolvedValue(new Set(['neu']));
   zusammenfuehrenLesezeichen.mockResolvedValue(true);
-  zusammenfuehrenGesetzeskurzbefehle.mockResolvedValue(true);
+  const kurzbefehleImport = { geaendert: true, verwendbar: 1, abgelehnt: 0 };
+  zusammenfuehrenGesetzeskurzbefehle.mockResolvedValue(kurzbefehleImport);
+  ersetzeGesetzeskurzbefehleDatei.mockResolvedValue(kurzbefehleImport);
   entscheideMarkierungsImport.mockImplementation(async (_inhalt, aktion) => ({
     name: 'BGB',
     aktion: aktion === 'ersetzen' ? 'ersetzt' : 'zusammengefuehrt',
@@ -132,7 +136,7 @@ describe('loeseImportKonflikt: gesetz', () => {
         neuesXML: '<gesetz/>',
       };
       await expect(loeseImportKonflikt(konflikt, 'ersetzen')).rejects.toThrow(
-        fall === 'belegt' ? 'an anderer Stelle bearbeitet' : 'nicht mehr installiert',
+        fall === 'belegt' ? 'an anderer Stelle bearbeitet' : 'nicht mehr auf dem Gerät',
       );
       expect(speichereGesetz).not.toHaveBeenCalled();
       expect(pruefeGesetzExistenz).toHaveBeenCalledTimes(fall === 'belegt' ? 0 : 1);
@@ -152,6 +156,63 @@ describe('loeseImportKonflikt: gesetz', () => {
       meldungEmpfangen: expect.any(Function),
       zielGeschrieben: expect.any(Function),
     });
+  });
+
+  it('P32-A1: meldet das ersetzte Gesetz erst nach Speicherung und Freigabe zur gezielten Prüfung', async () => {
+    const reihenfolge: string[] = [];
+    const quellabrufzeit = new Date('2026-01-01T00:00:00Z');
+    speichereGesetz.mockImplementation(async (...args: unknown[]) => {
+      const optionen = args[2];
+      if (optionen && typeof optionen === 'object' && 'zielGeschrieben' in optionen)
+        if (typeof optionen.zielGeschrieben === 'function') optionen.zielGeschrieben();
+      reihenfolge.push('gespeichert');
+    });
+    const abmelden = abonniereDateiuebernahmen((gesetze) =>
+      reihenfolge.push(`gemeldet:${JSON.stringify(gesetze)}`),
+    );
+    try {
+      await loeseImportKonflikt(
+        {
+          art: 'gesetz',
+          kurztitel: 'BGB',
+          neuesXML: '<gesetz/>',
+          neuesGesetz: {
+            ...gesetzesreferenz({ kurztitel: 'BGB' }),
+            quellabrufzeit,
+            quellabrufzeitVorhanden: true,
+          },
+        },
+        'ersetzen',
+      );
+    } finally {
+      abmelden();
+    }
+    expect(reihenfolge).toEqual([
+      'gespeichert',
+      `gemeldet:${JSON.stringify([{ normgeber: 'de-bund', kurztitel: 'BGB', quellabrufzeit, quellabrufzeitVorhanden: true }])}`,
+    ]);
+  });
+
+  it('P32-A1/A3: meldet nichts, wenn die Ersetzung vor dem Schreiben scheitert', async () => {
+    const gemeldet = vi.fn();
+    const abmelden = abonniereDateiuebernahmen(gemeldet);
+    speichereGesetz.mockRejectedValueOnce(new Error('Speicher voll'));
+    try {
+      await expect(
+        loeseImportKonflikt(
+          {
+            art: 'gesetz',
+            kurztitel: 'BGB',
+            neuesXML: '<gesetz/>',
+            neuesGesetz: gesetzesreferenz({ kurztitel: 'BGB' }),
+          },
+          'ersetzen',
+        ),
+      ).rejects.toThrow('Speicher voll');
+    } finally {
+      abmelden();
+    }
+    expect(gemeldet).not.toHaveBeenCalled();
   });
 });
 
@@ -307,7 +368,7 @@ const alleKonflikte = [
       kurztitel: ['favoriten', 'markierung', 'nichtamtlicheTitel'].includes(art)
         ? 'BGB'
         : undefined,
-      anzeigename: art,
+      anzeigename: art === 'gesetzeskurzbefehle' ? 'Gesetzeskurzbefehle' : art,
     }),
   ),
 ];

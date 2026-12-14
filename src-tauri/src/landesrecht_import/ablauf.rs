@@ -33,11 +33,8 @@ const MAX_WARTEZEIT_UEBERSICHT: Duration = Duration::from_secs(25);
 /// Inhalt als "fertig gerendert" gilt (siehe warte_bis_inhalt_stabil).
 const STABILITAETS_SCHWELLE: u32 = 3;
 
-/// Fehlertext bei ausbleibendem Tab-Link „Aktuelle Gesamtausgabe“. Der
-/// Entwicklerlauf ordnet ihn der Fehlerart `tablink-zeitueberschreitung` zu
-/// (praefixlauf.ts erkennt „Tab-Link“ und „Zeitüberschreitung“).
-pub(crate) const ZEITUEBERSCHREITUNG_TABLINK: &str =
-    "Zeitüberschreitung beim Warten auf den Tab-Link.";
+/// Fehlertext bei ausbleibendem Tab-Link „Aktuelle Gesamtausgabe“.
+const ZEITUEBERSCHREITUNG_TABLINK: &str = "Zeitüberschreitung beim Warten auf den Tab-Link.";
 const ZEITUEBERSCHREITUNG_GESAMTAUSGABE: &str =
     "Zeitüberschreitung beim Warten auf den Inhalt der Gesamtausgabe.";
 const UNVOLLSTAENDIG_GELADEN: &str =
@@ -281,7 +278,7 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn fehlender_tablink_meldet_die_vom_entwicklerlauf_erkannte_zeitueberschreitung() {
+    async fn fehlender_tablink_meldet_zeitueberschreitung_nach_endlicher_frist() {
         let portal = Portalattrappe {
             tablink_ab: None,
             ..Portalattrappe::fertig()
@@ -294,8 +291,6 @@ mod tests {
         // Endliche Frist statt unendlichen Wartens.
         assert!(beginn.elapsed() >= MAX_WARTEZEIT_LINK);
         assert!(beginn.elapsed() < MAX_WARTEZEIT_LINK + POLL_INTERVALL * 2);
-        assert!(ZEITUEBERSCHREITUNG_TABLINK.contains("Tab-Link"));
-        assert!(ZEITUEBERSCHREITUNG_TABLINK.contains("Zeitüberschreitung"));
     }
 
     #[tokio::test(start_paused = true)]

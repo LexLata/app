@@ -1,0 +1,123 @@
+# Zur Übernahme nach .github/workflows/ in LexLata/gesetze.
+name: Importindexpflege
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_commit:
+        description: 'Optional: vollständiger Commit-Hash von LexLata/app (main); leer = stabiler Release'
+        required: false
+        type: string
+  schedule:
+    - cron: '43 8 * * 1-6'
+    - cron: '43 8 * * 0'
+
+permissions: {}
+concurrency:
+  group: datenbankpflege
+  cancel-in-progress: false
+
+jobs:
+  pflege:
+    if: github.repository == 'LexLata/gesetze' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.LEXLATA_ZEITPLAENE == 'aktiv')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      # Sonntags und manuell alle aktiven Normgeber, sonst nur Bund.
+      VOLLSTAENDIG: ${{ github.event_name == 'workflow_dispatch' || github.event.schedule == '43 8 * * 0' }}
+    steps:
+      - name: Aktuellen Stand des Datenrepositorys auschecken
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: git clone --depth=1 --single-branch --branch main https://github.com/LexLata/gesetze.git daten
+
+      - name: Öffentlichen App-Code und Datenbasis festlegen
+        id: basis
+        shell: bash
+        env:
+          APP_COMMIT: ${{ inputs.app_commit }}
+        run: |
+          git init app
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch && -n "$APP_COMMIT" ]]; then
+            if [[ ! "$APP_COMMIT" =~ ^[0-9a-f]{40}$ ]]; then
+              echo 'app_commit muss ein vollständiger Git-Commit-Hash sein.' >&2
+              exit 1
+            fi
+            git -C app fetch --no-tags https://github.com/LexLata/app.git refs/heads/main
+            if [[ "$(git -C app cat-file -t "$APP_COMMIT")" != commit ]] ||
+              ! git -C app merge-base --is-ancestor "$APP_COMMIT" FETCH_HEAD; then
+              echo 'app_commit muss ein Commit des öffentlichen main-Branches sein.' >&2
+              exit 1
+            fi
+            git -C app checkout --detach "$APP_COMMIT"
+            release="commit:$APP_COMMIT"
+          else
+            release="$(
+              curl --fail --silent --show-error --max-time 60 https://api.github.com/repos/LexLata/app/releases/latest |
+                python3 -c '
+          import json, re, sys
+
+          release = json.load(sys.stdin)
+          tag = release["tag_name"]
+          if release["draft"] or release["prerelease"] or not re.fullmatch(r"v?[0-9]+[.][0-9]+[.][0-9]+", tag):
+              sys.exit("Kein stabiler öffentlicher App-Release")
+          print(tag)
+          '
+            )"
+            git -C app fetch --no-tags --depth=1 https://github.com/LexLata/app.git "refs/tags/$release"
+            git -C app checkout --detach FETCH_HEAD
+          fi
+          printf 'release=%s\ncommit=%s\n' "$release" "$(git -C daten rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Node LTS einrichten
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: app/package.json
+
+      - name: Abhängigkeiten installieren
+        id: npm
+        working-directory: app
+        run: npm ci
+
+      - name: Cloud-Konfiguration des App-Codes abfragen
+        id: konfiguration
+        working-directory: app
+        shell: bash
+        run: |
+          auswahl=()
+          if [[ "$VOLLSTAENDIG" != true ]]; then auswahl+=(--nur-bund); fi
+          if ! auskunft="$(node scripts/werkzeuge/cloud/cloudLauf.mjs --konfiguration --workflow importindizes "${auswahl[@]}")"; then
+            echo 'Der ausgewählte App-Code bietet keine gültige Cloud-Konfigurationsabfrage (cloudLauf.mjs --konfiguration) und wird nicht unterstützt.' >&2
+            exit 1
+          fi
+          printf '%s' "$auskunft" | python3 -c '
+          import json, sys
+
+          browser = json.load(sys.stdin).get("browser")
+          if not isinstance(browser, bool):
+              sys.exit("Ungültige Antwort der Cloud-Konfigurationsabfrage")
+          print("browser=" + ("true" if browser else "false"))
+          ' >> "$GITHUB_OUTPUT"
+
+      - name: Chromium für BW installieren
+        id: chromium
+        if: steps.konfiguration.outputs.browser == 'true'
+        working-directory: app
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Quellen prüfen und Daten veröffentlichen
+        if: ${{ !cancelled() && steps.npm.outcome == 'success' && steps.konfiguration.outcome == 'success' && (steps.chromium.outcome == 'success' || (steps.chromium.outcome == 'skipped' && steps.konfiguration.outputs.browser == 'false')) }}
+        working-directory: app
+        env:
+          LEXLATA_PUBLIKATIONSTOKEN: ${{ github.token }}
+          RELEASE: ${{ steps.basis.outputs.release }}
+          BASISCOMMIT: ${{ steps.basis.outputs.commit }}
+        shell: bash
+        run: |
+          auswahl=()
+          if [[ "$VOLLSTAENDIG" != true ]]; then auswahl+=(--nur-bund); fi
+          node scripts/werkzeuge/cloud/cloudLauf.mjs --workflow importindizes \
+            --bestand "$GITHUB_WORKSPACE/daten" --ausgabe "$RUNNER_TEMP/lexlata-ablauf" \
+            --basiscommit "$BASISCOMMIT" --release "$RELEASE" "${auswahl[@]}"

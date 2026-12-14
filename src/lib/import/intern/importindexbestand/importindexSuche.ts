@@ -4,7 +4,7 @@
 // liefert den zugehörigen Importindex-Eintrag (insbesondere den korrekt
 // groß-/kleingeschriebenen Kurztitel sowie den Link) zurück.
 //
-// Bund-/BW-Quellen und das Öffnen-Overlay nutzen denselben Indexzugriff,
+// Bund-/BW-Quellen und das Suchoverlay nutzen denselben Indexzugriff,
 // sodass Schreibweise und Link aus dem gespeicherten Eintrag stammen.
 //
 // "Importindex sicherstellen" bedeutet: existiert die Datei in AppData noch nicht
@@ -14,6 +14,7 @@
 // nur einmalig beim Start ausgelöst, für den Fall, dass die Datei zwischen
 // Start und Suche gelöscht wurde.
 
+import type { ImportindexHerkunft } from './importindexVertrag.types';
 import { kurztitelVergleichsform } from '@/lib/domain/gesetz/kurztitelVergleich';
 import { meldeImportindexGeschrieben } from './importindexAenderung';
 
@@ -24,11 +25,11 @@ import {
 } from '@/lib/persistenz/kern/kern.index';
 import {
   importindexAppDataPfad,
-  liesVerarbeitungszeit,
-  leseHerkunft,
+  leseImportindexRohbestand,
 } from './importindexErstellung.persistenz';
 import {
   validiereImportindex,
+  pruefeVorhandenenImportindex,
   kategorieFuerDateiname,
   dateinameFuerKategorie,
 } from './importindexValidierung';
@@ -51,7 +52,7 @@ export const IMPORTINDEX_EUROPARECHT_DATEINAME = 'eu.xml';
 // während der Indexerstellung selbst relevante Felder wie duplikatVon,
 // kurztitelBwZusatz, permalinkArt etc. führt). Hier geht es NUR um das
 // schlanke Lese-/Suchformat, das alle Aufrufer außerhalb der
-// Indexerstellung (Öffnen-Overlay, Verweismarkierung-Auflösung, Datei-Import, ...)
+// Indexerstellung (Suchoverlay, Verweismarkierung-Auflösung, Datei-Import, ...)
 // tatsächlich brauchen.
 export type { ImportindexSucheEintrag } from './importindexVertrag.types';
 import type { ImportindexSucheEintrag } from './importindexVertrag.types';
@@ -105,7 +106,7 @@ export async function leseGesamtenImportindex(
 }
 
 /** Alle Einträge einer Importindex-Kategorie (Bund, BW oder EU) – für die Fuzzy-Suche
- *  im Öffnen-Overlay (OeffnenOverlay.tsx/OeffnenScreen.tsx),
+ *  im Suchoverlay (Suchoverlay/MobileNormmodusErgebnisse.tsx),
  *  wenn keine installierte Übereinstimmung gefunden wurde. leseGesamtenImportindex
  *  stellt selbst sicher, dass die Datei in AppData vorhanden ist (kopiert
  *  sie bei Bedarf aus dem Bundle), bevor gelesen wird. */
@@ -127,8 +128,8 @@ export interface ImportindexDateiErgebnis {
 /** Metadaten des Bestands und fensterlokaler Live-Aktivstatus. */
 export interface ImportindexStatus {
   aktiv: boolean;
-  verarbeitungszeit: Date | null;
-  herkunft: 'nutzer' | 'standard' | null;
+  quellabrufzeit: Date | null;
+  herkunft: ImportindexHerkunft | null;
 }
 
 /** Prüft die Eingabe vor jedem Bestandszugriff. Innerhalb der Schreibkoordination
@@ -136,18 +137,15 @@ export interface ImportindexStatus {
 export async function uebernehmeImportindexDatei(
   inhalt: string,
 ): Promise<ImportindexDateiErgebnis> {
-  const { kategorie, zeit } = validiereImportindex(inhalt);
+  const { kategorie, quellabrufzeit } = validiereImportindex(inhalt);
   const pfad = importindexAppDataPfad(dateinameFuerKategorie(kategorie));
-  return mitImportindexSchreibabschnitt(kategorie, async () => {
-    let bestehendeZeit: Date | null = null;
-    try {
-      bestehendeZeit = validiereImportindex(await appDatenLesen(pfad), kategorie).zeit;
-    } catch {
-      /* kein gültiger Bestand */
-    }
-    if (bestehendeZeit && zeit <= bestehendeZeit) return { kategorie, aktion: 'unveraendert' };
+  return mitImportindexSchreibabschnitt(kategorie, async (token) => {
+    const rohbestand = await leseImportindexRohbestand(pfad);
+    const bestehendeZeit = pruefeVorhandenenImportindex(rohbestand, kategorie)?.quellabrufzeit;
+    if (bestehendeZeit && quellabrufzeit <= bestehendeZeit)
+      return { kategorie, aktion: 'unveraendert' };
     await sicherstelleOrdner('importindizes');
-    await appDatenSchreiben(pfad, inhalt);
+    await appDatenSchreiben(pfad, inhalt, token);
     meldeImportindexGeschrieben(kategorie);
     return { kategorie, aktion: 'neu' };
   });
@@ -163,9 +161,9 @@ export function importindexDateiPfad(kategorie: ImportindexKategorie): string {
 
 /** Kombinierter Status einer Importindex-Datei für ImportindexOverlay.tsx: ob gerade ein
  *  Erstellungs-/Abgleichslauf für `kategorie` läuft (istImportindexAktiv,
- *  importindexErstellungSteuerung.ts) sowie Erstellungszeitpunkt/Herkunft des
+ *  importindexErstellungSteuerung.ts) sowie Prüfzeitpunkt/Herkunft des
  *  aktuellen Bestands (vorher lokal in ImportindexOverlay.tsx: ladeIndexMeta).
- *  `verarbeitungszeit`/`herkunft` sind `null`, wenn (noch) keine Datei
+ *  `quellabrufzeit`/`herkunft` sind `null`, wenn (noch) keine Datei
  *  existiert (istImportindexAktiv bezieht sich NICHT auf Dateiexistenz,
  *  sondern nur auf einen laufenden Vorgang, kann also unabhängig davon
  *  true sein, z.B. während des allerersten Erstellungslaufs).
@@ -182,13 +180,13 @@ export async function importindexStatus(
   const aktiv = istImportindexAktiv(kategorie);
   try {
     const xml = await appDatenLesen(importindexDateiPfad(kategorie));
-    return { aktiv, verarbeitungszeit: liesVerarbeitungszeit(xml), herkunft: leseHerkunft(xml) };
+    const { quellabrufzeit, herkunft } = validiereImportindex(xml, kategorie);
+    return { aktiv, quellabrufzeit, herkunft };
   } catch {
-    return { aktiv, verarbeitungszeit: null, herkunft: null };
+    return { aktiv, quellabrufzeit: null, herkunft: null };
   }
 }
 
 // ---------------------------------------------------------------------------
-// XML-Parsing (Gegenstück zu serialisiereImportindex in importindexErstellungBund.ts /
-// importindexErstellungBW.ts)
+// XML-Parsing (Gegenstück zu serialisiereImportindex in importindexSerialisierung.ts)
 // ---------------------------------------------------------------------------

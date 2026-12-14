@@ -265,9 +265,10 @@ function pruefePermission(datei: string, permission: Permission) {
   if (id === 'http:allow-fetch') {
     expect(permission.allow?.map(({ url }) => url)).toEqual([
       'https://www.gesetze-im-internet.de/:kuerzel/xml.zip',
-      'https://www.gesetze-im-internet.de/Teilliste_*.html',
+      'https://www.gesetze-im-internet.de/gii-toc.xml',
       'https://www.landesrecht-bw.de/*',
       'https://publications.europa.eu/**',
+      'https://raw.githubusercontent.com/lexlata/gesetze/main/**',
     ]);
   }
 }

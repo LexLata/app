@@ -41,7 +41,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-for (const einstieg of ['Öffnen-Overlay', 'Öffnen-Link']) {
+for (const einstieg of ['Suchoverlay', 'Öffnen-Link']) {
   for (const wahl of ['original', 'konsolidiert'] as const) {
     it(`${einstieg}: ${wahl} fällt einmal zurück, öffnet direkt und zeigt nach Neuladen die tatsächliche Fassung`, async () => {
       localStorage.setItem('lexlata.euFassung', wahl);
@@ -77,7 +77,7 @@ for (const einstieg of ['Öffnen-Overlay', 'Öffnen-Link']) {
       function Anbindung() {
         steuerungOeffnen = useOeffnenLinkSteuerung(oeffnen);
         oeffnenLink = useOeffnenLinkNavigation({
-          importindexVorbereitungRef: { current: Promise.resolve() },
+          importindizesVorbereiten: () => Promise.resolve(),
           zeigeSuchfehler: fehler,
         });
         return null;
@@ -110,18 +110,15 @@ for (const einstieg of ['Öffnen-Overlay', 'Öffnen-Link']) {
       expect(fehler).not.toHaveBeenCalled();
       expect(oeffnen).toHaveBeenCalledOnce();
       expect(abrufe).toEqual(original ? [celex, basis] : [basis, celex]);
-      // Ein Banner nennt das importierte Gesetz mit der tatsächlichen Fassung als Hinweis.
+      // Bekannte, aber nicht ladbare Konsolidierung: ein Banner nennt den Mangel. Ein nicht
+      // angebotener Originaltext ist reguläre Nichtverfügbarkeit ohne Fassungshinweis.
       const namen = leseBannerStand().flatMap(
         (b) => b.gliederung?.kategorien.flatMap((k) => k.gruppen.flatMap((g) => g.namen)) ?? [],
       );
       expect(namen.filter((n) => n.name === titel)).toEqual([
         {
           name: titel,
-          hinweise: [
-            MELDUNGSGRUND_HINWEIS[
-              original ? 'euOriginalStattKonsolidiert' : 'euKonsolidiertStattOriginal'
-            ],
-          ],
+          hinweise: original ? [MELDUNGSGRUND_HINWEIS.euKonsolidierteFassungNichtGeladen] : [],
         },
       ]);
       const [geladen] = (await ladeGesetzBestand()).liste;

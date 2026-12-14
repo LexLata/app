@@ -5,7 +5,6 @@ import { alsSuchverzeichniseintrag } from '@/test/suchverzeichnis/suchverzeichni
 import { beforeEach, expect, it, vi } from 'vitest';
 import { importindexFixture } from '@/test/import/europaImportFixtures';
 import {
-  ermittleFaelligeGesetze,
   ermittleAktualisierbareGesetze,
   type AktualisierbareGesetzeErgebnis,
 } from '@/lib/import/gesetzesimport/gesetzesimport.index';
@@ -27,7 +26,8 @@ function gesetz(kurztitel: string, normgeber = 'de-bund', zeit?: number) {
     langtitel: '',
     elemente: [],
     hatGliederungsartikel: false,
-    ...(zeit === undefined ? {} : { verarbeitungszeit: new Date(zeit) }),
+    quellabrufzeitVorhanden: true,
+    ...(zeit === undefined ? {} : { quellabrufzeit: new Date(zeit) }),
   });
 }
 beforeEach(() => {
@@ -96,19 +96,5 @@ it('liest bei leerem oder fremdem Bestand keinen Index', async () => {
       nichtImImportindex: [],
     });
   }
-  expect(io.lesen).not.toHaveBeenCalled();
-});
-it('wählt je Gesetz überschrittene und genau erreichte Fälligkeit sowie nie geprüfte Gesetze', () => {
-  const alt = gesetz('Alt', 'de-bund', 800);
-  const grenze = gesetz('Grenze', 'de-bw', 900);
-  const nie = gesetz('Nie', 'eu');
-  expect(
-    ermittleFaelligeGesetze(
-      [alt, gesetz('Frisch', 'de-bund', 901), grenze, nie, gesetz('Fremd', 'europarat', 0)],
-      100,
-      1000,
-    ),
-  ).toEqual([alt, grenze, nie]);
-  expect(ermittleFaelligeGesetze([], 100, 1000)).toEqual([]);
   expect(io.lesen).not.toHaveBeenCalled();
 });

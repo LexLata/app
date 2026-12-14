@@ -5,7 +5,7 @@ import {
   importindexAnsichtNativ,
   bereiteImportindexDateienVor,
 } from '@/test/import/importindexAnsichtUmgebung';
-import { act, useEffect, useRef } from 'react';
+import { act, useEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { useOeffnenLinkNavigation } from '@/hooks/useOeffnenLinkNavigation';
@@ -26,9 +26,7 @@ const fehler = vi.fn();
 const oeffnen = vi.fn();
 function Host() {
   const steuerung = useOeffnenLinkSteuerung(oeffnen);
-  const importindexVorbereitungRef = useRef<Promise<void> | null>(Promise.resolve());
   const ausfuehren = useOeffnenLinkNavigation({
-    importindexVorbereitungRef,
     zeigeSuchfehler: fehler,
   });
   useEffect(() => {
@@ -56,7 +54,7 @@ beforeEach(async () => {
     expect(importindexAnsichtNativ.listener.has('importindex-geaendert')).toBe(true),
   );
   importindexAnsichtNativ.listener.get('importindex-geaendert')?.({
-    payload: { kategorie: 'de-bund', absender: 'fenster-a' },
+    payload: { kategorie: 'de-bund', inhaltGeaendert: true, absender: 'fenster-a' },
   });
   const container = document.createElement('main');
   document.body.append(container);
@@ -213,7 +211,7 @@ it('lädt das bereits aktuelle Teilergebnis nach Invalidierung im Ladevorgang ni
     ),
   ).toHaveLength(9);
   importindexAnsichtNativ.listener.get('importindex-geaendert')?.({
-    payload: { kategorie: 'de-bund', absender: 'fenster-a' },
+    payload: { kategorie: 'de-bund', inhaltGeaendert: true, absender: 'fenster-a' },
   });
   freigeben();
   expect(await lauf).toBe('erledigt');
@@ -236,7 +234,7 @@ it.each([false, true])(
     const invalidiert = laden.then(() => {
       importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', bund(false));
       importindexAnsichtNativ.listener.get('importindex-geaendert')?.({
-        payload: { kategorie: 'de-bund', absender: 'fenster-a' },
+        payload: { kategorie: 'de-bund', inhaltGeaendert: true, absender: 'fenster-a' },
       });
     });
     await start;
@@ -289,6 +287,22 @@ it.each([
   expect(fehler).not.toHaveBeenCalled();
 });
 
+it('öffnet nach der Indexprüfung einen Importpräfix vor einem installierten Teiltreffer', async () => {
+  const installiert = gesetzDarstellung({ kurztitel: 'AltNeuG' });
+  importindexAnsichtNativ.lokal.set(
+    'cache/suchverzeichnis.json',
+    suchverzeichnisTestdatei([installiert]),
+  );
+  importindexAnsichtNativ.lokal.set('importindizes/de-bund.xml', bund(true));
+  expect(await navigieren({ type: 'oeffnen', suchtext: 'neu' }, async () => true, oeffnen)).toBe(
+    'erledigt',
+  );
+  expect(oeffnen).toHaveBeenCalledExactlyOnceWith(
+    { gesetzesreferenz: { kurztitel: 'NeuG', normgeber: 'de-bund' } },
+    expect.objectContaining({ suche: expect.objectContaining({ abrufkennung: 'neug' }) }),
+  );
+  expect(fehler).not.toHaveBeenCalled();
+});
 it.each([' § ', '99999'])('öffnet bei %j keinen bloßen Vorschlag automatisch', async (suchtext) => {
   const gesetz = gesetzDarstellung({ kurztitel: 'GG' });
   importindexAnsichtNativ.lokal.set(

@@ -191,7 +191,7 @@ async function ladeEintraege(
   meldungEmpfangen =
     empfangen &&
     erzeugeAktionsMeldungsWeiterleitung(empfangen, (meldung) =>
-      empfangen({ ...meldung, text: `Bestandsdatei ‚${pfad}': ${meldung.text}` }),
+      empfangen({ ...meldung, text: `Bestandsdatei „${pfad}“: ${meldung.text}` }),
     );
   let xml = meldungEmpfangen
     ? await appDatenLesenGeschuetzt(pfad, WURZEL, token, undefined, meldungEmpfangen)
@@ -356,4 +356,37 @@ export async function bereinigeAusgewaehlteGesetzeNachLoeschung(
       });
     return false;
   }
+}
+
+/**
+ * Startbereinigung (Mobile): entfernt Ausgewählte Gesetze, deren Gesetz außerhalb der App
+ * entfernt wurde. Das Prädikat darf nur die verlässlich festgestellte Abwesenheit bestätigen;
+ * `abschluss` übernimmt unter weiterer Prüfung (gleicher Vertrag wie die Kurzbefehlsbereinigung).
+ */
+export async function bereinigeAusgewaehlteGesetzeBeimStart(
+  fehlt: (gesetz: Gesetzesreferenz) => boolean | Promise<boolean>,
+  abschluss?: (
+    uebernehmen: (fehltWeiterhin: (gesetz: Gesetzesreferenz) => boolean) => Promise<void>,
+  ) => Promise<void>,
+): Promise<void> {
+  const entfernt = await mitDateiSperre(AUSGEWAEHLTE_GESETZE_DATEIPFAD, async (token) => {
+    const bisherige = await ladeEintraege(token);
+    const fehlende = new Set<string>();
+    for (const gesetz of bisherige)
+      if (await fehlt(gesetz)) fehlende.add(gesetzesreferenzSchluessel(gesetz));
+    if (fehlende.size === 0) return false;
+    let geschrieben = false;
+    const uebernehmen = async (fehltWeiterhin: (gesetz: Gesetzesreferenz) => boolean) => {
+      const verbleibend = bisherige.filter(
+        (g) => !(fehlende.has(gesetzesreferenzSchluessel(g)) && fehltWeiterhin(g)),
+      );
+      if (verbleibend.length === bisherige.length) return;
+      await schreibeEintraege(verbleibend, token);
+      geschrieben = true;
+    };
+    if (abschluss) await abschluss(uebernehmen);
+    else await uebernehmen(() => true);
+    return geschrieben;
+  });
+  if (entfernt) await nutzerdatenAenderungMelden('ausgewaehlte-gesetze-geaendert');
 }

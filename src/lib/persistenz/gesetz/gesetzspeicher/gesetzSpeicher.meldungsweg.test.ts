@@ -68,7 +68,7 @@ beforeEach(() => {
     async (befehl: string, args: { relativerPfad: string; inhalt: string }) => {
       if (befehl === 'datei_sperre_erwerben') return 'token';
       if (befehl === 'datei_sperre_freigeben') return;
-      if (befehl === 'atomar_datei_schreiben') {
+      if (befehl === 'atomar_datei_schreiben' || befehl === 'aktualisiere_gesetzesmetadaten') {
         io.dateien.set(args.relativerPfad, args.inhalt);
         return;
       }
@@ -94,7 +94,13 @@ function scheitereNativeOperation(befehl: string, pfad: string, fehler: unknown)
   );
 }
 function speichere(inhaltGeaendert = true) {
-  return speichereGesetz(gesetz(), '<gesetz/>', { inhaltGeaendert, meldungEmpfangen: empfangen });
+  return speichereGesetz(
+    gesetz(),
+    '<gesetz/>',
+    inhaltGeaendert
+      ? { inhaltGeaendert: true, meldungEmpfangen: empfangen }
+      : { inhaltGeaendert: false, erwartetesXML: '<gesetz/>', meldungEmpfangen: empfangen },
+  );
 }
 
 it('Vorabfehler bleibt beim ausdrücklichen Empfänger und verhindert jegliches Schreiben', async () => {

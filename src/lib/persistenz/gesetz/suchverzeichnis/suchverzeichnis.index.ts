@@ -1,7 +1,7 @@
 /** Liest das abgeleitete Suchverzeichnis ohne Abgleich mit dem Gesetzesordner. */
 export {
   leseSuchverzeichnis,
-  mitSuchverzeichnisFuerKurzbefehlsbereinigung,
+  mitSuchverzeichnisFuerStartbereinigung,
   type Suchverzeichnis,
 } from './suchverzeichnisDatei';
 
@@ -9,7 +9,6 @@ export {
  * erlaubt Aussagen über fehlende Gesetze. */
 export {
   gleicheSuchverzeichnisAb,
-  leseAbgeglichenesSuchverzeichnis,
   type SuchverzeichnisAbgleichErgebnis,
   type SuchverzeichnisFortschritt,
 } from './suchverzeichnisAbgleich';

@@ -8,6 +8,7 @@ import type {
   AppUpdateInstallationsergebnis,
   AppUpdatePruefergebnis,
   AppUpdateMeldung,
+  AppUpdateZustaendigkeitMeldung,
 } from '@/lib/domain/app/appUpdate';
 
 type GesetzdateiStempel = {
@@ -30,8 +31,18 @@ type TextErgebnis = string;
 type OptionalerText = string | null;
 type Wahrheitswert = boolean;
 type PfadArgumente = { relativerPfad: string };
+type AppVorgangsbereich = 'datenbankindex' | 'voll_lauf';
+export type IndexAbrufFehler =
+  | { art: 'abbruch' }
+  | { art: 'http'; status: number }
+  | { art: 'abruf' | 'version' | 'ungueltig' | 'speichern'; meldung: string };
+export type NativerIndexabschluss = { Ok: string } | { Err: IndexAbrufFehler };
+type AppVorgangsbeginn =
+  | { art: 'erworben'; token: string }
+  | { art: 'belegt' }
+  | { art: 'index'; ergebnis: NativerIndexabschluss };
 type DateiArgumente = PfadArgumente & { token?: string; vorgang?: string };
-type SchreibArgumente = DateiArgumente & { inhalt: string; nurVerarbeitungszeit?: boolean };
+type SchreibArgumente = DateiArgumente & { inhalt: string };
 type ArchivArgumente = DateiArgumente & { erwarteterInhalt: string };
 type ArchivErgebnis = {
   status: 'archiviert' | 'fehlt' | 'veraendert' | 'gesichert_aber_nicht_entfernt';
@@ -92,8 +103,8 @@ type KuerzelArgumente = { kuerzel: string };
 type DokArgumente = { dokId: string };
 type UrlArgumente = { url: string };
 type BerichtArgumente = { zeitstempel: string; inhalt: string };
+type InhaltArgumente = { inhalt: string };
 type XmlArgumente = { xml: string };
-type GesetzArgumente = XmlArgumente & { normgeber: string; kurztitel: string };
 type Ausgabeart = 'detail' | 'ergebnis' | 'status';
 type ZeilenArgumente = { zeile: string; art?: Ausgabeart };
 type CodeArgumente = { code: number };
@@ -105,15 +116,15 @@ type ArbeitsdateiArgumente = {
   art: Dateiart;
   kurztitel: string;
 };
-type Dateistand = {
-  quellen: string[];
-  gesetzesxml: string[];
-  konsolidiert: string[];
-  original: string[];
-};
 type AuftragErgebnis = EntwicklerlaufAuftrag | null;
 type StartaufgabenAuftrag = { kennung: number; schritt: number };
 type Startaufgabe = StartaufgabenAuftrag | null;
+type StartaufgabenVorbehalt = { nutzbar: boolean; meldung: string };
+type StartaufgabenStand = {
+  schritt: number;
+  fehler: { schritt: number; meldung: string } | null;
+  vorbehalte: Array<StartaufgabenVorbehalt & { schritt: number }>;
+};
 
 type MobileDateiauswahl =
   | { status: 'ausgewaehlt'; kennung: string; dateien: { name: string; groesse: number }[] }
@@ -153,13 +164,27 @@ export interface Befehlsverzeichnis {
   ios_markierungsfeld_fokussieren: { argumente: { kennung: string }; ergebnis: KeinErgebnis };
   startaufgaben_anmelden: { argumente: AnmeldungArgumente; ergebnis: Startaufgabe };
   startaufgaben_lesen: { argumente: AnmeldungArgumente; ergebnis: Startaufgabe };
-  startaufgaben_fortschritt: { argumente: KeineArgumente; ergebnis: number };
+  startaufgaben_fortschritt: { argumente: KeineArgumente; ergebnis: StartaufgabenStand };
   startaufgaben_abschliessen: {
-    argumente: AnmeldungArgumente & { kennung: number; schritt: number };
+    argumente: AnmeldungArgumente &
+      StartaufgabenAuftrag & { vorbehalt?: StartaufgabenVorbehalt | null };
     ergebnis: Startaufgabe;
   };
+  /** Nur der aktuelle Auftrag des Besitzers; sperrt Folgeschritte bis zur Wiederholung. */
+  startaufgaben_fehlschlagen: {
+    argumente: AnmeldungArgumente & StartaufgabenAuftrag & { meldung: string };
+    ergebnis: boolean;
+  };
+  /** Gibt einen fehlgeschlagenen Schritt erneut frei; false ohne Fehler. */
+  startaufgaben_wiederholen: { argumente: KeineArgumente; ergebnis: boolean };
+  startaufgaben_vorbehalt_aufheben: { argumente: { schritt: number }; ergebnis: KeinErgebnis };
   startaufgaben_abmelden: { argumente: AnmeldungArgumente; ergebnis: KeinErgebnis };
   // App-Update (nur Desktop)
+  app_update_zustaendigkeit: {
+    argumente: KeineArgumente;
+    ergebnis: AppUpdateZustaendigkeitMeldung;
+  };
+  app_update_store_produktseite_oeffnen: { argumente: KeineArgumente; ergebnis: KeinErgebnis };
   app_update_zustand: { argumente: KeineArgumente; ergebnis: AppUpdateMeldung };
   app_update_pruefen: {
     argumente: { anlass: AppUpdateAnlass };
@@ -191,8 +216,13 @@ export interface Befehlsverzeichnis {
     ergebnis: GesetzdateiStempel[];
   };
   // Dateien und Archivierung
+  importindex_existiert: { argumente: { relativerPfad: string }; ergebnis: boolean };
   app_daten_loeschen: { argumente: DateiArgumente; ergebnis: KeinErgebnis };
   atomar_datei_schreiben: { argumente: SchreibArgumente; ergebnis: KeinErgebnis };
+  aktualisiere_gesetzesmetadaten: {
+    argumente: PfadArgumente & { inhalt: string; token: string; erwartet: string };
+    ergebnis: KeinErgebnis;
+  };
   archiviere_beschaedigte_datei: { argumente: ArchivArgumente; ergebnis: ArchivErgebnis };
   sichere_abweichende_version: { argumente: DateiArgumente; ergebnis: TextErgebnis };
   /** Absoluter Datenordner aus der einzigen nativen Auflösung (alle Plattformen). */
@@ -202,6 +232,15 @@ export interface Befehlsverzeichnis {
   /** Öffnet den Datenordner bzw. einen existierenden Ordner darin im Dateimanager (Desktop). */
   datenordner_oeffnen: { argumente: { relativerOrdner?: string }; ergebnis: KeinErgebnis };
   // Sperren
+  datenbankindex_lesen: { argumente: KeineArgumente; ergebnis: OptionalerText };
+  app_vorgang_beginnen: {
+    argumente: { bereich: AppVorgangsbereich };
+    ergebnis: AppVorgangsbeginn;
+  };
+  app_vorgang_abschliessen: {
+    argumente: { bereich: AppVorgangsbereich; token: string; index?: NativerIndexabschluss };
+    ergebnis: NativerIndexabschluss | null;
+  };
   datei_sperre_erwerben: { argumente: PfadArgumente; ergebnis: TextErgebnis };
   datei_sperre_freigeben: { argumente: TokenArgumente; ergebnis: KeinErgebnis };
   datei_sperre_unterbrechen: { argumente: TokenArgumente; ergebnis: KeinErgebnis };
@@ -284,7 +323,6 @@ export interface Befehlsverzeichnis {
   lade_landesrecht_dokumentseite: { argumente: UrlArgumente; ergebnis: TextErgebnis };
   // Entwicklerlauf
   entwicklerlauf_bericht_schreiben: { argumente: BerichtArgumente; ergebnis: TextErgebnis };
-  entwicklerlauf_dateistand: { argumente: KeineArgumente; ergebnis: Dateistand };
   entwicklerlauf_arbeitsdatei_lesen: { argumente: ArbeitsdateiArgumente; ergebnis: OptionalerText };
   entwicklerlauf_arbeitsdatei_schreiben: {
     argumente: ArbeitsdateiArgumente & { inhalt: string };
@@ -302,9 +340,9 @@ export interface Befehlsverzeichnis {
   entwicklerlauf_auftrag: { argumente: KeineArgumente; ergebnis: AuftragErgebnis };
   entwicklerlauf_datei_lesen: { argumente: KeineArgumente; ergebnis: OptionalerText };
   entwicklerlauf_datei_schreiben: { argumente: XmlArgumente; ergebnis: KeinErgebnis };
-  entwicklerlauf_gesetz_schreiben: { argumente: GesetzArgumente; ergebnis: KeinErgebnis };
   entwicklerlauf_ausgabe: { argumente: ZeilenArgumente; ergebnis: KeinErgebnis };
   entwicklerlauf_beenden: { argumente: CodeArgumente; ergebnis: KeinErgebnis };
+  entwicklerlauf_antwort_schreiben: { argumente: InhaltArgumente; ergebnis: KeinErgebnis };
   // Menü
   menu_normstatus_melden: {
     argumente: {

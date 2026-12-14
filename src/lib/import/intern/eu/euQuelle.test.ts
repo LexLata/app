@@ -55,7 +55,8 @@ it('bewahrt Archive und Metadaten und konvertiert ohne weiteren Abruf reproduzie
     '<fassung art="konsolidiert" stichtag="2016-05-04" erwaegungsgruendeErgaenzt="true"/>',
   );
   expect(konvertiert.xml).not.toContain('<aenderungsvermerk>');
-  expect(konvertiert.xml).toContain('<letzteNeuerung>2026-10-25T12:00:00Z</letzteNeuerung>');
+  expect(konvertiert.xml).toContain('<quellabrufzeit>2026-10-25T12:00:00Z</quellabrufzeit>');
+  expect(konvertiert.xml).not.toContain('<letzteNeuerung>');
   expect(konvertiert.xml).toContain('<fundstelle>ABl. L 119 vom 4.5.2016, S. 1</fundstelle>');
   expect(konvertiert.xml).toContain('<ausfertigung>2016-04-27</ausfertigung>');
   expect(io.fetch).toHaveBeenCalledTimes(3);

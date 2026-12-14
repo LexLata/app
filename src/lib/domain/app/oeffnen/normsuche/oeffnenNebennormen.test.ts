@@ -96,7 +96,7 @@ it('beschränkt den Rückfall mit Präfix und erhält ohne Präfix ein Einzelzie
   const g3 = gesetz(['Art. 1', 'Anlage 1'], 'G3');
   const g4 = gesetz(['§ 9'], 'G4');
   for (const [eingabe, erwartet] of [
-    ['1', ['§ 1', 'Muster 1', 'Art. 1']],
+    ['1', ['Muster 1', 'Art. 1', '§ 1']],
     ['§ 1', ['§ 1']],
     ['Art. 1', ['Art. 1']],
   ] as const) {

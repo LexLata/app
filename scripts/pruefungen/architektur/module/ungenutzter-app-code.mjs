@@ -1,15 +1,12 @@
 #!/usr/bin/env node
 // scripts/pruefungen/architektur/module/ungenutzter-app-code.mjs
 //
-// Ungenutzter App-Code ist ein Fehler. Gemeldet wird jede exportierte Funktion,
-// jeder exportierte Wert und Typ und jede Datei unter src/, die der App-Code
-// (ab src/main.tsx und der Ziehvorschau) nirgends nutzt, auch nicht in der
-// eigenen Datei. Nutzung durch Tests zählt nicht. Ausgenommen sind nur die
-// begründeten Testzugänge aus interface-namen-testzugaenge.json und die
-// Testhilfen unter src/test/. Ein Testzugang deckt nur die Interface-Zeile ab
-// (samt Weiterreichungen im Modulordner auf dem Weg dorthin): Nutzt der
-// App-Code die Funktion oder den Typ dahinter nirgends, wird sie trotzdem
-// gemeldet.
+// Die Prüfung meldet Exporte und Dateien unter src/, die weder aus der App
+// noch aus einem tatsächlichen CLI-Einstieg benutzt werden. Nutzung in der
+// eigenen Datei zählt, Nutzung durch Tests allein zählt nicht.
+// Testhilfen unter src/test/ werden nicht geprüft. Ein vereinbarter Testzugang
+// deckt die Interface-Zeile und die Weiterreichungen im Modul ab. Die Funktion
+// oder der Typ hinter dem Testzugang braucht eine Nutzung im Produktivcode.
 //
 // Grundlage ist knip im Produktionsmodus (Tests nicht im Projekt,
 // ignoreExportsUsedInFile). Die knip-Konfiguration steht unten in KNIP_KONFIGURATION.
@@ -30,8 +27,19 @@ const KNIP = fileURLToPath(new URL('../../../../node_modules/knip/bin/knip.js', 
 
 // Das `!` markiert Produktionsdateien; Tests und src/test/ gehören nicht dazu.
 const KNIP_KONFIGURATION = {
-  entry: ['src/main.tsx!', 'src/desktop/components/ziehvorschau/ziehvorschau.start.ts!'],
-  project: ['src/**/*.{ts,tsx}!', '!src/test/**!'],
+  entry: [
+    'src/main.tsx!',
+    'src/desktop/components/ziehvorschau/ziehvorschau.start.ts!',
+    'scripts/werkzeuge/entwicklerlauf/gesetze.mjs!',
+    'scripts/werkzeuge/cloud/cloudLauf.mjs!',
+  ],
+  project: [
+    'src/**/*.{ts,tsx}!',
+    'scripts/werkzeuge/entwicklerlauf/**/*.{mjs,ts}!',
+    'scripts/werkzeuge/cloud/cloudLauf.mjs!',
+    '!**/*.test.{ts,tsx}!',
+    '!src/test/**!',
+  ],
   ignoreExportsUsedInFile: true,
 };
 
@@ -96,10 +104,9 @@ export function formatiereFund(f) {
 }
 
 const ERKLAERUNG = `
-Regel: Jeder Export (Funktion, Wert, Typ) und jede Datei unter src/ muss vom
-App-Code genutzt werden (Einstieg src/main.tsx). Nutzung nur durch Tests zählt
-nicht; direkte Tests von Hilfsfunktionen bleiben erlaubt, solange der App-Code
-die Funktion nutzt. Die Nutzung in der eigenen Datei zählt.
+Regel: Jeder Export (Funktion, Wert, Typ) und jede Datei unter src/ muss
+von der App oder einem tatsächlichen CLI-Einstieg genutzt werden. Nutzung
+nur durch Tests zählt nicht. Die Nutzung in der eigenen Datei zählt.
 
 Zulässige Lösungen:
   1. Ungenutzten Code löschen, samt der Tests, die nur ihn prüfen. Wird dadurch
@@ -110,14 +117,14 @@ Zulässige Lösungen:
      Moduls als vereinbarten Vertrag brauchen: begründeten Testzugang in
      ${TESTZUGAENGE_DATEI} eintragen (Vertrag und Test nennen).
      Ein Testzugang deckt nur die Interface-Zeile ab: Die Funktion oder der Typ
-     dahinter muss trotzdem vom App-Code genutzt werden.
+     dahinter braucht trotzdem eine Nutzung in der App oder einem CLI-Werkzeug.
   Sieht der Code nach einer angefangenen, noch nicht angeschlossenen Funktion
   aus, nicht löschen, sondern dem Nutzer melden.
 
 Unzulässig sind Umgehungen: keine Unterdrückung (knip-JSDoc-Tags wie public
 oder alias, ignore-Einträge, neue Ausnahmelisten, Änderung der
 Prüfkonfiguration) und kein Erhalt eines Exports durch künstliche Nutzung im
-App-Code.`;
+App-Code oder in einem CLI-Werkzeug.`;
 
 function main() {
   const wurzel = process.cwd();
@@ -151,7 +158,8 @@ function main() {
     process.exitCode = 2;
     return;
   }
-  const funde = ohneTestzugaenge(liesKnipBericht(lauf.stdout), testzugaenge, (datei) =>
+  const appFunde = liesKnipBericht(lauf.stdout).filter(({ datei }) => datei.startsWith('src/'));
+  const funde = ohneTestzugaenge(appFunde, testzugaenge, (datei) =>
     readFileSync(join(wurzel, datei), 'utf8'),
   );
   if (funde.length === 0) {

@@ -11,16 +11,9 @@ import { hoereGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommuni
 import {
   beiSuchverzeichnisVorbereitung,
   holeSuchverzeichnisFortschritt,
-  bereiteSuchverzeichnisVor,
 } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { bereiteInstallierteOeffnenSuchdatenVor } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { meldeSpeicherauskunft } from '@/lib/utils/speicherMessung';
-
-export function useSuchverzeichnisAbgleich(startAbgeschlossen: boolean) {
-  useEffect(() => {
-    if (startAbgeschlossen) void bereiteSuchverzeichnisVor();
-  }, [startAbgeschlossen]);
-}
 
 // Platzhalter bis zum ersten Lesen; unterscheidet „noch unbekannt“ von „leer“.
 const UNGELESEN: Suchverzeichnis = { abgeglichen: false, eintraege: [] };

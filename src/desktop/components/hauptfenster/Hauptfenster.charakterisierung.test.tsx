@@ -121,7 +121,16 @@ vi.mock('@/desktop/hooks/useFensterstartInitialisierung', () => ({
     useEffect(() => {
       nativ.protokoll.push('beimAppStart:update');
     });
-    return { startAbgeschlossen: nativ.startFertig, startaufgabenBereit: nativ.startFertig };
+    return {
+      startAbgeschlossen: nativ.startFertig,
+      startaufgabenBereit: nativ.startFertig,
+      fensterstart: nativ.startFertig ? 'abgeschlossen' : 'laeuft',
+      startaufgaben: {
+        importindizesVorbereiten: async () => {},
+        nachrangigeSchritteZurueckhalten: () => () => {},
+      },
+      importindizesVorbereiten: async () => {},
+    };
   },
 }));
 vi.mock('@/hooks/useOeffnenLinkNavigation', () => ({
@@ -255,9 +264,9 @@ it('erhält Mount-, Aktualisierungs- und Aufräumreihenfolge der Starteffekte', 
     'restore:mount',
     'restore:update',
     'tiefenlinks:mount',
-    'oeffnenLink:mount',
     'beimAppStart:mount',
     'beimAppStart:update',
+    'oeffnenLink:mount',
     'intern:mount',
     'intern:update',
   ]);
@@ -273,8 +282,8 @@ it('erhält Mount-, Aktualisierungs- und Aufräumreihenfolge der Starteffekte', 
   expect(nativ.protokoll).toEqual([
     'restore:cleanup',
     'tiefenlinks:cleanup',
-    'oeffnenLink:cleanup',
     'beimAppStart:cleanup',
+    'oeffnenLink:cleanup',
     'intern:cleanup',
   ]);
 });

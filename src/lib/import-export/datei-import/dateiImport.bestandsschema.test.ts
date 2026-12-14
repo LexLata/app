@@ -54,7 +54,7 @@ it.each([
   ],
   [
     'einstellungen/gesetzeskurzbefehle.xml',
-    '<gesetzeskurzbefehle version="1"><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">e</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>',
+    '<gesetzeskurzbefehle version="1"><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">g</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>',
   ],
   [
     'nichtamtliche-titel/BGB_de-bund-nichtamtliche-titel.xml',

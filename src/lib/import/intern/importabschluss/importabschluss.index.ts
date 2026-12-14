@@ -16,11 +16,7 @@ export { taggeUndSpeichereGesetzesXML } from '@/lib/import/intern/importabschlus
  * unlesbares XML oder ein zum XML unpassender Normgeber wirft vor Quellenzugriff.
  */
 export { taggeGesetzesXML } from './gesetzesXMLVerweise';
-/** Taggt mit dem Referenzkontext des laufenden Vorgangs; unlesbares XML oder ein
- * unpassender Normgeber werfen. Beschafft keinen eigenen Kontext und speichert nicht.
- */
-export { taggeGesetzesXMLMitKontext } from './gesetzesXMLVerweise';
-/** Vergleich ignoriert Verarbeitungszeit; neu/unveraendert/geaendert.
+/** Vergleich ignoriert Quellabrufzeit; neu/unveraendert/geaendert.
  * Reiner Bestandsvergleich, keine Speicherung; Leseprobleme können werfen.
  */
 export { vergleicheGesetzesXMLMitBestand } from '@/lib/import/intern/importabschluss/gesetzImportAbschluss';
@@ -54,3 +50,7 @@ export type { ReferenzKontext } from './referenzKontext';
 export { pruefeReparaturreferenz } from './gesetzImportZiel';
 
 export { pruefeDateibestandVorErstimport } from './gesetzImportZiel';
+
+/** Speichert fertig verarbeitetes GesetzesXML. Der erwartete Stand aktiviert den
+ * nativen Q/N-Schreibweg. Aufrufer koordinieren den Gesetzesvorgang. */
+export { speichereImportGesetz } from './gesetzImportSpeichern';

@@ -4,7 +4,7 @@ import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungN
 import { act } from 'react';
 import { assert, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
-import { OeffnenScreenFixture } from '@/test/suchverzeichnis/OeffnenScreenFixture';
+import { MobileNormmodusErgebnisseFixture } from '@/test/suchverzeichnis/MobileNormmodusErgebnisseFixture';
 import { suchverzeichnisTestdatei } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 import { importindexFixture } from './europaImportFixtures';
 const dom = domTestWurzel();
@@ -39,7 +39,9 @@ it.each(['fehler', 'teilweise', 'erfolgreich'])(
     };
     const protokoll = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
-      await act(async () => dom.root.render(<OeffnenScreenFixture onGesetzGewaehlt={() => {}} />));
+      await act(async () =>
+        dom.root.render(<MobileNormmodusErgebnisseFixture onGesetzGewaehlt={() => {}} />),
+      );
       const input = dom.host.querySelector('input');
       const setzen = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
       assert(input && setzen);

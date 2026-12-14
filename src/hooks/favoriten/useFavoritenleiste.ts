@@ -69,7 +69,7 @@ export function useFavoritenleiste({
       if (e.metaKey || e.ctrlKey) return;
       // Overlay-Guard: analog zu usePfeilNavigation.ts/useKlappstufenNavigation.ts/
       // useTastenkuerzel.ts. Ohne diese Prüfung feuerte der globale Listener
-      // auch, wenn z.B. das Öffnen-Overlay gerade öffnet und der erste
+      // auch, wenn z.B. das Suchoverlay gerade öffnet und der erste
       // Tastendruck (Buchstabe) noch auf document.body statt auf dem Such-
       // Input landet (Fokus-Race beim Öffnen) – dadurch sprang normScrollen
       // fälschlich zu einem gespeicherten Favoriten.

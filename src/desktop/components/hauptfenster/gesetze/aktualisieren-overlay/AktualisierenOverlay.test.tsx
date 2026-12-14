@@ -16,7 +16,15 @@ const io = vi.hoisted(() => ({
   invoke: vi.fn(),
   fetch: vi.fn(),
   registriere: vi.fn(),
+  datenbank: vi.fn(),
 }));
+// Gültiger Datenbankindex ohne Angebote: Die Sammelaktion prüft dann alle Gesetze direkt.
+const LEERER_DATENBANKINDEX = {
+  art: 'index',
+  ergebnis: {
+    Ok: '<datenbankindex version="1"><infos><verarbeitungszeit>2026-12-01T00:00:00Z</verarbeitungszeit></infos><inhalt/></datenbankindex>',
+  },
+};
 vi.mock('@tauri-apps/plugin-fs', () => ({ readTextFile: io.lesen }));
 vi.mock('@tauri-apps/api/path', () => ({
   join: async (...teile: string[]) => teile.join('/'),
@@ -26,7 +34,9 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: mitDatenordner((name, ...argumente) =>
     name === 'import_aktualisierung_starten'
       ? io.registriere(...argumente)
-      : io.invoke(name, ...argumente),
+      : name === 'app_vorgang_beginnen'
+        ? io.datenbank()
+        : io.invoke(name, ...argumente),
   ),
 }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: io.fetch }));
@@ -87,6 +97,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   alleBannerSchliessen();
   io.registriere.mockImplementation(async ({ vorgangskennung }) => vorgangskennung);
+  io.datenbank.mockResolvedValue(LEERER_DATENBANKINDEX);
   io.lesen.mockResolvedValue(index);
   io.invoke.mockImplementation(async (name: string) =>
     name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten' ? true : null,
@@ -168,8 +179,8 @@ it('liest bei neuer Arrayinstanz, Reihenfolge und Prüfzeit nicht erneut und zei
   await zeichne([gesetz('BGB'), gesetz('GG')]);
   const gelesen = io.lesen.mock.calls.length;
   await zeichne([
-    { ...gesetz('GG'), verarbeitungszeit: new Date('2026-11-01') },
-    { ...gesetz('BGB'), verarbeitungszeit: new Date('2026-11-02') },
+    { ...gesetz('GG'), quellabrufzeit: new Date('2026-11-01'), quellabrufzeitVorhanden: true },
+    { ...gesetz('BGB'), quellabrufzeit: new Date('2026-11-02'), quellabrufzeitVorhanden: true },
   ]);
   expect(io.lesen).toHaveBeenCalledTimes(gelesen);
   expect(h.host.textContent).toContain('1.\u00a0November 2026');
@@ -197,9 +208,14 @@ it('fokussiert die Suche und filtert Kurz- und Langtitel; Enter aktualisiert nur
   document.body.append(h.host);
   try {
     await zeichne([
-      { ...gesetz('BGB'), verarbeitungszeit: new Date('2026-11-01') },
-      { ...gesetz('GG'), langtitel: 'Grundgesetz', verarbeitungszeit: new Date('2026-11-02') },
-      { ...gesetz('MKH'), verarbeitungszeit: new Date('2026-10-01') },
+      { ...gesetz('BGB'), quellabrufzeit: new Date('2026-11-01'), quellabrufzeitVorhanden: true },
+      {
+        ...gesetz('GG'),
+        langtitel: 'Grundgesetz',
+        quellabrufzeit: new Date('2026-11-02'),
+        quellabrufzeitVorhanden: true,
+      },
+      { ...gesetz('MKH'), quellabrufzeit: new Date('2026-10-01'), quellabrufzeitVorhanden: true },
     ]);
     expect(document.activeElement).toBe(h.host.querySelector('input'));
     await act(async () => {
@@ -227,7 +243,7 @@ it('zeigt den leeren Suchzustand und sperrt Sammelbutton und Enter', async () =>
   await zeichne([gesetz('BGB')]);
   await filtereUnicodeTitel('NFC', 'GG');
   expect(h.host.textContent).toContain('Keine Treffer.');
-  expect(h.host.textContent).toContain('Zuletzt aktualisiert: –');
+  expect(h.host.textContent).toContain('Zuletzt geprüft: –');
   const sammelbutton = buttons().find((b) => b.textContent === '0 Gesetze aktualisieren');
   expect(sammelbutton?.disabled).toBe(true);
   await act(async () => sammelbutton?.click());
@@ -280,7 +296,10 @@ it('behält die laufende Sammelaktualisierung bei neuen Prüfzeiten ohne erneute
       .find((b) => b.textContent === 'Alle aktualisieren')
       ?.click(),
   );
-  await zeichne([gesetz('GG'), { ...gesetz('BGB'), verarbeitungszeit: new Date('2026-11-02') }]);
+  await zeichne([
+    gesetz('GG'),
+    { ...gesetz('BGB'), quellabrufzeit: new Date('2026-11-02'), quellabrufzeitVorhanden: true },
+  ]);
   expect(io.lesen).toHaveBeenCalledTimes(gelesen);
   expect(h.host.textContent).toContain('BGB');
   expect(h.host.textContent).toContain('Lädt …');
@@ -611,23 +630,22 @@ it('zeigt übersprungene Gesetze neutral und wiederholt nur über die Zeilenakti
   await act(async () => button('Alle aktualisieren').click());
 
   const befunde = [...h.host.querySelectorAll('span')];
-  const belegt = befunde.find(
-    (element) => element.textContent === 'Übersprungen – Gesetz wird bereits bearbeitet',
+  const belegt = befunde.find((element) =>
+    /Übersprungen.*bereits bearbeitet/.test(element.textContent ?? ''),
   );
   assert(belegt);
   expect(belegt.style.color).toBe('var(--text-sekundaer)');
-  expect(h.host.textContent).toContain('Übersprungen – Gesetz ist nicht mehr installiert');
   expect(h.host.textContent).toContain('Keine Gesetze geprüft.');
   expect(belegt.closest('button')).toBeNull();
 
   await filtereUnicodeTitel('NFC', 'GG');
-  expect(h.host.textContent).not.toContain('Übersprungen – Gesetz wird bereits bearbeitet');
+  expect(h.host.textContent).toMatch(/Übersprungen.*nicht mehr auf dem Gerät/);
+  expect(h.host.querySelector('[aria-label="BGB erneut aktualisieren"]')).toBeNull();
   await filtereUnicodeTitel('NFC', 'BGB');
   const wiederholen = h.host.querySelector<HTMLButtonElement>(
     '[aria-label="BGB erneut aktualisieren"]',
   );
   assert(wiederholen);
-  expect(h.host.textContent).toContain('Gesetz wird bereits bearbeitet');
   const sichtbarerBefund = [...h.host.querySelectorAll('span')].find(
     (element) => element.textContent === belegt.textContent,
   );

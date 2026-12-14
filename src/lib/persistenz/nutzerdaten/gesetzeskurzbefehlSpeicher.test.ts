@@ -16,6 +16,7 @@ import { pruefeXmlWohlgeformtheit } from '@/test/plattform/xmlPruefung';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fc from 'fast-check';
 import * as kern from '@/lib/persistenz/kern/kern.index';
+import { emitTo } from '@tauri-apps/api/event';
 import { erzeugeSperreAttrappe } from '@/test/plattform/dateiSperreAttrappe';
 const sperreAttrappe = erzeugeSperreAttrappe();
 const sperreMock = vi.fn(sperreAttrappe);
@@ -56,6 +57,7 @@ vi.mock('@/lib/persistenz/kern/kern.index', async (importOriginal) => ({
   EINSTELLUNGEN_ORDNER: 'einstellungen',
   sicherstelleOrdner: vi.fn(() => Promise.resolve()),
   appDatenLesenGeschuetzt: (...args: [string, string, string?]) => appDatenLesenGeschuetzt(...args),
+  appDatenLesenOhneBereinigung: async (pfad: string) => appDatenSpeicher.get(pfad) ?? null,
   appDatenLesenOderNull: vi.fn((pfad: string) =>
     Promise.resolve(appDatenSpeicher.get(pfad) ?? null),
   ),
@@ -70,17 +72,14 @@ vi.mock('@/lib/persistenz/kern/kern.index', async (importOriginal) => ({
 }));
 
 import {
-  setzeReservierteTastenkuerzel,
-  setzeReservierteTastenkuerzelCodes,
-  gesetzeskurzbefehlVonEvent,
-  gesetzeskurzbefehlAlsText,
   ladeAlleGesetzeskurzbefehle,
   speichereGesetzeskurzbefehl,
   loescheGesetzeskurzbefehl,
   zusammenfuehrenGesetzeskurzbefehle,
   leseGesetzeskurzbefehleRohtext,
+  leseGesetzeskurzbefehleFuerExport,
+  pruefeGesetzeskurzbefehleImport,
   ersetzeGesetzeskurzbefehleDatei,
-  findeGesetzFuerEvent,
 } from './gesetzeskurzbefehlSpeicher';
 import type { Gesetzeskurzbefehl } from './gesetzeskurzbefehlSpeicher';
 
@@ -100,8 +99,6 @@ beforeEach(() => {
     Promise.resolve(appDatenSpeicher.get(pfad) ?? null),
   );
   plattform = 'macos';
-  setzeReservierteTastenkuerzel([]);
-  setzeReservierteTastenkuerzelCodes([]);
 });
 
 // ---------------------------------------------------------------------------
@@ -115,72 +112,9 @@ describe('DATEINAME', () => {
   it('MUTATIONSTEST: schreibt unter dem stabilen Pfad "einstellungen/gesetzeskurzbefehle.xml" (Persistenz-Vertrag)', async () => {
     await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'e', meta: true }),
+      kurzbefehl({ taste: 'g', meta: true }),
     );
     expect([...appDatenSpeicher.keys()]).toEqual(['einstellungen/gesetzeskurzbefehle.xml']);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// findeGesetzFuerEvent
-// ---------------------------------------------------------------------------
-
-describe('findeGesetzFuerEvent', () => {
-  const alle: Record<string, Gesetzeskurzbefehl> = {
-    g1: kurzbefehl({ taste: 'e', meta: true }),
-  };
-
-  function event(overrides: Partial<KeyboardEvent> & { key: string }): KeyboardEvent {
-    return {
-      metaKey: false,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: false,
-      ...overrides,
-    } as KeyboardEvent;
-  }
-
-  it('findet das Gesetz bei exakt passendem Gesetzeskurzbefehl', () => {
-    expect(findeGesetzFuerEvent(event({ key: 'e', metaKey: true }), alle)).toBe('g1');
-  });
-
-  it('gibt null zurück, wenn kein Gesetzeskurzbefehl passt', () => {
-    expect(findeGesetzFuerEvent(event({ key: 'x' }), alle)).toBeNull();
-  });
-
-  it('MUTATIONSTEST: property – weicht GENAU EIN Modifier-Flag vom gespeicherten Gesetzeskurzbefehl ab, gibt es KEIN Match', () => {
-    const gespeichert = kurzbefehl({
-      taste: 'e',
-      meta: true,
-      ctrl: false,
-      shift: true,
-      alt: false,
-    });
-    const daten: Record<string, Gesetzeskurzbefehl> = { g1: gespeichert };
-
-    fc.assert(
-      fc.property(
-        fc.constantFrom<'meta' | 'ctrl' | 'shift' | 'alt'>('meta', 'ctrl', 'shift', 'alt'),
-        (abweichendesFeld) => {
-          const e = event({
-            key: 'e',
-            metaKey: gespeichert.meta,
-            ctrlKey: gespeichert.ctrl,
-            shiftKey: gespeichert.shift,
-            altKey: gespeichert.alt,
-          });
-          const feldZuEventKey = {
-            meta: 'metaKey',
-            ctrl: 'ctrlKey',
-            shift: 'shiftKey',
-            alt: 'altKey',
-          } as const;
-          const eventKey = feldZuEventKey[abweichendesFeld];
-          const eAbweichend = { ...e, [eventKey]: !e[eventKey] };
-          expect(findeGesetzFuerEvent(eAbweichend, daten)).toBeNull();
-        },
-      ),
-    );
   });
 });
 
@@ -194,25 +128,28 @@ describe('gesetzeskurzbefehlGleich (via speichereGesetzeskurzbefehl "doppelt"-Er
   it('gibt "doppelt" zurück, wenn ein ANDERES Gesetz bereits genau diesen Gesetzeskurzbefehl hat', async () => {
     await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'e', meta: true }),
+      kurzbefehl({ taste: 'g', meta: true }),
     );
     const ergebnis = await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'ZPO' }),
-      kurzbefehl({ taste: 'e', meta: true }),
+      kurzbefehl({ taste: 'g', meta: true }),
     );
     expect(ergebnis).toBe('doppelt');
   });
 
   it('erlaubt es, denselben Gesetzeskurzbefehl für DASSELBE Gesetz erneut zu speichern (kein Selbst-Konflikt)', async () => {
+    vi.mocked(emitTo).mockClear();
     await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'e', meta: true }),
+      kurzbefehl({ taste: 'g', meta: true }),
     );
     const ergebnis = await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'e', meta: true }),
+      kurzbefehl({ taste: 'g', meta: true }),
     );
     expect(ergebnis).toBe('ok');
+    expect(kern.nutzerdatenSchreiben).toHaveBeenCalledOnce();
+    expect(emitTo).toHaveBeenCalledOnce();
   });
 
   it('MUTATIONSTEST: property – weicht GENAU EIN Feld (taste/meta/ctrl/shift/alt) vom Gesetzeskurzbefehl eines ANDEREN Gesetzes ab, ist es NICHT "doppelt"', async () => {
@@ -246,279 +183,7 @@ describe('gesetzeskurzbefehlGleich (via speichereGesetzeskurzbefehl "doppelt"-Er
   });
 });
 
-// ---------------------------------------------------------------------------
-// gesetzeskurzbefehlVonEvent - ignorierte reine Modifier-Tasten
-// (mutants 33/34/35/36/37: je ein Wort in der Ignorierliste -> "")
-// ---------------------------------------------------------------------------
-
-describe('gesetzeskurzbefehlVonEvent - ignoriert reine Modifier-Tasten', () => {
-  it.each(['meta', 'control', 'shift', 'alt', 'os', 'super'])(
-    'e.key="%s" (bereits über toLowerCase normalisiert) -> null',
-    (wort) => {
-      expect(
-        gesetzeskurzbefehlVonEvent({
-          key: wort,
-          metaKey: true,
-          ctrlKey: false,
-          shiftKey: false,
-          altKey: false,
-        }),
-      ).toBeNull();
-    },
-  );
-});
-
-// ---------------------------------------------------------------------------
-// gesetzeskurzbefehlVonEvent - ⌥-Code-Ableitung: Guard + Regex-Grenzen
-// (mutants 51/53/54/56/57/62)
-// ---------------------------------------------------------------------------
-
-describe('gesetzeskurzbefehlVonEvent - ⌥-Code-Ableitung (Regex-Grenzen)', () => {
-  it('altKey=false: e.code wird NICHT herangezogen, selbst wenn gesetzt', () => {
-    const result = gesetzeskurzbefehlVonEvent({
-      key: 'x',
-      code: 'KeyS',
-      metaKey: true,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: false,
-    });
-    expect(result?.taste).toBe('x');
-  });
-
-  it('altKey=true, aber e.code NICHT gesetzt: kein Crash, taste bleibt e.key.toLowerCase()', () => {
-    const result = gesetzeskurzbefehlVonEvent({
-      key: 'ß',
-      metaKey: false,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: true,
-    });
-    expect(result?.taste).toBe('ß');
-  });
-
-  it('MUTATIONSTEST: altKey=true, e.code passt WEDER auf das Buchstaben- noch auf das Ziffer-Muster -> taste bleibt unverändert (Fallback-Pfad, deckt den ziffer-Guard ab)', () => {
-    const result = gesetzeskurzbefehlVonEvent({
-      key: 'ArrowUp',
-      code: 'ArrowUp',
-      metaKey: false,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: true,
-    });
-    expect(result?.taste).toBe('arrowup');
-  });
-
-  it('MUTATIONSTEST: Buchstaben-Regex ist am ANFANG verankert - "XKeyS" darf nicht matchen', () => {
-    const result = gesetzeskurzbefehlVonEvent({
-      key: 'ß',
-      code: 'XKeyS',
-      metaKey: false,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: true,
-    });
-    expect(result?.taste).toBe('ß');
-  });
-
-  it('MUTATIONSTEST: Buchstaben-Regex ist am ENDE verankert - "KeySX" darf nicht matchen', () => {
-    const result = gesetzeskurzbefehlVonEvent({
-      key: 'ß',
-      code: 'KeySX',
-      metaKey: false,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: true,
-    });
-    expect(result?.taste).toBe('ß');
-  });
-
-  it('MUTATIONSTEST: Ziffer-Regex ist am ANFANG verankert - "XDigit3" darf nicht matchen', () => {
-    const result = gesetzeskurzbefehlVonEvent({
-      key: '§',
-      code: 'XDigit3',
-      metaKey: false,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: true,
-    });
-    expect(result?.taste).toBe('§');
-  });
-
-  it('MUTATIONSTEST: Ziffer-Regex ist am ENDE verankert - "Digit3X" darf nicht matchen', () => {
-    const result = gesetzeskurzbefehlVonEvent({
-      key: '§',
-      code: 'Digit3X',
-      metaKey: false,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: true,
-    });
-    expect(result?.taste).toBe('§');
-  });
-
-  it('leitet bei ⌥-Kombinationen die physische Taste aus e.code ab (macOS-Sonderzeichen-Problem, z. B. ⌥S -> "ß")', () => {
-    const result = gesetzeskurzbefehlVonEvent({
-      key: 'ß',
-      code: 'KeyS',
-      metaKey: false,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: true,
-    });
-    expect(result?.taste).toBe('s');
-  });
-
-  it('leitet bei ⌥+Ziffer ebenfalls über e.code ab', () => {
-    const result = gesetzeskurzbefehlVonEvent({
-      key: '§',
-      code: 'Digit3',
-      metaKey: false,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: true,
-    });
-    expect(result?.taste).toBe('3');
-  });
-});
-
-describe('gesetzeskurzbefehlVonEvent - Grundverhalten', () => {
-  it('erzeugt einen Gesetzeskurzbefehl aus einem einfachen ⌘-Gesetzeskurzbefehl', () => {
-    const result = gesetzeskurzbefehlVonEvent({
-      key: 'E',
-      metaKey: true,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: false,
-    });
-    expect(result).toEqual({ taste: 'e', meta: true, ctrl: false, shift: false, alt: false });
-  });
-
-  it('gibt null zurück, wenn KEIN Modifier gedrückt ist (reine Tastatureingabe)', () => {
-    const result = gesetzeskurzbefehlVonEvent({
-      key: 'e',
-      metaKey: false,
-      ctrlKey: false,
-      shiftKey: false,
-      altKey: false,
-    });
-    expect(result).toBeNull();
-  });
-});
-
-// ---------------------------------------------------------------------------
-// gesetzeskurzbefehlAlsText (mutants 67/80-87/95-132: Modifier-Präfix + jede Sondertaste)
-// ---------------------------------------------------------------------------
-
-describe('gesetzeskurzbefehlAlsText', () => {
-  it('baut das Symbol-Präfix in fester Reihenfolge ⌘⌃⌥⇧ vor der Taste', () => {
-    expect(
-      gesetzeskurzbefehlAlsText(
-        kurzbefehl({ taste: 'e', meta: true, ctrl: true, shift: true, alt: true }),
-      ),
-    ).toBe('⌘⌃⌥⇧E');
-  });
-
-  it('MUTATIONSTEST: fügt KEIN ⌘-Symbol hinzu, wenn meta=false', () => {
-    expect(gesetzeskurzbefehlAlsText(kurzbefehl({ taste: 'e', meta: false }))).toBe('E');
-  });
-
-  it.each([
-    [' ', 'Space'],
-    ['\u00a0', 'Space'],
-    ['tab', 'Tab'],
-    ['escape', 'Esc'],
-    ['enter', '↵'],
-    ['backspace', '⌫'],
-    ['delete', '⌦'],
-    ['arrowup', '↑'],
-    ['arrowdown', '↓'],
-    ['arrowleft', '←'],
-    ['arrowright', '→'],
-  ])('MUTATIONSTEST: taste=%j -> Symbol %s', (taste, erwartet) => {
-    expect(gesetzeskurzbefehlAlsText(kurzbefehl({ taste, meta: true }))).toBe(`⌘${erwartet}`);
-  });
-});
-
-// ---------------------------------------------------------------------------
-// istTastenkuerzelReserviert / code-basierte Zusatzliste (mutants 142/145/147-164)
-// ---------------------------------------------------------------------------
-
-describe('istTastenkuerzelReserviert - code-basierte Zusatzliste (via speichereGesetzeskurzbefehl)', () => {
-  it('gibt "reserviert" zurück, wenn der Gesetzeskurzbefehl nur über die code-basierte Zusatzliste (⌥-Tastenkürzel) reserviert ist', async () => {
-    setzeReservierteTastenkuerzelCodes([
-      { code: 'KeyS', meta: false, ctrl: false, shift: false, alt: true },
-    ]);
-    const ergebnis = await speichereGesetzeskurzbefehl(
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 's', alt: true }),
-      'KeyS',
-    );
-    expect(ergebnis).toBe('reserviert');
-  });
-
-  it('MUTATIONSTEST: leere code-Liste + gesetzter code-Parameter -> NICHT reserviert (kein Vacuous-Truth-Bug bei .some vs .every auf leerem Array)', async () => {
-    const ergebnis = await speichereGesetzeskurzbefehl(
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 's', alt: true }),
-      'KeyS',
-    );
-    expect(ergebnis).toBe('ok');
-  });
-
-  it('MUTATIONSTEST: code-Parameter ist leerer String (falsy) -> code-Liste wird gar nicht erst geprüft, selbst wenn ein (unrealistischer) Eintrag mit code="" vorhanden wäre', async () => {
-    setzeReservierteTastenkuerzelCodes([
-      { code: '', meta: false, ctrl: false, shift: false, alt: false },
-    ]);
-    const ergebnis = await speichereGesetzeskurzbefehl(
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'e' }),
-      '',
-    );
-    expect(ergebnis).toBe('ok');
-  });
-
-  it('MUTATIONSTEST: property – weicht GENAU EIN Feld (code/meta/ctrl/shift/alt) von einem Eintrag der code-Liste ab, ist es NICHT reserviert', async () => {
-    const reserviert = { code: 'KeyS', meta: false, ctrl: false, shift: false, alt: true };
-    setzeReservierteTastenkuerzelCodes([reserviert]);
-
-    await fc.assert(
-      fc.asyncProperty(
-        fc.constantFrom<'code' | 'meta' | 'ctrl' | 'shift' | 'alt'>(
-          'code',
-          'meta',
-          'ctrl',
-          'shift',
-          'alt',
-        ),
-        async (feld) => {
-          const angefragt = {
-            ...reserviert,
-            [feld]:
-              feld === 'code' ? 'KeyX' : !reserviert[feld as 'meta' | 'ctrl' | 'shift' | 'alt'],
-          };
-          const k = kurzbefehl({
-            taste: 's',
-            meta: angefragt.meta,
-            ctrl: angefragt.ctrl,
-            shift: angefragt.shift,
-            alt: angefragt.alt,
-          });
-          const ergebnis = await speichereGesetzeskurzbefehl(
-            gesetzesreferenz({ kurztitel: 'BGB' }),
-            k,
-            angefragt.code,
-          );
-          expect(ergebnis).not.toBe('reserviert');
-          if (ergebnis === 'ok')
-            await loescheGesetzeskurzbefehl(gesetzesreferenz({ kurztitel: 'BGB' }));
-        },
-      ),
-    );
-  });
-});
-
-describe('istTastenkuerzelReserviert - e.key-basierte Liste + Plattform-Übersetzung + Löschen (Grundfunktionen)', () => {
+describe('Lesen, Vergabe und Löschen', () => {
   it('liefert bei null vom geschützten Lader ein leeres Objekt', async () => {
     expect(await ladeAlleGesetzeskurzbefehle()).toEqual({});
     expect(appDatenLesenGeschuetzt).toHaveBeenCalledWith(
@@ -536,23 +201,23 @@ describe('istTastenkuerzelReserviert - e.key-basierte Liste + Plattform-Überset
   });
 
   it('liest xmlOverride beim Zusammenführen ohne geschützten Lader', async () => {
-    await zusammenfuehrenGesetzeskurzbefehle(kurzbefehlDateiRoh('BGB', 'b'));
+    await zusammenfuehrenGesetzeskurzbefehle(kurzbefehlDateiRoh('BGB', 'g'));
 
     expect(appDatenLesenGeschuetzt).toHaveBeenCalledTimes(1);
   });
 
-  it('speichert ⌘E auf macOS und liest es auf Windows/Linux korrekt als Strg+E zurück (primaer/sekundaer-Mapping)', async () => {
+  it('speichert ⌘G auf macOS und liest es auf Windows/Linux korrekt als Strg+G zurück (primaer/sekundaer-Mapping)', async () => {
     plattform = 'macos';
     const ergebnis = await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'e', meta: true }),
+      kurzbefehl({ taste: 'g', meta: true }),
     );
     expect(ergebnis).toBe('ok');
 
     plattform = 'windows';
     const alle = await ladeAlleGesetzeskurzbefehle();
     expect(alle[gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]).toEqual({
-      taste: 'e',
+      taste: 'g',
       meta: false,
       ctrl: true,
       shift: false,
@@ -560,18 +225,18 @@ describe('istTastenkuerzelReserviert - e.key-basierte Liste + Plattform-Überset
     });
   });
 
-  it('speichert Strg+E auf Windows und liest es auf macOS korrekt als ⌘E zurück', async () => {
+  it('speichert Strg+G auf Windows und liest es auf macOS korrekt als ⌘G zurück', async () => {
     plattform = 'windows';
     const ergebnis = await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'e', ctrl: true }),
+      kurzbefehl({ taste: 'g', ctrl: true }),
     );
     expect(ergebnis).toBe('ok');
 
     plattform = 'macos';
     const alle = await ladeAlleGesetzeskurzbefehle();
     expect(alle[gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]).toEqual({
-      taste: 'e',
+      taste: 'g',
       meta: true,
       ctrl: false,
       shift: false,
@@ -579,24 +244,41 @@ describe('istTastenkuerzelReserviert - e.key-basierte Liste + Plattform-Überset
     });
   });
 
-  it('gibt "reserviert" zurück und speichert NICHT, wenn der Gesetzeskurzbefehl in der App reserviert ist', async () => {
-    setzeReservierteTastenkuerzel([kurzbefehl({ taste: 'e', meta: true })]);
-    const ergebnis = await speichereGesetzeskurzbefehl(
-      gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'e', meta: true }),
+  it.each([
+    [{ taste: 'o', meta: true }, 'app-belegt'],
+    [{ taste: 'l', ctrl: true }, 'system-belegt'],
+  ] as const)('lehnt %j ohne Hauptfenster und ohne Änderung ab', async (kombination, grund) => {
+    const gesetz = gesetzesreferenz({ kurztitel: 'BGB' });
+    await speichereGesetzeskurzbefehl(gesetz, kurzbefehl({ taste: 'b', meta: true }));
+    const vorher = appDatenSpeicher.get(DATEINAME);
+    vi.mocked(kern.nutzerdatenSchreiben).mockClear();
+    vi.mocked(emitTo).mockClear();
+
+    expect(await speichereGesetzeskurzbefehl(gesetz, kurzbefehl(kombination))).toBe(grund);
+    expect(appDatenSpeicher.get(DATEINAME)).toBe(vorher);
+    expect(kern.nutzerdatenSchreiben).not.toHaveBeenCalled();
+    expect(emitTo).not.toHaveBeenCalled();
+  });
+
+  it('prüft physische Option-Tasten beim Schreiben', async () => {
+    const gesetz = gesetzesreferenz({ kurztitel: 'BGB' });
+    const kandidat = kurzbefehl({ taste: 'b', meta: true, alt: true, shift: true });
+    const ereignis = { key: 'B', code: 'KeyD' };
+    expect(await speichereGesetzeskurzbefehl(gesetz, kandidat, ereignis)).toBe('app-belegt');
+    expect(kern.nutzerdatenSchreiben).not.toHaveBeenCalled();
+    expect(await speichereGesetzeskurzbefehl(gesetz, kandidat, { ...ereignis, code: 'KeyB' })).toBe(
+      'ok',
     );
-    expect(ergebnis).toBe('reserviert');
-    expect(await ladeAlleGesetzeskurzbefehle()).toEqual({});
   });
 
   it('loescheGesetzeskurzbefehl entfernt genau den Eintrag des übergebenen Gesetzes', async () => {
     await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'e', meta: true }),
+      kurzbefehl({ taste: 'g', meta: true }),
     );
     await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'ZPO' }),
-      kurzbefehl({ taste: 'z', meta: true }),
+      kurzbefehl({ taste: 's', meta: true }),
     );
     await loescheGesetzeskurzbefehl(gesetzesreferenz({ kurztitel: 'BGB' }));
     const alle = await ladeAlleGesetzeskurzbefehle();
@@ -608,7 +290,7 @@ describe('istTastenkuerzelReserviert - e.key-basierte Liste + Plattform-Überset
   it('MUTATIONSTEST: löscht die Datei (statt leerer XML), wenn der letzte Kurzbefehl entfernt wird', async () => {
     await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'e', meta: true }),
+      kurzbefehl({ taste: 'g', meta: true }),
     );
     expect(appDatenSpeicher.has(DATEINAME)).toBe(true);
     await loescheGesetzeskurzbefehl(gesetzesreferenz({ kurztitel: 'BGB' }));
@@ -628,7 +310,7 @@ describe('baueGesetzeskurzbefehleXML (Roh-XML-Struktur, über den nutzerdatenSch
     try {
       await speichereGesetzeskurzbefehl(
         gesetzesreferenz({ kurztitel: 'BGB' }),
-        kurzbefehl({ taste: 'e', meta: true }),
+        kurzbefehl({ taste: 'g', meta: true }),
       );
     } finally {
       vi.useRealTimers();
@@ -644,7 +326,7 @@ describe('baueGesetzeskurzbefehleXML (Roh-XML-Struktur, über den nutzerdatenSch
         '    <inhalt>',
         '        <gesetzeskurzbefehl>',
         '            <gesetz normgeber="de-bund">BGB</gesetz>',
-        '            <taste primaer="true">e</taste>',
+        '            <taste primaer="true">g</taste>',
         '        </gesetzeskurzbefehl>',
         '    </inhalt>',
         '</gesetzeskurzbefehle>',
@@ -658,11 +340,11 @@ describe('baueGesetzeskurzbefehleXML (Roh-XML-Struktur, über den nutzerdatenSch
     try {
       await speichereGesetzeskurzbefehl(
         gesetzesreferenz({ kurztitel: 'BGB' }),
-        kurzbefehl({ taste: 'e', meta: true }),
+        kurzbefehl({ taste: 'g', meta: true }),
       );
       await speichereGesetzeskurzbefehl(
         gesetzesreferenz({ kurztitel: 'ZPO' }),
-        kurzbefehl({ taste: 'z', meta: true }),
+        kurzbefehl({ taste: 's', meta: true }),
       );
     } finally {
       vi.useRealTimers();
@@ -678,11 +360,11 @@ describe('baueGesetzeskurzbefehleXML (Roh-XML-Struktur, über den nutzerdatenSch
         '    <inhalt>',
         '        <gesetzeskurzbefehl>',
         '            <gesetz normgeber="de-bund">BGB</gesetz>',
-        '            <taste primaer="true">e</taste>',
+        '            <taste primaer="true">g</taste>',
         '        </gesetzeskurzbefehl>',
         '        <gesetzeskurzbefehl>',
         '            <gesetz normgeber="de-bund">ZPO</gesetz>',
-        '            <taste primaer="true">z</taste>',
+        '            <taste primaer="true">s</taste>',
         '        </gesetzeskurzbefehl>',
         '    </inhalt>',
         '</gesetzeskurzbefehle>',
@@ -702,7 +384,7 @@ type PflichtFeld = 'gesetz' | 'taste';
 function kurzbefehlBlock(gesetzAngabe: string, fehlendesFeld?: PflichtFeld): string {
   const tags: Record<PflichtFeld, string> = {
     gesetz: `<gesetz normgeber="de-bund">${gesetzAngabe}</gesetz>`,
-    taste: '<taste primaer="true">z</taste>',
+    taste: '<taste primaer="true">s</taste>',
   };
   const inhalt = (Object.keys(tags) as PflichtFeld[])
     .filter((feld) => feld !== fehlendesFeld)
@@ -729,14 +411,14 @@ describe('ladeDateiEintraege - Guard: fehlendes Pflicht-Tag darf nachfolgende Bl
 });
 
 describe('ladeDateiEintraege - Regex-Quantor auf <taste> ([^<]* statt [^<])', () => {
-  it('MUTATIONSTEST: rundet auch mehrzeichige taste-Werte (z. B. "tab") korrekt, nicht nur Einzelzeichen', async () => {
+  it('MUTATIONSTEST: rundet auch mehrzeichige taste-Werte (z. B. "delete") korrekt, nicht nur Einzelzeichen', async () => {
     await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'tab', meta: true }),
+      kurzbefehl({ taste: 'delete', meta: true }),
     );
     const alle = await ladeAlleGesetzeskurzbefehle();
     expect(alle[gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]?.taste).toBe(
-      'tab',
+      'delete',
     );
   });
 });
@@ -821,7 +503,7 @@ function kurzbefehlBlockRoh(gesetzAngabe: string, taste: string): string {
 describe('zusammenfuehrenGesetzeskurzbefehle', () => {
   it('MUTATIONSTEST: übernimmt einen im Bestand noch fehlenden Gesetz-Eintrag (bestehende Einträge bleiben dabei erhalten)', async () => {
     await schreibeRohXML('BGB', 'e');
-    await zusammenfuehrenGesetzeskurzbefehle(kurzbefehlDateiRoh('ZPO', 'z'));
+    await zusammenfuehrenGesetzeskurzbefehle(kurzbefehlDateiRoh('ZPO', 'g'));
     const alle = await ladeAlleGesetzeskurzbefehle();
     expect(Object.keys(alle).sort()).toEqual([
       gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' })),
@@ -831,7 +513,7 @@ describe('zusammenfuehrenGesetzeskurzbefehle', () => {
 
   it('MUTATIONSTEST: bei Konflikt bleibt standardmäßig (ohne dritten Parameter) der BESTEHENDE Eintrag erhalten (Default von behalteBestehendeBeiKonflikt ist true)', async () => {
     await schreibeRohXML('BGB', 'e');
-    await zusammenfuehrenGesetzeskurzbefehle(kurzbefehlDateiRoh('BGB', 'x'));
+    await zusammenfuehrenGesetzeskurzbefehle(kurzbefehlDateiRoh('BGB', 'g'));
     const alle = await ladeAlleGesetzeskurzbefehle();
     expect(alle[gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]?.taste).toBe(
       'e',
@@ -840,17 +522,17 @@ describe('zusammenfuehrenGesetzeskurzbefehle', () => {
 
   it('bei Konflikt mit behalteBestehendeBeiKonflikt=false gewinnt der IMPORTIERTE Eintrag', async () => {
     await schreibeRohXML('BGB', 'e');
-    await zusammenfuehrenGesetzeskurzbefehle(kurzbefehlDateiRoh('BGB', 'x'), false);
+    await zusammenfuehrenGesetzeskurzbefehle(kurzbefehlDateiRoh('BGB', 'g'), false);
     const alle = await ladeAlleGesetzeskurzbefehle();
     expect(alle[gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]?.taste).toBe(
-      'x',
+      'g',
     );
   });
 
   it('MUTATIONSTEST: ändert sich nichts (Import bringt nur bereits vorhandene Einträge, die per Default erhalten bleiben), wird NICHT geschrieben', async () => {
     await schreibeRohXML('BGB', 'e');
     const schreibAufrufeVorher = appDatenSpeicher.get(DATEINAME);
-    await zusammenfuehrenGesetzeskurzbefehle(kurzbefehlDateiRoh('BGB', 'x')); // Default: bestehende gewinnt -> kein echter Change
+    await zusammenfuehrenGesetzeskurzbefehle(kurzbefehlDateiRoh('BGB', 'g')); // Default: bestehende gewinnt -> kein echter Change
     expect(appDatenSpeicher.get(DATEINAME)).toBe(schreibAufrufeVorher);
   });
 });
@@ -869,11 +551,16 @@ describe('leseGesetzeskurzbefehleRohtext', () => {
 });
 
 describe('ersetzeGesetzeskurzbefehleDatei', () => {
-  it('schreibt importiertesXML unverändert (Datei-Import "Ersetzen")', async () => {
-    await ersetzeGesetzeskurzbefehleDatei('<gesetzeskurzbefehle>ersetzt</gesetzeskurzbefehle>');
-    expect(appDatenSpeicher.get(DATEINAME)).toBe(
-      '<gesetzeskurzbefehle>ersetzt</gesetzeskurzbefehle>',
+  it('schreibt ausschließlich gültige Kurzbefehle und lässt bei Kollision den ersten gewinnen', async () => {
+    await schreibeRohXML('ALT', 'j');
+    const ergebnis = await ersetzeGesetzeskurzbefehleDatei(
+      `<gesetzeskurzbefehle><inhalt>${kurzbefehlBlockRoh('BGB', 'g')}${kurzbefehlBlockRoh('ZPO', 'g')}${kurzbefehlBlockRoh('GG', 'h')}</inhalt></gesetzeskurzbefehle>`,
     );
+    expect(ergebnis).toEqual({ geaendert: true, verwendbar: 1, abgelehnt: 2 });
+    expect(Object.keys(await ladeAlleGesetzeskurzbefehle())).toEqual([
+      gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' })),
+    ]);
+    expect(appDatenSpeicher.get(DATEINAME)).toContain('<gesetzeskurzbefehle version="1">');
   });
 });
 
@@ -886,11 +573,11 @@ it('erhält beide gleichzeitig gestarteten Änderungen', async () => {
   await Promise.all([
     speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'BGB' }),
-      kurzbefehl({ taste: 'e', meta: true }),
+      kurzbefehl({ taste: 'g', meta: true }),
     ),
     speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'ZPO' }),
-      kurzbefehl({ taste: 'z', meta: true }),
+      kurzbefehl({ taste: 's', meta: true }),
     ),
   ]);
   expect(Object.keys(await ladeAlleGesetzeskurzbefehle()).sort()).toEqual([
@@ -905,7 +592,7 @@ it.each([
     () =>
       speichereGesetzeskurzbefehl(
         gesetzesreferenz({ kurztitel: 'BGB' }),
-        kurzbefehl({ taste: 'e', meta: true }),
+        kurzbefehl({ taste: 'g', meta: true }),
       ),
     true,
   ],
@@ -914,11 +601,11 @@ it.each([
     'zusammenführen',
     () =>
       zusammenfuehrenGesetzeskurzbefehle(
-        '<gesetzeskurzbefehle><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste>e</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>',
+        '<gesetzeskurzbefehle><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">g</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>',
       ),
     true,
   ],
-  ['ersetzen', () => ersetzeGesetzeskurzbefehleDatei('<gesetzeskurzbefehle/>'), false],
+  ['ersetzen', () => ersetzeGesetzeskurzbefehleDatei(kurzbefehlDateiRoh('BGB', 'g')), true],
 ] as const)(
   'reicht beim %s den Token an alle Dateioperationen weiter',
   async (_name, aktion, liest) => {
@@ -940,7 +627,7 @@ it.each([
 it('reicht Fehler einer tokengebundenen Löschung durch', async () => {
   await speichereGesetzeskurzbefehl(
     gesetzesreferenz({ kurztitel: 'BGB' }),
-    kurzbefehl({ taste: 'e', meta: true }),
+    kurzbefehl({ taste: 'g', meta: true }),
   );
   const fehler = new Error('Token ungültig');
   vi.mocked(kern.appDatenLoeschen).mockRejectedValueOnce(fehler);
@@ -952,7 +639,7 @@ it('reicht Fehler einer tokengebundenen Löschung durch', async () => {
 it('schreibt wohlgeformtes XML mit UTC-Verarbeitungszeit ohne Millisekunden', async () => {
   await speichereGesetzeskurzbefehl(
     gesetzesreferenz({ kurztitel: 'BGB' }),
-    kurzbefehl({ taste: 'e', meta: true }),
+    kurzbefehl({ taste: 'g', meta: true }),
   );
   const xml = appDatenSpeicher.get(DATEINAME)!;
   pruefeXmlWohlgeformtheit(xml);
@@ -1002,12 +689,12 @@ it('lehnt beschädigte XML vor dem Schreiben ab', async () => {
 it('verwendet vollständige normalisierte Gesetzesschlüssel beim Laden', async () => {
   await speichereGesetzeskurzbefehl(
     gesetzesreferenz({ kurztitel: 'BGB' }),
-    kurzbefehl({ taste: 'e', meta: true }),
+    kurzbefehl({ taste: 'g', meta: true }),
   );
   expect(
     await speichereGesetzeskurzbefehl(
       gesetzesreferenz({ kurztitel: 'bgb' }),
-      kurzbefehl({ taste: 'e', meta: true }),
+      kurzbefehl({ taste: 'g', meta: true }),
     ),
   ).toBe('ok');
   expect(Object.keys(await ladeAlleGesetzeskurzbefehle())).toEqual([
@@ -1018,11 +705,11 @@ it('verwendet vollständige normalisierte Gesetzesschlüssel beim Laden', async 
 it('erhält namensgleiche Gesetzeskurzbefehle verschiedener Normgeber im XML-Rundlauf', async () => {
   await speichereGesetzeskurzbefehl(
     { kurztitel: 'BGB', normgeber: 'de-bund' },
-    kurzbefehl({ taste: 'e', meta: true }),
+    kurzbefehl({ taste: 'g', meta: true }),
   );
   await speichereGesetzeskurzbefehl(
     { kurztitel: 'BGB', normgeber: 'de-bw' },
-    kurzbefehl({ taste: 'z', meta: true }),
+    kurzbefehl({ taste: 's', meta: true }),
   );
   expect(Object.keys(await ladeAlleGesetzeskurzbefehle())).toHaveLength(2);
   expect(appDatenSpeicher.get('einstellungen/gesetzeskurzbefehle.xml')).toContain(
@@ -1033,7 +720,7 @@ it('erhält namensgleiche Gesetzeskurzbefehle verschiedener Normgeber im XML-Run
 it('liest Kurzbefehlreferenzen mit Erweiterungen und sichert ungültige Normgeber', async () => {
   await speichereGesetzeskurzbefehl(
     { kurztitel: 'BGB', normgeber: 'de-bund' },
-    kurzbefehl({ taste: 'e', meta: true }),
+    kurzbefehl({ taste: 'g', meta: true }),
   );
   const pfad = 'einstellungen/gesetzeskurzbefehle.xml';
   appDatenSpeicher.set(
@@ -1097,15 +784,29 @@ it.each(['primaer', 'sekundaer', 'shift', 'alt'] as const)(
   },
 );
 
-it('lädt gespeicherte Gesetzeskurzbefehle trotz neuer Katalogkollision unverändert', async () => {
-  const gespeichert = kurzbefehl({ taste: 'd', meta: true });
-  await speichereGesetzeskurzbefehl(gesetzesreferenz({ kurztitel: 'BGB' }), gespeichert);
-  const { reservierteTastenkuerzel } =
-    await import('@/lib/plattform/tastenkuerzel/tastenkuerzel.index');
-  const reservierung = reservierteTastenkuerzel();
-  setzeReservierteTastenkuerzel(reservierung.tasten);
-  setzeReservierteTastenkuerzelCodes(reservierung.codes);
-  expect(Object.values(await ladeAlleGesetzeskurzbefehle())).toContainEqual(gespeichert);
+it('lädt einen reservierten Bestandskurzbefehl unverändert', async () => {
+  await schreibeRohXML('BGB', 'd');
+  const vorher = appDatenSpeicher.get(DATEINAME);
+  expect(Object.values(await ladeAlleGesetzeskurzbefehle())).toEqual([
+    kurzbefehl({ taste: 'd', meta: true }),
+  ]);
+  expect(appDatenSpeicher.get(DATEINAME)).toBe(vorher);
+  expect(kern.nutzerdatenSchreiben).not.toHaveBeenCalled();
+});
+
+it('entscheidet konkurrierende Vergaben für gleichnamige Gesetze in der Dateisperre', async () => {
+  const bund = { kurztitel: 'BGB', normgeber: 'de-bund' };
+  const land = { kurztitel: 'BGB', normgeber: 'de-bw' };
+  const k = kurzbefehl({ taste: 'l', ctrl: true, shift: true });
+  vi.mocked(emitTo).mockClear();
+  const ergebnisse = await Promise.all([
+    speichereGesetzeskurzbefehl(bund, k),
+    speichereGesetzeskurzbefehl(land, k),
+  ]);
+  expect(ergebnisse).toEqual(['ok', 'doppelt']);
+  expect(await ladeAlleGesetzeskurzbefehle()).toEqual({ [gesetzesreferenzSchluessel(bund)]: k });
+  expect(kern.nutzerdatenSchreiben).toHaveBeenCalledOnce();
+  expect(emitTo).toHaveBeenCalledOnce();
 });
 
 it('bereinigt Gesetzeskurzbefehle ohne Normgeber nach Vollsicherung', async () => {
@@ -1145,4 +846,106 @@ it('sichert und entfernt den alten Normgeber Bund in Gesetzeskurzbefehlen', asyn
   expect(await ladeAlleGesetzeskurzbefehle()).toEqual({});
   expect(appDatenSpeicher.get(DATEINAME)).not.toBe(xml);
   expect(appDatenSpeicher.get(DATEINAME + '.bak')).toBe(xml);
+});
+
+describe('plattformspezifischer Austausch', () => {
+  it('übernimmt aus Windows unter macOS Umschalt+B und lehnt das reservierte Command+H ab', async () => {
+    plattform = 'windows';
+    await speichereGesetzeskurzbefehl(
+      gesetzesreferenz({ kurztitel: 'GG' }),
+      kurzbefehl({ taste: 'h', ctrl: true }),
+    );
+    await speichereGesetzeskurzbefehl(
+      gesetzesreferenz({ kurztitel: 'BGB' }),
+      kurzbefehl({ taste: 'b', ctrl: true, shift: true }),
+    );
+    const [datei] = await leseGesetzeskurzbefehleFuerExport();
+    if (!datei) throw new Error('Export fehlt');
+    const { inhalt } = datei;
+    expect(inhalt).toContain('<taste primaer="true" shift="true">b</taste>');
+    plattform = 'macos';
+    appDatenSpeicher.clear();
+    vi.mocked(kern.nutzerdatenSchreiben).mockClear();
+    await expect(pruefeGesetzeskurzbefehleImport(inhalt, () => undefined)).resolves.toBe(2);
+    expect(kern.nutzerdatenSchreiben).not.toHaveBeenCalled();
+    expect(await zusammenfuehrenGesetzeskurzbefehle(inhalt)).toEqual({
+      geaendert: true,
+      verwendbar: 1,
+      abgelehnt: 1,
+    });
+    expect(Object.values(await ladeAlleGesetzeskurzbefehle())).toEqual([
+      kurzbefehl({ taste: 'b', meta: true, shift: true }),
+    ]);
+  });
+
+  it.each(['macos', 'windows', 'linux'] as const)(
+    'prüft einen macOS-Export auf der Zielplattform %s',
+    async (zielplattform) => {
+      await speichereGesetzeskurzbefehl(
+        gesetzesreferenz({ kurztitel: 'BGB' }),
+        kurzbefehl({ taste: 'g', meta: true }),
+      );
+      await speichereGesetzeskurzbefehl(
+        gesetzesreferenz({ kurztitel: 'GG' }),
+        kurzbefehl({ taste: 'l', ctrl: true, shift: true }),
+      );
+      await speichereGesetzeskurzbefehl(
+        gesetzesreferenz({ kurztitel: 'ZPO' }),
+        kurzbefehl({ taste: 'm', meta: true, alt: true }),
+      );
+      const [datei] = await leseGesetzeskurzbefehleFuerExport();
+      if (!datei) throw new Error('Export fehlt');
+      const { inhalt } = datei;
+      const mac = zielplattform === 'macos';
+      expect(inhalt).toContain('<taste sekundaer="true" shift="true">l</taste>');
+      plattform = zielplattform;
+      appDatenSpeicher.clear();
+      expect(await ersetzeGesetzeskurzbefehleDatei(inhalt)).toEqual({
+        geaendert: true,
+        verwendbar: mac ? 3 : 1,
+        abgelehnt: mac ? 0 : 2,
+      });
+      const bestand = await ladeAlleGesetzeskurzbefehle();
+      expect(bestand[gesetzesreferenzSchluessel(gesetzesreferenz({ kurztitel: 'BGB' }))]).toEqual(
+        kurzbefehl({ taste: 'g', meta: mac, ctrl: !mac }),
+      );
+    },
+  );
+
+  it('berücksichtigt eine zwischenzeitliche Vergabe unter der Dateisperre', async () => {
+    const referenzGG = gesetzesreferenz({ kurztitel: 'GG' });
+    const kandidat = kurzbefehl({ taste: 'g', meta: true });
+    const [vergabe, importiert] = await Promise.all([
+      speichereGesetzeskurzbefehl(referenzGG, kandidat),
+      zusammenfuehrenGesetzeskurzbefehle(kurzbefehlDateiRoh('BGB', 'g'), false),
+    ]);
+    expect(vergabe).toBe('ok');
+    expect(importiert).toEqual({ geaendert: false, verwendbar: 0, abgelehnt: 1 });
+    expect(await ladeAlleGesetzeskurzbefehle()).toEqual({
+      [gesetzesreferenzSchluessel(referenzGG)]: kandidat,
+    });
+  });
+
+  it.each([zusammenfuehrenGesetzeskurzbefehle, ersetzeGesetzeskurzbefehleDatei])(
+    '%s lässt bei einem leeren oder vollständig abgelehnten Import sogar einen beschädigten Bestand unberührt',
+    async (importiere) => {
+      appDatenSpeicher.set(DATEINAME, 'beschädigter Bestand');
+      vi.mocked(emitTo).mockClear();
+      expect(await importiere('<gesetzeskurzbefehle/>')).toEqual({
+        geaendert: false,
+        verwendbar: 0,
+        abgelehnt: 0,
+      });
+      expect(await importiere(kurzbefehlDateiRoh('BGB', 'h'))).toEqual({
+        geaendert: false,
+        verwendbar: 0,
+        abgelehnt: 1,
+      });
+      expect(appDatenSpeicher.get(DATEINAME)).toBe('beschädigter Bestand');
+      expect(kern.nutzerdatenSchreiben).not.toHaveBeenCalled();
+      expect(kern.appDatenLoeschen).not.toHaveBeenCalled();
+      expect(appDatenLesenGeschuetzt).not.toHaveBeenCalled();
+      expect(emitTo).not.toHaveBeenCalled();
+    },
+  );
 });

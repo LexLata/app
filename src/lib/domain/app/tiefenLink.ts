@@ -67,4 +67,4 @@ export function tiefenlinkNavigationsziel(ziel: TiefenLinkZiel): Navigationsziel
 
 /** Hinweis für ungültige Links mit Beispielen für Gesetzes-/Normlinks und Öffnen-Links. */
 export const TIEFENLINK_FORMATHINWEIS =
-  'Der Link konnte nicht geöffnet werden. Das gültige Format ist: lexlata://[normgeber]/[gesetz]/[norm], z.B. lexlata://de-bund/bgb/433, oder lexlata://oeffnen/433%20BGB.';
+  'Der Link konnte nicht geöffnet werden. Das gültige Format ist: lexlata://[normgeber]/[gesetz]/[norm], z. B. lexlata://de-bund/bgb/433, oder lexlata://oeffnen/433%20BGB.';

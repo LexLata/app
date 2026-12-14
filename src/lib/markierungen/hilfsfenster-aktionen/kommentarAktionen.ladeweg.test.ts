@@ -177,7 +177,7 @@ it.each(['leer', 'unlesbar', 'sicherung', 'archiviert', 'gesichert_aber_nicht_en
 it('meldet fehlenden Prüfbedarf der Gesetzessicherung und bricht bei benötigter Ausgangsquelle ab', async () => {
   m.dateien.set('gesetze/BGB_de-bund.xml', 'defekt');
   m.vormerken.mockRejectedValue(new Error('Bedarf'));
-  await expect(speichern()).rejects.toThrow('Ausgangsquelle');
+  await expect(speichern()).rejects.toThrow('Datei mit der Ausgangsstelle');
   expect(meldungen).toContainEqual(expect.objectContaining({ anlass: 'pruefbedarf' }));
   expect(m.banner).not.toHaveBeenCalled();
   expect(m.invoke.mock.calls.every(([befehl]) => befehl === 'gesetz_dateistempel_lesen')).toBe(
@@ -196,7 +196,8 @@ it.each(['gesetz', 'titel'])(
         throw 'wartefrist';
       return nativ(befehl, args);
     });
-    if (quelle === 'gesetz') await expect(speichern()).rejects.toThrow('Ausgangsquelle');
+    if (quelle === 'gesetz')
+      await expect(speichern()).rejects.toThrow('Datei mit der Ausgangsstelle');
     else await expect(speichern()).resolves.toEqual({ art: 'erfolg' });
     expect(meldungen).toContainEqual(
       expect.objectContaining({
@@ -285,7 +286,7 @@ it('verwechselt einen Quellabschluss nach Archivierung nicht mit Kommentarerfolg
     }
     return nativ(befehl, args);
   });
-  await expect(speichern()).rejects.toThrow('Ausgangsquelle');
+  await expect(speichern()).rejects.toThrow('Datei mit der Ausgangsstelle');
   expect(meldungen).toContainEqual(
     expect.objectContaining({ anlass: 'sicherung', art: 'hinweis', aenderungsstand: 'teilweise' }),
   );
@@ -333,7 +334,7 @@ it('Ordnerfehler bleibt Abbruchgrund und wird ausdrücklich gemeldet', async () 
     if (befehl === 'gesetz_dateistempel_lesen') throw new Error('Ordner');
     return nativ(befehl, args);
   });
-  await expect(speichern()).rejects.toThrow('Ausgangsquelle');
+  await expect(speichern()).rejects.toThrow('Datei mit der Ausgangsstelle');
   expect(meldungen).toEqual([
     expect.objectContaining({ anlass: 'lesen', text: expect.stringContaining('Gesetzordner') }),
   ]);

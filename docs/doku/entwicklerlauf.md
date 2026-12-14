@@ -1,127 +1,122 @@
-# Quelldateien, GesetzesXML und Präfixstrukturen erzeugen
+# Entwicklerlauf
 
-Diese Anleitung beschreibt die Befehle, ihre Dateien und den Umgang mit der PräfixstrukturXML.
+Diese Anleitung beschreibt die Befehle zum Beschaffen, Erzeugen, Zusammenstellen und Auswerten von Gesetzen.
 
-## Befehl wählen
-
-| Befehl                                             | Was passiert?                                                                                             | Normgeber                    | Netz                 |
-| -------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------- | -------------------- |
-| `npm run quelldateien -- NORMGEBER ANZAHL`         | Fehlende Quelldateien laden und daraus GesetzesXML erzeugen.                                              | `de-bund`, `de-bw`, `eu`     | Für fehlende Quellen |
-| `npm run gesetzesxml -- NORMGEBER ANZAHL`          | Fehlendes GesetzesXML aus vorhandenen Quelldateien erzeugen.                                              | `de-bund`, `de-bw`, `eu`     | Nein                 |
-| `npm run praefixstrukturen -- NORMGEBER ANZAHL`    | Quellen wiederverwenden oder laden, GesetzesXML neu erzeugen und fehlende Präfixstrukturbefunde ergänzen. | `de-bund`, `de-bw`           | Für fehlende Quellen |
-| `npm run praefixstrukturen -- NORMGEBER --offline` | Vorhandenes GesetzesXML neu auswerten und Präfixstrukturbefunde ersetzen.                                 | `de-bund`, `de-bw`           | Nein                 |
-| `npm run praefixdiagnose`                          | Gespeichertes GesetzesXML anhand der Präfixlisten untersuchen und Diagnoseberichte schreiben.             | `de-bund`, `de-bw`           | Nein                 |
-| `npm run verweisdiagnose -- --grundbestand`        | Gespeicherte Verweise prüfen und Diagnoseberichte schreiben.                                              | Alle gespeicherten Normgeber | Nein                 |
-| `npm run grundbestand -- PFAD`                     | Gesetze einer Grundbestandsliste beschaffen, erzeugen und importierbar in einem Ordner sammeln.           | `de-bund`, `de-bw`, `eu`     | Für fehlende Quellen |
-
-Der Entwicklerlauf ist ein Lauf der Entwicklungs-App, der für `quelldateien`, `gesetzesxml` und `praefixstrukturen` Gesetze beschafft, umwandelt und auswertet; die Betriebsart `praefixstrukturen` heißt Präfixlauf. Er ist nur im Entwicklungsbau enthalten, nicht im ausgelieferten Programm ([Entwicklerlauf nur im Entwicklungsbau](#entwicklerlauf-nur-im-entwicklungsbau)).
-
-`quelldateien` und `gesetzesxml` verändern die PräfixstrukturXML nicht. Für EU gibt es keine Präfixauswertung. EU-Quelldateien werden unabhängig von den App-Einstellungen in konsolidierter Fassung mit Erwägungsgründen aus dem Originaltext beschafft; fehlt eine konsolidierte Fassung, wird der Originaltext verwendet.
-
-## Auswahl und Wiederholung
-
-- `NORMGEBER` und `ANZAHL` sind Platzhalter. Die Anzahl begrenzt erfolgreiche Ergebnisse. Bei `quelldateien` und `gesetzesxml` ist auch `alle` möglich; `--offline` erlaubt keine Anzahl.
-- `--kurztitel GG,EGBGB` wählt statt einer Anzahl einzelne Gesetze aus; Groß-/Kleinschreibung ist gleichgültig. Bei `quelldateien` werden nur benannte Gesetze ohne vorhandene Quelle geladen; `--neu` erzwingt den Neuabruf. Bei `gesetzesxml` erzwingt die Auswahl die Neuerzeugung. Mit `--offline` beschränkt es die neue Auswertung.
-- `gesetzesxml` überspringt vorhandenes GesetzesXML; `--neu` erzeugt es aus vorhandenen Quellen neu. Fehlende Quellen werden gemeldet und nicht geladen.
-- Der normale Präfixlauf überspringt gespeicherte Struktur-, Leer- und Fehlerbefunde. `gescheitert ANZAHL` versucht höchstens diese Anzahl gespeicherter Fehlschläge erneut und lädt auch vorhandene Quellen neu.
-- Die Offline-Auswertung ersetzt auch Leer- und Fehlerbefunde und ergänzt fehlende Listeneinträge. Einträge ohne GesetzesXML oder mit nicht auswertbarer Datei bleiben unverändert; Auslassungen stehen im Bericht.
+## Befehle
 
 ```sh
-npm run quelldateien -- de-bund 10
-npm run quelldateien -- eu --kurztitel DSGVO
-npm run gesetzesxml -- de-bw alle --neu
-npm run praefixstrukturen -- de-bund --kurztitel GG,EGBGB
-npm run praefixstrukturen -- de-bw gescheitert 10
-npm run praefixstrukturen -- de-bund --offline
+npm run gesetze -- AKTION AUSWAHL [OPTIONEN]
 ```
 
-Nach Änderungen an Konvertierung oder Nachbereitung zuerst `gesetzesxml -- NORMGEBER alle --neu` ausführen, danach für Bund und BW `praefixstrukturen -- NORMGEBER --offline`.
+| Aktion              | Aufgabe                                          | Auswahl `alle`                                                  |
+| ------------------- | ------------------------------------------------ | --------------------------------------------------------------- |
+| `quelldateien`      | Quelldateien herunterladen                       | Mitgelieferte Bund-/BW-Importindizes und kuratierte Europaliste |
+| `gesetzesxml`       | GesetzesXML aus lokalen Quelldateien erzeugen    | Vorhandene Quelldateien                                         |
+| `kopieren`          | GesetzesXML für den Datei-Import zusammenstellen | Vorhandenes GesetzesXML                                         |
+| `verweisdiagnose`   | Getaggte Verweise untersuchen                    | Vorhandenes GesetzesXML                                         |
+| `praefixstrukturen` | PräfixstrukturXML aus GesetzesXML aktualisieren  | Vorhandenes GesetzesXML (Bund/BW)                               |
+| `praefixdiagnose`   | Unklare Präfixstrukturen untersuchen             | Gespeicherte `unklar`-Befunde (Bund/BW)                         |
 
-## Dateien und Terminalausgabe
+Nur `quelldateien` greift zum Abruf von Gesetzen auf das Netz zu. Es verändert kein GesetzesXML. Die übrigen Aktionen arbeiten ausschließlich mit lokalen Dateien; Diagnosen ändern keine Eingabedateien.
 
-Die Arbeitsdateien liegen im Repository unter `arbeitsdaten/` und sind gitignoriert. Sonderzeichen in Kurztitel-Dateinamen sind kodiert.
+### Auswahl
 
-| Datei                                                            | Ablage unter `arbeitsdaten/`                                                               |
-| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| Bund-Quelldatei, entpacktes XML                                  | `quelldateien/de-bund/<kurztitel>.xml`                                                     |
-| BW-Quelldatei, unverändertes Gesamtausgabe-HTML                  | `quelldateien/de-bw/<kurztitel>.html`                                                      |
-| EU-Quelldateien, unveränderte Formex-Archive                     | `quelldateien/eu/konsolidiert/<kurztitel>.zip`, `quelldateien/eu/original/<kurztitel>.zip` |
-| EU-Herkunftsangabe zur Zuordnung und Vollständigkeit der Quellen | `quelldateien/eu/herkunft/<kurztitel>.json`                                                |
-| Nachbereitetes GesetzesXML                                       | `gesetzesxml/<normgeber>/<kurztitel>.xml`                                                  |
-| Fehler- und Diagnoseberichte                                     | `berichte/`                                                                                |
+| Auswahl                  | Bedeutung                                                               |
+| ------------------------ | ----------------------------------------------------------------------- |
+| `alle`                   | Gesamter für die Aktion maßgeblicher Bestand (siehe oben)               |
+| `de-bund`, `de-bw`, `eu` | Derselbe Bestand, beschränkt auf einen Normgeber                        |
+| `de-bund:BGB eu:DSGVO`   | Ausdrücklich benannte Gesetze (beliebig viele)                          |
+| `grundbestand`           | [Liste der wichtigsten Gesetze](testdaten/grundbestand.xml)             |
+| `--liste PFAD`           | Eigene Liste im [Grundbestandsformat](xml-formate/indizes-und-titel.md) |
 
-EU-Archive benötigen die zugehörige Herkunftsangabe für die Offline-Erzeugung. Fehlt die notwendige Originalergänzung, können Quelle und GesetzesXML als Teilerfolg vorliegen; zum erneuten Abruf `--kurztitel … --neu` verwenden.
+Kurztitel mit Leerzeichen in Anführungszeichen setzen, z. B. `'de-bund:SGB 8'`. Groß-/Kleinschreibung des Kurztitels ist unerheblich. Alle Aktionen sind auf die drei genannten Normgeber beschränkt. Bei ausdrücklich gewählten Gesetzen oder Listen werden fehlende Eingaben gemeldet; unbekannte oder mehrdeutige Referenzen werden nicht stillschweigend übergangen. Die beiden Präfixaktionen lassen EU-Rechtsakte aus gemischten Listen aus und melden dies; eine ausschließlich ausdrücklich gewählte EU-Auswahl ist unzulässig.
 
-`quelldateien`, `gesetzesxml` und `praefixstrukturen` zeigen im Terminal kompakt Status und Ergebnisse. Ausführliche Meldungen schaltet `--debug` zu, zum Beispiel:
+### Optionen
+
+| Option                 | Wirkung                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------- |
+| `--neu`                | Ausgewählte Ergebnisse archivieren und neu erzeugen (Quelldateien, GesetzesXML, Präfixstrukturen) |
+| `--anzahl N`           | Höchstens N tatsächlich zu bearbeitende Gesetze (nur dieselben drei Aktionen ohne `--neu`)        |
+| `--vorschau`           | Geplante Arbeit anzeigen; keine Schreibvorgänge, Downloads oder Appstarts                         |
+| `--debug`              | Ausführliche Meldungen                                                                            |
+| `--ziel PFAD`          | Anderer Ausgabeordner (nur `kopieren`)                                                            |
+| `--importindizes PFAD` | Abweichende Bund-/BW-Importindizes für `verweisdiagnose`, unter `arbeitsdaten/`                   |
+| `--hilfe`              | Aufruf und zulässige Optionen anzeigen                                                            |
+
+Ohne `--neu` werden bei den drei erzeugenden Aktionen nur Lücken geschlossen. Kopieren erstellt einen aktuellen Abzug, Diagnosen untersuchen jedes Mal neu. `--anzahl` und `--neu` sind nicht kombinierbar.
+
+## Beispiele
+
+**Grundbestand erstmals beschaffen und für den Datei-Import zusammenstellen:**
 
 ```sh
-npm run quelldateien -- de-bund 10 --debug
+npm run gesetze -- quelldateien grundbestand &&
+npm run gesetze -- gesetzesxml grundbestand &&
+npm run gesetze -- kopieren grundbestand
 ```
 
-Abgeschlossene Läufe schreiben Fehlerberichte mit Erfolgen, Teilerfolgen, Fehlschlägen und Auslassungen. Bei Abbruch mit Strg+C kann der Bericht fehlen; bereits bestätigte Schreibungen bleiben erhalten.
+In der App anschließend „Dateien importieren“ wählen und die Dateien aus `arbeitsdaten/grundbestand/` auswählen.
 
-Die normale Entwicklungs-App vorher schließen (Port 1420). Die Beschaffungs- und Präfixläufe starten im Entwicklungs-Build ohne Hauptoberfläche und beenden sich selbst. Installierte Gesetze bleiben unverändert; der Importindexabgleich kann AppData-Indizes aktualisieren. `praefixdiagnose` benötigt keinen Appstart.
-
-Gesetzfehler erlauben die Fortsetzung; Infrastruktur- und Dateifehler brechen den Lauf ab. Scheitert ein Abruf, bleiben bisherige Dateien erhalten. Scheitert die Verarbeitung, kann bisheriges GesetzesXML gelöscht werden; die Quelldatei bleibt für einen erneuten Versuch erhalten. Löschungen werden im Bericht genannt.
-
-## Grundbestand erzeugen
+**Verweistagging nach einer Änderung untersuchen (ohne Downloads):**
 
 ```sh
-npm run grundbestand -- docs/doku/testdaten/wichtigste-gesetze.xml
-npm run grundbestand -- PFAD --neu --debug
+npm run gesetze -- gesetzesxml grundbestand --neu &&
+npm run gesetze -- verweisdiagnose grundbestand
 ```
 
-- `PFAD` ist eine Liste im Format [grundbestand](xml-formate/indizes-und-titel.md), absolut oder relativ zum aktuellen Verzeichnis. Vor dem Appstart wird sie gelesen und mit Importindex (`de-bund`, `de-bw`) bzw. kuratierter Europaliste (`eu`) abgeglichen; fehlt die Datei, ist sie ungültig oder enthält sie unbekannte oder mehrdeutige Kurztitel, bricht der Aufruf mit Meldung ab.
-- Danach startet das Skript für `de-bund`, `de-bw` und `eu` nacheinander den Lauf `quelldateien -- NORMGEBER --kurztitel …` mit den Kurztiteln der Liste in der Schreibweise des Importindex (ein Appstart je Normgeber; Normgeber ohne Einträge entfallen). `--neu` und `--debug` gehen an jeden Lauf; ohne `--neu` werden vorhandene Quellen nicht neu geladen.
-- Anschließend leert das Skript `arbeitsdaten/grundbestand/` (Verknüpfungen darin werden entfernt, ihr Ziel bleibt unberührt; ist der Ordner selbst eine Verknüpfung, bricht es ab) und kopiert je Kurztitel `arbeitsdaten/gesetzesxml/<normgeber>/<Dateiname>.xml` nach `arbeitsdaten/grundbestand/<Dateiname>_<normgeber>.xml`. Den Dateinamen übernimmt es aus dem vorhandenen Bestand (Groß-/Kleinschreibung gleichgültig), z. B. `PassG%2FPAuswG_de-bw.xml`.
-- Jeder Lauf berichtet wie bisher. Gesetze, die der Bericht des Laufs unter `arbeitsdaten/berichte/` als fehlgeschlagen nennt, kopiert das Skript nicht, auch wenn noch ein älteres GesetzesXML vorliegt (etwa bei `--neu` nach gescheitertem Abruf).
-- Am Ende nennt das Skript je Normgeber die Zahl der kopierten, gescheiterten und ohne Datei gebliebenen Gesetze, einzeln deren Kurztitel und einen Hinweis zum erneuten Abruf (`npm run quelldateien -- NORMGEBER --kurztitel … --neu`, bei vorhandener Quelldatei `npm run gesetzesxml -- NORMGEBER --kurztitel …`). Einzelne Gesetzfehler beenden den Ablauf nicht; eine ungültige Liste, ein Lauf mit Fehlercode (Infrastrukturfehler) oder ein Lauf ohne Bericht beendet ihn mit Fehlercode.
-- Import in die App: „Dateien importieren“ wählen und alle Dateien aus `arbeitsdaten/grundbestand/` auswählen.
+**Abgebrochenen Konvertierungslauf fortsetzen (ohne erneute Archivierung):**
 
-## Gespeicherte Verweise diagnostizieren
-
-Für den Grundbestand bei Bedarf erst fehlende Quellen beschaffen. Anschließend erzeugt der Entwicklerlauf aus den vorhandenen Quellen GesetzesXML mit dem aktuellen Verweistagging. Die drei `gesetzesxml`-Aufrufe erfassen alle vorhandenen Quellen des jeweiligen Normgebers. Mit `--kurztitel` lässt sich die Neuerzeugung auf einzelne Gesetze beschränken.
-
-```bash
-npm run grundbestand -- docs/doku/testdaten/wichtigste-gesetze.xml
-npm run gesetzesxml -- de-bund alle --neu
-npm run gesetzesxml -- de-bw alle --neu
-npm run gesetzesxml -- eu alle --neu
-npm run verweisdiagnose -- --grundbestand
+```sh
+npm run gesetze -- gesetzesxml grundbestand
 ```
 
-Die Diagnose liest unter `arbeitsdaten/gesetzesxml/<normgeber>/`. Sie benötigt weder einen Appstart noch das Netz. Für die Zielprüfung liest sie auch lokal gespeicherte Gesetze außerhalb der Ausgangsauswahl. Ein fehlendes, unlesbares oder mehrdeutig gespeichertes Zielgesetz schränkt die Prüfung ein.
+Weitere Beispiele:
 
-```bash
-npm run verweisdiagnose -- --grundbestand PFAD/ZUR/LISTE.xml
-npm run verweisdiagnose -- --alle
-npm run verweisdiagnose -- de-bund:BGB 'de-bund:SGB 8' eu:DSGVO
-npm run verweisdiagnose -- --importindizes arbeitsdaten/indexstand --grundbestand
+```sh
+npm run gesetze -- quelldateien de-bund --neu
+npm run gesetze -- gesetzesxml de-bund:BGB de-bund:GG --neu
+npm run gesetze -- gesetzesxml de-bw --anzahl 10
+npm run gesetze -- gesetzesxml grundbestand --neu --vorschau
+npm run gesetze -- kopieren grundbestand --ziel arbeitsdaten/testgesetze
+npm run gesetze -- praefixstrukturen de-bund --neu
+npm run gesetze -- praefixdiagnose alle
+npm run gesetze -- --hilfe
 ```
 
-Der Bezeichnungsabgleich nutzt standardmäßig die mitgelieferten Bund- und BW-Importindizes. Wenn der Entwicklerlauf andere Indexstände verwendet hat, deren exportierte Dateien als `de-bund.xml` und `de-bw.xml` in einem eigenen Ordner unter `arbeitsdaten/` ablegen und diesen Ordner mit `--importindizes` angeben. Für Europa verwendet die Diagnose wie der Entwicklerlauf die kuratierte Europaliste und die mitgelieferte EMRK. Der Bericht weist die verwendeten Referenzdateien einschließlich der Verweisaliase mit SHA-256 aus.
+`&&` startet den nächsten Befehl nur nach erfolgreichem Abschluss des vorherigen.
 
-Unter `arbeitsdaten/berichte/diagnose/` entsteht je Lauf ein Ordner mit zwei Dateien. `verweisdiagnose.gruppen.json` enthält Abdeckung, Dateifehler, Anzahlen und bis zu drei Beispiele je Gruppe. `verweisdiagnose.fundstellen.json` enthält alle Fundstellen mit Gruppen-ID, Gesetzesreferenz, XML-ID, Textpfad, Textposition und gespeicherten Zielen, soweit vorhanden. Dort steht auch die vollständige Liste der ausgewählten und gelesenen Dateien mit ihren Hashes. Beide Dateien tragen denselben SHA-256-Wert des Eingabestands. Die nullbasierten UTF-16-Positionen beziehen sich auf den vom Darstellungsparser gelesenen Text, das Ende ist exklusiv. Ein zusammengehöriges Vorkommen zählt einmal je Befundart. Die Zielverteilung zählt die einzelnen gespeicherten Verweise innerhalb der jeweiligen Befunde.
+## Neuerzeugung und Wiederaufnahme
 
-Die Befunde sind Hinweise für eine fachliche Prüfung. Die großzügige Suche nach möglichen ungetaggten Normangaben ordnet keine Ziele zu. Die Diagnose übernimmt die Verweise, die der Darstellungsparser aus dem XML liest. Der Original-Anschlusstext gibt den dekodierten Anschlusstext des jeweiligen Textblatts wieder. Dateifehler und nicht prüfbare Zielgesetze stehen gesondert im Bericht. Bei eingeschränkter Abdeckung schreibt der Aufruf die Berichte und endet mit Fehlercode 1.
+`--neu` archiviert zunächst alle bisherigen Ergebnisse der Auswahl unter `arbeitsdaten/archiv/<laufkennung>/`, mit gespiegelter Verzeichnisstruktur. Erst danach beginnt die Neuerzeugung. Bei PräfixstrukturXML wird die bisherige Liste gesichert und nur die ausgewählten Einträge werden entfernt. Andere Gesetze und Verarbeitungsstufen bleiben unverändert. Archive werden nicht automatisch gelöscht.
 
-## PräfixstrukturXML lesen und aktualisieren
+- Abbruch während der Neuerzeugung: denselben Befehl ohne `--neu` wiederholen (nach vollständig abgeschlossener Archivierung). Fertige Dateien bzw. Befunde bleiben erhalten.
+- Abbruch während der Archivierung: denselben Befehl mit `--neu` wiederholen, um die begonnene Archivierung abzuschließen. Der Lauf weist darauf hin. Die aktuelle Auswahl wird erneut eingelesen; zunächst werden die begonnenen Archivschritte abgeschlossen. Dabei können inzwischen abgewählte Ergebnisse im Archiv bleiben. Neu hinzugekommene ausgewählte Ergebnisse werden anschließend gegebenenfalls zusätzlich archiviert.
 
-Die Listen liegen unter `docs/daten/praefixstrukturen/de-bund.xml` und `de-bw.xml`; der Präfixlauf schreibt dorthin. Sie sind die Fortschrittsquelle des normalen Präfixlaufs; Quelldateien und GesetzesXML allein gelten nicht als gespeicherter Befund. Die App nutzt die Präfixstrukturen derzeit nicht und bündelt sie nicht; sie bleiben als Datengrundlage erhalten. Importangebote zeigen keine Normnummer.
+EU-Quellen bestehen aus Formex-Archiven und Herkunftsangabe. Diese werden zusammen archiviert; die Herkunftsangabe wird zuletzt gespeichert. Verwendet wird die konsolidierte Fassung mit Erwägungsgründen aus dem Originaltext, ersatzweise der Originaltext. Fehlt eine notwendige Ergänzung, wird der Teilerfolg gemeldet; mit `quelldateien … --neu` lässt er sich erneut versuchen.
 
-Ein `<gesetz>` enthält den Kurztitel und entweder einen Strukturbefund oder einen Ermittlungsstatus. Die Attribute bedeuten:
+## Dateien und Berichte
 
-| Attribut an `<gesetz>` in der PräfixstrukturXML | Gespeicherter Befund / Bedeutung                                                                                                                                                                                                                    | Wirkung in der App                                                  |
-| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
-| `praefixstruktur`                               | Bei erfolgreicher Strukturbestimmung; `paragraph` wird durch Weglassen gespeichert. Weitere Werte: `artikel`, `gliederungsartikel`, `artikel-und-paragraphen`, `regel`, `nummer`, `roemisch`, `arabisch`, `alphabetisch`, `ohne-praefix`, `unklar`. | Keine; die App liest PräfixstrukturXML nicht und bündelt sie nicht. |
-| `diagnosegrund`                                 | Bei `unklar`: automatisch festgestellter Befund, keine gesicherte Aussage über die Ursache in der Quelle.                                                                                                                                           | Keine.                                                              |
-| `ermittlungsstatus`                             | `gescheitert`: fehlgeschlagener Versuch. `leer`: erfolgreich gelesenes, vollständig elementloses Darstellungsmodell; keine Aussage über den Inhalt der amtlichen Veröffentlichung. Beide stehen ohne Präfixstruktur.                                | Keine.                                                              |
-| `fehlerart`                                     | Nur mit `gescheitert`: `identifikation`, `tablink-zeitueberschreitung`, `keine-normen` oder `gesetz-laden`.                                                                                                                                         | Keine.                                                              |
+| Inhalt               | Ablage                                                                            |
+| -------------------- | --------------------------------------------------------------------------------- |
+| Bund/BW-Quelldateien | `arbeitsdaten/quelldateien/<normgeber>/` (`.xml`/`.html`)                         |
+| EU-Quelldateien      | `arbeitsdaten/quelldateien/eu/{konsolidiert,original,herkunft}/` (`.zip`/`.json`) |
+| GesetzesXML          | `arbeitsdaten/gesetzesxml/<normgeber>/<kurztitel>.xml`                            |
+| Kopien               | `arbeitsdaten/grundbestand/<kurztitel>_<normgeber>.xml`                           |
+| PräfixstrukturXML    | `docs/daten/praefixstrukturen/<normgeber>.xml`                                    |
+| Archive und Berichte | `arbeitsdaten/archiv/`, `arbeitsdaten/berichte/`                                  |
 
-`version="1"`, `normgeber` und `verarbeitungszeit` sichern Format, Zuordnung und Speicherzeitpunkt; sie steuern keine Trefferanzeige. Formatregeln und Beispiel: [PräfixstrukturXML](xml-formate/indizes-und-titel.md#präfixstrukturxml).
+`arbeitsdaten/` ist gitignoriert; Sonderzeichen in Dateinamen sind kodiert. `kopieren` aktualisiert die Kopien und entfernt nicht mehr ausgewählte Kopien aus dem dedizierten Zielordner, nicht die ursprünglichen Dateien. Ein eigener Zielordner muss ausschließlich diesem Zweck dienen; fremde Dateien und Verknüpfungen werden nicht überschrieben.
 
-Nach dem Import wird die Präfixstruktur aus dem Darstellungsmodell bestimmt. Bei `ohne-praefix` bleibt das Gesetz auch mit Zahleneingabe als Ganzes erreichbar; bei Regel/Nr führen Zahlen über vorhandene Normbezeichnungen zur XML-ID. Die allgemeine Such-, Verweis- und Zitiergrammatik wird nicht erweitert. Die fachliche Bestimmung liegt in [der Präfixstrukturerkennung](../../src/lib/domain/importindex/praefixstruktur.ts).
+Die Verweisdiagnose bezieht auch Verweisziele außerhalb der Auswahl ein, soweit ihr GesetzesXML vorliegt. Berichte unter `arbeitsdaten/berichte/diagnose/`: `verweisdiagnose.gruppen.json` und `verweisdiagnose.fundstellen.json` (mit Eingabestand, Hashwerten und nullbasierten UTF-16-Textpositionen, Ende exklusiv). Befunde sind Hinweise, keine nachgewiesenen Fehler. `--importindizes` erwartet `de-bund.xml` und `de-bw.xml` im angegebenen Ordner.
 
-## Entwicklerlauf nur im Entwicklungsbau
+Die PräfixstrukturXML enthält auch Leerbefunde; diese zählen als vorhandene Ergebnisse. Fehlgeschlagene Ermittlungen werden nicht gespeichert und beim nächsten Lauf erneut versucht. Die Präfixdiagnose untersucht nur `unklar`-Befunde und schreibt `belege.json`, `faelle.csv` und `zusammenfassung.md`. Die App nutzt PräfixstrukturXML nicht ([Format](xml-formate/indizes-und-titel.md#präfixstrukturxml)).
 
-Der [Entwicklerlauf](../../src/lib/import/entwicklerlauf/entwicklerlauf.index.ts) verarbeitet den Startauftrag für Beschaffung, Konvertierung und Präfixauswertung. Startabfrage und Ladeblock in [main.tsx](../../src/main.tsx) laufen nur im Entwicklungsbau (`import.meta.env.DEV`); das Rust-Modul [entwicklerlauf](../../src-tauri/src/commands/entwicklerlauf.rs) und seine Befehle werden nur mit `debug_assertions` gebaut. Das ausgelieferte Programm enthält den Entwicklerlauf nicht und fragt beim Start nicht danach. Das sichert [entwicklerlauf-nur-entwicklungsbau.test.ts](../../scripts/pruefungen/plattform/entwicklerlauf-nur-entwicklungsbau.test.ts).
+## Ausführung und Fehler
+
+Im Projektverzeichnis ausführen, nicht mehrere Entwicklerläufe gleichzeitig. Für Beschaffung, Konvertierung und Präfixstrukturen die normale Entwicklungs-App schließen (Port 1420); der Lauf startet die Entwicklungs-App ohne Hauptoberfläche und beendet sie selbst. Kopieren, Diagnosen und Vorschau benötigen keinen Appstart. Installierte Gesetze bleiben unverändert; AppData-Importindizes können beim Abgleich aktualisiert werden.
+
+Der Lauf meldet Erfolge, Auslassungen, Teilerfolge und Fehler. Einzelne Gesetzfehler hindern die weitere Bearbeitung nicht; Infrastruktur- und Dateifehler können abbrechen. Ein unvollständig erfüllter Auftrag liefert Fehlercode 1; Berichte werden soweit möglich trotzdem geschrieben. Bei Strg+C kann der Abschlussbericht fehlen, vollständig gespeicherte Ergebnisse bleiben erhalten.
+
+Der [Entwicklerlauf](../../src/lib/import/entwicklerlauf/entwicklerlauf.index.ts) ist nur im Entwicklungsbau enthalten ([App-Einstieg](../../src/main.tsx), [native Befehle](../../src-tauri/src/commands/entwicklerlauf.rs)).
+
+Die Nachbereitung verwendet dieselben Referenzgrundlagen wie die App ([Verweistagging](datenbank.md#3-gemeinsame-codebasis)): Bund- und BW-Importindizes aus AppData sowie die mitgelieferten EU-Referenzen und Verweisaliase. Sie ist nicht auf die aktuelle Auswahl beschränkt. Die App übermittelt bestätigte Ergebnisse strukturiert an den aufrufenden Prozess; bei fehlender oder ungültiger Abschlussantwort gilt der Lauf als unvollständig.

@@ -3,24 +3,25 @@ const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/daten
 import { alsSuchverzeichniseintraege } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
 import { tabFuerTest } from '@/test/tabs/tabFabriken';
 import { suchverzeichnisTestdatei } from '@/test/suchverzeichnis/suchverzeichnisFabriken';
-// Öffnen-Overlay über echte Tastenkürzel, Eingabefeld und Trefferliste bedienen.
-import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+// Suchoverlay über echte Tastenkürzel, Eingabefeld und Trefferliste bedienen.
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { artikelkontextGesetz } from '@/test/gesetz/artikelkontext';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
 import { useAktivesOverlay } from '@/desktop/hooks/fenster/useAktivesOverlay';
 import { act, useEffect } from 'react';
+import { UiGroesseProvider } from '@/hooks/einstellungen/UiGroesseProvider';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { OeffnenScreenMitSuchverzeichnis as OeffnenScreen } from '@/test/suchverzeichnis/OeffnenScreenFixture';
+import { MobileNormmodusErgebnisseMitSuchverzeichnis as MobileNormmodusErgebnisse } from '@/test/suchverzeichnis/MobileNormmodusErgebnisseFixture';
 import { useTastenkuerzel } from '@/desktop/hooks/eingabe/useTastenkuerzel';
 import { gesetzDarstellung, normaleNorm, gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import {
   mobileZielwahlFuerTest,
   suchtrefferOeffnenFuerTest,
 } from '@/test/suchverzeichnis/suchtrefferOeffnenFuerTest';
-import { OeffnenOverlayProbe } from '@/test/suchverzeichnis/OeffnenOverlayProbe';
+import { NormmodusSuchProbe } from '@/test/suchverzeichnis/NormmodusSuchProbe';
 
 vi.mock('@tauri-apps/api/webview', () => ({
   getCurrentWebview: () => ({ listen: async () => () => {} }),
@@ -66,18 +67,12 @@ let root: Root;
 const oeffnen = vi.fn();
 function ohneAktion() {}
 function Host() {
-  const {
-    aktivesOverlay,
+  const { suchziel, setAktivesOverlay, belegeSucheVor, sucheAufrufen, sucheingabe } =
+    useAktivesOverlay();
+  useTastenkuerzel({
     setAktivesOverlay,
     belegeSucheVor,
     sucheAufrufen,
-    suchtext,
-    setSuchtext,
-  } = useAktivesOverlay();
-  useTastenkuerzel({
-    setAktivesOverlay,
-    setOeffnenOverlayInitial: belegeSucheVor,
-    sucheAufrufen: (ziel, umschalten) => sucheAufrufen(ziel, false, umschalten),
     tabsRef: { current: [] },
     aktiverTabIdRef: { current: null },
     gesetzeskurzbefehle: {},
@@ -114,11 +109,11 @@ function Host() {
   return (
     <>
       <textarea aria-label="Kommentar" />
-      {aktivesOverlay === 'oeffnen' && (
-        <OeffnenOverlayProbe
+      {suchziel?.modus === 'normmodus' && (
+        <NormmodusSuchProbe
           gesetze={gesetze}
           aktivesGesetz={null}
-          sucheingabe={{ suchtext, setSuchtext }}
+          sucheingabe={sucheingabe}
           onSchliessen={() => {}}
           onGesetzOeffnen={oeffnen}
           onNeuenTabOeffnen={vi.fn()}
@@ -206,7 +201,7 @@ it('erhält Leerzeichen, Buchstaben, Umlaute und ß direkt nach dem öffnenden Z
   });
   expect(document.querySelector('input')?.value).toBe('§ 433 bgb äß');
 });
-it('öffnet bei einer Ziffer im Kommentarfeld kein Öffnen-Overlay', () => {
+it('öffnet bei einer Ziffer im Kommentarfeld kein Suchoverlay', () => {
   feld('textarea').focus();
   act(() => taste('2'));
   expect(document.querySelector('input')).toBeNull();
@@ -249,11 +244,13 @@ function bildschirmtaste(label: string) {
 it('öffnet mit mobilem Fertig direkt nach 1 gg den Treffer zum vollständigen Text', async () => {
   await act(async () =>
     root.render(
-      <OeffnenScreen
-        zuletztGezeigtesGesetz={null}
-        {...mobileZielwahlFuerTest(gesetze, oeffnen)}
-        lexlataTastaturAktiv
-      />,
+      <UiGroesseProvider plattformart="mobile">
+        <MobileNormmodusErgebnisse
+          zuletztGezeigtesGesetz={null}
+          {...mobileZielwahlFuerTest(gesetze, oeffnen)}
+          lexlataTastaturAktiv
+        />
+      </UiGroesseProvider>,
     ),
   );
   act(() => feld('input').focus());
@@ -300,7 +297,7 @@ it('öffnet Hauptnorm und Anlage durch Enter, Pfeiltaste, Klick und neuen Tab oh
   suchbestand = [gesetz];
   await act(async () =>
     root.render(
-      <OeffnenOverlayProbe
+      <NormmodusSuchProbe
         gesetze={[gesetz]}
         aktivesGesetz={gesetz}
         initialInput="1"
@@ -352,7 +349,7 @@ it('öffnet mobil mit echter Trefferzeile und Bildschirmtastatur Hauptnorm oder 
   suchbestand = [gesetz];
   await act(async () =>
     root.render(
-      <OeffnenScreen
+      <MobileNormmodusErgebnisse
         zuletztGezeigtesGesetz={null}
         {...mobileZielwahlFuerTest([gesetz], oeffnen)}
         lexlataTastaturAktiv
@@ -386,7 +383,7 @@ it('zeigt im Rückfall mit Paragraphpräfix nur Paragraphen und ohne Präfix je 
   suchbestand = bestand;
   await act(async () =>
     root.render(
-      <OeffnenOverlayProbe
+      <NormmodusSuchProbe
         gesetze={bestand}
         aktivesGesetz={bestand[4] ?? null}
         initialInput="§ 1"
@@ -419,13 +416,13 @@ it('sucht im echten EG-Tab unter Art. 246a und hält den Kontext bis zum Schlie�
     });
     const tab = tabsteuerung.tabs.find((t) => t.id === tabsteuerung.aktiverTabId) ?? null;
     return tabsteuerung.holeTabGesetz(tab) ? (
-      <AppOverlayHost
+      <OverlayHostMitSucheingabe
         {...appOverlayHostFixture({
-          aktivesOverlay: 'oeffnen',
+          aktivesOverlay: 'suche',
           gesetze: [eg],
           aktiverTab: tab,
           einklappZustandRef: tabsteuerung.einklappZustandRef,
-          oeffnenOverlayInitial: '§ 4',
+          suchvorbelegung: '§ 4',
           gesetzesreferenzOeffnen: navigation,
         })}
       />
@@ -469,7 +466,7 @@ it('öffnet in der mobilen Suche ohne Artikelkontext Art. 4', async () => {
   suchbestand = [eg];
   await act(async () =>
     root.render(
-      <OeffnenScreen
+      <MobileNormmodusErgebnisse
         zuletztGezeigtesGesetz={eg}
         {...mobileZielwahlFuerTest([eg], oeffnen)}
         lexlataTastaturAktiv={false}

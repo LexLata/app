@@ -92,7 +92,7 @@ it('verlangt eine Titelleistenwahl und schützt die Auswahlbeschriftungen', asyn
 });
 it('schützt künftigen Öffnungslink und Tastenkürzel und erhält die Öffnungsaktion', async () => {
   const oeffnen = vi.fn();
-  await act(async () => dom.root.render(<Willkommensansicht onOeffnenOverlayOeffnen={oeffnen} />));
+  await act(async () => dom.root.render(<Willkommensansicht onSucheOeffnen={oeffnen} />));
   const link = dom.host.querySelector('button')!;
   expect(link.textContent).toBe('§Art.\u00a01 Abs.\u00a01');
   expect(dom.host.querySelector('kbd')!.textContent).toBe('Art.\u00a01 Abs.\u00a01');

@@ -26,7 +26,7 @@ Prüfung der installierten Gesetzesreferenz und der genauen Norm-XML-ID.
 Eine fehlende Norm, ein fehlendes oder unlesbares Gesetz sowie ein
 abgebrochener oder abgelöster Auftrag lassen Ursprung und Verlauf bestehen.
 Die Suche bleibt bis zur Bestätigung offen. Der Sprung und die verlassene
-Stelle folgen V2, V4 und V10. Das Öffnen-Overlay kann bei fehlender gewünschter
+Stelle folgen V2, V4 und V10. Die Suchansicht im Normmodus kann bei fehlender gewünschter
 Norm weiterhin das Gesetz öffnen und dessen tatsächlich angezeigte Stelle
 eintragen.
 

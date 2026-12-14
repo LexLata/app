@@ -10,6 +10,16 @@ export function mitDatenordner(invoke: Befehlsaufruf, basis = '/daten/LexLata') 
     name === 'datenordner_pfad' ? Promise.resolve(basis) : invoke(name, ...argumente);
 }
 
+/** Appweite Voll-Lauf-Sperre stets frei: für Tests, deren Thema nicht die Laufkoordination ist. */
+export function mitFreierVollLaufSperre(invoke: Befehlsaufruf): Befehlsaufruf {
+  return (name, ...argumente) => {
+    if (name === 'app_vorgang_beginnen')
+      return Promise.resolve({ art: 'erworben', token: 'voll-lauf' });
+    if (name === 'app_vorgang_abschliessen') return Promise.resolve(null);
+    return invoke(name, ...argumente);
+  };
+}
+
 /** Standardantwort für Tests, deren Thema außerhalb der Vorgangskoordination liegt. */
 export function mitRegistriertemImportvorgang(invoke: Befehlsaufruf, basis?: string) {
   return mitDatenordner(

@@ -26,7 +26,7 @@ vi.mock('@/lib/utils/datumFormat', () => ({
   formatAusfertigung: () => 'Art. 1 Abs. 1',
 }));
 vi.mock('@/lib/import/importindex/importindex.index', () => ({
-  importindexStatus: async () => ({ verarbeitungszeit: 'originaldatum', herkunft: 'selbst' }),
+  importindexStatus: async () => ({ quellabrufzeit: 'originaldatum', herkunft: 'nutzer' }),
   istImportindexAktiv: () => false,
   aktualisiereImportindex: aktualisieren,
   stelleStandardWieder: wiederherstellen,
@@ -59,7 +59,8 @@ beforeEach(() => {
     neugefasst: roh,
     aenderungsvermerk: roh,
     datenquelle: { name: roh },
-    verarbeitungszeit: new Date('2026-10-09'),
+    quellabrufzeit: new Date('2026-10-09'),
+    importweg: 'datenbank',
     hatGliederungsartikel: false,
     elemente: [
       {
@@ -90,6 +91,9 @@ it('schützt sämtliche Gesetzesmetadaten ohne Rückschreibung', async () => {
   await act(async () => root.render(<GesetzInfoOverlay gesetz={gesetz} onSchliessen={vi.fn()} />));
   const text = document.querySelector('main')!.textContent!;
   expect(text).toContain('Kurztitel');
+  expect(text).toContain(`Zuletzt geprüft${geschuetzt}`);
+  expect(text).toContain('Letzte Neuerungunbekannt');
+  expect(text).toContain('ImportwegLexLata-Datenbank');
   expect(text).not.toContain('Abkürzung');
   expect(text).not.toContain(roh);
   expect(text.split(geschuetzt)).toHaveLength(8);
@@ -102,7 +106,7 @@ it('schützt Indexdatum als vollständigen Metatext und erhält beide Aktionen',
   expect(text).toContain('Importindizes aktualisieren');
   expect(text).toContain('Importindex Bundesrecht');
   expect(text).toContain('Importindex Landesrecht Baden-Württemberg');
-  expect(text).toContain(`Selbst erstellt am ${geschuetzt}`);
+  expect(text).toContain(`Selbst erstellt · Zuletzt geprüft am ${geschuetzt}`);
   const buttons = [...document.querySelectorAll('button')];
   await klicken(buttons.find((el) => el.textContent === 'Aktualisieren')!);
   expect(aktualisieren).toHaveBeenCalledWith('de-bund');

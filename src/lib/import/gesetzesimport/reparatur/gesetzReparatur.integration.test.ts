@@ -44,7 +44,7 @@ vi.mock('@/lib/persistenz/kern/dateizugriff/dateizugriff.index', async (importOr
     }
     return daten.dateien.has(pfad);
   },
-  appDatenVerarbeitungszeitAuffrischen: async (pfad: string, inhalt: string) => {
+  appDatenGesetzesmetadatenAktualisieren: async (pfad: string, inhalt: string) => {
     daten.dateien.set(pfad, inhalt);
   },
   appDatenSchreiben: async (pfad: string, inhalt: string) => {

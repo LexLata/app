@@ -35,7 +35,7 @@ afterEach(() => {
   window.innerWidth = breiteVorher;
 });
 const arten = () => offeneOverlayArten(dom.host);
-const suchfeld = (bereich = '[data-overlay-art="oeffnen"]:not([data-overlay-schliessend])') =>
+const suchfeld = (bereich = '[data-overlay-art="suche"]:not([data-overlay-schliessend])') =>
   dom.host.querySelector<HTMLInputElement>(`${bereich} input`);
 
 /** Sendet eine Taste an das fokussierte Element; liefert, ob sie beansprucht wurde. */
@@ -88,21 +88,21 @@ it('Esc schließt genau die oberste Ebene, nur einmal je Tastendruck und nie die
   expect(dom.host.querySelector('[aria-label="Gesetzestext"]')).not.toBeNull();
 });
 
-it('Cmd/Strg+O und Ziffer/§ öffnen aus der unüberdeckten Textansicht genau ein Öffnen-Overlay', async () => {
+it('Cmd/Strg+O und Ziffer/§ öffnen aus der unüberdeckten Textansicht genau ein Suchoverlay', async () => {
   await starteTextansicht();
   expect(await druecke('o', { metaKey: true })).toBe(true);
-  expect(arten()).toEqual(['oeffnen']);
+  expect(arten()).toEqual(['suche']);
   await vi.waitFor(() => expect(document.activeElement).toBe(suchfeld()));
   expect(suchfeld()?.value).toBe('');
-  // Überdeckt: weder ein zweites Overlay noch Vorbelegung über die Eingabe hinaus.
-  expect(await druecke('o', { metaKey: true })).toBe(false);
+  // Überdeckt: kein zweites Overlay und keine Vorbelegung über die Eingabe hinaus.
   expect(await druecke('4')).toBe(false);
-  expect(arten()).toEqual(['oeffnen']);
-  expect(await druecke('Escape')).toBe(true);
-  expect(arten()).toEqual([]);
+  expect(arten()).toEqual(['suche']);
+  // Erneutes Cmd+O im wirksamen Normmodus schließt das Suchoverlay (wie Desktop).
+  expect(await druecke('o', { metaKey: true })).toBe(true);
+  await vi.waitFor(() => expect(arten()).toEqual([]));
 
   expect(await druecke('4')).toBe(true);
-  expect(arten()).toEqual(['oeffnen']);
+  expect(arten()).toEqual(['suche']);
   // Sofort fokussiert, Cursor hinter dem vorbelegten Zeichen.
   expect(document.activeElement).toBe(suchfeld());
   expect(suchfeld()?.value).toBe('4');
@@ -134,7 +134,7 @@ it('kennt auf Mobile keine positionsbezogenen Sammlungs- oder Desktop-Kürzel', 
   expect(arten()).toEqual([]);
 });
 
-it('Ziffern aus dem Suchfeld der Öffnen-Hauptansicht bleiben Eingabe', async () => {
+it('Ziffern aus dem Suchfeld der Suchansicht als Hauptansicht bleiben Eingabe', async () => {
   await starten();
   const feld = suchfeld('[data-mobile-hauptansicht]');
   assert(feld);
@@ -193,7 +193,7 @@ it('zeigt auf einem Handy auch bei breitem Viewport die LexLata-Tastatur im foku
   expect(feld.readOnly).toBe(true);
   await vi.waitFor(() =>
     expect(
-      dom.host.querySelector('[data-overlay-art="oeffnen"] .lexlata-tastatur-taste'),
+      dom.host.querySelector('[data-overlay-art="suche"] .lexlata-tastatur-taste'),
     ).not.toBeNull(),
   );
   // Nur die Tastatur der aktiven Ebene ist sichtbar.
@@ -228,7 +228,7 @@ it('Hardware-Enter löst bei LexLata-Tastatur genau die Aktion der Fertig-Taste 
   // Komposition und gehaltenes Enter lösen nichts aus.
   expect(await druecke('Enter', { isComposing: true })).toBe(false);
   expect(await druecke('Enter', { repeat: true })).toBe(true);
-  expect(arten()).toEqual(['oeffnen']);
+  expect(arten()).toEqual(['suche']);
   expect(await druecke('Enter')).toBe(true);
   await vi.waitFor(() => expect(liesSpeicherbareNorm()?.bezeichnung).toBe('§ 433'));
   await vi.waitFor(() => expect(arten()).toEqual([]));
@@ -318,7 +318,7 @@ it('öffnet in beiden Öffnen-Ansichten den markierten sichtbaren Treffer einmal
   await tippe(overlayFeld, '433 BGB');
   expect(await druecke('ArrowDown')).toBe(true);
   expect(await druecke('Enter', { repeat: true })).toBe(true);
-  expect(arten()).toEqual(['oeffnen']);
+  expect(arten()).toEqual(['suche']);
   expect(await druecke('Enter')).toBe(true);
   await vi.waitFor(() => expect(arten()).toEqual([]));
   await vi.waitFor(() => expect(liesSpeicherbareNorm()?.bezeichnung).toBe('§ 433'));
@@ -334,7 +334,7 @@ it.each([
     localStorage.setItem('lexlata.mobile.tastaturModus', modus);
     await starteTextansicht();
     expect(await druecke('f', { metaKey: true })).toBe(true);
-    const bereich = '[data-overlay-art="volltextsuche"]:not([data-overlay-schliessend])';
+    const bereich = '[data-overlay-art="suche"]:not([data-overlay-schliessend])';
     const feld = suchfeld(bereich);
     assert(feld);
     const tastatur = () => dom.host.querySelector(`${bereich} .lexlata-tastatur-taste`);

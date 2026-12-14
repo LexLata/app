@@ -120,7 +120,7 @@ it('durchsucht übrige Gesetze streng und gemeinte Gesetze mit Nachsicht', () =>
   const g4 = gesetz(['§ 9'], 'G4');
   const cic = gesetz(['Can. 1'], 'CIC');
   const alle = [lbo, g2, g3, cic, g4];
-  expect(treffer('1', alle, g4)).toEqual(['LBO: § 1', 'G2: Anlage 1', 'G3: Art. 1', 'CIC: Can. 1']);
+  expect(treffer('1', alle, g4)).toEqual(['CIC: Can. 1', 'G2: Anlage 1', 'G3: Art. 1', 'LBO: § 1']);
   for (const aktiv of [g4, null]) expect(treffer('§ 1', alle, aktiv)).toEqual(['LBO: § 1']);
   expect(treffer('Art. 1', alle, g4)).toEqual(['G3: Art. 1']);
   for (const [eingabe, aktiv, erwartet] of [
@@ -129,7 +129,7 @@ it('durchsucht übrige Gesetze streng und gemeinte Gesetze mit Nachsicht', () =>
     ['§ 1 G3', null, ['G3: Art. 1']],
     ['§ 1 CIC', null, ['CIC: Can. 1']],
     ['§ 1', cic, ['CIC: Can. 1', 'LBO: § 1']],
-    ['1', g2, ['G2: Anlage 1', 'G2: Anhang 1', 'LBO: § 1', 'G3: Art. 1', 'CIC: Can. 1']],
+    ['1', g2, ['G2: Anlage 1', 'G2: Anhang 1', 'CIC: Can. 1', 'G3: Art. 1', 'LBO: § 1']],
   ] as const)
     expect(treffer(eingabe, alle, aktiv)).toEqual(erwartet);
 });

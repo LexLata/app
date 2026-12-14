@@ -1,7 +1,7 @@
 // verweisdiagnose.integration.test.ts
 // Diagnose von echten Arbeitsdateien einschließlich des vom Tagger erzeugten XML.
 import { createHash } from 'node:crypto';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -9,8 +9,13 @@ import { invoke } from '@tauri-apps/api/core';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import { aktuellerTextAnPfad } from '@/lib/domain/textpfad/textpfad.index';
 import { bereiteMitgelieferteGesetzesbezeichnungenVor } from '@/lib/domain/verweiserkennung/verweiserkennung.index';
-import { taggeGesetzesXMLMitKontext } from '@/lib/import/intern/importabschluss/importabschluss.index';
-import { fuehreVerweisdiagnoseAus } from '@/../scripts/werkzeuge/ressourcen/verweisdiagnoseAblauf';
+import { taggeGesetzesXMLMitKontext } from '@/lib/import/intern/gesetzesxml-nachbereitung/gesetzesxml-nachbereitung.index';
+import { liesGesetzeAufruf } from '@/../scripts/werkzeuge/entwicklerlauf/gesetzeArgumente';
+import { loeseAuswahlAuf } from '@/../scripts/werkzeuge/entwicklerlauf/gesetzeAuswahl';
+import {
+  fuehreVerweisdiagnoseAus,
+  verweisdiagnose,
+} from '@/../scripts/werkzeuge/entwicklerlauf/verweisdiagnose/verweisdiagnoseAblauf';
 
 // Jeder Tauri-Aufruf wäre ein Zugriff auf App-Daten statt auf Repositorydateien.
 vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
@@ -22,7 +27,7 @@ vi.mock('@tauri-apps/api/core', async (importOriginal) => ({
 
 let repository: string;
 const ALIASDATEI = 'src/lib/domain/verweiserkennung/verweisaliase.xml';
-const grundbestand = 'docs/doku/testdaten/wichtigste-gesetze.xml';
+const grundbestand = 'docs/doku/testdaten/grundbestand.xml';
 const arbeitsdaten = 'arbeitsdaten/gesetzesxml';
 
 async function schreibe(pfad: string, text: string) {
@@ -46,8 +51,21 @@ async function speichereGesetz(titel: string, inhalt: string, normgeber = 'de-bu
   );
 }
 
+/** Aufruf wie `npm run gesetze -- verweisdiagnose ARGUMENTE`. */
+function aufruf(...args: string[]) {
+  const gelesen = liesGesetzeAufruf(['verweisdiagnose', ...args]);
+  if (gelesen.art !== 'auftrag') throw new Error('kein Auftrag');
+  return {
+    ...gelesen,
+    repository,
+    aufrufauswahl: gelesen.auswahl,
+    auswahl: loeseAuswahlAuf(gelesen.auswahl, repository),
+  };
+}
+
 async function diagnose(...args: string[]) {
-  const lauf = await fuehreVerweisdiagnoseAus(repository, args);
+  const lauf = await fuehreVerweisdiagnoseAus(aufruf(...args));
+  if (!lauf.ziel) throw new Error('kein Bericht');
   const gruppenJson = await readFile(
     join(repository, lauf.ziel, 'verweisdiagnose.gruppen.json'),
     'utf8',
@@ -68,7 +86,7 @@ async function diagnose(...args: string[]) {
 }
 
 beforeEach(async () => {
-  repository = await mkdtemp(join(tmpdir(), 'lexlata-verweisdiagnose-'));
+  repository = await realpath(await mkdtemp(join(tmpdir(), 'lexlata-verweisdiagnose-')));
   await cp('src-tauri/resources/europa', join(repository, 'src-tauri/resources/europa'), {
     recursive: true,
   });
@@ -76,7 +94,7 @@ beforeEach(async () => {
   await schreibe(ALIASDATEI, alias);
   await schreibe(
     'src-tauri/resources/importindizes/de-bund.xml',
-    '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-10-25T00:00:00Z</verarbeitungszeit></infos><inhalt>' +
+    '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-10-25T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-25T00:00:00Z</letzteNeuerung></infos><inhalt>' +
       [
         ['KWG', 'Kreditwesengesetz'],
         ['SGB 8', 'Sozialgesetzbuch – Achtes Buch'],
@@ -180,14 +198,13 @@ it('prüft gespeicherte Ziele, offene Normgrenzen und zusätzliche Normangaben g
 it.each([
   ['de-bund', true],
   ['eu', false],
-  ['europarat', false],
 ])(
   'meldet fehlende Aliasziele im Gesetz des Normgebers %s nach denselben Regeln wie die Nachbereitung',
   async (normgeber, gemeldet) => {
     // Der Bundesindex kennt KWG nicht; der Alias „Kreditwesengesetz“ zeigt auf ein fehlendes Ziel.
     await schreibe(
       'src-tauri/resources/importindizes/de-bund.xml',
-      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-10-25T00:00:00Z</verarbeitungszeit></infos><inhalt><gesetz><kurztitel>GG</kurztitel><langtitel>Grundgesetz</langtitel><abrufkennung>x</abrufkennung></gesetz></inhalt></importindex>',
+      '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-10-25T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-25T00:00:00Z</letzteNeuerung></infos><inhalt><gesetz><kurztitel>GG</kurztitel><langtitel>Grundgesetz</langtitel><abrufkennung>x</abrufkennung></gesetz></inhalt></importindex>',
     );
     await speichereGesetz('AusgangG', norm(1, 'Siehe § 5 des Kreditwesengesetzes.'), normgeber);
     const bericht = await diagnose(`${normgeber}:AusgangG`);
@@ -222,7 +239,7 @@ it('gruppiert verschiedene Normketten mit gemeinsamem Anschluss und verlinkt all
       norm(5, `Laut § ${verweis(1)} des Unbekannten Forstgesetzes gilt die Zahlung.`),
     ].join(''),
   );
-  const bericht = await diagnose('--alle');
+  const bericht = await diagnose('alle');
   expect(bericht.vollstaendig).toBe(true);
   expect(bericht.anzahlJeBefundart['verdaechtiger-eigenverweis']).toBe(5);
   expect(bericht.gruppen).toHaveLength(2);
@@ -251,7 +268,7 @@ it('gruppiert verschiedene Normketten mit gemeinsamem Anschluss und verlinkt all
       { normbezeichnung: '§ 3', textstelle: { zeichenbereichStart: 11, zeichenbereichEnde: 12 } },
     ],
   });
-  const wiederholung = await diagnose('--alle');
+  const wiederholung = await diagnose('alle');
   expect(wiederholung.gruppenJson).toBe(bericht.gruppenJson);
   expect(wiederholung.fundstellenJson).toBe(bericht.fundstellenJson);
   expect(bericht.eingabeSha256).toMatch(/^[a-f0-9]{64}$/);
@@ -268,7 +285,7 @@ it('gruppiert verschiedene Normketten mit gemeinsamem Anschluss und verlinkt all
 it('weist bei der Grundbestandsauswahl fehlende, defekte und mehrdeutige Dateien separat aus', async () => {
   await schreibe(
     grundbestand,
-    '<grundbestand version="1"><infos><geaendert>2026-10-25T00:00:00Z</geaendert></infos><inhalt><bund><gesetz>AusgangG</gesetz><gesetz>FehltG</gesetz><gesetz>DefektG</gesetz><gesetz>UnlesbarG</gesetz></bund></inhalt></grundbestand>',
+    '<grundbestand version="1"><infos><geaendert>2026-10-25T00:00:00Z</geaendert></infos><inhalt><de-bund><gesetz>AusgangG</gesetz><gesetz>FehltG</gesetz><gesetz>DefektG</gesetz><gesetz>UnlesbarG</gesetz></de-bund></inhalt></grundbestand>',
   );
   await speichereGesetz(
     'AusgangG',
@@ -276,24 +293,30 @@ it('weist bei der Grundbestandsauswahl fehlende, defekte und mehrdeutige Dateien
   );
   await schreibe(`${arbeitsdaten}/de-bund/DefektG.xml`, '<gesetz><kaputt>');
   await schreibe(`${arbeitsdaten}/de-bund/UnlesbarG.xml`, '<gesetz/>');
-  await speichereGesetz('DoppeltG', norm(1));
+  await speichereGesetz('DoppeltG', norm(5));
+  // Nicht kanonisch kodiert: wie bei allen Aktionen kein zuordenbares Gesetz, sondern Dateifehler.
   await schreibe(`${arbeitsdaten}/de-bund/Doppelt%47.xml`, gesetz('DoppeltG', norm(1)));
-  const bericht = await diagnose('--grundbestand');
+  const bericht = await diagnose('grundbestand');
   expect(bericht.vollstaendig).toBe(false);
+  expect(bericht.auswahl).toMatchObject({
+    modus: 'grundbestand',
+    liste: { pfad: grundbestand, sha256: expect.stringMatching(/^[a-f0-9]{64}$/) },
+  });
   expect(bericht.abdeckung).toMatchObject({
     geleseneAusgangsgesetze: 1,
-    geleseneZielgesetze: 1,
+    geleseneZielgesetze: 2,
     gespeicherteVerweise: 2,
     fehlendeAusgangsdateien: [{ kurztitel: 'FehltG', normgeber: 'de-bund' }],
-    nichtPruefbareZiele: { fehlt: 0, unlesbar: 1, mehrdeutig: 1 },
+    nichtPruefbareZiele: { fehlt: 0, unlesbar: 1, mehrdeutig: 0 },
+    dateifehler: [{ pfad: `${arbeitsdaten}/de-bund/Doppelt%47.xml` }],
   });
   expect(
     bericht.details.manifest.gesetzesdateien
       .filter((d: { fehler?: string }) => d.fehler)
       .map((d: { fehler: string }) => d.fehler)
       .sort(),
-  ).toEqual(['mehrdeutig', 'unlesbar', 'unlesbar']);
-  expect(bericht.abdeckung.nichtLesbareGesetzesdateien).toHaveLength(3);
+  ).toEqual(['unlesbar', 'unlesbar']);
+  expect(bericht.abdeckung.nichtLesbareGesetzesdateien).toHaveLength(2);
   expect(bericht.gruppen).toEqual([]);
   expect(bericht.fundstellen).toEqual([]);
 });
@@ -364,7 +387,7 @@ it('verwendet angegebene Indexstände und protokolliert fehlende Referenzdateien
     'utf8',
   );
   await schreibe('arbeitsdaten/indexstand/de-bund.xml', standard);
-  const bericht = await diagnose('--importindizes', 'arbeitsdaten/indexstand', '--alle');
+  const bericht = await diagnose('--importindizes', 'arbeitsdaten/indexstand', 'alle');
   expect(bericht.referenzgrundlage).toMatchObject({
     importindizes: 'explizite-exportierte-staende',
     dateien: {
@@ -388,7 +411,7 @@ it('sucht großzügiger nach Präfixen, berücksichtigt aber Canon-Absätze und 
   );
   await schreibe(`${arbeitsdaten}/de-bund/CanonG.xml`, canon);
   await speichereGesetz('AusgangG', norm(1, 'Siehe §§ 3, 5 und 7.'));
-  const bericht = await diagnose('--alle');
+  const bericht = await diagnose('alle');
   expect(bericht.anzahlJeBefundart['moegliche-ungetaggte-normangabe']).toBe(3);
   const kandidaten = bericht.fundstellen.map(
     (f: { kontext: string; weitereZeichenbereiche: { start: number; ende: number }[] }) =>
@@ -452,4 +475,82 @@ it('fasst gemeinsame Wortanfänge zusammen, auch wenn jeder Anschluss weitergeht
       .filter((f: { gruppenId: string }) => f.gruppenId === bericht.gruppen[0].gruppenId)
       .map((f: { xmlId: string }) => f.xmlId),
   ).toEqual(['n1', 'n2', 'n3']);
+});
+
+it.runIf(process.platform === 'linux')(
+  'weist Zielgesetze mit mehreren zuordenbaren Dateien als mehrdeutig aus',
+  async () => {
+    await speichereGesetz('AusgangG', norm(1, `§ ${verweis(5, 'DoppeltG')}.`));
+    await speichereGesetz('DoppeltG', norm(1));
+    await schreibe(`${arbeitsdaten}/de-bund/doppeltg.xml`, gesetz('DoppeltG', norm(1)));
+    const bericht = await diagnose('de-bund:AusgangG');
+    expect(bericht.abdeckung.nichtPruefbareZiele).toEqual({ fehlt: 0, unlesbar: 0, mehrdeutig: 1 });
+  },
+);
+
+it('Normgeberauswahl wählt Ausgangsgesetze, prüft Ziele anderer Normgeber und lässt fremde Bestände aus', async () => {
+  await speichereGesetz('ZielG', norm(7));
+  await speichereGesetz('AusgangEU', norm(1, `Siehe § ${verweis(7, 'ZielG')} ZielG.`), 'eu');
+  await speichereGesetz('EMRK', norm(1, 'Unbeachtet § 99.'), 'europarat');
+  const bericht = await diagnose('eu');
+  expect(bericht.auswahl).toMatchObject({ modus: 'normgeber', normgeber: 'eu', anzahl: 1 });
+  expect(bericht.abdeckung).toMatchObject({
+    geleseneAusgangsgesetze: 1,
+    geleseneZielgesetze: 2,
+    gespeicherteVerweise: 1,
+    nichtPruefbareZiele: { fehlt: 0, unlesbar: 0, mehrdeutig: 0 },
+  });
+  expect(
+    bericht.details.manifest.gesetzesdateien.map(
+      (d: { referenz: { normgeber: string } }) => d.referenz.normgeber,
+    ),
+  ).not.toContain('europarat');
+});
+
+it('eigene Liste: Pfad und SHA-256 im Bericht; Exit 1 bei eingeschränkter Abdeckung', async () => {
+  await speichereGesetz('AusgangG', norm(1));
+  const listentext =
+    '<grundbestand version="1"><infos><geaendert>2026-10-25T00:00:00Z</geaendert></infos><inhalt><de-bund><gesetz>AusgangG</gesetz><gesetz>FehltG</gesetz></de-bund></inhalt></grundbestand>';
+  await schreibe('arbeitsdaten/liste.xml', listentext);
+  const zeilen: string[] = [];
+  expect(
+    await verweisdiagnose(aufruf('--liste', 'arbeitsdaten/liste.xml'), (z) => zeilen.push(z)),
+  ).toBe(1);
+  expect(zeilen.join('\n')).toMatch(
+    /Verweisdiagnose: arbeitsdaten\/berichte\/diagnose\/verweisdiagnose-/,
+  );
+  expect(zeilen.join('\n')).toMatch(/eingeschränkt/);
+  const bericht = await diagnose('--liste', 'arbeitsdaten/liste.xml');
+  expect(bericht.auswahl).toEqual({
+    modus: 'liste',
+    liste: {
+      pfad: 'arbeitsdaten/liste.xml',
+      sha256: createHash('sha256').update(listentext).digest('hex'),
+    },
+    anzahl: 2,
+  });
+  expect(bericht.abdeckung.fehlendeAusgangsdateien).toEqual([
+    { normgeber: 'de-bund', kurztitel: 'FehltG' },
+  ]);
+});
+
+it('Vorschau nennt Auswahl und fehlende Eingaben ohne Bericht oder Änderung', async () => {
+  const quelle = await speichereGesetz('AusgangG', norm(1));
+  const vorher = await readFile(quelle, 'utf8');
+  const zeilen: string[] = [];
+  const code = await verweisdiagnose(
+    aufruf('de-bund:AusgangG', 'de-bund:FehltG', '--vorschau'),
+    (z) => zeilen.push(z),
+  );
+  expect(code).toBe(1);
+  expect(zeilen).toContain('Vorschau verweisdiagnose (gesetze): 2 ausgewählt');
+  expect(zeilen).toContain('  fehlt: de-bund:FehltG: kein GesetzesXML');
+  expect(await readdir(join(repository, 'arbeitsdaten'))).toEqual(['gesetzesxml']);
+  expect(await readFile(quelle, 'utf8')).toBe(vorher);
+});
+
+it('Importindexordner außerhalb von arbeitsdaten wird vor jedem Lesen abgelehnt', async () => {
+  await expect(
+    fuehreVerweisdiagnoseAus(aufruf('--importindizes', 'src-tauri', 'alle')),
+  ).rejects.toThrow(/unter arbeitsdaten/);
 });

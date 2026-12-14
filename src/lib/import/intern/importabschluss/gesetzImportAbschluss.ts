@@ -1,16 +1,20 @@
 // gesetzImportAbschluss.ts
 // Gemeinsamer Abschluss für noch nicht vertaggtes GesetzesXML aus Bund,
-// BW und den entsprechenden Dateiimporten: Verweise taggen, Inhalt prüfen,
+// BW und EU: Verweise taggen, Inhalt prüfen,
 // mit dem Bestand vergleichen und speichern.
 
 import type { GesetzAktualisierungsBestand } from '@/lib/domain/gesetz/gesetzTypes';
-import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
+import { istGleichesGesetz, referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { pruefeReparaturreferenz } from './gesetzImportZiel';
+import {
+  gesetzesXMLOhneVeraenderlicheFelder,
+  mitGesetzesXMLImportmetadaten,
+} from '@/lib/domain/gesetz/gesetzesXMLReferenz';
 import { isoZeitstempel } from '@/lib/utils/xmlVerarbeitung';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import { pruefeAktualisierungsabbruch } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 import { speichereImportGesetz } from './gesetzImportSpeichern';
-import { ladeGesetzesXML, leseGesetz } from '@/lib/persistenz/gesetz/gesetz.index';
+import { ladeGesetzesXML, leseGesetz, leseGesetzInfos } from '@/lib/persistenz/gesetz/gesetz.index';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import type { Gesetzesreferenz, GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type {
@@ -20,10 +24,13 @@ import type {
   ImportFortschritt,
   GesetzImportZielpruefung,
 } from '@/lib/import/intern/importvertrag.types';
+
 import { mitReferenzKontext } from './referenzKontext';
 import type { ReferenzKontext } from './referenzKontext';
-import { taggeGesetzesXMLMitKontext } from './gesetzesXMLVerweise';
-import { gesetzesXMLOhneVeraenderlicheFelder } from '@/lib/import/intern/importabschluss/gesetzVergleich';
+import { taggeGesetzesXMLMitKontext } from '@/lib/import/intern/gesetzesxml-nachbereitung/gesetzesxml-nachbereitung.index';
+
+/** Der Speicherabschluss übernimmt oder bestätigt stets; `keineUebernahme` entsteht davor. */
+type Abschlussergebnis = Exclude<AktualisierungsErgebnis, { art: 'keineUebernahme' }>;
 
 export async function vergleicheGesetzesXMLMitBestand(
   referenz: Gesetzesreferenz,
@@ -37,21 +44,11 @@ export async function vergleicheGesetzesXMLMitBestand(
   const bestehendesXML = await ladeGesetzesXML(referenz, meldungEmpfangen);
   if (bestehendesXML === null)
     throw new Error('Die vorhandene Gesetzesdatei konnte nicht gelesen werden.');
+  // Fehlende Zeitstempel der Quelldatei allein sind keine Änderung; der Bestand behält Q und N.
   return gesetzesXMLOhneVeraenderlicheFelder(bestehendesXML, referenz) ===
     gesetzesXMLOhneVeraenderlicheFelder(xmlString, referenz)
     ? 'unveraendert'
     : 'geaendert';
-}
-
-// Der Vergleich erfolgt nach dem Verweis-Tagging. Eine veränderte
-// Verweis-Taggung gilt damit ebenfalls als Änderung der gespeicherten Datei.
-/** Ersetzt nur den Inhalt des verarbeitungszeit-Tags in einem bereits gespeicherten
- *  GesetzesXML-String, ohne den Rest der Datei anzufassen. */
-function mitNeuerVerarbeitungszeit(xml: string, zeit: Date): string {
-  return xml.replace(
-    /<verarbeitungszeit>[^<]*<\/verarbeitungszeit>/,
-    `<verarbeitungszeit>${isoZeitstempel(zeit)}</verarbeitungszeit>`,
-  );
 }
 
 /** Validiert den Normgeber vor Quellenwahl, taggt idempotent, prüft und speichert.
@@ -61,6 +58,7 @@ function mitNeuerVerarbeitungszeit(xml: string, zeit: Date): string {
 export function taggeUndSpeichereGesetzesXML(
   xmlString: string,
   kurztitel: string,
+  abrufbeginn: Date,
   fortschritt?: (f: ImportFortschritt) => void,
   parseFehlerText?: string,
   istAktualisierung?: false,
@@ -68,10 +66,12 @@ export function taggeUndSpeichereGesetzesXML(
   zielpruefung?: GesetzImportZielpruefung,
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
 ): Promise<ImportEinzelErgebnis>;
 export function taggeUndSpeichereGesetzesXML(
   xmlString: string,
   kurztitel: string,
+  abrufbeginn: Date,
   fortschritt: ((f: ImportFortschritt) => void) | undefined,
   parseFehlerText: string | undefined,
   istAktualisierung: true,
@@ -80,28 +80,21 @@ export function taggeUndSpeichereGesetzesXML(
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
   signal?: AbortSignal,
-): Promise<AktualisierungsErgebnis>;
+): Promise<Abschlussergebnis>;
 export async function taggeUndSpeichereGesetzesXML(
   xmlString: string,
   kurztitel: string,
+  abrufbeginn: Date,
   fortschritt?: (f: ImportFortschritt) => void,
   parseFehlerText = 'XML konnte nicht gelesen werden.',
   istAktualisierung = false,
-  /** Das VOR der Aktualisierung im Speicher gehaltene Gesetz-Objekt (aus dem
-   *  Aufrufer, z.B. AktualisierenOverlay). Nur für den 'unveraendert'-Fall
-   *  relevant: dort wird bewusst DIESES Objekt (unverändert, nur verarbeitungszeit
-   *  gepatcht) zurückgegeben statt die aufgefrischte XML neu zu parsen –
-   *  ein Neu-Parse würde ein komplett neues elemente-Array mit neuen,
-   *  zufälligen Laufzeit-ids erzeugen (siehe Projektgrundsatz "id-Felder
-   *  sind pro Parse-Lauf zufällig neu"), obwohl sich inhaltlich nichts
-   *  geändert hat – das würde in einem bereits offenen Tab Scrollposition
-   *  und aktivierte Norm zerstören, obwohl gar kein Remount stattfindet. */
+  // Für die unveränderte Aktualisierung bleiben geladene Darstellungselemente erhalten.
   bestehendesGesetz?: GesetzAktualisierungsBestand,
   zielpruefung?: GesetzImportZielpruefung,
   kontext?: ReferenzKontext,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
   signal?: AbortSignal,
-): Promise<ImportEinzelErgebnis | AktualisierungsErgebnis> {
+): Promise<ImportEinzelErgebnis | Abschlussergebnis> {
   if (!kontext) {
     return mitReferenzKontext((eigenerKontext) => abschliessen(eigenerKontext), meldungEmpfangen);
   }
@@ -109,7 +102,7 @@ export async function taggeUndSpeichereGesetzesXML(
 
   async function abschliessen(
     referenzKontext: ReferenzKontext,
-  ): Promise<ImportEinzelErgebnis | AktualisierungsErgebnis> {
+  ): Promise<ImportEinzelErgebnis | Abschlussergebnis> {
     pruefeAktualisierungsabbruch(signal);
     const rohGesetz = parseGesetzesXML(xmlString);
     if (!rohGesetz) {
@@ -127,34 +120,36 @@ export async function taggeUndSpeichereGesetzesXML(
       };
     }
     fortschritt?.({ phase: 'vertaggen', meldung: 'Verweise werden getaggt …' });
-    const getaggtesXML = await taggeGesetzesXMLMitKontext(
-      xmlString,
-      kurztitel,
-      rohGesetz.normgeber,
-      referenzKontext,
+    const zeit = isoZeitstempel(abrufbeginn);
+    const getaggtesXML = mitGesetzesXMLImportmetadaten(
+      await taggeGesetzesXMLMitKontext(xmlString, kurztitel, rohGesetz.normgeber, referenzKontext),
+      { quellabrufzeit: zeit, letzteNeuerung: zeit, importweg: 'direkt' },
     );
     pruefeAktualisierungsabbruch(signal);
     const gesetz = parseGesetzesXML(getaggtesXML);
     if (!gesetz) return { art: 'fehler', fehler: { grund: 'format', meldung: parseFehlerText } };
 
+    if (bestehendesGesetz && !istGleichesGesetz(gesetz, bestehendesGesetz)) {
+      return {
+        art: 'fehler',
+        fehler: { grund: 'format', meldung: 'Die Quelle enthält ein anderes Gesetz.' },
+      };
+    }
     const zielfehler = pruefeImportZiel(gesetz, zielpruefung);
     if (zielfehler) return { art: 'fehler', fehler: zielfehler };
 
-    // Bei einer Aktualisierung erst mit der bestehenden Datei vergleichen,
-    // statt sie sofort zu ersetzen (siehe Absprache): unverändert → nur der
-    // verarbeitungszeit-Tag wird aufgefrischt, geändert → Datei wird ersetzt.
+    // Bei gleichem Inhalt bleiben Darstellung und Importweg erhalten.
     if (istAktualisierung) {
-      const ergebnis = await aktualisiereGesetzesXML(
+      return aktualisiereGesetzesXML(
         gesetz,
         getaggtesXML,
+        new Date(zeit),
         fortschritt,
         bestehendesGesetz,
         zielpruefung,
         meldungEmpfangen,
         signal,
       );
-      if (ergebnis.art === 'erfolg') referenzKontext.merkeGespeichertesGesetz(ergebnis.gesetz);
-      return ergebnis;
     }
 
     // Erst-Import: keine Vergleichsbasis vorhanden, immer speichern.
@@ -168,7 +163,6 @@ export async function taggeUndSpeichereGesetzesXML(
     );
     if (fehler) return { art: 'fehler', fehler };
 
-    referenzKontext.merkeGespeichertesGesetz(gesetz);
     return { art: 'erfolg', gesetz };
   }
 }
@@ -184,12 +178,13 @@ function pruefeImportZiel(
 async function aktualisiereGesetzesXML(
   gesetz: GesetzDarstellung,
   getaggtesXML: string,
+  abrufbeginn: Date,
   fortschritt?: (f: ImportFortschritt) => void,
   bestehendesGesetz?: GesetzAktualisierungsBestand,
   zielpruefung?: GesetzImportZielpruefung,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
   signal?: AbortSignal,
-): Promise<AktualisierungsErgebnis> {
+): Promise<Abschlussergebnis> {
   const gelesen = await leseGesetz(referenzVon(gesetz), meldungEmpfangen);
   if (gelesen.status === 'nicht-lesbar')
     return {
@@ -217,43 +212,17 @@ async function aktualisiereGesetzesXML(
     gesetzesXMLOhneVeraenderlicheFelder(altesXML, gesetz) ===
       gesetzesXMLOhneVeraenderlicheFelder(getaggtesXML, gesetz)
   ) {
-    const jetzt = new Date();
-    const aufgefrischtesXML = mitNeuerVerarbeitungszeit(altesXML, jetzt);
-
-    fortschritt?.({ phase: 'speichern', meldung: 'Prüfzeitpunkt wird aktualisiert …' });
-    // inhaltGeaendert: false – nur der verarbeitungszeit-Tag wurde aufgefrischt,
-    // eine Neuprüfung der Markierungen wäre hier verschwendete Arbeit.
-    const fehler = await speichereMitFehlerErgebnis(
+    return bestaetigeUnveraendertesGesetz(
       gesetz,
-      aufgefrischtesXML,
-      false,
+      altesXML,
+      abrufbeginn,
+      bestehendesGesetz,
+      gelesen.status === 'geladen' ? gelesen.gesetz : undefined,
+      fortschritt,
       zielpruefung,
       meldungEmpfangen,
       signal,
     );
-    if (fehler) return { art: 'fehler', fehler };
-
-    fortschritt?.({ phase: 'fertig', meldung: `${gesetz.kurztitel}: keine Neuerungen.` });
-
-    // Bewusst NICHT neu geparst (siehe Doku oben am Parameter
-    // bestehendesGesetz) – falls es fehlt (z.B. Aufruf ohne Kontext),
-    // als Fallback doch neu parsen, damit trotzdem ein korrektes Ergebnis
-    // zurückkommt.
-    const unveraendertesGesetz = bestehendesGesetz?.elemente
-      ? {
-          ...bestehendesGesetz,
-          elemente: bestehendesGesetz.elemente,
-          ...referenzVon(gesetz),
-          verarbeitungszeit: jetzt,
-        }
-      : (() => {
-          const g = parseGesetzesXML(aufgefrischtesXML);
-          if (g) {
-            Object.assign(g, referenzVon(gesetz));
-          }
-          return g ?? gesetz;
-        })();
-    return { art: 'erfolg', gesetz: unveraendertesGesetz, kategorie: 'unveraendert' };
   }
 
   const fehler = await speichereMitFortschritt(
@@ -270,6 +239,52 @@ async function aktualisiereGesetzesXML(
   return { art: 'erfolg', gesetz, kategorie: 'aktualisiert' };
 }
 
+async function bestaetigeUnveraendertesGesetz(
+  gesetz: GesetzDarstellung,
+  altesXML: string,
+  quellabrufzeit: Date,
+  bestehendesGesetz?: GesetzAktualisierungsBestand,
+  bestand?: GesetzDarstellung,
+  fortschritt?: (f: ImportFortschritt) => void,
+  zielpruefung?: GesetzImportZielpruefung,
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+  signal?: AbortSignal,
+): Promise<Abschlussergebnis> {
+  const infos = leseGesetzInfos(altesXML);
+  const altesN = infos?.letzteNeuerung;
+  const letzteNeuerung = altesN && altesN <= quellabrufzeit ? altesN : quellabrufzeit;
+  const aufgefrischtesXML = mitGesetzesXMLImportmetadaten(altesXML, {
+    quellabrufzeit: isoZeitstempel(quellabrufzeit),
+    letzteNeuerung: isoZeitstempel(letzteNeuerung),
+  });
+
+  fortschritt?.({ phase: 'speichern', meldung: 'Prüfzeitpunkt wird aktualisiert …' });
+  // Die native Metadatenoperation erspart eine neue Prüfung der Markierungen.
+  const fehler = await speichereMitFehlerErgebnis(
+    gesetz,
+    aufgefrischtesXML,
+    zielpruefung,
+    meldungEmpfangen,
+    signal,
+    altesXML,
+  );
+  if (fehler) return { art: 'fehler', fehler };
+
+  fortschritt?.({ phase: 'fertig', meldung: `${gesetz.kurztitel}: keine Neuerungen.` });
+
+  const unveraendertesGesetz = {
+    ...(bestehendesGesetz?.elemente ? bestehendesGesetz : (bestand ?? gesetz)),
+    ...referenzVon(gesetz),
+    elemente: bestehendesGesetz?.elemente ?? bestand?.elemente ?? gesetz.elemente,
+    quellabrufzeit,
+    letzteNeuerung,
+    quellabrufzeitVorhanden: true as const,
+    letzteNeuerungVorhanden: true as const,
+    importweg: infos?.importweg,
+  };
+  return { art: 'erfolg', gesetz: unveraendertesGesetz, kategorie: 'unveraendert' };
+}
+
 async function speichereMitFortschritt(
   gesetz: GesetzDarstellung,
   xml: string,
@@ -283,7 +298,6 @@ async function speichereMitFortschritt(
   const fehler = await speichereMitFehlerErgebnis(
     gesetz,
     xml,
-    undefined,
     zielpruefung,
     meldungEmpfangen,
     signal,
@@ -296,13 +310,18 @@ async function speichereMitFortschritt(
 async function speichereMitFehlerErgebnis(
   gesetz: GesetzDarstellung,
   xml: string,
-  inhaltGeaendert?: boolean,
   zielpruefung?: GesetzImportZielpruefung,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
   signal?: AbortSignal,
+  erwartetesXML?: string,
 ): Promise<ImportFehler | null> {
   // Gezielte Prüfungsabbrüche bleiben erkennbar; sie sind keine Speicherfehler.
   await zielpruefung?.vorSchreiben();
   pruefeAktualisierungsabbruch(signal);
-  return speichereImportGesetz(gesetz, xml, inhaltGeaendert, meldungEmpfangen);
+  return speichereImportGesetz(
+    gesetz,
+    xml,
+    meldungEmpfangen,
+    erwartetesXML === undefined ? undefined : { erwartetesXML },
+  );
 }

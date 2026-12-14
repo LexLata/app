@@ -16,20 +16,15 @@ it.each(['browser', 'mobile'])('fragt in %s keinen Auftrag ab', async (plattform
   expect(await holeEntwicklerlaufAuftrag()).toBeNull();
   expect(nativ.invoke).not.toHaveBeenCalled();
 });
-it('reicht gültige Antwort unverändert weiter', async () => {
-  const auftrag = { modus: 'praefix', normgeber: 'de-bund', anzahl: 10, kurztitel: ['GG'] };
-  nativ.invoke.mockResolvedValue(auftrag);
-  expect(await holeEntwicklerlaufAuftrag()).toBe(auftrag);
-});
 it.each([
   null,
   undefined,
   {},
-  { modus: 'praefix', normgeber: 'eu', anzahl: 1 },
-  { modus: 'praefix', normgeber: 'de-bund', anzahl: 0 },
-  { modus: 'praefix', normgeber: 'de-bund', anzahl: 1, kurztitel: [''] },
-  { modus: 'praefix', normgeber: 'de-bw', anzahl: 1, gescheitert: 'ja' },
-  { modus: 'praefix', normgeber: 'de-bw', anzahl: 1, gescheitert: true, kurztitel: ['A'] },
+  'de-bund',
+  // Frühere Modusaufträge ohne Dateiauftrag starten keinen Lauf mehr.
+  { modus: 'praefix', normgeber: 'de-bund', anzahl: 10, kurztitel: ['GG'] },
+  { modus: 'praefix', normgeber: 'de-bw', anzahl: 10, gescheitert: true },
+  { modus: 'auswerten', normgeber: 'de-bw' },
 ])('startet mit ungültiger Antwort %j keinen Lauf', async (antwort) => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   nativ.invoke.mockResolvedValue(antwort);
@@ -38,69 +33,51 @@ it.each([
   log.mockRestore();
 });
 
-it('übernimmt einen gültigen Wiederholungsauftrag', async () => {
-  const auftrag = { modus: 'praefix', normgeber: 'de-bw', anzahl: 10, gescheitert: true };
-  nativ.invoke.mockResolvedValue(auftrag);
-  expect(await holeEntwicklerlaufAuftrag()).toBe(auftrag);
-});
-
-it.each(['quelldateien', 'gesetzesxml'])('akzeptiert EU nur für %s', async (modus) => {
-  const auftrag = { modus, normgeber: 'eu', anzahl: 1 };
-  nativ.invoke.mockResolvedValue(auftrag);
-  expect(await holeEntwicklerlaufAuftrag()).toBe(auftrag);
+const gesetz = (kurztitel: string) => ({ kurztitel, langtitel: '', abrufkennung: 'x' });
+const dateiauftrag = {
+  modus: 'gesetzesxml',
+  normgeber: 'eu',
+  kennung: 'k-1',
+  gesetze: [gesetz('A, B')],
+};
+it('übernimmt einen gültigen Dateiauftrag mit Komma im Kurztitel und großer Liste', async () => {
+  for (const auftrag of [
+    dateiauftrag,
+    { ...dateiauftrag, modus: 'quelldateien' },
+    { ...dateiauftrag, modus: 'praefixstrukturen', normgeber: 'de-bw' },
+    {
+      ...dateiauftrag,
+      debug: true,
+      gesetze: Array.from({ length: 3000 }, (_, i) => gesetz(`G ${i}`)),
+    },
+  ]) {
+    nativ.invoke.mockResolvedValue(auftrag);
+    expect(await holeEntwicklerlaufAuftrag()).toEqual(auftrag);
+  }
 });
 it.each([
-  { modus: 'unbekannt', normgeber: 'de-bund', anzahl: 1 },
-  { modus: 'praefix', normgeber: 'bund', anzahl: 1 }, // normgeber-negativ: alte Entwicklerquelle.
-  { modus: 'praefix', normgeber: 'bw', anzahl: 1 }, // normgeber-negativ: alte Entwicklerquelle.
-  {
-    modus: 'praefix',
-    normgeber: 'Bund' /* normgeber-negativ: Konkreter alter Wert zur Ablehnungsprüfung. */,
-    anzahl: 1,
-  },
-  { modus: 'praefix', normgeber: 'europarat', anzahl: 1 },
-  { modus: 'praefix', normgeber: 'eu', anzahl: 1 },
-  { modus: 'auswerten', normgeber: 'eu' },
-  { modus: 'praefix', normgeber: 'de-bund', anzahl: 1, neu: true },
-  { modus: 'gesetzesxml', normgeber: 'de-bw', anzahl: 1, gescheitert: true },
-  { modus: 'auswerten', normgeber: 'de-bund', anzahl: 1 },
-])('verweigert unvereinbare Modusoptionen %j', async (auftrag) => {
+  { ...dateiauftrag, anzahl: 1 },
+  { ...dateiauftrag, kurztitel: ['A'] },
+  { ...dateiauftrag, neu: true },
+  { ...dateiauftrag, kennung: '../x' },
+  { ...dateiauftrag, modus: 'kopieren' },
+  { ...dateiauftrag, modus: 'praefix' },
+  { ...dateiauftrag, modus: 'praefixstrukturen' },
+  { ...dateiauftrag, normgeber: 'de-by' },
+  { ...dateiauftrag, gesetze: [] },
+  { ...dateiauftrag, gesetze: [gesetz('A'), gesetz('a')] },
+  { ...dateiauftrag, gesetze: [{ ...gesetz('A'), dateien: {} }] },
+  { ...dateiauftrag, gesetze: [{ ...gesetz('A'), abrufkennung: '' }] },
+  { ...dateiauftrag, gesetze: [gesetz(' ')] },
+])('verweigert ungültigen Dateiauftrag %j', async (auftrag) => {
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});
   nativ.invoke.mockResolvedValue(auftrag);
   expect(await holeEntwicklerlaufAuftrag()).toBeNull();
   log.mockRestore();
 });
-it('akzeptiert die Auswertung ohne Anzahl', async () => {
-  const auftrag = { modus: 'auswerten', normgeber: 'de-bw' };
-  nativ.invoke.mockResolvedValue(auftrag);
-  expect(await holeEntwicklerlaufAuftrag()).toBe(auftrag);
-});
-
-it('begrenzt den Präfixlauf auch typseitig auf Bund und BW', () => {
-  type Auftrag = import('./entwicklerlaufAuftrag').EntwicklerlaufAuftrag;
-  // @ts-expect-error EU hat keinen Präfixlauf.
-  const ungueltig: Auftrag = { modus: 'praefix', normgeber: 'eu', anzahl: 1 };
-  expect(ungueltig.normgeber).toBe('eu');
-});
-
-it.each(['de-bund', 'de-bw', 'eu'] as const)(
-  'übernimmt gültige Beschaffungsoptionen für %s',
-  async (normgeber) => {
-    for (const modus of ['quelldateien', 'gesetzesxml'] as const) {
-      const auftrag = { modus, normgeber, anzahl: Number.MAX_SAFE_INTEGER, kurztitel: ['A'] };
-      nativ.invoke.mockResolvedValue(auftrag);
-      expect(await holeEntwicklerlaufAuftrag()).toBe(auftrag);
-    }
-    for (const modus of ['quelldateien', 'gesetzesxml'] as const) {
-      const auftrag = { modus, normgeber, anzahl: 2, neu: true };
-      nativ.invoke.mockResolvedValue(auftrag);
-      expect(await holeEntwicklerlaufAuftrag()).toBe(auftrag);
-    }
-  },
-);
 
 it('übernimmt Debug als bestätigte Option und verweigert andere Werte', async () => {
-  const auftrag = { modus: 'praefix', normgeber: 'de-bund', anzahl: 1, debug: true };
+  const auftrag = { ...dateiauftrag, debug: true };
   nativ.invoke.mockResolvedValue(auftrag);
   expect(await holeEntwicklerlaufAuftrag()).toEqual(auftrag);
   const log = vi.spyOn(console, 'error').mockImplementation(() => {});

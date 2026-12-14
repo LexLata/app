@@ -46,11 +46,15 @@ async function ladeGesetzHTMLUeberIndex(
 ): Promise<
   | {
       eintrag: NonNullable<Awaited<ReturnType<typeof sucheImImportindex>>>;
+      abrufbeginn: Date;
       gesamtausgabeHTML: string;
     }
   | { fehler: ImportFehler }
 > {
-  fortschritt?.({ phase: 'download', meldung: `Suche „${suchschluessel}" im Importindex …` });
+  fortschritt?.({
+    phase: 'download',
+    meldung: `Importindex wird nach „${suchschluessel}“ durchsucht …`,
+  });
   let eintrag;
   try {
     eintrag = await sucheImImportindex(NORMGEBER_DE_BW, suchschluessel);
@@ -74,9 +78,10 @@ async function ladeGesetzHTMLUeberIndex(
     return { fehler: { grund: 'keineVerbindung', meldung: erreichbarkeit.fehler } };
 
   pruefeAktualisierungsabbruch(signal);
+  const abrufbeginn = new Date();
   const download = await ladeGesetzHTMLBW(eintrag, fortschritt);
   if ('fehler' in download) return download;
-  return { eintrag, gesamtausgabeHTML: download.gesamtausgabeHTML };
+  return { eintrag, abrufbeginn, gesamtausgabeHTML: download.gesamtausgabeHTML };
 }
 
 /**
@@ -99,17 +104,18 @@ export async function importiereGesetzVomInternetBW(
 ): Promise<ImportEinzelErgebnis> {
   const download = await ladeGesetzHTMLUeberIndex(
     kuerzel,
-    `„${kuerzel}" wurde im Importindex Landesrecht BW nicht gefunden. Bitte Kürzel prüfen oder Importindex aktualisieren.`,
+    `„${kuerzel}“ wurde im Importindex Landesrecht BW nicht gefunden. Bitte Kürzel prüfen oder Importindex aktualisieren.`,
     true,
     zielpruefung,
     fortschritt,
     meldungEmpfangen,
   );
   if ('fehler' in download) return { art: 'fehler', fehler: download.fehler };
-  const { eintrag, gesamtausgabeHTML } = download;
+  const { eintrag, abrufbeginn, gesamtausgabeHTML } = download;
 
   return verarbeiteGeladenesGesetz(
     gesamtausgabeHTML,
+    abrufbeginn,
     eintrag.kurztitel,
     fortschritt,
     undefined,
@@ -133,7 +139,7 @@ export async function aktualisierungGesetzVomInternetBW(
 ): Promise<AktualisierungsErgebnis> {
   const download = await ladeGesetzHTMLUeberIndex(
     gesetz.kurztitel,
-    `„${gesetz.kurztitel}" wurde im Importindex Landesrecht BW nicht gefunden. Bitte Importindex aktualisieren.`,
+    `„${gesetz.kurztitel}“ steht nicht im Importindex Landesrecht BW und kann deshalb nicht aktualisiert werden.`,
     false,
     undefined,
     fortschritt,
@@ -142,10 +148,11 @@ export async function aktualisierungGesetzVomInternetBW(
   );
   if ('fehler' in download) return { art: 'fehler', fehler: download.fehler };
   pruefeAktualisierungsabbruch(signal);
-  const { eintrag, gesamtausgabeHTML } = download;
+  const { eintrag, abrufbeginn, gesamtausgabeHTML } = download;
 
   return verarbeiteGeladenesGesetz(
     gesamtausgabeHTML,
+    abrufbeginn,
     eintrag.kurztitel,
     fortschritt,
     gesetz,
@@ -159,6 +166,7 @@ export async function aktualisierungGesetzVomInternetBW(
 /** Gemeinsame Konvertierung und Formatfehler; der Importabschluss bleibt zentral. */
 function verarbeiteGeladenesGesetz(
   html: string,
+  abrufbeginn: Date,
   kurztitel: string,
   fortschritt: ((f: ImportFortschritt) => void) | undefined,
   bestehendes: undefined,
@@ -168,6 +176,7 @@ function verarbeiteGeladenesGesetz(
 ): Promise<ImportEinzelErgebnis>;
 function verarbeiteGeladenesGesetz(
   html: string,
+  abrufbeginn: Date,
   kurztitel: string,
   fortschritt: ((f: ImportFortschritt) => void) | undefined,
   bestehendes: GesetzAktualisierungsBestand,
@@ -178,6 +187,7 @@ function verarbeiteGeladenesGesetz(
 ): Promise<AktualisierungsErgebnis>;
 async function verarbeiteGeladenesGesetz(
   html: string,
+  abrufbeginn: Date,
   kurztitel: string,
   fortschritt: ((f: ImportFortschritt) => void) | undefined,
   bestehendes: GesetzAktualisierungsBestand | undefined,
@@ -192,6 +202,7 @@ async function verarbeiteGeladenesGesetz(
   const argumente = [
     ergebnis.xmlString!,
     ergebnis.kurztitel ?? '',
+    abrufbeginn,
     fortschritt,
     undefined,
   ] as const;

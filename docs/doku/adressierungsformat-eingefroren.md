@@ -35,7 +35,7 @@ Es gibt keinen dejure-Fallback und keine öffentlichen Überschriftenlinks.
 
 ## Öffentlicher Öffnen-Link (additiv)
 
-`lexlata://oeffnen/<Suchtext>` nutzt auf Desktop und Mobile die Auflösung des Öffnen-Overlays ohne aktives
+`lexlata://oeffnen/<Suchtext>` nutzt auf Desktop und Mobile die Normmodus-Auflösung der Suchansicht ohne aktives
 Gesetz und öffnet den ersten Treffer, nötigenfalls nach automatischem Import.
 Beispiel: `lexlata://oeffnen/433%20BGB`. `oeffnen` ist als erstes Segment unabhängig
 von Groß-/Kleinschreibung reserviert und bezeichnet dort keinen Normgeber.
@@ -44,8 +44,8 @@ Bestehende Gesetzes-/Normlinks und XML-Formate behalten ihre Bedeutung.
 Der Suchtext ist genau ein percent-kodiertes Pfadsegment, wird einmal dekodiert
 und behält seine Schreibung. Fehlender oder leerer Text, fehlerhafte Kodierung,
 zusätzliche unkodierte Segmente, Query und Fragment sind ungültig.
-Ohne Treffer oder bei Importfehler bleibt das vorbelegte Öffnen-Overlay mit Meldung;
-eine Ersatzwebsite wird nicht geöffnet. Auf Mobile ist das vorbelegte Overlay das Öffnen-Vollbildoverlay.
+Ohne Treffer oder bei Importfehler bleibt die vorbelegte Suchansicht mit Meldung;
+eine Ersatzwebsite wird nicht geöffnet. Auf Mobile ist sie das Suchoverlay.
 
 ## Konkrete Ziele, Sofortimport und Verlauf
 
@@ -55,7 +55,7 @@ aufgelöst; volle Bezeichnung und Artikelkontext müssen passen. Ohne Präfix
 ist nur ein exakter, eindeutiger Treffer zulässig. Fehlende oder mehrdeutige
 Ziele öffnen keine Ersatznorm. XML-ID-Ziele werden exakt geprüft,
 Überschriften anhand ihrer Gliederungskennzahl. Tolerante Auflösung bleibt dem
-Öffnen-Overlay vorbehalten. Gespeicherte Favoriten und Aktivierungen bleiben
+der Suchansicht vorbehalten. Gespeicherte Favoriten und Aktivierungen bleiben
 auch bei fehlendem Ziel erhalten.
 
 Die gemeinsame [Öffnungssteuerung](../../src/hooks/oeffnungssteuerung/oeffnungssteuerung.index.ts)
@@ -68,7 +68,7 @@ interne Konfliktnavigation lösen keinen Import aus; die Verweisbearbeitung beh�
 Interne Konfliktklicks übergeben eine vollständige Gesetzesreferenz mit Norm-
 oder Überschriftziel, keinen öffentlichen Link.
 
-Alle sofortigen Öffnungen (Verweisklick, Öffnen-Overlay, Lesezeichen, interne
+Alle sofortigen Öffnungen (Verweisklick, Suchansicht, Lesezeichen, interne
 Navigation und Links, Wiederöffnen mit ⇧⌘T) folgen einem Ablauf: Erst wird
 geladen bzw. importiert; erst bei Erfolg wird der Tab gewählt oder gefüllt,
 gesprungen und der Verlauf fortgeschrieben. Bis dahin bleiben Ausgangstab, Fokus

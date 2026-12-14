@@ -159,7 +159,7 @@ it.each([
   await vi.waitFor(() => expect(hinweise()).toHaveLength(1));
   expect(reihenfolge).toEqual(['entwerte bei 0']);
   expect(hinweise()[0]).toBe(
-    'Der Link konnte nicht geöffnet werden. Das gültige Format ist: lexlata://[normgeber]/[gesetz]/[norm], z.B. lexlata://de-bund/bgb/433, oder lexlata://oeffnen/433%20BGB.',
+    'Der Link konnte nicht geöffnet werden. Das gültige Format ist: lexlata://[normgeber]/[gesetz]/[norm], z. B. lexlata://de-bund/bgb/433, oder lexlata://oeffnen/433%20BGB.',
   );
   expect(leseBannerStand()[0]).toMatchObject({ art: 'bedienhinweis', typ: 'fehler' });
   expect(oeffne).not.toHaveBeenCalled();

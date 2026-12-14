@@ -13,7 +13,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, assert, beforeEach, expect, it, vi } from 'vitest';
 import { VerlaufOverlay } from '@/desktop/components/hauptfenster/verlauf-overlay/verlauf-overlay.index';
 import { ungenutzteAktualisierungssteuerung } from '@/test/hauptfenster/appOverlayHostFixture';
-import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { useGesetzVerwaltung } from '@/desktop/hooks/tabs/useGesetzVerwaltung';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
@@ -65,7 +65,9 @@ let root: Root;
 let verlaufBestand: ReturnType<typeof erzeugeGeladeneGesetze>;
 let ablauf: string[];
 const wiederholungBeginnen = () => true;
-let props: ComponentProps<typeof AppOverlayHost> & { gesetze: GesetzDarstellung[] };
+let props: Omit<ComponentProps<typeof OverlayHostMitSucheingabe>, 'sucheingabe'> & {
+  gesetze: GesetzDarstellung[];
+};
 beforeEach(() => {
   vi.clearAllMocks();
   document.body.innerHTML = '<main></main>';
@@ -88,7 +90,7 @@ beforeEach(() => {
       blocksatz: false,
       satzNeuZeile: true,
     },
-    aktivesOverlay: 'oeffnen',
+    aktivesOverlay: 'suche',
     onSchliessen: vi.fn(() => ablauf.push('schliessen')),
     gesetze: [gesetz],
     suchverzeichnis: {
@@ -102,7 +104,7 @@ beforeEach(() => {
     aktivesGesetz: gesetz,
     einklappZustandRef: { current: {} },
     gesetzeskurzbefehle: {},
-    oeffnenOverlayInitial: 'BGB',
+    suchvorbelegung: 'BGB',
     verlauf: {
       eintraege: [
         {
@@ -145,8 +147,8 @@ afterEach(async () => {
 async function rendern() {
   setzeSuchverzeichnisTestdaten(props.gesetze);
   props.suchverzeichnis.eintraege = alsSuchverzeichniseintraege(props.gesetze);
-  await act(async () => root.render(<AppOverlayHost {...props} />));
-  if (props.aktivesOverlay === 'oeffnen')
+  await act(async () => root.render(<OverlayHostMitSucheingabe {...props} />));
+  if (props.aktivesOverlay === 'suche')
     await vi.waitFor(async () => {
       await act(async () => {});
       expect(document.body.textContent).toContain('Bürgerliches Gesetzbuch');
@@ -232,7 +234,7 @@ it('Schließen während eines Imports bricht die Öffnung ab', async () => {
   await ereignis(window, 'keydown', { key: 'Enter' });
   await ereignis(window, 'keydown', { key: 'Escape' });
   props.aktivesOverlay = null;
-  await act(async () => root.render(<AppOverlayHost {...props} />));
+  await act(async () => root.render(<OverlayHostMitSucheingabe {...props} />));
   expect(abbrechen).toHaveBeenCalledOnce();
   expect(props.onOeffnenNavigation).not.toHaveBeenCalled();
 });
@@ -323,7 +325,9 @@ it('Anwendungspfad: Abgleich ersetzt den Sammellauf und schließt einmal vor Nav
       ...useTabGesetzBestand(tabsRef),
       gesetzeTabsSchliessen: vi.fn(),
     });
-    return <AppOverlayHost {...props} onNeuLadenNachImport={verwaltung.gleicheGesetzeAb} />;
+    return (
+      <OverlayHostMitSucheingabe {...props} onNeuLadenNachImport={verwaltung.gleicheGesetzeAb} />
+    );
   }
   await act(async () => root.render(<Anwendungspfad />));
   await act(async () => {

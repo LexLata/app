@@ -15,6 +15,7 @@ import {
 } from '@/test/mobile/mobileAppTestumgebung';
 import { io } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
 import { ausstehendesPromise } from '@/test/plattform/ausstehendesPromise';
+import { STARTAUFGABEN_ANZAHL } from '@/hooks/app-start/app-start.index';
 import { liesSpeicherbareNorm } from '@/lib/domain/aktives-element/aktives-element.index';
 import {
   importiereAusgewaehlteGesetze,
@@ -102,8 +103,14 @@ async function oeffneAusgewaehlte() {
   await vi.waitFor(() => expect(overlay()).not.toBeNull());
 }
 async function starteMitBgb(...eintraege: Eintrag[]) {
-  if (eintraege.length) io.dateien.set(DATEI, ausgewaehlteXml(...eintraege));
   await starten();
+  // Erst nach den Startaufgaben anlegen: Die Startbereinigung entfernt sonst absichtlich
+  // eingetragene, nicht installierte Gesetze.
+  await vi.waitFor(() => expect(io.startschritte()).toBe(STARTAUFGABEN_ANZAHL));
+  if (eintraege.length) {
+    io.dateien.set(DATEI, ausgewaehlteXml(...eintraege));
+    await melde('ausgewaehlte-gesetze-geaendert');
+  }
   await oeffneBgb();
 }
 async function druecke(key: string) {

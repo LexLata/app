@@ -15,6 +15,8 @@ const io = vi.hoisted(() => ({
 }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: io.listener, emitTo: io.senden }));
 vi.mock('@/lib/persistenz/kern/kern.index', () => ({
+  mitDateiSperre: (_pfad: string, aktion: (token: string) => Promise<unknown>) => aktion('sperre'),
+  appDatenImportindexExistiert: async (pfad: string) => io.lokal.has(pfad),
   appDatenLesen: io.lesen,
   appDatenSchreiben: io.schreiben,
   sicherstelleOrdner: async () => {},
@@ -171,7 +173,7 @@ function neuerBund(kurztitel = 'Neu') {
   ).replace('2026-10-01', '2026-10-28');
 }
 
-it.each(['Standard', 'Dateiübernahme', 'Erstellung', 'Zeitstempelauffrischung'])(
+it.each(['Standard', 'Dateiübernahme', 'Erstellung'])(
   'invalidiert und benachrichtigt nach tatsächlicher Schreibung: %s',
   async (weg) => {
     const alt = await api.sucheKandidatenAlleQuellen();
@@ -179,26 +181,44 @@ it.each(['Standard', 'Dateiübernahme', 'Erstellung', 'Zeitstempelauffrischung']
     const abmelden = api.beiImportindexInvalidiert(empfangen);
     if (weg === 'Standard') await api.stelleStandardWieder('de-bund');
     if (weg === 'Dateiübernahme') await api.uebernehmeImportindexDatei(neuerBund());
-    if (weg === 'Erstellung' || weg === 'Zeitstempelauffrischung') {
+    if (weg === 'Erstellung') {
       const { speichereImportindexAktualisierung } =
         await import('@/lib/import/intern/importindexbestand/importindexbestand.index');
-      await speichereImportindexAktualisierung(
-        'de-bund',
-        weg === 'Erstellung' ? neuerBund() : europaRessourceFixture('de-bund.xml'),
-      );
+      await speichereImportindexAktualisierung('de-bund', neuerBund(), new Date());
     }
     expect(empfangen).toHaveBeenCalledTimes(1);
     expect(api.leseImportindexZwischenspeicher()).toBeUndefined();
     const neu = await api.sucheKandidatenAlleQuellen();
     expect(neu).not.toBe(alt);
-    expect(neu['de-bund'][0]?.kurztitel).toBe(
-      ['Standard', 'Zeitstempelauffrischung'].includes(weg) ? 'BGB' : 'Neu',
-    );
+    expect(neu['de-bund'][0]?.kurztitel).toBe(weg === 'Standard' ? 'BGB' : 'Neu');
     abmelden();
     await api.stelleStandardWieder('de-bund');
     expect(empfangen).toHaveBeenCalledTimes(1);
   },
 );
+
+it('invalidiert bei reiner Zeitstempelauffrischung nicht, meldet sie aber als Schreibung ohne Inhaltsänderung', async () => {
+  const alt = await api.sucheKandidatenAlleQuellen();
+  const empfangen = vi.fn();
+  api.beiImportindexInvalidiert(empfangen);
+  const { speichereImportindexAktualisierung } =
+    await import('@/lib/import/intern/importindexbestand/importindexbestand.index');
+  const abrufbeginn = new Date();
+  await speichereImportindexAktualisierung(
+    'de-bund',
+    europaRessourceFixture('de-bund.xml'),
+    abrufbeginn,
+  );
+  await vi.waitFor(() =>
+    expect(io.senden).toHaveBeenCalledWith({ kind: 'Any' }, 'importindex-geaendert', {
+      kategorie: 'de-bund',
+      inhaltGeaendert: false,
+      absender: expect.any(String),
+    }),
+  );
+  expect(empfangen).not.toHaveBeenCalled();
+  expect(api.leseImportindexZwischenspeicher()).toBe(alt);
+});
 
 it('invalidiert weder beim Lesen noch beim unveränderten Abgleich, Dateiimport oder fehlgeschlagenen Schreiben', async () => {
   const alt = await api.sucheKandidatenAlleQuellen();
@@ -207,7 +227,7 @@ it('invalidiert weder beim Lesen noch beim unveränderten Abgleich, Dateiimport 
   const { alleImportindexEintraege } =
     await import('@/lib/import/intern/importindexbestand/importindexbestand.index');
   await alleImportindexEintraege('de-bund');
-  await api.synchronisiereStartupImportindizes();
+  await api.bereiteImportindizesVor();
   expect((await api.uebernehmeImportindexDatei(europaRessourceFixture('de-bund.xml'))).aktion).toBe(
     'unveraendert',
   );
@@ -216,9 +236,9 @@ it('invalidiert weder beim Lesen noch beim unveränderten Abgleich, Dateiimport 
   await expect(api.uebernehmeImportindexDatei(neuerBund())).rejects.toThrow('Schreibfehler');
   const { speichereImportindexAktualisierung } =
     await import('@/lib/import/intern/importindexbestand/importindexbestand.index');
-  await expect(speichereImportindexAktualisierung('de-bund', neuerBund())).rejects.toThrow(
-    'Schreibfehler',
-  );
+  await expect(
+    speichereImportindexAktualisierung('de-bund', neuerBund(), new Date()),
+  ).rejects.toThrow('Schreibfehler');
   expect(empfangen).not.toHaveBeenCalled();
   expect(api.leseImportindexZwischenspeicher()).toBe(alt);
 });
@@ -254,7 +274,7 @@ it.each([false, true])(
     await api.uebernehmeImportindexDatei(neuerBund('Zwischenstand'));
     const { speichereImportindexAktualisierung } =
       await import('@/lib/import/intern/importindexbestand/importindexbestand.index');
-    await speichereImportindexAktualisierung('de-bund', neuerBund('Aktuell'));
+    await speichereImportindexAktualisierung('de-bund', neuerBund('Aktuell'), new Date());
     if (teilfehler) io.fehler.add('resources/europa/EMRK_europarat.xml');
     const c = api.sucheKandidatenAlleQuellen();
     // Der neue Ladevorgang darf auch vor dem überholten fertig werden.
@@ -351,6 +371,7 @@ it('invalidiert fremde Ereignisse einmal ohne Rücksendung und ignoriert verspä
   await vi.waitFor(() =>
     expect(io.senden).toHaveBeenCalledWith({ kind: 'Any' }, 'importindex-geaendert', {
       kategorie: 'de-bund',
+      inhaltGeaendert: true,
       absender: expect.any(String),
     }),
   );
@@ -362,7 +383,9 @@ it('invalidiert fremde Ereignisse einmal ohne Rücksendung und ignoriert verspä
   handler({ payload: sendung[2] });
   expect(api.leseImportindexZwischenspeicher()).toBe(aktuell);
   expect(empfangen).toHaveBeenCalledTimes(1);
-  handler({ payload: { kategorie: 'de-bund', absender: 'anderes-fenster' } });
+  handler({
+    payload: { kategorie: 'de-bund', inhaltGeaendert: true, absender: 'anderes-fenster' },
+  });
   expect(empfangen).toHaveBeenCalledTimes(2);
   expect(api.leseImportindexZwischenspeicher()).toBeUndefined();
   expect(io.senden).toHaveBeenCalledTimes(1);

@@ -521,11 +521,11 @@ it('begrenzt Direktimporte auf die einzeln freigegebenen Dateien', () => {
       nach: 'src/lib/import-export/datei-import/formatErkennung.ts',
     },
     {
-      von: 'scripts/werkzeuge/ressourcen/praefixdiagnoseAuswertung.ts',
+      von: 'scripts/werkzeuge/entwicklerlauf/praefixdiagnoseAuswertung.ts',
       nach: 'src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts',
     },
     {
-      von: 'scripts/werkzeuge/ressourcen/praefixdiagnoseAuswertung.test.ts',
+      von: 'scripts/werkzeuge/entwicklerlauf/praefixdiagnoseAuswertung.test.ts',
       nach: 'src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts',
     },
     {
@@ -549,16 +549,24 @@ it('begrenzt Direktimporte auf die einzeln freigegebenen Dateien', () => {
       nach: 'src/lib/import/intern/importindexbestand/europaKuratiert.ts',
     },
     {
-      von: 'scripts/werkzeuge/ressourcen/grundbestand.ts',
+      von: 'scripts/werkzeuge/entwicklerlauf/grundbestand.ts',
       nach: 'src/lib/import/intern/importindexbestand/importindexValidierung.ts',
     },
     {
-      von: 'scripts/werkzeuge/ressourcen/grundbestand.ts',
+      von: 'scripts/werkzeuge/entwicklerlauf/grundbestand.ts',
       nach: 'src/lib/import/intern/importindexbestand/europaKuratiert.ts',
     },
     {
-      von: 'scripts/werkzeuge/ressourcen/verweisdiagnoseAblauf.ts',
+      von: 'scripts/werkzeuge/entwicklerlauf/verweisdiagnose/verweisdiagnoseAblauf.ts',
       nach: 'src/lib/import/entwicklerlauf/entwicklerlaufReferenzen.ts',
+    },
+    {
+      von: 'scripts/werkzeuge/entwicklerlauf/gesetzePlanung.ts',
+      nach: 'src/lib/import/entwicklerlauf/euHerkunft.ts',
+    },
+    {
+      von: 'scripts/werkzeuge/entwicklerlauf/praefixstrukturenPlanung.ts',
+      nach: 'src/lib/import/intern/praefixstruktur/praefixstrukturXml.ts',
     },
   ]);
 });

@@ -69,7 +69,7 @@ vi.mock('@/lib/plattform/tauriHelpers.ts', () => ({
   letzterTabAnfrageLesen: umgebung.letzterTabLesen,
 }));
 vi.mock('@/lib/import/importindex/importindex.index', () => ({
-  synchronisiereStartupImportindizes: umgebung.synchronisiereIndizes,
+  bereiteImportindizesVor: umgebung.synchronisiereIndizes,
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', () => ({
   ergaenzeMitgelieferteNichtamtlicheTitel: async () => {},
@@ -194,7 +194,7 @@ beforeEach(() => {
   umgebung.fensterFehler = false;
   umgebung.getCurrent.mockResolvedValue(null);
   umgebung.letzterTabLesen.mockResolvedValue(false);
-  umgebung.synchronisiereIndizes.mockResolvedValue(undefined);
+  umgebung.synchronisiereIndizes.mockResolvedValue({ art: 'vollstaendig' });
 });
 
 describe('App-Start in mehreren Hauptfenstern', () => {

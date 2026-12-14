@@ -130,7 +130,7 @@ export function useMobileMarkierungskonflikte(
 
   function beimEntfernen(art: MobileOverlayArt, id: number) {
     if (art === 'markierungskonflikte') ansicht.waehleAus(null);
-    if (art === 'oeffnen' || art === 'volltextsuche' || art === 'konfliktdetail') entwerteEbene(id);
+    if (art === 'suche' || art === 'konfliktdetail') entwerteEbene(id);
   }
 
   async function kehreZurueck() {

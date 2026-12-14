@@ -21,11 +21,15 @@ export type {
   Einstellungsuebernahme,
   Farbschema,
   UiGroesse,
-  AutoAktualisierungsIntervall,
+  DirektAktualisierungsintervall,
 } from './einstellungszugriffe';
 /** Unterstützte Wunschgrößen und Modi in Anzeigereihenfolge. */
 export { SEITENLEISTEN_GROESSEN, MOBILE_TASTATUR_MODI } from './einstellungswerte';
-export type { SeitenleistenGroesse, MobileTastaturModus } from './einstellungswerte';
+export type {
+  SeitenleistenGroesse,
+  MobileTastaturModus,
+  DatenbankAktualisierungsintervall,
+} from './einstellungswerte';
 
 /** Nachbereitung beim Import: aus, Verweise, Sätze oder beides. */
 export type { NachbereitungBeiImport } from './nachbereitungBeiImport';

@@ -4,6 +4,7 @@
 // bedingung (optionaler Anzeigetext). Familien verwenden A..Z, 0..9 oder 1..9 als Taste.
 // Familien werden vor dem Parsen aufgefächert und niemals als native Accelerator verwendet.
 import { formatTastenkuerzel } from '@/lib/plattform/tastenkuerzelFormat';
+import type { PlattformName } from '@/lib/plattform/tauriHelpers';
 import katalogDaten from './tastenkuerzelKatalog.json';
 
 interface TastenkuerzelEintrag {
@@ -16,7 +17,10 @@ interface TastenkuerzelEintrag {
   physisch: boolean;
   behandlung: 'J' | 'A';
   bedingung?: string;
+  plattformen?: readonly KonkretePlattform[];
 }
+type KonkretePlattform = Exclude<PlattformName, 'unbekannt'>;
+
 interface Tastenkuerzel {
   taste: string;
   primaer: 'CmdOrCtrl' | 'Ctrl' | null;
@@ -40,6 +44,7 @@ const SONDERTASTEN: Record<string, string> = {
   PageDown: 'pagedown',
   Home: 'home',
   End: 'end',
+  F4: 'f4',
 };
 
 export function parseTastenkuerzel(accelerator: string): Tastenkuerzel {
@@ -83,22 +88,23 @@ function passendeShiftZustaende(taste: string, shift: boolean): boolean[] {
   return taste === '+' && !shift ? [false, true] : [shift];
 }
 
-function reservierungsVarianten(accelerator: string) {
-  const { taste, primaer, shift, alt } = parseTastenkuerzel(accelerator);
-  if (!primaer && !shift && !alt) return [];
-  const varianten =
-    primaer === 'CmdOrCtrl'
-      ? [
-          { meta: true, ctrl: false },
-          { meta: false, ctrl: true },
-        ]
-      : [{ meta: false, ctrl: primaer === 'Ctrl' }];
-  return varianten.flatMap((variante) =>
-    passendeShiftZustaende(taste, shift).map((shift) => ({ taste, ...variante, shift, alt })),
-  );
+function giltAufPlattform(eintrag: TastenkuerzelEintrag, plattform: KonkretePlattform) {
+  return eintrag.plattformen?.includes(plattform) ?? true;
 }
 
-function physischerCode(taste: string): string {
+function konkretePlattform(plattform: PlattformName | null): KonkretePlattform {
+  return plattform === null || plattform === 'unbekannt' ? 'windows' : plattform;
+}
+
+function konkreteModifier(primaer: Tastenkuerzel['primaer'], plattform: KonkretePlattform) {
+  const cmd = plattform === 'macos' || plattform === 'ios';
+  return {
+    meta: primaer === 'CmdOrCtrl' && cmd,
+    ctrl: primaer === 'Ctrl' || (primaer === 'CmdOrCtrl' && !cmd),
+  };
+}
+
+export function physischerCode(taste: string): string {
   if (!/^[a-z0-9]$/.test(taste))
     throw new Error(`Keine physische Buchstaben-/Zifferntaste: ${taste}`);
   return /^\d$/.test(taste) ? `Digit${taste}` : `Key${taste.toUpperCase()}`;
@@ -106,7 +112,11 @@ function physischerCode(taste: string): string {
 
 // Seitenleisten-Kürzel bleiben auch bei ausgeschalteter Einstellung reserviert,
 // damit das spätere Einschalten keine Kollision mit Gesetzeskurzbefehlen erzeugt.
-export function reservierteTastenkuerzel() {
+export function reservierteTastenkuerzel(
+  plattform: PlattformName | null,
+  quelle?: 'app' | 'system',
+) {
+  const konkret = konkretePlattform(plattform);
   const tasten: Array<{
     taste: string;
     meta: boolean;
@@ -116,16 +126,20 @@ export function reservierteTastenkuerzel() {
   }> = [];
   const codes: Array<{ code: string; meta: boolean; ctrl: boolean; shift: boolean; alt: boolean }> =
     [];
-  for (const eintrag of tastenkuerzelKatalog) {
-    if (!['global', 'gesetztext', 'system'].includes(eintrag.bereich)) continue;
-    const varianten = tastenkuerzelFamilie(eintrag.accelerator).flatMap(reservierungsVarianten);
-    for (const variante of varianten) {
+  const reservierungen = katalogKombinationen.filter(
+    ({ eintrag }) =>
+      ['global', 'gesetztext', 'system'].includes(eintrag.bereich) &&
+      (quelle === undefined || (eintrag.bereich === 'system' ? 'system' : 'app') === quelle) &&
+      giltAufPlattform(eintrag, konkret),
+  );
+  for (const { eintrag, kombination } of reservierungen) {
+    const { taste, primaer, shift, alt } = kombination;
+    if (!primaer && !shift && !alt) continue;
+    for (const shiftVariante of passendeShiftZustaende(taste, shift)) {
+      const modifier = { ...konkreteModifier(primaer, konkret), shift: shiftVariante, alt };
       // Die bisherige Primär+Alt-Reservierung gilt auch ohne gelieferten e.code.
-      if (!eintrag.physisch || variante.meta || variante.ctrl) tasten.push(variante);
-      if (eintrag.physisch) {
-        const { taste, ...modifier } = variante;
-        codes.push({ code: physischerCode(taste), ...modifier });
-      }
+      if (!eintrag.physisch || modifier.meta || modifier.ctrl) tasten.push({ taste, ...modifier });
+      if (eintrag.physisch) codes.push({ code: physischerCode(taste), ...modifier });
     }
   }
   return { tasten, codes };
@@ -144,16 +158,21 @@ const katalogKombinationen = tastenkuerzelKatalog.flatMap((eintrag) =>
   })),
 );
 
-/** Liefert den ersten passenden Eintrag, bei Bedarf beschränkt auf bestimmte IDs. */
-export function findeTastenkuerzel(e: TastenkuerzelEvent, ids?: readonly string[]) {
+/** Ohne Plattform bleibt das bisherige Matching für Mobile erhalten. */
+export function findeTastenkuerzel(
+  e: TastenkuerzelEvent,
+  ids?: readonly string[],
+  plattform?: PlattformName | null,
+) {
+  const konkret = plattform === undefined ? undefined : konkretePlattform(plattform);
   return katalogKombinationen.find(({ eintrag, kombination }) => {
     if (ids && !ids.includes(eintrag.id)) return false;
+    if (konkret && !giltAufPlattform(eintrag, konkret)) return false;
+    const { meta, ctrl } = konkreteModifier(kombination.primaer, konkret ?? 'windows');
     const primaerPasst =
-      kombination.primaer === 'CmdOrCtrl'
+      konkret === undefined && kombination.primaer === 'CmdOrCtrl'
         ? e.metaKey !== e.ctrlKey
-        : kombination.primaer === 'Ctrl'
-          ? e.ctrlKey && !e.metaKey
-          : !e.metaKey && !e.ctrlKey;
+        : e.metaKey === meta && e.ctrlKey === ctrl;
     return (
       primaerPasst &&
       passendeShiftZustaende(kombination.taste, kombination.shift).includes(e.shiftKey) &&
@@ -165,24 +184,6 @@ export function findeTastenkuerzel(e: TastenkuerzelEvent, ids?: readonly string[
   })?.eintrag;
 }
 
-const ANZEIGE_SONDERTASTEN: Record<string, [string, string]> = {
-  '-': ['−', '−'],
-  arrowup: ['↑', '↑'],
-  arrowdown: ['↓', '↓'],
-  arrowleft: ['←', '←'],
-  arrowright: ['→', '→'],
-  tab: ['Tab', 'Tab'],
-  enter: ['↩', 'Enter'],
-  escape: ['Esc', 'Esc'],
-  ' ': ['Leertaste', 'Leertaste'],
-  delete: ['⌦', 'Entf'],
-  backspace: ['⌫', 'Rücktaste'],
-  pageup: ['⇞', 'Bild↑'],
-  pagedown: ['⇟', 'Bild↓'],
-  home: ['↖', 'Pos1'],
-  end: ['↘', 'Ende'],
-};
-
 /** Anzeige aus derselben Belegung; Familienindex entspricht der Reihenfolge im Accelerator. */
 export function tastenkuerzelAnzeige(id: string, istMac: boolean, index?: number): string {
   const eintrag = tastenkuerzelKatalog.find((kandidat) => kandidat.id === id);
@@ -192,21 +193,15 @@ export function tastenkuerzelAnzeige(id: string, istMac: boolean, index?: number
   if (!accelerator) throw new Error(`Ungültiger Familienindex für ${id}: ${index}`);
   const { taste, primaer, alt, shift } = parseTastenkuerzel(accelerator);
   const istFamilie = familie.length > 1;
-  const kern = ANZEIGE_SONDERTASTEN[taste] ?? [
-    istFamilie ? taste : taste.toUpperCase(),
-    taste.toUpperCase(),
-  ];
   let bereich =
     istFamilie && index === undefined
       ? eintrag.accelerator.split('+').at(-1)!.replace('..', '–')
       : undefined;
   if (!primaer && !alt && !shift) bereich = bereich?.toLowerCase();
-  return formatTastenkuerzel(istMac, {
-    meta: primaer === 'CmdOrCtrl',
-    ctrl: primaer === 'Ctrl',
+  return formatTastenkuerzel(istMac ? 'macos' : 'windows', {
+    ...konkreteModifier(primaer, istMac ? 'macos' : 'windows'),
     alt,
     shift,
-    taste: bereich ?? kern[0],
-    tasteWinLinux: bereich ?? (istFamilie ? taste : kern[1]),
+    taste: bereich ?? (istFamilie ? taste : taste.toUpperCase()),
   });
 }

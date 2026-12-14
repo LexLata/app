@@ -1,5 +1,10 @@
 <?xml version="1.0" ?>
 <grammar xmlns="http://relaxng.org/ns/structure/1.0" datatypeLibrary="http://www.w3.org/2001/XMLSchema-datatypes">
+  <define name="utcZeitstempel">
+    <data type="dateTime">
+      <param name="pattern">[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?Z</param>
+    </data>
+  </define>
   <start>
     <element name="importindex">
       <interleave>
@@ -24,7 +29,18 @@
                 <text/>
               </attribute>
             </zeroOrMore>
-            <element name="verarbeitungszeit">
+            <element name="quellabrufzeit">
+              <interleave>
+                <zeroOrMore>
+                  <attribute>
+                    <anyName><except><name>herkunft</name></except></anyName>
+                    <text/>
+                  </attribute>
+                </zeroOrMore>
+                <ref name="utcZeitstempel"/>
+              </interleave>
+            </element>
+            <element name="letzteNeuerung">
               <interleave>
                 <zeroOrMore>
                   <attribute>
@@ -41,10 +57,11 @@
                     <choice>
                       <value>nutzer</value>
                       <value>standard</value>
+                      <value>datenbank</value>
                     </choice>
                   </attribute>
                 </optional>
-                <data type="dateTime"/>
+                <ref name="utcZeitstempel"/>
               </interleave>
             </element>
             <element name="normgeber">
@@ -62,6 +79,8 @@
                 <anyName>
                   <except>
                     <name>verarbeitungszeit</name>
+                    <name>quellabrufzeit</name>
+                    <name>letzteNeuerung</name>
                     <name>normgeber</name>
                     <name>datenquelle</name>
                   </except>

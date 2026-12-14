@@ -344,23 +344,22 @@ export function DateiImportOverlayInhalt({
             text={k.quelle ? `${k.quelle} (${konfliktName(k)})` : konfliktName(k)}
           />
           {meldungsZeilen}
-          {k.art === 'gesetz' &&
-            !!(k.bestehendeVerarbeitungszeit || k.importierteVerarbeitungszeit) && (
-              <div style={{ ...textRollen.hinweistext, marginTop: pxSkaliert(2, uiFaktor) }}>
-                {!!k.bestehendeVerarbeitungszeit && (
-                  <TextAnzeige
-                    element="div"
-                    text={`Aktuelle Version: verarbeitet am ${formatDatumLang(k.bestehendeVerarbeitungszeit)}`}
-                  />
-                )}
-                {!!k.importierteVerarbeitungszeit && (
-                  <TextAnzeige
-                    element="div"
-                    text={`Import: verarbeitet am ${formatDatumLang(k.importierteVerarbeitungszeit)}`}
-                  />
-                )}
-              </div>
-            )}
+          {k.art === 'gesetz' && !!(k.bestehendeQuellabrufzeit || k.importierteQuellabrufzeit) && (
+            <div style={{ ...textRollen.hinweistext, marginTop: pxSkaliert(2, uiFaktor) }}>
+              {!!k.bestehendeQuellabrufzeit && (
+                <TextAnzeige
+                  element="div"
+                  text={`Aktuelle Version: zuletzt geprüft am ${formatDatumLang(k.bestehendeQuellabrufzeit)}`}
+                />
+              )}
+              {!!k.importierteQuellabrufzeit && (
+                <TextAnzeige
+                  element="div"
+                  text={`Import: zuletzt geprüft am ${formatDatumLang(k.importierteQuellabrufzeit)}`}
+                />
+              )}
+            </div>
+          )}
         </div>
         <div
           style={{ display: 'flex', flexDirection: aktionsrichtung, gap: abstandRollen.standard }}

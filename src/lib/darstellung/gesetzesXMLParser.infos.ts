@@ -1,11 +1,10 @@
 // Liest die Kopfangaben des GesetzesXML für die Darstellungsdaten.
 
-import { leseFassung } from '@/lib/domain/gesetz/gesetzInfos';
+import { leseFassung, leseGesetzZeitangaben } from '@/lib/domain/gesetz/gesetzInfos';
 import { familieVonText } from '@/lib/domain/gesetz/normPraefixe';
 import { liesNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { GesetzInfos } from '@/lib/domain/gesetz/gesetzInfos';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
-import { liesVerarbeitungszeitstempel } from '@/lib/utils/xmlVerarbeitung';
 
 export function parseInfos(
   infosEl: Element,
@@ -50,13 +49,6 @@ export function parseInfos(
   const neugefasst =
     standEl?.querySelector(':scope > neugefasst')?.textContent?.trim() || undefined;
 
-  const verarbeitungszeitText = infosEl
-    .querySelector(':scope > verarbeitungszeit')
-    ?.textContent?.trim();
-  const verarbeitungszeit = liesVerarbeitungszeitstempel(verarbeitungszeitText);
-  const letzteNeuerungText = infosEl.querySelector(':scope > letzteNeuerung')?.textContent?.trim();
-  const letzteNeuerung = liesVerarbeitungszeitstempel(letzteNeuerungText);
-
   return {
     langtitel,
     kurztitel,
@@ -69,7 +61,6 @@ export function parseInfos(
     normpraefix,
     aenderungsvermerk,
     neugefasst,
-    verarbeitungszeit,
-    letzteNeuerung,
+    ...leseGesetzZeitangaben(infosEl),
   };
 }

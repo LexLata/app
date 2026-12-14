@@ -85,7 +85,6 @@ export function Gesetzesinformation({
     gesetz.aenderungsvermerk
   );
 
-  const anzeigeDatum = gesetz.verarbeitungszeit;
   const datenquellenwert = gesetz.datenquelle?.name || gesetz.datenquelle?.url;
 
   return (
@@ -110,20 +109,20 @@ export function Gesetzesinformation({
           {!!fundstelle && (
             <Zeile umbrechbar={umbrechbar} label="Fundstelle" wert={fundstelle} mehrzeilig />
           )}
-          {gesetz.ausfertigung && (
+          {!!gesetz.ausfertigung && (
             <Zeile
               umbrechbar={umbrechbar}
               label="Ausgefertigt"
               wert={formatAusfertigung(gesetz.ausfertigung)}
             />
           )}
-          {gesetz.neugefasst && (
+          {!!gesetz.neugefasst && (
             <Zeile umbrechbar={umbrechbar} label="Neufassung" wert={gesetz.neugefasst} />
           )}
           {!!gesetz.fassung && (
             <Zeile umbrechbar={umbrechbar} label="Fassung" wert={formatFassung(gesetz.fassung)} />
           )}
-          {gesetz.aenderungsvermerk && (
+          {!!gesetz.aenderungsvermerk && (
             <Zeile
               umbrechbar={umbrechbar}
               label="Letzte Änderung"
@@ -150,9 +149,21 @@ export function Gesetzesinformation({
       )}
       <Zeile
         umbrechbar={umbrechbar}
-        label="Importiert am"
-        wert={anzeigeDatum ? formatDatumLang(anzeigeDatum) : 'unbekannt'}
+        label="Zuletzt geprüft"
+        wert={gesetz.quellabrufzeit ? formatDatumLang(gesetz.quellabrufzeit) : 'unbekannt'}
       />
+      <Zeile
+        umbrechbar={umbrechbar}
+        label="Letzte Neuerung"
+        wert={gesetz.letzteNeuerung ? formatDatumLang(gesetz.letzteNeuerung) : 'unbekannt'}
+      />
+      {!!gesetz.importweg && (
+        <Zeile
+          umbrechbar={umbrechbar}
+          label="Importweg"
+          wert={gesetz.importweg === 'datenbank' ? 'LexLata-Datenbank' : 'Originalquelle'}
+        />
+      )}
     </>
   );
 }

@@ -5,6 +5,8 @@
 // Fenstertitelleisten-Präferenz steht inhaltlich am nächsten an „Plattformfremde
 // UI anzeigen“ und bleibt daher dort.
 
+import { tastenkuerzelAnzeige } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
+import { usePlattform } from '@/hooks/utils/usePlattform';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import { useTextRollen } from '@/hooks/stil/useTextRollen';
 import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
@@ -51,7 +53,7 @@ export function MinimalistischerModusOption({
         element="div"
         style={{ ...textRollen.hinweistext, marginTop: 0, marginBottom: pxSkaliert(12, uiFaktor) }}
         text={
-          'Blendet zusätzliche UI-Elemente aus, die auch per Kurzbefehl erreichbar sind (z.\u00a0B. die Verlaufs-Pfeile in der Tableiste).'
+          'Blendet zusätzliche Bedienelemente aus, deren Funktionen auch per Kurzbefehl erreichbar sind (z.\u00a0B. die Verlaufspfeile in der Tableiste).'
         }
       />
     </>
@@ -72,6 +74,7 @@ export function FensterOptionen({
   const textRollen = useTextRollen();
   const uiFaktor = useUiSkalierungsFaktor();
   const abstandRollen = useAbstandRollen();
+  const { istMac } = usePlattform();
   const zeigeTitelleistenAbschnitt: boolean = istLinux || plattformfremdeUiAnzeigen;
   return (
     <>
@@ -130,7 +133,7 @@ export function FensterOptionen({
               marginTop: 0,
               marginBottom: abstandRollen.sehrKompakt,
             }}
-            text={`Gilt sofort für dieses Fenster. Andere bereits geöffnete Fenster übernehmen die Änderung erst nach ihrem eigenen Neustart (Strg+W und erneutem Öffnen bzw. App-Neustart).${!istLinux ? ' Auf dieser Plattform wirkungslos – nur zur Vorschau.' : ''}`}
+            text={`Gilt sofort für dieses Fenster. Andere bereits geöffnete Fenster übernehmen die Änderung erst nach ihrem eigenen Neustart (${tastenkuerzelAnzeige('schliessen-tab', istMac)} und erneutem Öffnen bzw. App-Neustart).${!istLinux ? ' Auf dieser Plattform wirkungslos – nur zur Vorschau.' : ''}`}
           />
         </>
       )}

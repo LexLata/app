@@ -1,17 +1,23 @@
 // Gleicht gelesene Gesetzesdaten fachlich ab: unabhängig von den flüchtigen Parse-IDs und
-// von der Verarbeitungszeit, die sich auch ohne inhaltliche Änderung erneuert.
+// von den Zeitangaben und dem Importweg.
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 
-/** XML-IDs, Texte und Verweise bleiben Teil des Vergleichs; Laufzeit-IDs und Verarbeitungszeit entfallen. */
+/** XML-IDs, Texte und Verweise bleiben Teil des Vergleichs; Laufzeit-IDs und Importmetadaten entfallen. */
 function fachlicheGesetzesdaten(gesetz: GesetzDarstellung): string {
-  return JSON.stringify(gesetz, (feld, wert: unknown) =>
-    feld === 'id' || feld === 'verarbeitungszeit' ? undefined : wert,
-  );
+  const {
+    quellabrufzeit: _q,
+    letzteNeuerung: _n,
+    quellabrufzeitVorhanden: _qVorhanden,
+    letzteNeuerungVorhanden: _nVorhanden,
+    importweg: _weg,
+    ...inhalt
+  } = gesetz;
+  return JSON.stringify(inhalt, (feld, wert: unknown) => (feld === 'id' ? undefined : wert));
 }
 
 /**
- * Fachlich gleiche Daten behalten das bisherige Objekt samt Laufzeit-IDs; nur eine geänderte
- * Verarbeitungszeit wird übernommen. Sonst gelten die neuen Daten als fachliche Änderung.
+ * Fachlich gleiche Daten behalten das bisherige Objekt samt Laufzeit-IDs; geänderte
+ * Importmetadaten werden übernommen. Sonst gelten die neuen Daten als fachliche Änderung.
  */
 export function gleicheGesetzesdatenAb(
   bisher: GesetzDarstellung | undefined,
@@ -19,9 +25,34 @@ export function gleicheGesetzesdatenAb(
 ): { gesetz: GesetzDarstellung; fachlichGeaendert: boolean } {
   if (!bisher || (bisher !== neu && fachlicheGesetzesdaten(bisher) !== fachlicheGesetzesdaten(neu)))
     return { gesetz: neu, fachlichGeaendert: true };
-  const gleicheZeit = bisher.verarbeitungszeit?.getTime() === neu.verarbeitungszeit?.getTime();
-  return {
-    gesetz: gleicheZeit ? bisher : { ...bisher, verarbeitungszeit: neu.verarbeitungszeit },
-    fachlichGeaendert: false,
-  };
+  return { gesetz: uebernehmeGesetzImportmetadaten(bisher, neu), fachlichGeaendert: false };
+}
+
+export function uebernehmeGesetzImportmetadaten(
+  bisher: GesetzDarstellung,
+  neu: GesetzDarstellung,
+): GesetzDarstellung {
+  const {
+    quellabrufzeit,
+    letzteNeuerung,
+    quellabrufzeitVorhanden,
+    letzteNeuerungVorhanden,
+    importweg,
+  } = neu;
+  const gleicheMetadaten =
+    bisher.quellabrufzeit?.getTime() === quellabrufzeit?.getTime() &&
+    bisher.letzteNeuerung?.getTime() === letzteNeuerung?.getTime() &&
+    bisher.quellabrufzeitVorhanden === quellabrufzeitVorhanden &&
+    bisher.letzteNeuerungVorhanden === letzteNeuerungVorhanden &&
+    bisher.importweg === importweg;
+  return gleicheMetadaten
+    ? bisher
+    : {
+        ...bisher,
+        quellabrufzeit,
+        letzteNeuerung,
+        quellabrufzeitVorhanden,
+        letzteNeuerungVorhanden,
+        importweg,
+      };
 }

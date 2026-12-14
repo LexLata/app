@@ -45,9 +45,7 @@ export interface EinfuehrungsTeilaktion {
   breite?: number;
 }
 
-// Teilaktion 8 (Abschluss) ist bewusst NICHT Teil dieser Liste – der Text
-// enthält appName und wird daher direkt in EinfuehrungsOverlay.tsx anhand
-// von useEinfuehrung().appName zusammengesetzt.
+// Teilaktion 8 (Abschluss) wird gesondert in EinfuehrungsOverlay.tsx dargestellt.
 export const EINFUEHRUNGS_TEILAKTIONEN: EinfuehrungsTeilaktion[] = [
   {
     haupttext: 'Klicken Sie auf das §-Zeichen, um ein Gesetz oder eine Norm zu öffnen.',
@@ -56,9 +54,9 @@ export const EINFUEHRUNGS_TEILAKTIONEN: EinfuehrungsTeilaktion[] = [
     ziel: 'oeffnen',
   },
   {
-    haupttext: 'Geben Sie eine Norm ein (z.B.\u00A0„433 BGB“) und drücken Sie Enter.',
+    haupttext: 'Geben Sie eine Norm ein (z.\u00A0B.\u00A0„433 BGB“) und drücken Sie Enter.',
     zusatztext:
-      'Fehlt das Gesetz, wird es automatisch aus dem Internet geladen. Bundes-, Landes- und Europarecht sind verfügbar.',
+      'Fehlt das Gesetz, wird es automatisch aus dem Internet geladen. Bundesrecht, Landesrecht Baden-Württemberg und Europarecht sind verfügbar.',
     ziel: 'oeffnen-eingabe',
     breite: 240,
   },

@@ -55,8 +55,9 @@ export function beiErfolgreichemSuchverzeichnisabgleich(anstossen: () => void) {
 const BESTAND_UNLESBAR = 'Das Gesetz konnte nicht verlässlich geladen werden.';
 
 interface Optionen {
-  /** Laufende Vorbereitung der Importindizes, auf die der Auftrag zuerst wartet. */
-  importindexVorbereitungRef?: React.RefObject<Promise<void> | null>;
+  /** Vorbereitung der Importindizes, auf die der Auftrag zuerst wartet; ein Fehler beendet
+   * den Auftrag mit der Meldung zu den Importangeboten. */
+  importindizesVorbereiten?: () => Promise<void>;
   /** Zeigt die Öffnen-Ansicht mit Linkeingabe und Meldung (ohne Treffer, Fehler). */
   zeigeSuchfehler: (zustand: Exclude<SuchOverlayVorbelegung, string>) => void;
 }
@@ -69,10 +70,7 @@ interface Optionen {
  * `istAktuell` prüft vor jeder Wirkung, ob der Auftrag noch gilt. Bei „unausfuehrbar“
  * merkt die App den Auftrag bis zum nächsten erfolgreichen Abgleich vor.
  */
-export function useOeffnenLinkNavigation({
-  importindexVorbereitungRef,
-  zeigeSuchfehler,
-}: Optionen) {
+export function useOeffnenLinkNavigation({ importindizesVorbereiten, zeigeSuchfehler }: Optionen) {
   return useCallback(
     async (
       auftrag: OeffnenLinkZiel,
@@ -101,20 +99,25 @@ export function useOeffnenLinkNavigation({
         return 'erledigt';
       };
       try {
-        await importindexVorbereitungRef?.current;
+        await importindizesVorbereiten?.();
         if (!(await istAktuell())) return 'abgeloest';
-        let verzeichnis = await leseSuchverzeichnis();
-        if (!istVerzeichnisLesbar(verzeichnis)) {
-          await bereiteSuchverzeichnisVor();
-          verzeichnis = await leseSuchverzeichnis();
-        }
-        if (!istVerzeichnisLesbar(verzeichnis)) {
+        const bestandUnlesbar = async (): Promise<OeffnenLinkErgebnis> => {
           // Beim ersten Versuch Linkeingabe mit Meldung; der Auftrag bleibt vorgemerkt.
           if (!wiederholung && (await fehler(BESTAND_UNLESBAR)) === 'abgeloest') return 'abgeloest';
           return (await istAktuell()) ? 'unausfuehrbar' : 'abgeloest';
+        };
+        // Ein gespeichertes „abgeglichen“ kann aus einem früheren Lauf stammen: Vorläufige
+        // installierte Treffer genügen, Import- und Leertrefferentscheidungen erst nach
+        // Bestätigung des aktuellen Dateibestands in diesem Versuch.
+        let bestaetigt = false;
+        let verzeichnis = await leseSuchverzeichnis();
+        if (!istVerzeichnisLesbar(verzeichnis)) {
+          bestaetigt = await bereiteSuchverzeichnisVor();
+          verzeichnis = await leseSuchverzeichnis();
         }
+        if (!istVerzeichnisLesbar(verzeichnis)) return await bestandUnlesbar();
         const anfrage = parseSuchanfrage(suchtext);
-        // Importfehler zeigt das Öffnen-Overlay mit der Linkeingabe; der Auftrag ist erledigt.
+        // Importfehler zeigt das Suchoverlay mit der Linkeingabe; der Auftrag ist erledigt.
         let importfehler: Oeffnungsfehleranzeige | undefined;
         function oeffneTreffer(treffer: ReturnType<typeof berechneTreffer>[number]) {
           if (treffer.art === 'installiert')
@@ -139,6 +142,7 @@ export function useOeffnenLinkNavigation({
         function oeffneErstenTreffer(index: Parameters<typeof berechneTreffer>[3]) {
           if (suchtext.trim() === '§') return undefined;
           const treffer = berechneTreffer(suchtext, verzeichnis.eintraege, null, index)[0];
+          if (!bestaetigt && treffer?.art !== 'installiert') return 'bestaetigen' as const;
           return treffer ? { geoeffnet: oeffneTreffer(treffer) } : undefined;
         }
         async function waehleErstenTreffer() {
@@ -163,8 +167,26 @@ export function useOeffnenLinkNavigation({
             auswahlVerzeichnisGeneration = verzeichnisGeneration;
             // Auswahl und Öffnungsbeginn im selben Abschluss: dazwischen kein
             // weiteres Await, das einen schon abgelösten Import beginnen ließe.
-            return oeffneErstenTreffer(index);
+            // (Der synchrone Anfang von waehleBestaetigt umfasst die erste Auswahl.)
+            const auswahl = await waehleBestaetigt(index);
+            if (auswahl !== 'erneut') return auswahl;
           }
+        }
+        /** Wählt; verlangt die Auswahl eine Bestätigung, wird der Dateibestand bestätigt und mit
+         * demselben Index erneut gewählt (ein Teilergebnis wird nur einmal gelesen).
+         * „erneut“ nach zwischenzeitlicher Indexinvalidierung. */
+        async function waehleBestaetigt(index: Parameters<typeof berechneTreffer>[3]) {
+          const vorlaeufig = oeffneErstenTreffer(index);
+          if (vorlaeufig !== 'bestaetigen') return vorlaeufig;
+          bestaetigt = true;
+          if (!(await bereiteSuchverzeichnisVor())) return 'unlesbar' as const;
+          verzeichnis = await leseSuchverzeichnis();
+          if (!(await istAktuell())) return 'abgeloest' as const;
+          auswahlVerzeichnisGeneration = verzeichnisGeneration;
+          if (auswahlGeneration !== indexGeneration) return 'erneut' as const;
+          const auswahl = oeffneErstenTreffer(index);
+          // Nach der Bestätigung verlangt die Auswahl keine weitere.
+          return auswahl === 'bestaetigen' ? ('unlesbar' as const) : auswahl;
         }
         async function pruefeLeertreffer(): Promise<OeffnenLinkErgebnis | null> {
           if (!(await istAktuell())) return 'abgeloest';
@@ -194,6 +216,7 @@ export function useOeffnenLinkNavigation({
         async function fuehreAuswahlAus(): Promise<OeffnenLinkErgebnis> {
           while (true) {
             const auswahl = await waehleErstenTreffer();
+            if (auswahl === 'unlesbar') return await bestandUnlesbar();
             if (typeof auswahl === 'string') return auswahl;
             if (!auswahl) {
               const entscheidung = await pruefeLeertreffer();
@@ -213,7 +236,7 @@ export function useOeffnenLinkNavigation({
         verzeichnisAbmelden();
       }
     },
-    [importindexVorbereitungRef, zeigeSuchfehler],
+    [importindizesVorbereiten, zeigeSuchfehler],
   );
 }
 

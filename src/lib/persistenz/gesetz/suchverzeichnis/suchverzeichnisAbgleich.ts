@@ -339,18 +339,3 @@ async function fuehreAbgleichDurch({
     ...(abgleichfehler === undefined ? {} : { abgeglichen: false, fehler: abgleichfehler }),
   };
 }
-
-/** Dauerhaft gespeicherte Verweise benötigen einen vollständig abgeglichenen Stand.
- * Ein gültiger Stand verursacht weder Abgleich noch Gesetzeszugriffe. */
-export async function leseAbgeglichenesSuchverzeichnis(): Promise<Suchverzeichnis> {
-  // Ein laufender Vollabgleich (z. B. beim Start) wird abgewartet und geteilt.
-  if (laufenderVollabgleich) await laufenderVollabgleich.catch(() => undefined);
-  const stand = await leseSuchverzeichnis();
-  if (stand.abgeglichen) return stand;
-  const abgeglichen = await (laufenderVollabgleich ?? gleicheSuchverzeichnisAb());
-  if (!abgeglichen.abgeglichen)
-    throw new Error(
-      'Das Suchverzeichnis konnte für die Verweiserkennung nicht vollständig abgeglichen werden.',
-    );
-  return abgeglichen;
-}

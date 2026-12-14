@@ -70,7 +70,7 @@ beforeEach(() => {
   emitTo.mockResolvedValue(undefined);
   invoke.mockImplementation(
     async (befehl: string, argumente: { relativerPfad: string; inhalt: string }) => {
-      if (befehl === 'atomar_datei_schreiben')
+      if (befehl === 'atomar_datei_schreiben' || befehl === 'aktualisiere_gesetzesmetadaten')
         dateien.set(argumente.relativerPfad, argumente.inhalt);
       else if (befehl === 'app_daten_loeschen') dateien.delete(argumente.relativerPfad);
       else if (befehl === 'archiviere_beschaedigte_datei') {
@@ -144,10 +144,11 @@ it('Vorabfehler verhindert Quelldateizugriff und Änderungsmeldung', async () =>
 it('Refresh schreibt ohne Vormerkung oder Änderungsereignis', async () => {
   await speichereGesetz(gesetzesreferenz({ kurztitel: 'BGB' }), '<gesetz/>', {
     inhaltGeaendert: false,
+    erwartetesXML: 'alt',
   });
   expect(invoke).toHaveBeenCalledWith(
-    'atomar_datei_schreiben',
-    expect.objectContaining({ nurVerarbeitungszeit: true, token: 'markierungstoken' }),
+    'aktualisiere_gesetzesmetadaten',
+    expect.objectContaining({ erwartet: 'alt', token: 'markierungstoken' }),
   );
   expect(vormerken).not.toHaveBeenCalled();
 });

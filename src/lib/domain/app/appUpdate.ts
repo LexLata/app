@@ -22,12 +22,23 @@ export type AppUpdateZustand =
 /** Zustand und seine Reihenfolge im laufenden App-Prozess. */
 export type AppUpdateMeldung = AppUpdateZustand & { folge: number };
 
+type AppUpdateZustaendigkeit =
+  | 'selbstupdate'
+  | 'linuxPaketinstallation'
+  | 'windowsPaketverwaltung'
+  | 'windowsPaketkontextUnbekannt';
+
+export interface AppUpdateZustaendigkeitMeldung {
+  zustaendigkeit: AppUpdateZustaendigkeit;
+  storeProduktlink: string | null;
+}
+
 export type AppUpdateAnlass = 'automatisch' | 'manuell';
 
 /** Ergebnis einer konkreten Updateprüfung, zusätzlich zum gemeldeten Zustand.
  *  Bei `fehler`: `grund` für die Anzeige, `detail` (englisch) nur für die Konsole. */
 export interface AppUpdatePruefergebnis {
-  ergebnis: 'gefunden' | 'aktuell' | 'nichtFaellig' | 'laeuftBereits' | 'fehler';
+  ergebnis: 'gefunden' | 'aktuell' | 'nichtFaellig' | 'gesperrt' | 'laeuftBereits' | 'fehler';
   laufenderVorgang?: 'pruefung' | 'herunterladen';
   grund?: AppUpdateFehlergrund;
   detail?: string;

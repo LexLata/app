@@ -200,12 +200,24 @@ it('zeigt Optionen und Erklärtexte, aber keine vereinfachte Vorschau mehr', asy
     ['normeingaben', 'LexLata-Tastatur für Normeingaben'],
     ['lexlata', 'LexLata-Tastatur'],
   ]);
-  expect(optionen('#auto-aktualisierung-select').map(([, text]) => text)).toEqual([
-    'Täglich',
-    'Wöchentlich',
-    'Zweiwöchentlich',
-    'Nie',
+  expect(optionen('#datenbank-aktualisierung-select')).toEqual([
+    ['nie', 'Nie'],
+    ['stuendlich', 'Stündlich'],
+    ['sechsstuendlich', 'Alle 6 Stunden'],
+    ['taeglich', 'Täglich'],
+    ['woechentlich', 'Wöchentlich'],
   ]);
+  expect(element<HTMLSelectElement>('#datenbank-aktualisierung-select').value).toBe(
+    'sechsstuendlich',
+  );
+  expect(optionen('#auto-aktualisierung-select')).toEqual([
+    ['nie', 'Nie'],
+    ['taeglich', 'Täglich'],
+    ['woechentlich', 'Wöchentlich'],
+    ['zweiwoechentlich', 'Alle zwei Wochen'],
+  ]);
+  expect(element<HTMLSelectElement>('#auto-aktualisierung-select').value).toBe('woechentlich');
+  expect(checkbox('LexLata-Datenbank verwenden').checked).toBe(true);
   // Feste gemeinsame Palette, keine individuelle Farbwahl.
   expect(host.querySelector('input[type="color"]')).toBeNull();
   expect(host.textContent).toContain('Kopieren von Zitaten');
@@ -493,6 +505,7 @@ it('zeigt die Werkzeuge ohne Desktop-Seitenleistenoptionen und übernimmt sie er
   expect(text).not.toContain('Tastenkürzel in Seitenleisten');
   expect(text).not.toContain('Leisten tauschen');
   for (const id of [
+    'datenbank-aktualisierung-select',
     'auto-aktualisierung-select',
     'markierungsfarbe-select',
     'seitenleistengroesse-select',
@@ -506,6 +519,9 @@ it('zeigt die Werkzeuge ohne Desktop-Seitenleistenoptionen und übernimmt sie er
   ).toHaveLength(1);
 
   await waehle('#auto-aktualisierung-select', 'taeglich');
+  await waehle('#datenbank-aktualisierung-select', 'stuendlich');
+  await act(async () => checkbox('LexLata-Datenbank verwenden').click());
+  expect(element<HTMLSelectElement>('#datenbank-aktualisierung-select').disabled).toBe(true);
   await waehle('#seitenleistengroesse-select', '36');
   await waehle('#seitenleistengroesse-select', '56');
   await act(async () => checkbox('Seitenleiste links anzeigen').click());
@@ -517,7 +533,9 @@ it('zeigt die Werkzeuge ohne Desktop-Seitenleistenoptionen und übernimmt sie er
   await zurueck();
   expect([...geschrieben].sort()).toEqual(
     [
-      'lexlata.autoAktualisierungIntervall=taeglich',
+      'lexlata.direktAktualisierungsintervall=taeglich',
+      'lexlata.datenbankAktualisierungsintervall=stuendlich',
+      'lexlata.datenbankVerwenden=false',
       'lexlata.mobile.seitenleistenGroesse=56',
       'lexlata.mobile.seitenleisteLinks=true',
       'lexlata.zitatAbkuerzungenAktiv=false',

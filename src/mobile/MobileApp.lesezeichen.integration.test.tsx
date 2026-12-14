@@ -279,7 +279,7 @@ it('navigiert innerhalb und außerhalb des Gesetzes, wiederholt, und hält den Z
   // Nicht ladbares Gesetz: Ansicht und Stapel bleiben.
   await oeffneLesezeichen();
   await klicke(finde('[role="button"]', zeile(2)));
-  await vi.waitFor(() => expect(text()).toContain('‚XYZ‘ ist für den Import nicht verfügbar.'));
+  await vi.waitFor(() => expect(text()).toContain('„XYZ“ ist für den Import nicht verfügbar.'));
   expect(offeneOverlayArten(dom.host)).toEqual(['lesezeichen']);
   expect(liesSpeicherbareNorm()?.gesetz.kurztitel).toBe('BGB');
   // Fehlende Norm im ladbaren Gesetz: Startelement, Banner, Stapel schließt.

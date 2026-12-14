@@ -112,7 +112,7 @@ export function useDateiImportAbschluss(
         text:
           fehlerAnzahl === 0
             ? 'Datei-Import abgeschlossen – Bericht ansehen'
-            : `Datei-Import abgeschlossen, ${fehlerAnzahl} Fehler – Bericht ansehen`,
+            : `Datei-Import mit ${fehlerAnzahl} Fehler abgeschlossen – Bericht ansehen`,
         aktion: {
           label: 'Bericht anzeigen',
           onClick: () => {

@@ -159,7 +159,7 @@ async function ladeEintraege(
   meldungEmpfangen =
     empfangen &&
     erzeugeAktionsMeldungsWeiterleitung(empfangen, (meldung) =>
-      empfangen({ ...meldung, text: `Bestandsdatei ‚${pfad}': ${meldung.text}` }),
+      empfangen({ ...meldung, text: `Bestandsdatei „${pfad}“: ${meldung.text}` }),
     );
   let xml = meldungEmpfangen
     ? await appDatenLesenGeschuetzt(DATEINAME, 'lesezeichen', token, undefined, meldungEmpfangen)

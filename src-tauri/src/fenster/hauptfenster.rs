@@ -68,8 +68,15 @@ pub fn neues_fenster<R: tauri::Runtime>(
         format!("fenster-{:x}", nanos)
     });
 
-    // Falls schon ein Fenster mit diesem Label existiert (z. B. doppelter
-    // Wiederherstellungs-Aufruf), nicht erneut erstellen.
+    // Falls schon ein Fenster mit diesem Label existiert oder gerade gebaut
+    // wird (z. B. doppelter Wiederherstellungs-Aufruf), nicht erneut erstellen.
+    let Some(_bau) = app
+        .state::<super::FensterImBau>()
+        .inner()
+        .reservieren(&label)
+    else {
+        return Ok(());
+    };
     if app.get_webview_window(&label).is_some() {
         return Ok(());
     }
@@ -142,7 +149,7 @@ pub fn neues_fenster<R: tauri::Runtime>(
 
 // Von App.tsx beim Start aufgerufen, um Fenster mit genau dem Label
 // wiederherzustellen, das sie beim letzten Beenden hatten.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn fenster_oeffnen_mit_label(
     app: tauri::AppHandle,
     label: String,
@@ -162,7 +169,7 @@ pub fn fenster_oeffnen_mit_label(
 // diesen Command daher direkt per invoke auf. menu.rs ruft ab jetzt
 // ebenfalls diese Funktion statt der vorherigen Inline-Kopie (siehe dort) –
 // Single Source of Truth für die Kaskaden-Logik.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn neues_fenster_anfordern(app: tauri::AppHandle) -> Result<(), String> {
     neues_fenster_kaskadiert(&app)
 }
@@ -206,6 +213,42 @@ pub fn neues_fenster_kaskadiert(app: &tauri::AppHandle) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn laufender_bau_desselben_labels_erzeugt_kein_zweites_fenster() {
+        let app = tauri::test::mock_builder()
+            .manage(super::super::FensterImBau::default())
+            .build(tauri::test::mock_context(tauri::test::noop_assets()))
+            .unwrap();
+        let handle = app.handle();
+
+        // Ein gleichzeitiger Aufruf hält die Reservierung für "fenster-a".
+        let laufender_bau = handle
+            .state::<super::super::FensterImBau>()
+            .inner()
+            .reservieren("fenster-a");
+        assert!(laufender_bau.is_some());
+        neues_fenster(handle, Some("fenster-a".into()), None).unwrap();
+        assert!(handle.get_webview_window("fenster-a").is_none());
+
+        // Andere Labels bleiben unabhängig.
+        neues_fenster(handle, Some("fenster-b".into()), None).unwrap();
+        assert!(handle.get_webview_window("fenster-b").is_some());
+
+        // Nach der Freigabe baut der nächste Aufruf; ein weiterer findet das
+        // vorhandene Fenster und gibt die Reservierung wieder frei.
+        drop(laufender_bau);
+        neues_fenster(handle, Some("fenster-a".into()), None).unwrap();
+        assert!(handle.get_webview_window("fenster-a").is_some());
+        neues_fenster(handle, Some("fenster-a".into()), None).unwrap();
+        assert_eq!(handle.webview_windows().len(), 2);
+        assert!(handle
+            .state::<super::super::FensterImBau>()
+            .inner()
+            .reservieren("fenster-a")
+            .is_some());
+    }
+
     #[test]
     fn nur_fokussierte_hauptfenster_ohne_vollbild_sind_kaskaden_vorbilder() {
         for label in ["main", "fenster-123"] {

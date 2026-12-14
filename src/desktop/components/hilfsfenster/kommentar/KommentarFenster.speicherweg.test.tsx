@@ -86,7 +86,7 @@ it.each(['wartefrist', 'ipc'])(
       expect(dom.host.textContent).toContain(
         fehler === 'wartefrist'
           ? 'Die Datei wird noch bearbeitet. Bitte erneut versuchen.'
-          : 'Die Dateisperre konnte nicht erworben werden. Bitte erneut versuchen.',
+          : 'Die Datei konnte nicht für die Bearbeitung gesperrt werden. Bitte erneut versuchen.',
       );
     });
     expect(feld().value).toBe('Mein Kommentar');
@@ -123,7 +123,7 @@ it.each(['lesen', 'sicherung', 'pruefbedarf'])(
           ? 'konnte nicht gelesen'
           : fall === 'sicherung'
             ? 'nicht bereinigt'
-            : 'Prüfbedarf konnte nicht vorgemerkt',
+            : 'Die Änderung wird nicht gespeichert.',
       );
     });
     expect(feld().value).toBe('Mein Kommentar');

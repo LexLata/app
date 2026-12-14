@@ -22,10 +22,10 @@ export type { SucheTreffer } from './oeffnen';
 export { IMPORTINDEX_QUELLE_TEXT } from './oeffnen';
 
 /** Gemeinsame Gesetzes- und Normsuche ohne Import oder Navigation, höchstens 30 Treffer.
- * Reine Normeingabe: aktives Gesetz, dann übrige nach Anzeige. Normale Importangebote
- * gleicher Titelrelevanz folgen der Gesetzesrangliste. `aktivesElementId` (Darstellungs-ID)
- * gibt den Artikelkontext im gemeinten aktiven Gesetz vor. Leere Eingabe liefert lesbare
- * installierte Gesetze, zuletzt angezeigte zuerst. */
+ * Gesetzeseingabe: Titelrelevanz, dann Installationsstatus, Anzeige und Gesetzesrangliste.
+ * Bei reiner Normeingabe hat das aktive Gesetz Vorrang, bei leerer Eingabe werden lesbare
+ * installierte Gesetze nach Anzeige und Gesetzesrangliste geordnet.
+ * `aktivesElementId` (Darstellungs-ID) gibt den Artikelkontext im gemeinten aktiven Gesetz vor. */
 export { berechneTreffer } from './oeffnen';
 
 /** Vorschlagsvertrag der Öffnen-Oberflächen in zwei Schritten.
@@ -35,9 +35,9 @@ export { berechneTreffer } from './oeffnen';
  * 2. vervollstaendigeVorschlaege(vorlaeufig, importindexEintraege | null, euDurchfuehrungsaktSuche?)
  *    liefert die endgültige Trefferliste (höchstens 30); ohne Indexbedarf oder Index die
  *    installierten Treffer.
- * Leere Eingabe oder „§“ allein: zuletzt angezeigte lesbare Gesetze, weitere installierte aus
- * der Gesetzesrangliste, dann deren Importangebote; Indexbedarf nur unter 30 Vorschlägen.
- * Reine Normeingabe: aktives Gesetz, dann übrige nach Anzeige; nur ohne Treffer Indexbedarf
+ * Leere Eingabe oder „§“ allein: alle lesbaren installierten Gesetze bis zur Obergrenze.
+ * Bei weniger als 30 installierten Treffern wird aus der Gesetzesrangliste aufgefüllt.
+ * Reine Normeingabe: aktives Gesetz, dann übrige nach Anzeige und Gesetzesrangliste. Nur ohne Treffer Indexbedarf
  * und Importangebote aus der Gesetzesrangliste. Gesetzeseingabe und mögliche Zahlentitel:
  * gemeinsame Trefferberechnung mit Indexbedarf.
  * Importangebote zeigen nie eine Normnummer. */

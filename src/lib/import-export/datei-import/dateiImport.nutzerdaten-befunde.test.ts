@@ -1,6 +1,6 @@
 // Dateiimport mit echten Speichern, geschützten Ladern und Sperren.
 // Nur Dateisystem und native Befehle werden an der Plattformgrenze nachgebildet.
-import { beforeEach, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { verarbeiteDateien } from './dateiImport';
 import { loeseImportKonflikt } from './dateiImport.aktionen';
 import { gliedereImportbericht } from './dateiImport.types';
@@ -108,7 +108,7 @@ const faelle = [
   {
     art: 'gesetzeskurzbefehle',
     pfad: 'einstellungen/gesetzeskurzbefehle.xml',
-    xml: '<gesetzeskurzbefehle version="1"><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">e</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>',
+    xml: '<gesetzeskurzbefehle version="1"><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">g</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>',
   },
 ] as const;
 const quelle = 'Sicherung.zip → Ordner/Eingang.xml';
@@ -240,7 +240,12 @@ it.each(
     )[0];
     const eingang = xml.replace('</inhalt>', ungueltigerEintrag + '</inhalt>');
     if (aktion !== 'neu')
-      zustand.dateien.set(pfad, aktion === 'unveraendert' ? eingang : xml.replace('BGB', 'ZPO'));
+      zustand.dateien.set(
+        pfad,
+        aktion === 'unveraendert'
+          ? eingang
+          : xml.replace('BGB', 'ZPO').replace('>g</taste>', '>j</taste>'),
+      );
     const ergebnis = await importiere(eingang);
     const bericht =
       aktion === 'ersetzen' || aktion === 'zusammenfuehren'
@@ -253,13 +258,19 @@ it.each(
     });
     const gruppe = gegliederteGruppe(bericht);
     expect(gruppe.namen[0]?.name).toBe(bericht.name);
-    if (aktion === 'unveraendert') expect(gruppe.schluessel).toBe('unveraendert');
+    if (aktion === 'unveraendert' && bericht.kategorie === 'gesetzeskurzbefehle')
+      expect(gruppe.ueberschrift).toBe('Bestand unverändert');
+    else if (aktion === 'unveraendert') expect(gruppe.schluessel).toBe('unveraendert');
     else expect(gruppe.namen[0]?.hinweise.length).toBeGreaterThan(0);
     expect(eingang).toContain(ungueltigerEintrag);
     expect(zustand.dateien.get(pfad)).toContain('BGB');
     if (aktion === 'neu' || aktion === 'zusammenfuehren')
       expect(zustand.dateien.get(pfad)).not.toContain('UNGUELTIG');
-    if (aktion === 'ersetzen') expect(zustand.dateien.get(pfad)).toBe(eingang); // Rohtextvertrag bleibt erhalten.
+    if (aktion === 'ersetzen') {
+      if (tag === 'gesetzeskurzbefehl')
+        expect(zustand.dateien.get(pfad)).not.toContain('UNGUELTIG');
+      else expect(zustand.dateien.get(pfad)).toBe(eingang);
+    }
     if (aktion === 'unveraendert') expect(zustand.schreibzahl).toBe(0);
     expect(banner).not.toHaveBeenCalled();
   },
@@ -341,7 +352,9 @@ it.each(
   async ({ art, pfad, xml, aktion }) => {
     zustand.dateien.set(
       pfad,
-      art === 'favoriten' ? xml.replace('>1<', '>2<') : xml.replace('BGB', 'ZPO'),
+      art === 'favoriten'
+        ? xml.replace('>1<', '>2<')
+        : xml.replace('BGB', 'ZPO').replace('>g</taste>', '>j</taste>'),
     );
     const ergebnis = await importiere(xml);
     zustand.ereignisfehler = true;
@@ -361,3 +374,83 @@ it.each(
     expect(banner).not.toHaveBeenCalled();
   },
 );
+
+describe('Datenaustausch von Gesetzeskurzbefehlen', () => {
+  function kurzbefehle(...eintraege: [string, string, string?][]) {
+    const inhalt = eintraege
+      .map(
+        ([gesetz, taste, modifier = 'primaer="true"']) =>
+          `<gesetzeskurzbefehl><gesetz normgeber="de-bund">${gesetz}</gesetz><taste ${modifier}>${taste}</taste></gesetzeskurzbefehl>`,
+      )
+      .join('');
+    return `<gesetzeskurzbefehle version="1"><inhalt>${inhalt}</inhalt></gesetzeskurzbefehle>`;
+  }
+  const pfad = 'einstellungen/gesetzeskurzbefehle.xml';
+
+  it('meldet beim ersten Import die Zahl der abgelehnten Kurzbefehle im sichtbaren Bericht', async () => {
+    const ergebnis = await importiere(kurzbefehle(['BGB', 'g'], ['GG', 'o'], ['ZPO', 'a', '']));
+    const bericht = vorhanden(ergebnis.berichtEintraege[0]);
+    expect(bericht).toMatchObject({ aktion: 'neu', eingangUnvollstaendig: true });
+    expect(gegliederteGruppe(bericht).satz).toContain(
+      '2 Gesetzeskurzbefehle konnten nicht übernommen werden',
+    );
+    expect(zustand.dateien.get(pfad)).toContain('BGB');
+    expect(zustand.dateien.get(pfad)).not.toMatch(/GG|ZPO/u);
+    expect(zustand.schreibzahl).toBe(1);
+  });
+
+  it.each([
+    ['Erstimport', kurzbefehle(['GG', 'o']), false, 'nicht zulässig oder bereits belegt'],
+    ['identischer Bestand', kurzbefehle(['GG', 'o']), true, 'nicht zulässig oder bereits belegt'],
+    ['leere Datei', kurzbefehle(), false, 'Die Datei enthält keine Gesetzeskurzbefehle.'],
+  ] as const)('lehnt %s vollständig ab', async (_fall, xml, bestand, text) => {
+    if (bestand) zustand.dateien.set(pfad, xml);
+    const ergebnis = await importiere(xml);
+    expect(ergebnis.konflikte).toEqual([]);
+    const bericht = vorhanden(ergebnis.berichtEintraege[0]);
+    expect(bericht).toMatchObject({
+      aktion: 'nichtUebernommen',
+      meldungen: [expect.objectContaining({ typ: 'fehler', text: expect.stringContaining(text) })],
+    });
+    expect(zustand.dateien.get(pfad)).toBe(bestand ? xml : undefined);
+    expect(zustand.schreibzahl).toBe(0);
+  });
+
+  it.each([true, false])(
+    'erhält bei nicht möglicher Übernahme den Bestand (Beibehalten = %s)',
+    async (behalten) => {
+      const original = kurzbefehle(['BGB', 'g'], ['GG', 'j']);
+      zustand.dateien.set(pfad, original);
+      const eingang = kurzbefehle(['BGB', 'o'], ['GG', 'j'], ['ZPO', 'g']);
+      const konflikt = vorhanden((await importiere(eingang)).konflikte[0]);
+      const bericht = await loeseImportKonflikt(konflikt, 'zusammenfuehren', behalten);
+      expect(bericht).toMatchObject({
+        aktion: 'unveraendert',
+        meldungen: [expect.objectContaining({ typ: 'warnung', aenderungsstand: 'keine' })],
+      });
+      const { satz, ueberschrift } = gegliederteGruppe(bericht);
+      expect(ueberschrift).toBe('Bestand unverändert');
+      expect(satz).toContain('Bestand unverändert');
+      expect(satz).not.toContain('Keine Änderungen erforderlich');
+      expect(satz).toContain(
+        behalten ? '1 Gesetzeskurzbefehl konnte' : '2 Gesetzeskurzbefehle konnten',
+      );
+      expect(zustand.dateien.get(pfad)).toBe(original);
+      expect(zustand.schreibzahl).toBe(0);
+    },
+  );
+
+  it('ersetzt nur durch den verwendbaren Teil des Imports', async () => {
+    zustand.dateien.set(pfad, kurzbefehle(['BGB', 'g']));
+    const eingang = kurzbefehle(['GG', 'g'], ['ZPO', 'g'], ['HGB', 'o']);
+    const konflikt = vorhanden((await importiere(eingang)).konflikte[0]);
+    const bericht = await loeseImportKonflikt(konflikt, 'ersetzen');
+    expect(bericht).toMatchObject({ aktion: 'ersetzt', eingangUnvollstaendig: true });
+    expect(gegliederteGruppe(bericht).satz).toContain(
+      '2 Gesetzeskurzbefehle konnten nicht übernommen werden',
+    );
+    expect(zustand.dateien.get(pfad)).toContain('GG');
+    expect(zustand.dateien.get(pfad)).not.toMatch(/BGB|ZPO|HGB/u);
+    expect(zustand.schreibzahl).toBe(1);
+  });
+});

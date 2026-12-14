@@ -200,8 +200,8 @@ it('öffnet denselben laufenden Import erneut und lässt eine inzwischen geöffn
 });
 
 it('startet eine verspätete Auswahl im Hintergrund und aktualisiert dort alle drei Importindizes und sichtbare Suchangebote', async () => {
-  const index = (normgeber: string, titel: string, datum = '2030-01-01') =>
-    `<importindex version="1"><infos><verarbeitungszeit>${datum}T00:00:00Z</verarbeitungszeit><normgeber>${normgeber}</normgeber><datenquelle name="Behörde"/></infos><inhalt><gesetz><kurztitel>${titel}</kurztitel><langtitel>${titel} Testgesetz</langtitel><abrufkennung>Test</abrufkennung></gesetz></inhalt></importindex>`;
+  const index = (normgeber: string, titel: string, datum = '2026-11-01') =>
+    `<importindex version="1"><infos><quellabrufzeit>${datum}T00:00:00Z</quellabrufzeit><letzteNeuerung>${datum}T00:00:00Z</letzteNeuerung><normgeber>${normgeber}</normgeber><datenquelle name="Behörde"/></infos><inhalt><gesetz><kurztitel>${titel}</kurztitel><langtitel>${titel} Testgesetz</langtitel><abrufkennung>Test</abrufkennung></gesetz></inhalt></importindex>`;
   for (const normgeber of ['de-bund', 'de-bw', 'eu'])
     io.dateien.set(
       `resources/importindizes/${normgeber}.xml`,
@@ -217,7 +217,7 @@ it('startet eine verspätete Auswahl im Hintergrund und aktualisiert dort alle d
     'Importindizes/EU.xml': strToU8(eu),
     'Importindizes/Alt.xml': strToU8(index('de-bw', 'Alt', '2020-01-01')),
     'Importindizes/Gleich.xml': strToU8(index('eu', 'Gleich')),
-    'Importindizes/Schreibfehler.xml': strToU8(index('de-bund', 'Nicht gespeichert', '2031-01-01')),
+    'Importindizes/Schreibfehler.xml': strToU8(index('de-bund', 'Nicht gespeichert', '2026-11-02')),
     'Importindizes/Defekt.xml': strToU8('<importindex version="1"><inhalt/></importindex>'),
   });
   const bundBytes = strToU8(bund);

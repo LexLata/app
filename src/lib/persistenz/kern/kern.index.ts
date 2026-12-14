@@ -7,17 +7,19 @@
 export {
   EINSTELLUNGEN_ORDNER,
   appDatenExistiert,
+  appDatenImportindexExistiert,
   appDatenLesen,
   appDatenLesenOderNull,
   appDatenLoeschen,
   appDatenOrdnerLesen,
   appDatenSchreiben,
-  appDatenVerarbeitungszeitAuffrischen,
+  appDatenGesetzesmetadatenAktualisieren,
   sicherstelleOrdner,
 } from '@/lib/persistenz/kern/dateizugriff/dateizugriff.index';
 
 export {
   appDatenLesenGeschuetzt,
+  appDatenLesenOhneBereinigung,
   sichereBeiUngueltigemInhalt,
 } from '@/lib/persistenz/kern/appDatenLesenGeschuetzt';
 export {

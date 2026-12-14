@@ -173,12 +173,12 @@ it.each(['Zielgesetz', 'Ausgangsgesetz'])(
     expect(entferneGesetze).toHaveBeenCalledWith([geloescht]);
     expect(sprung).not.toHaveBeenCalled();
     expect(alleSchliessen).not.toHaveBeenCalled();
-    expect(navigation.hauptansicht.art).toBe('oeffnen');
+    expect(navigation.hauptansicht.art).toBe('suche');
   },
 );
 
 it('übernimmt nach unveränderter Prüfung die neue Prüfzeit ohne neuen Lesekontext oder Verlauf', async () => {
-  const alt = { ...kleinesGesetz(), verarbeitungszeit: new Date('2026-01-02T00:00:00Z') };
+  const alt = { ...kleinesGesetz(), quellabrufzeit: new Date('2026-01-02T00:00:00Z') };
   const ladeGesetz = vi.fn<GesetzLader>().mockResolvedValue({
     status: 'geladen',
     gesetz: alt,
@@ -206,13 +206,13 @@ it('übernimmt nach unveränderter Prüfung die neue Prüfzeit ohne neuen Leseko
   });
   const vorher = navigation.hauptansicht;
   assert(vorher.art === 'textansicht');
-  const verarbeitungszeit = new Date('2026-09-10T00:00:00Z');
-  const frisch = { ...alt, verarbeitungszeit, elemente: [...alt.elemente] };
+  const quellabrufzeit = new Date('2026-09-10T00:00:00Z');
+  const frisch = { ...alt, quellabrufzeit, elemente: [...alt.elemente] };
   await act(async () => navigation.aktualisierePruefzeitpunkt([frisch]));
 
   const nachher = navigation.hauptansicht;
   assert(nachher.art === 'textansicht');
-  expect(nachher.gesetz.verarbeitungszeit).toEqual(verarbeitungszeit);
+  expect(nachher.gesetz.quellabrufzeit).toEqual(quellabrufzeit);
   expect(nachher.gesetz.elemente).toBe(vorher.gesetz.elemente);
   expect(nachher.zielKennung).toBe(vorher.zielKennung);
   expect(nachher.reloadVersion).toBe(vorher.reloadVersion);

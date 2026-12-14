@@ -12,7 +12,7 @@ import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
 
 import {
   findeTastenkuerzel,
-  reservierteTastenkuerzel,
+  type Gesetzeskurzbefehl,
 } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
 import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { useEffect, useEffectEvent, useRef } from 'react';
@@ -23,12 +23,8 @@ import type { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
 import type { MenueUndTastenAktionen } from '@/desktop/hooks/eingabe/eingabeAktionen.types';
 import type { ElementOeffnenParams, Tab } from '@/lib/domain/app/appTypes';
 import { useAktuellerWertRef } from '@/hooks/utils/useAktuellerWertRef';
+import { suchzielFuerKuerzel } from '@/hooks/suchsteuerung/suchsteuerung.index';
 import { einstellungenFensterOeffnen, plattformFallsBekannt } from '@/lib/plattform/tauriHelpers';
-import {
-  type Gesetzeskurzbefehl,
-  setzeReservierteTastenkuerzel,
-  setzeReservierteTastenkuerzelCodes,
-} from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
 import {
   istTastenkuerzelWaehrendEinfuehrungErlaubt,
   behandleLesezeichenZiffernTastenkuerzel,
@@ -68,7 +64,7 @@ function fuehreAppTastenkuerzelAus(
   const ids = Object.keys(aktionen).filter(
     (id) => id !== 'neues-fenster' || (plattform !== null && plattform !== 'macos'),
   );
-  const treffer = findeTastenkuerzel(e, ids);
+  const treffer = findeTastenkuerzel(e, ids, plattform);
   const schriftkuerzel = treffer !== undefined && GESETZESSCHRIFT_KUERZEL.has(treffer.id);
   // Ein bis zur WebView durchgereichtes Schriftkürzel darf die App nicht zoomen.
   if (schriftkuerzel) e.preventDefault();
@@ -84,7 +80,7 @@ function fuehreAppTastenkuerzelAus(
   return true;
 }
 
-// Von mehreren Handlern genutzt (⌥←/→, ⌘←/→, Ziffer/§ → Öffnen-Overlay): true,
+// Von mehreren Handlern genutzt (⌥←/→, ⌘←/→, Ziffer/§ → Suchoverlay): true,
 // wenn der Fokus gerade in einem Text-Eingabefeld liegt – dort sollen diese
 // Tastenkürzel nicht eingreifen (Ziffer/§ soll normal eintippbar bleiben, ⌥←/→ und
 // ⌘←/→ sollen nicht die Cursor-Bewegung/Tastenkürzel des Eingabefelds
@@ -128,7 +124,7 @@ interface TastenkuerzelOptionen extends MenueUndTastenAktionen {
    *  solange kein Gesetz offen ist (siehe App.tsx: gesetzOffen-Effect). */
   handleZuklappen: () => void;
   handleAufklappen: () => void;
-  /** Während der Einführung erlaubt die ID-basierte Sperre nur Öffnen-Overlay,
+  /** Während der Einführung erlaubt die ID-basierte Sperre nur Suchoverlay,
    *  Favorit/Lesezeichen und Klappstufen in der jeweils vorgesehenen Teilaktion.
    *  Das native Menü ist unabhängig davon gesperrt. */
   einfuehrungAktiv: boolean;
@@ -193,8 +189,8 @@ export function useTastenkuerzel(optionen: TastenkuerzelOptionen) {
   const h = useEffectEvent((e: KeyboardEvent) => {
     // Der Katalog bestimmt den Treffer, dieser Handler die Aktion und Bedingungen.
     const tastenkuerzelAktionen: Record<string, () => void> = {
-      'volltext-suche': () => optionen.sucheAufrufen('volltextSuche', true),
-      'volltext-alle': () => optionen.sucheAufrufen('volltextAlle', true),
+      'volltext-suche': () => optionen.sucheAufrufen(suchzielFuerKuerzel('volltext-suche'), true),
+      'volltext-alle': () => optionen.sucheAufrufen(suchzielFuerKuerzel('volltext-alle'), true),
       gesetzesuebersicht: () =>
         optionen.setAktivesOverlay((v) => (v === 'uebersicht' ? null : 'uebersicht')),
       einstellungen: () => void einstellungenFensterOeffnen(),
@@ -227,7 +223,7 @@ export function useTastenkuerzel(optionen: TastenkuerzelOptionen) {
       'markierung-rueckgaengig': () => optionen.handleMarkierungRueckgaengig(),
       'markierung-wiederholen': () => optionen.handleMarkierungWiederholen(),
       'alle-lesezeichen-entfernen': () => optionen.handleAlleLesezeichenEntfernen(),
-      oeffnen: () => flushSync(() => optionen.sucheAufrufen('oeffnen', true)),
+      oeffnen: () => flushSync(() => optionen.sucheAufrufen(suchzielFuerKuerzel('oeffnen'), true)),
     };
     if (
       fuehreAppTastenkuerzelAus(
@@ -273,20 +269,22 @@ export function useTastenkuerzel(optionen: TastenkuerzelOptionen) {
     if (
       behandleOeffnenZifferTastenkuerzel(
         e,
-        optionen.setOeffnenOverlayInitial,
+        optionen.belegeSucheVor,
         optionen.setAktivesOverlay,
         istEingabefeldFokussiert,
       )
     )
       return;
-    behandleGesetzeskurzbefehl(e, gesetzeskurzbefehleRef, gesetzeRef, gesetzesreferenzOeffnenRef);
+    behandleGesetzeskurzbefehl(
+      e,
+      gesetzeskurzbefehleRef,
+      gesetzeRef,
+      gesetzesreferenzOeffnenRef,
+      () => istUeberlagerungAktiv() || istEingabefeldFokussiert(),
+    );
   });
 
   useEffect(() => {
-    const reservierung = reservierteTastenkuerzel();
-    setzeReservierteTastenkuerzel(reservierung.tasten);
-    setzeReservierteTastenkuerzelCodes(reservierung.codes);
-
     window.addEventListener('keydown', h);
     return () => window.removeEventListener('keydown', h);
   }, []);

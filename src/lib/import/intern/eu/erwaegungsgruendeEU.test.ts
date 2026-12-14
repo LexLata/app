@@ -2,6 +2,7 @@
 // erwaegungsgruendeEU.test.ts
 // Ergänzung amtlicher Erwägungsgründe mit echten, unveränderten Formex-Archiven.
 import { readFileSync } from 'node:fs';
+import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { beforeEach, expect, it, vi } from 'vitest';
 const io = vi.hoisted(() => ({ fetch: vi.fn(), abschluss: vi.fn(), suche: vi.fn() }));
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: io.fetch }));
@@ -9,7 +10,6 @@ vi.mock('@/lib/import/intern/importindexbestand/importindexbestand.index', () =>
   sucheImImportindex: io.suche,
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (original) => ({
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
   ...(await original<object>()),
   leseGesetz: async () => ({ status: 'fehlt', befunde: [] }),
   ladeGesetzesXML: async () => null,
@@ -18,7 +18,8 @@ vi.mock('@/lib/import/intern/importabschluss/importabschluss.index', async (orig
   ...(await original<object>()),
   taggeUndSpeichereGesetzesXML: io.abschluss,
 }));
-import { importiereVomInternetEU, aktualisierungVomInternetEU } from './gesetzImportEU';
+import { importiereVomInternetEU } from './gesetzImportEU';
+import { aktualisierungVomInternetEU } from './euAktualisierung';
 import { extrahiereFormexZip } from './formexZip';
 const daten = [
   ['DSGVO', '32016R0679', '02016R0679-20160504', 173],
@@ -115,7 +116,7 @@ it('warnt erst nach erfolgreichem Erstimport bei vorübergehendem Ergänzungsfeh
   );
 });
 it.each([404, 406, 500, 'verbindung', 'zip'] as const)(
-  'bricht Aktualisierung bei Ergänzungsfehler %s vor dem Abschluss ab',
+  'speichert bei Ergänzungsfehler %s keine Aktualisierung einer ergänzten Fassung',
   async (status) => {
     vorbereiten();
     if (status === 'verbindung') io.fetch.mockRejectedValueOnce(new TypeError('Failed to fetch'));
@@ -133,10 +134,52 @@ it.each([404, 406, 500, 'verbindung', 'zip'] as const)(
       hatGliederungsartikel: false,
       fassung: { art: 'konsolidiert' as const, erwaegungsgruendeErgaenzt: true },
     };
-    expect(await aktualisierungVomInternetEU(gesetz)).toMatchObject({
-      art: 'fehler',
-      fehler: { meldung: expect.stringContaining('Bestehende Fassung wurde beibehalten') },
-    });
+    // Fehlendes Original ist fachliche Nichtverfügbarkeit (normaler Abschluss), sonst technischer Fehler.
+    expect(await aktualisierungVomInternetEU(gesetz)).toMatchObject(
+      status === 404 || status === 406
+        ? { art: 'keineUebernahme' }
+        : {
+            art: 'fehler',
+            fehler: { meldung: expect.stringContaining('Bestehende Fassung wurde beibehalten') },
+          },
+    );
     expect(io.abschluss).not.toHaveBeenCalled();
   },
 );
+
+function dsGvoOriginalOhne(muster: RegExp) {
+  const dateien = unzipSync(
+    new Uint8Array(readFileSync('src/lib/import/intern/eu/testdaten/formex/32016R0679.fmx4')),
+  );
+  for (const [name, inhalt] of Object.entries(dateien))
+    dateien[name] = strToU8(strFromU8(inhalt).replace(muster, ''));
+  return new Response(new Uint8Array(zipSync(dateien)), {
+    headers: { 'content-type': 'application/zip' },
+  });
+}
+it('übernimmt bei Original nachweislich ohne Erwägungsgründe die reine Konsolidierung ohne Hinweis', async () => {
+  const eintrag = vorbereiten();
+  io.fetch.mockResolvedValueOnce(dsGvoOriginalOhne(/<GR\.CONSID>[\s\S]*?<\/GR\.CONSID>/g));
+  const melden = vi.fn();
+  expect(
+    await importiereVomInternetEU(eintrag, undefined, undefined, undefined, melden),
+  ).toMatchObject({ art: 'erfolg' });
+  expect(melden).not.toHaveBeenCalled();
+  expect(io.abschluss).toHaveBeenCalledOnce();
+  const xml = String(io.abschluss.mock.calls[0]?.[0]);
+  expect(xml).not.toContain('erwaegungsgruendeErgaenzt="true"');
+  expect(xml).not.toContain('typ="erwaegungsgrund"');
+});
+it('meldet bei Original ohne Artikel im Haupttext einen Ergänzungsfehler', async () => {
+  const eintrag = vorbereiten();
+  io.fetch.mockResolvedValueOnce(dsGvoOriginalOhne(/<ARTICLE[\s\S]*?<\/ARTICLE>/g));
+  const melden = vi.fn();
+  expect(
+    await importiereVomInternetEU(eintrag, undefined, undefined, undefined, melden),
+  ).toMatchObject({ art: 'erfolg' });
+  expect(melden).toHaveBeenCalledWith(
+    expect.objectContaining({
+      text: expect.stringContaining('Erwägungsgründe konnten nicht geladen werden'),
+    }),
+  );
+});

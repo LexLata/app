@@ -15,10 +15,6 @@ vi.mock('@/lib/plattform/tauriHelpers', () => ({
   plattformFallsBekannt: () => 'linux',
   einstellungenFensterOeffnen: vi.fn(),
 }));
-vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', () => ({
-  setzeReservierteTastenkuerzel: vi.fn(),
-  setzeReservierteTastenkuerzelCodes: vi.fn(),
-}));
 
 it.each(['menue', 'tastatur', 'app-menue', 'app-tastatur'])(
   '%s verwendet nach erneutem Rendern aktuelle Aktionen ohne Neuanmeldung',

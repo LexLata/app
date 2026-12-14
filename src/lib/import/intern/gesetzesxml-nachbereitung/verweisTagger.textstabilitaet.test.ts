@@ -9,7 +9,8 @@ import {
   normTextLaenge,
 } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
-import { entferneBestehendeVerweise, taggeVerweise } from './gesetzesxml-nachbereitung.index';
+import { entferneBestehendeVerweise } from './gesetzesxml-nachbereitung.index';
+import { taggeVerweise } from './verweisTagger';
 
 const BGB = { kurztitel: 'BGB', normgeber: 'de-bund', langtitel: 'Bürgerliches Gesetzbuch' };
 

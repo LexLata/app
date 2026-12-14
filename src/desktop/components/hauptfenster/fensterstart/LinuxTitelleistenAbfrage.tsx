@@ -62,7 +62,7 @@ export function LinuxTitelleistenAbfrage({ onAuswahl }: LinuxTitelleistenAbfrage
         <TextAnzeige
           element="div"
           style={{ ...textRollen.standardtext, lineHeight: 1.5 }}
-          text="Gesetze kann entweder die native Titelleiste deines Systems verwenden, oder eine eigene, einheitliche Titelleiste mit Minimieren/Maximieren/ Schließen-Buttons direkt in der Tableiste. Je nach Linux-Distribution und Fenstermanager kann das Verhalten der eigenen Titelleiste (insbesondere Verschieben per Ziehen) variieren. Diese Auswahl lässt sich jederzeit in den Einstellungen ändern."
+          text="LexLata kann entweder die native Titelleiste des Systems verwenden oder eine eigene, einheitliche Titelleiste mit Schaltflächen zum Minimieren, Maximieren und Schließen direkt in der Tableiste. Je nach Linux-Distribution und Fenstermanager kann das Verhalten der eigenen Titelleiste (insbesondere Verschieben per Ziehen) variieren. Diese Auswahl lässt sich jederzeit in den Einstellungen ändern."
         />
         {/* Bewusste Abweichung von der buttonRollen-Kernaussage (siehe
             Kommentar dort): zwei gleichwertige, große Auswahl-Buttons ohne

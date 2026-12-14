@@ -8,8 +8,8 @@ Einstiegspunkte, Zuständigkeiten und maßgebliche Datenquellen.
 
 Schichten: Oberfläche (`components`), Zustand und Abläufe (`hooks`), Fachlogik und Plattform (`lib`); Hooks nutzen keine Oberflächen, `lib` weder Hooks noch Oberflächen. Domain, Darstellung und Helfer bleiben unabhängig von React, Tauri und Fachabläufen. App-Eigenes liegt in `src/desktop/` und `src/mobile/`; Gemeinsames importiert nie daraus, Apps nie voneinander ([Regeln](doku/modulstruktur.md#ort-und-importrichtung)). [Glossar](GLOSSAR.md).
 
-- [Gemeinsame Suchlogik](../src/lib/domain/app/oeffnen/oeffnen.index.ts): Eingabe, Rangfolge und Normziele für Öffnen-Overlay, Mobile und Öffnen-Links.
-- [Fachbereich Import](../src/lib/import/) mit Gesetzesimport, [Entwicklerlauf](doku/entwicklerlauf.md) und Importindex. Landesrecht BW lädt eine unsichtbare Browseransicht ([Rust](../src-tauri/src/landesrecht_import.rs), mobil Plugin-Crate [landesrecht-mobil](../src-tauri/landesrecht-mobil/)). [Import/Export](../src/lib/import-export/import-export.index.ts) für Dateiaustausch mit Konfliktentscheidungen.
+- [Gemeinsame Suchlogik](../src/lib/domain/app/oeffnen/oeffnen.index.ts): Eingabe, Rangfolge und Normziele für den Normmodus der Suchansicht und Öffnen-Links.
+- [Fachbereich Import](../src/lib/import/) mit Gesetzesimport, [Entwicklerlauf](doku/entwicklerlauf.md), Importindex und [Datenbank](doku/datenbank.md). Landesrecht BW lädt eine unsichtbare Browseransicht ([Rust](../src-tauri/src/landesrecht_import.rs), mobil Plugin-Crate [landesrecht-mobil](../src-tauri/landesrecht-mobil/)). [Import/Export](../src/lib/import-export/import-export.index.ts) für Dateiaustausch.
 - [Markierungen](../src/lib/markierungen/): Änderungen, Speicherung, Rückgängig/Wiederholen und Hilfsfensteraktionen. `markierungs-xml` besitzt MarkierungsXML und MarkierungskonflikteXML. [Konfliktprüfung](doku/markierungskonflikte.md).
 - [Gesetzestextansicht](../src/components/gesetzestextansicht/gesetzestextansicht.index.ts): Struktur, Kontext, Auswahl und virtualisierte Textdarstellung mit abbrechbarer Navigation. Sichtbare Textausgaben bündelt `src/components/textanzeige/`; Darstellungsvorgaben: `src/lib/stil/`.
 
@@ -25,7 +25,7 @@ GesetzesXML und Nutzerdatendateien im App-Datenordner sind fensterübergreifend 
 
 ## Vom Öffnen zur Anzeige
 
-1. Öffnen-Overlay und mobile Öffnen-Ansichten berechnen Treffer aus Suchverzeichnis und Importindizes.
+1. Die Suchansicht im Normmodus berechnet Treffer aus Suchverzeichnis und Importindizes.
 2. Die gemeinsame [Öffnungssteuerung](../src/hooks/oeffnungssteuerung/oeffnungssteuerung.index.ts) koordiniert Bestandszugriff, Import, Zielauflösung und Abschluss. Neuere Aufträge lösen ältere ab. Desktop wählt den Zieltab; Mobile wechselt die Hauptansicht, schließt den Overlay-Stack. [Öffnungsregeln](doku/oeffnen.md#gemeinsame-öffnungssteuerung).
 3. Der Fensterbestand lädt über den Gesetzspeicher und gleicht nichtamtliche Titel ab. [Darstellung](../src/lib/darstellung/darstellung.index.ts) übersetzt GesetzesXML in Darstellungsdaten. Die Gesetzestextansicht zeigt die Daten und führt den Sprung aus.
 
@@ -37,7 +37,7 @@ Speicherwege melden Gesetzesänderungen und Löschungen global. Jeder Fensterbes
 
 [Fensterkommunikation](../src/lib/plattform/fensterkommunikation/fensterkommunikation.index.ts) trennt globale Bestandsmeldungen von gerichteten Fensteraktionen. Rust koordiniert appweit Dateisperren, Importvorgänge, Fensterübergaben, Startaufgaben, den App-Update-Zustand und die Beenden-Anfrage; die fachlichen Abläufe bleiben in TypeScript. Getypte native Aufrufe: `src/lib/plattform/tauri-befehle/`. Tabübertragungen laden das Gesetz im Zielfenster und übernehmen den Sitzungszustand.
 
-Menüstatus und -aktionen sind dem zuständigen Fenster zugeordnet; auf macOS ist das Menü appweit. `src/lib/plattform/tastenkuerzel/` bündelt Tastenkürzel.
+Menüstatus und -aktionen sind fensterbezogen. Das macOS-Menü ist appweit. `src/lib/plattform/tastenkuerzel/` führt den Katalog und prüft Gesetzeskurzbefehle.
 
 ## Modulgrenzen und Prüfung
 

@@ -20,7 +20,7 @@
 // während der Einführung bewegen können (Stern wandert zwischen linker und
 // rechter Leiste, adaptive Spaltenlayouts – siehe
 // useAdaptivesLeistenLayout.ts) oder erst verzögert im DOM erscheinen
-// (Öffnen-Overlay-Eingabefeld erst nach Öffnen des Overlays). Dieselbe
+// (Suchoverlay-Eingabefeld erst nach Öffnen des Overlays). Dieselbe
 // Schleife misst auch die drei Grenz-Elemente (data-einfuehrung-grenze
 // "oben"/"links"/"rechts" – siehe Tableiste.tsx, Lesezeichenleiste.tsx,
 // Favoritenleiste.tsx), damit weder Sprechblase noch
@@ -124,7 +124,6 @@ interface EinfuehrungsOverlayProps {
   teilaktion: number;
   keineVerbindung?: boolean;
   fertig: boolean;
-  appName: string;
   /** Ist die aktuell aktive Norm bereits Favorit? Nur für Teilaktion 2
    *  (Favorit hinzufügen, 0-indiziert) relevant – siehe INHALTS_INDEX
    *  unten: War sie's schon vorher, zeigt Teilaktion 2 stattdessen den
@@ -139,7 +138,6 @@ export function EinfuehrungsOverlay({
   teilaktion,
   keineVerbindung = false,
   fertig,
-  appName,
   istAktuellFavorit,
   onUeberspringen,
   onFertig,
@@ -309,7 +307,7 @@ export function EinfuehrungsOverlay({
             <TextAnzeige
               element="div"
               style={{ ...textRollen.standardtext, lineHeight: 1.4 }}
-              text={`Sie kennen jetzt die wichtigsten Funktionen. Viel Freude mit ${appName}.`}
+              text="Sie kennen jetzt die wichtigsten Funktionen. Viel Freude mit LexLata."
             />
             <button
               onClick={onFertig}

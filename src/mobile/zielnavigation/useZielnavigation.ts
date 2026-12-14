@@ -14,6 +14,7 @@ import {
 } from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   gleicheGesetzesdatenAb,
+  uebernehmeGesetzImportmetadaten,
   type erzeugeGeladeneGesetze,
   type GesetzLader,
 } from '@/lib/gesetz-laden/gesetz-laden.index';
@@ -26,7 +27,7 @@ import type { Navigationsziel, VerlaufEintrag } from '@/lib/domain/app/appTypes'
 import type { OverlaySteuerung } from '@/mobile/overlay/stapel/useOverlaySteuerung';
 
 type MobileHauptansicht =
-  | { art: 'oeffnen' }
+  | { art: 'suche' }
   | {
       art: 'textansicht';
       gesetz: GesetzDarstellung;
@@ -46,12 +47,15 @@ export function useZielnavigation(
     entferneGesetze: (referenzen: readonly Gesetzesreferenz[]) => void;
   },
   bestand?: ReturnType<typeof erzeugeGeladeneGesetze> | null,
+  /** Vor jedem Quellenimport abgewartete Importindexvorbereitung (Bedarfspfad des App-Starts). */
+  importindizesVorbereiten?: () => Promise<void>,
 ) {
-  const [hauptansicht, setHauptansicht] = useState<MobileHauptansicht>({ art: 'oeffnen' });
+  const [hauptansicht, setHauptansicht] = useState<MobileHauptansicht>({ art: 'suche' });
   const zielwechsel = useRef(0);
   const reloadVersion = useRef(0);
   const angezeigt = useRef<GesetzDarstellung | null>(null);
-  const steuerung = useOeffnungssteuerung(ladeGesetz, true);
+  // Importbedürftige Ziele nutzen den gemeinsamen Importindexabgleich (laufend oder neu).
+  const steuerung = useOeffnungssteuerung(ladeGesetz, true, importindizesVorbereiten);
   const sichtbaresGesetz = hauptansicht.art === 'textansicht' ? hauptansicht.gesetz : undefined;
   const { kurztitel, normgeber } = sichtbaresGesetz ?? {};
 
@@ -92,7 +96,7 @@ export function useZielnavigation(
     const bisher = angezeigt.current;
     if (bisher && referenzen.some((referenz) => istGleichesGesetz(referenz, bisher))) {
       angezeigt.current = null;
-      setHauptansicht({ art: 'oeffnen' });
+      setHauptansicht({ art: 'suche' });
     }
   }
 
@@ -224,9 +228,9 @@ export function useZielnavigation(
       const bisher = angezeigt.current;
       if (!bisher) return;
       const frisch = gesetze.find((gesetz) => istGleichesGesetz(bisher, gesetz));
-      if (!frisch || bisher.verarbeitungszeit?.getTime() === frisch.verarbeitungszeit?.getTime())
-        return;
-      const gesetz = { ...bisher, verarbeitungszeit: frisch.verarbeitungszeit };
+      if (!frisch) return;
+      const gesetz = uebernehmeGesetzImportmetadaten(bisher, frisch);
+      if (gesetz === bisher) return;
       angezeigt.current = gesetz;
       setHauptansicht((aktuell) =>
         aktuell.art === 'textansicht' && aktuell.gesetz === bisher

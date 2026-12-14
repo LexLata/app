@@ -29,7 +29,7 @@ function zeigeLesefehler(relativerPfad: string, meldungEmpfangen?: AktionsMeldun
       typ: 'fehler',
       grund: 'nichtLesbar',
       betroffen: datei,
-      text: `Die Datei ‚${datei}' konnte nicht gelesen werden. Änderungen daran werden nicht gespeichert.`,
+      text: `Die Datei „${datei}“ konnte nicht gelesen werden. Änderungen daran werden nicht gespeichert.`,
     },
     meldungEmpfangen,
   );
@@ -48,7 +48,7 @@ function zeigeSicherungsfehler(
       typ: 'fehler',
       grund: 'sicherungFehlgeschlagen',
       betroffen: datei,
-      text: `Die Datei ‚${datei}' ist beschädigt und konnte nicht gesichert werden. Änderungen daran werden nicht gespeichert.`,
+      text: `Die Datei „${datei}“ ist beschädigt und konnte nicht gesichert werden. Änderungen daran werden nicht gespeichert.`,
     },
     meldungEmpfangen,
   );
@@ -76,8 +76,8 @@ function zeigeGesichert(
       text:
         (archiviert ? erfolgstext : undefined) ??
         (archiviert
-          ? `Die Datei ‚${datei}' wurde wegen Beschädigung gesichert; ihre Inhalte werden nicht mehr angezeigt.`
-          : `Die Datei ‚${datei}' wurde wegen Beschädigung gesichert, aber nicht entfernt; ihre Inhalte werden derzeit nicht angezeigt.`),
+          ? `Die Datei „${datei}“ wurde wegen Beschädigung gesichert; ihre Inhalte werden nicht mehr angezeigt.`
+          : `Die Datei „${datei}“ wurde wegen Beschädigung gesichert, aber nicht entfernt; ihre Inhalte werden derzeit nicht angezeigt.`),
     },
     meldungEmpfangen,
   );
@@ -157,7 +157,7 @@ function sicherungsErgebnis(
   // Die native API garantiert für beide Sicherungszustände einen Pfad.
   if (ergebnis.sicherungspfad === null) {
     if (bannerAnzeigen || meldungEmpfangen) zeigeSicherungsfehler(relativerPfad, meldungEmpfangen);
-    throw new Error(`Die Sicherung der Datei ‚${relativerPfad}' lieferte keinen Sicherungspfad.`);
+    throw new Error(`Die Sicherung der Datei „${relativerPfad}“ lieferte keinen Sicherungspfad.`);
   }
   const gesichert = { status: ergebnis.status, sicherungspfad: ergebnis.sicherungspfad };
   if (bannerAnzeigen || meldungEmpfangen)
@@ -197,7 +197,15 @@ export async function sichereBeiUngueltigemInhalt(
   }
 
   if (bannerAnzeigen || meldungEmpfangen) zeigeLesefehler(relativerPfad, meldungEmpfangen);
-  throw new Error(`Die Datei ‚${relativerPfad}' hat sich während der Sicherung dreimal verändert.`);
+  throw new Error(`Die Datei „${relativerPfad}“ hat sich während der Sicherung dreimal verändert.`);
+}
+
+/** Liest für eine schreibfreie Prüfung des Bestands und meldet echte Lesefehler. */
+export function appDatenLesenOhneBereinigung(
+  relativerPfad: string,
+  meldungEmpfangen?: AktionsMeldungEmpfaenger,
+): Promise<string | null> {
+  return leseInhalt(relativerPfad, true, meldungEmpfangen);
 }
 
 /** Liest eine Nutzerdaten-Datei und sichert nicht leere, beschädigte Inhalte
@@ -209,7 +217,7 @@ export async function appDatenLesenGeschuetzt(
   vorgang?: string,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<string | null> {
-  const inhalt = await leseInhalt(relativerPfad, true, meldungEmpfangen);
+  const inhalt = await appDatenLesenOhneBereinigung(relativerPfad, meldungEmpfangen);
   const ergebnis = await sichereBeiUngueltigemInhalt(
     relativerPfad,
     inhalt,
@@ -219,7 +227,7 @@ export async function appDatenLesenGeschuetzt(
   if (ergebnis.status === 'gesichert_aber_nicht_entfernt') {
     // Der Sicherungspfad steht nur in der Konsole (zeigeGesichert), nicht im Fehler.
     throw new Error(
-      `Die beschädigte Datei ‚${dateiname(relativerPfad)}' wurde gesichert, aber nicht entfernt.`,
+      `Die beschädigte Datei „${dateiname(relativerPfad)}“ wurde gesichert, aber nicht entfernt.`,
     );
   }
   return ergebnis.status === 'gueltig' ? ergebnis.inhalt : null;

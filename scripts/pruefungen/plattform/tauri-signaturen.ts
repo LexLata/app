@@ -22,6 +22,41 @@ type Struktur = {
 // Gleichnamige Auftrag-/Uebergabe-Typen der Module bleiben getrennt.
 const strukturen: Struktur[] = [
   {
+    modul: 'commands/app_vorgang.rs',
+    befehl: 'app_vorgang_beginnen',
+    position: 'bereich',
+    rust: 'Bereich',
+    typescript: 'AppVorgangsbereich',
+  },
+  {
+    modul: 'commands/app_vorgang.rs',
+    befehl: 'app_vorgang_beginnen',
+    position: 'ergebnis',
+    rust: 'Beginn',
+    typescript: 'AppVorgangsbeginn',
+  },
+  {
+    modul: 'commands/app_vorgang.rs',
+    befehl: 'app_vorgang_abschliessen',
+    position: 'bereich',
+    rust: 'Bereich',
+    typescript: 'AppVorgangsbereich',
+  },
+  {
+    modul: 'commands/app_vorgang.rs',
+    befehl: 'app_vorgang_abschliessen',
+    position: 'index',
+    rust: 'IndexErgebnis',
+    typescript: 'NativerIndexabschluss',
+  },
+  {
+    modul: 'commands/app_vorgang.rs',
+    befehl: 'app_vorgang_abschliessen',
+    position: 'ergebnis',
+    rust: 'IndexErgebnis',
+    typescript: 'NativerIndexabschluss',
+  },
+  {
     modul: 'commands/import.rs',
     befehl: 'import_aktualisierung_starten',
     position: 'vorgang',
@@ -80,6 +115,27 @@ const strukturen: Struktur[] = [
     }),
   ),
   {
+    modul: 'commands/startaufgaben.rs',
+    befehl: 'startaufgaben_abschliessen',
+    position: 'vorbehalt',
+    rust: 'Vorbehalt',
+    typescript: 'StartaufgabenVorbehalt',
+  },
+  {
+    modul: 'commands/startaufgaben.rs',
+    befehl: 'startaufgaben_fortschritt',
+    position: 'ergebnis',
+    rust: 'Stand',
+    typescript: 'StartaufgabenStand',
+  },
+  {
+    modul: 'commands/app_update/update_befehle.rs',
+    befehl: 'app_update_zustaendigkeit',
+    position: 'ergebnis',
+    rust: 'AppUpdateZustaendigkeitMeldung',
+    typescript: 'AppUpdateZustaendigkeitMeldung',
+  },
+  {
     modul: 'commands/app_update/update_befehle.rs',
     befehl: 'app_update_zustand',
     position: 'ergebnis',
@@ -127,13 +183,6 @@ const strukturen: Struktur[] = [
     position: 'art',
     rust: 'Ausgabeart',
     typescript: 'Ausgabeart',
-  },
-  {
-    modul: 'commands/entwicklerlauf/arbeitsdateien.rs',
-    befehl: 'entwicklerlauf_dateistand',
-    position: 'ergebnis',
-    rust: 'Dateistand',
-    typescript: 'Dateistand',
   },
   ...[
     'arbeitsdatei_lesen',
@@ -332,7 +381,9 @@ function rustSignaturen(dateien: Record<string, string>): Map<string, Signatur> 
     if (treffer.length !== [...quelle.matchAll(/#\[tauri::command\b/g)].length)
       throw new Error(`${modul}: nicht unterstützte Befehlssignatur`);
     for (const m of treffer) {
-      if (m[1]?.trim()) throw new Error(`${modul}: unbekannte tauri::command-Option ${m[1]}`);
+      // (async) wählt nur den Ausführungskontext (nicht der Hauptthread), nicht den Vertrag.
+      if (m[1]?.trim() && m[1].trim() !== '(async)')
+        throw new Error(`${modul}: unbekannte tauri::command-Option ${m[1]}`);
       const name = m[2] ?? '';
       const argumente = rustArgumente(m[3] ?? '', modul);
       const signatur = { modul, name, argumente, ergebnis: kompakt(m[4]?.trim() ?? '()') };

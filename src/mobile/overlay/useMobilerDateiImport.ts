@@ -7,19 +7,17 @@ import {
   verwerfeDateiImportErgebnis,
   waehleUndStarteMobilenDateiImport,
 } from '@/lib/import-export/import-export.index';
-import type { OVERLAY_DARSTELLUNG } from './mobileOverlayArten';
+import type { MobileBedienkontext, MobileOverlayArt } from './mobileOverlayArten';
 import type { OverlaySteuerung } from './stapel/useOverlaySteuerung';
-
-type MobileOverlayArt = keyof typeof OVERLAY_DARSTELLUNG;
 
 export function dateiImportPerTasteVerfuegbar(
   bedienbar: boolean,
-  art: MobileOverlayArt | undefined,
+  art: MobileBedienkontext,
 ): boolean {
   if (!bedienbar) return false;
   return (
     !art ||
-    art === 'oeffnen' ||
+    art === 'normmodus' ||
     art === 'menue' ||
     art === 'dateiaustausch' ||
     art === 'dateiImport'

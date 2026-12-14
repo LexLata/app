@@ -263,16 +263,27 @@ export function erzeugeGeladeneGesetze(optionen: GeladeneGesetzeOptionen = {}) {
   }
   return {
     bereit,
-    ladeGesetz: (
+    ladeGesetz: async (
       referenz: Gesetzesreferenz,
       meldungEmpfangen?: AktionsMeldungEmpfaenger,
-      optionen?: { behalten: false },
-    ): Promise<GesetzLeseErgebnis> =>
-      fordereAn(
+      optionen?: {
+        behalten?: false;
+        /** Der Aufrufer hat eine Änderung der Datei selbst bestätigt (etwa durch einen eigenen
+         * Import). Bisherige Ergebnisse und Löschvermerke gelten dann als überholt, ohne auf
+         * das spätere Änderungsereignis zu warten; gelesen wird stets die Datei selbst. */
+        bestaetigteAenderung?: true;
+      },
+    ): Promise<GesetzLeseErgebnis> => {
+      if (optionen?.bestaetigteAenderung) {
+        await bereit;
+        if (aktiv && !anmeldefehler) aendern([referenz], false);
+      }
+      return fordereAn(
         referenz,
         optionen?.behalten === false ? 'ohne-behalten' : 'benutzt',
         meldungEmpfangen,
-      ),
+      );
+    },
     /** Bestätigte lokale Löschung gilt auch bei fehlgeschlagenem Ereignisversand. */
     entferneGesetze: (referenzen: Gesetzesreferenz[]) => aendern(referenzen, true),
     /** Synchroner Übergang bereits geprüfter Gesetze aus den bisherigen Öffnen-Pfaden. */
@@ -313,7 +324,7 @@ export function erzeugeGeladeneGesetze(optionen: GeladeneGesetzeOptionen = {}) {
       begrenzen(eintrag);
       melden();
     },
-    async vorladen(referenzen: readonly Gesetzesreferenz[]) {
+    vorladen: async (referenzen: readonly Gesetzesreferenz[]) => {
       if (hilfsfenster || !aktiv) return;
       for (const referenz of referenzen.slice(0, optionen.vorladegrenze ?? grenzen.vorladegrenze)) {
         await warteAufLeerlauf(leerlaufAbbruch.signal);

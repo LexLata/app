@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 // Prüft Exportziel und Lebensdauer der Übersichtsauswahl über Tastatur und natives Menü.
 import { nativeAttrappeZuruecksetzen, io } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
+import * as tauriPlattform from '@/lib/plattform/tauriHelpers';
 import { act, useCallback, useRef, useState } from 'react';
 import { assert, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { gesetzMitNormen } from '@/test/gesetz/gesetzFabriken';
 import { tabFuerTest } from '@/test/tabs/tabFabriken';
 import { appOverlayHostFixture } from './appOverlayHostFixture';
-import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { useAppAktionen } from '@/desktop/hooks/useAppAktionen';
 import { useTastenkuerzel } from '@/desktop/hooks/eingabe/useTastenkuerzel';
 import { useMenueEvents } from '@/desktop/hooks/eingabe/useMenueEvents';
@@ -58,7 +59,7 @@ function Probe() {
     aktiverTabIdRef,
     setAktivesOverlay: setOverlay,
     sucheAufrufen: nichts,
-    setOeffnenOverlayInitial: nichts,
+    belegeSucheVor: nichts,
     handleFavoritSpeichern: nichts,
     handleLesezeichenSpeichern: nichts,
     handleAlleLesezeichenEntfernen: nichts,
@@ -88,7 +89,7 @@ function Probe() {
     <>
       <button onClick={() => setOverlay('uebersicht')}>Übersicht öffnen</button>
       <output>{overlay}</output>
-      <AppOverlayHost
+      <OverlayHostMitSucheingabe
         {...appOverlayHostFixture({
           gesetze,
           aktiverTab: tabsRef.current[0],
@@ -138,6 +139,9 @@ async function exportTaste(modifikator: 'metaKey' | 'ctrlKey' = 'ctrlKey') {
 it.each(['metaKey', 'ctrlKey'] as const)(
   'exportiert die Übersichtsauswahl über beide Eingabewege genau einmal und hält sie aktuell (%s)',
   async (modifikator) => {
+    const plattform = vi
+      .spyOn(tauriPlattform, 'plattformFallsBekannt')
+      .mockReturnValue(modifikator === 'metaKey' ? 'macos' : 'windows');
     await auswaehlen('B');
     await exportTaste(modifikator);
     expect(exportieren).toHaveBeenCalledExactlyOnceWith(referenzVon(gesetzB));
@@ -151,6 +155,7 @@ it.each(['metaKey', 'ctrlKey'] as const)(
     exportieren.mockClear();
     await exportTaste(modifikator);
     expect(exportieren).toHaveBeenCalledExactlyOnceWith(referenzVon(gesetzC));
+    plattform.mockRestore();
   },
 );
 it('verwirft die Auswahl beim Abwählen, Filtern und Schließen und öffnet danach das allgemeine Export-Overlay', async () => {

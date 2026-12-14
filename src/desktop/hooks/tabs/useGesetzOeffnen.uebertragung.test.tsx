@@ -39,7 +39,7 @@ vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', async (importOrigina
     await importOriginal<typeof import('@/lib/import/gesetzesimport/gesetzesimport.index')>();
   return {
     ...echt,
-    synchronisiereStartupImportindizes: async () => {},
+    bereiteImportindizesVor: async () => ({ art: 'vollstaendig' }),
   };
 });
 // Echter Importweg bis zur nativen Grenze: Importindex aus AppData, Netz und Speichern ersetzt.
@@ -51,9 +51,9 @@ vi.mock('@tauri-apps/api/path', () => ({
 // TestG steht nur im BW-Importindex; der Bundesindex ist leer, die Europa-Liste ebenfalls.
 const IMPORTINDIZES: Record<string, string> = {
   'importindizes/de-bw.xml':
-    '<importindex version="1"><infos><verarbeitungszeit>2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>de-bw</normgeber><datenquelle name="landesrecht-bw.de"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>',
+    '<importindex version="1"><infos><quellabrufzeit>2026-10-26T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-26T00:00:00Z</letzteNeuerung><normgeber>de-bw</normgeber><datenquelle name="landesrecht-bw.de"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>',
   'importindizes/de-bund.xml':
-    '<importindex version="1"><infos><verarbeitungszeit>2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="gesetze-im-internet.de"/></infos><inhalt></inhalt></importindex>',
+    '<importindex version="1"><infos><quellabrufzeit>2026-10-26T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-26T00:00:00Z</letzteNeuerung><normgeber>de-bund</normgeber><datenquelle name="gesetze-im-internet.de"/></infos><inhalt></inhalt></importindex>',
   'resources/europa/europaKuratiert.json': '[]',
   'resources/europa/EMRK_europarat.xml': emrkFixture,
 };
@@ -550,7 +550,7 @@ it('nicht unterstützter Normgeber wechselt im echten Referenzimport keine Quell
   );
   expect(mocks.importauftrag).not.toHaveBeenCalled();
   expect(leseBannerStand()[0]).toMatchObject({
-    text: '‚TestG‘ ist für den Import nicht verfügbar.',
+    text: '„TestG“ ist für den Import nicht verfügbar.',
     laedt: false,
   });
   expect(leseBannerStand()[0]?.aktion).toBeUndefined();

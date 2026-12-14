@@ -21,7 +21,7 @@
 // stört aber nicht.
 
 import { gesetzesreferenz } from '@/test/gesetz/gesetzFabriken';
-import { describe, it, expect, expectTypeOf, vi } from 'vitest';
+import { describe, it, expect, expectTypeOf } from 'vitest';
 import type { GesetzInfosFuerXML } from '@/lib/domain/gesetz/gesetzInfos';
 import { pruefeXmlWohlgeformtheit } from '@/test/plattform/xmlPruefung';
 import { baueGesetzesXML, istWeggefallenWortlaut, type GesammelteNorm } from './gesetzesXMLBauer';
@@ -37,7 +37,7 @@ function infos(overrides: Partial<GesetzInfosFuerXML> = {}): GesetzInfosFuerXML 
     kurztitel: 'G',
     langtitel: 'Gesetz G',
     normgeber: 'de-bund',
-    verarbeitungszeit: FIXER_ZEITPUNKT,
+    quellabrufzeit: FIXER_ZEITPUNKT,
     ...overrides,
   };
 }
@@ -63,28 +63,23 @@ describe('baueGesetzesXML – <infos>-Feldauswahl', () => {
     expect(xml).not.toContain('<ausfertigung>');
     expect(xml).toContain('<neugefasst>Neugefasst durch Bek. v. 2.1.2002 I 42, 2909</neugefasst>');
   });
-  it('schreibt letzteNeuerung mit explizitem Wert oder aktuellem Default', () => {
-    expect(baueGesetzesXML(infos({ letzteNeuerung: FIXER_ZEITPUNKT }), [])).toContain(
-      '<letzteNeuerung>2024-01-01T00:00:00Z</letzteNeuerung>',
+  it('schreibt eine Cloud-Datei mit letzter Neuerung und ohne Quellabrufzeit', () => {
+    const xml = baueGesetzesXML(
+      infos({ quellabrufzeit: undefined, letzteNeuerung: FIXER_ZEITPUNKT }),
+      [],
     );
-    vi.useFakeTimers();
-    try {
-      vi.setSystemTime(new Date('2026-09-30T12:34:56.789Z'));
-      expect(baueGesetzesXML(infos(), [])).toContain(
-        '<letzteNeuerung>2026-09-30T12:34:56Z</letzteNeuerung>',
-      );
-    } finally {
-      vi.useRealTimers();
-    }
+    expect(xml).toContain('<letzteNeuerung>2024-01-01T00:00:00Z</letzteNeuerung>');
+    expect(xml).not.toContain('<quellabrufzeit>');
+    expect(xml).not.toContain('<importweg>');
   });
-  it('minimale Metadaten: nur Pflichtfelder + Default-Quelle + verarbeitungszeit', () => {
+  it('minimale Metadaten: nur Pflichtfelder + Default-Quelle + quellabrufzeit', () => {
     const xml = baueGesetzesXML(infos(), []);
     expect(xml).toContain('<gesetz version="1">');
     expect(xml).toContain('<langtitel>Gesetz G</langtitel>');
     expect(xml).toContain('<kurztitel>G</kurztitel>');
     expect(xml).toContain('<datenquelle name="Gesetze im Internet"/>');
     expect(xml).toContain('<normgeber>de-bund</normgeber>');
-    expect(xml).toContain('<verarbeitungszeit>2024-01-01T00:00:00Z</verarbeitungszeit>');
+    expect(xml).toContain('<quellabrufzeit>2024-01-01T00:00:00Z</quellabrufzeit>');
     expect(xml).not.toContain('<fundstelle>');
     expect(xml).not.toContain('<stand>');
     expect(xml).not.toContain('<gliederungsartikel/>');
@@ -122,11 +117,14 @@ describe('baueGesetzesXML – <infos>-Feldauswahl', () => {
     expect(aenderungsvermerkIdx).toBeGreaterThan(neuIdx);
   });
 
-  it('fehlt verarbeitungszeit, wird new Date() als Fallback verwendet (nur Format geprüft, kein fixer Zeitpunkt möglich)', () => {
-    const xml = baueGesetzesXML({ kurztitel: 'G', langtitel: 'GG', normgeber: 'de-bund' }, []);
-    expect(xml).toMatch(
-      /<verarbeitungszeit>\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z<\/verarbeitungszeit>/,
+  it('lässt unbekannte Zeitangaben aus und schreibt den angegebenen Importweg', () => {
+    const xml = baueGesetzesXML(
+      { kurztitel: 'G', langtitel: 'GG', normgeber: 'de-bund', importweg: 'direkt' },
+      [],
     );
+    expect(xml).not.toContain('<quellabrufzeit>');
+    expect(xml).not.toContain('<letzteNeuerung>');
+    expect(xml).toContain('<importweg>direkt</importweg>');
   });
 
   it('XML-Sonderzeichen in Metadatenfeldern werden escaped', () => {

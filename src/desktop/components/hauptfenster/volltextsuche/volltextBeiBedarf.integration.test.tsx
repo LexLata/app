@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Öffentliche Suche mit echten Hooks, React, Parser und Fensterbestand; nur native Grenzen ersetzt.
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
-import { act, useState } from 'react';
+import { act, useLayoutEffect, useState, type ComponentProps } from 'react';
 import { assert, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
@@ -12,10 +12,75 @@ import {
   useVolltextSuchtext,
   type VolltextSuchstand,
 } from '@/hooks/volltextsuch-steuerung/volltextsuch-steuerung.index';
-import { VolltextSucheOverlay } from './VolltextSucheOverlay';
-import { Volltextsuche } from './volltextsuche.index';
+import { VolltextSuchProbe } from '@/test/suchansicht/VolltextSuchProbe';
+import { Suchoverlay } from '@/desktop/components/hauptfenster/Suchoverlay';
+import type { Suchziel } from '@/hooks/suchsteuerung/suchsteuerung.index';
 import { erstelleSpeicherbericht } from '@/lib/utils/speicherMessung';
 const dom = domTestWurzel();
+const VOLLTEXT_GESETZ = { modus: 'volltextmodus', bereich: 'aktivesGesetz' } as const;
+const VOLLTEXT_ALLE = { modus: 'volltextmodus', bereich: 'alleGesetze' } as const;
+type Volltextziel = typeof VOLLTEXT_GESETZ | typeof VOLLTEXT_ALLE | null;
+const auftragFuer = (ziel: Suchziel) =>
+  ziel.modus === 'normmodus' ? 1 : ziel.bereich === 'aktivesGesetz' ? 2 : 3;
+const alsVolltextziel = (ziel: Suchziel): Volltextziel =>
+  ziel.modus === 'normmodus'
+    ? null
+    : ziel.bereich === 'aktivesGesetz'
+      ? VOLLTEXT_GESETZ
+      : VOLLTEXT_ALLE;
+
+/** Desktop-Suchoverlay mit eigener Suchsitzung: Schließen beginnt die nächste Suche leer. */
+function SuchoverlayProbe({
+  suchziel,
+  setSuchziel,
+  gesetz,
+  eintraege,
+  ladeGesetz,
+  ausgangsTabId,
+  onNormNavigieren,
+}: {
+  suchziel: Volltextziel;
+  setSuchziel: (ziel: Volltextziel) => void;
+  gesetz: ComponentProps<typeof Suchoverlay>['aktivesGesetz'];
+  eintraege: ComponentProps<typeof Suchoverlay>['suchverzeichnis']['eintraege'];
+  ladeGesetz: ComponentProps<typeof Suchoverlay>['ladeGesetz'];
+  ausgangsTabId?: string;
+  onNormNavigieren: ComponentProps<typeof Suchoverlay>['onNormNavigieren'];
+}) {
+  const [suchtext, setSuchtext] = useState('');
+  // Wie die Suchsteuerung: jedes Suchziel ist ein eigener Auftrag, ohne Sitzung keiner.
+  const suchauftrag = suchziel ? auftragFuer(suchziel) : undefined;
+  return (
+    <Suchoverlay
+      suchziel={suchziel}
+      suchauftrag={suchauftrag}
+      sucheingabe={{ suchtext, setSuchtext }}
+      vorbelegung=""
+      suchverzeichnis={{
+        eintraege,
+        gelesen: true,
+        wirdVorbereitet: false,
+        wirdAktualisiert: false,
+        vorbereitungsText: '',
+      }}
+      ladeGesetz={ladeGesetz}
+      aktivesGesetz={gesetz}
+      normmodusKontext={{ gesetz: null }}
+      ausgangsTabId={ausgangsTabId}
+      minimalistischerModus={false}
+      gesetzeskurzbefehle={{}}
+      onSuchmodusWechseln={(ziel) => setSuchziel(alsVolltextziel(ziel))}
+      onSchliessen={() => {
+        setSuchtext('');
+        setSuchziel(null);
+      }}
+      onInstalliertOeffnen={() => {}}
+      onImportangebotOeffnen={() => () => {}}
+      onNormNavigieren={onNormNavigieren}
+    />
+  );
+}
+
 const xml = (titel: string, text: string) =>
   `<gesetz><infos><normgeber>de-bund</normgeber><kurztitel>${titel}</kurztitel></infos><inhalt><norm id="n1"><bezeichnung>§ 1</bezeichnung><titel>Titel</titel><text><absatz><satz>${text}</satz></absatz></text></norm></inhalt></gesetz>`;
 function erstelleGesetz(titel: string, text: string) {
@@ -70,9 +135,12 @@ it('zeigt Teilergebnisse, behält nur Suchtext und erneuert ausschließlich das 
   const bestand = erzeugeGeladeneGesetze();
   let stand: VolltextSuchstand | undefined;
   function Fenster({ offen }: { offen: boolean }) {
-    stand = useVolltextSuchtext(eintraege, false, bestand.ladeGesetz, offen);
+    const aktuell = useVolltextSuchtext(eintraege, false, bestand.ladeGesetz, offen);
+    useLayoutEffect(() => {
+      stand = aktuell;
+    });
     return offen ? (
-      <VolltextSucheOverlay suchstand={stand} onSchliessen={() => {}} onNormNavigieren={() => {}} />
+      <VolltextSuchProbe suchstand={aktuell} onSchliessen={() => {}} onNormNavigieren={() => {}} />
     ) : null;
   }
   const zeichnen = async (offen: boolean) => {
@@ -136,9 +204,12 @@ it('behauptet bei nicht lesbarem Gesetz und unabgeglichenem Verzeichnis keinen v
   const bestand = erzeugeGeladeneGesetze();
   let stand: VolltextSuchstand | undefined;
   function Fenster() {
-    stand = useVolltextSuchtext(eintraege, true, bestand.ladeGesetz, true);
+    const aktuell = useVolltextSuchtext(eintraege, true, bestand.ladeGesetz, true);
+    useLayoutEffect(() => {
+      stand = aktuell;
+    });
     return (
-      <VolltextSucheOverlay suchstand={stand} onSchliessen={() => {}} onNormNavigieren={() => {}} />
+      <VolltextSuchProbe suchstand={aktuell} onSchliessen={() => {}} onNormNavigieren={() => {}} />
     );
   }
   try {
@@ -163,7 +234,10 @@ it('führt den aufgebauten Volltextsuchindex im Speicherbericht, solange das Fen
   const bestand = erzeugeGeladeneGesetze();
   let stand: VolltextSuchstand | undefined;
   function Fenster() {
-    stand = useVolltextSuchtext(eintraege, false, bestand.ladeGesetz, true);
+    const aktuell = useVolltextSuchtext(eintraege, false, bestand.ladeGesetz, true);
+    useLayoutEffect(() => {
+      stand = aktuell;
+    });
     return null;
   }
   const volltextposten = () =>
@@ -194,29 +268,25 @@ it('öffnet in beiden Suchmodi das richtige Ziel und hält den Index je Hauptfen
     if (pfad.includes('/gesetze/')) dateilesungen(pfad);
     return undefined;
   };
-  const normOeffnen = vi.fn();
+  const normmodusOeffnen = vi.fn();
 
   function Fenster({ ladeGesetz }: { ladeGesetz: typeof bestand.ladeGesetz }) {
-    const [modus, setModus] = useState<'volltextSuche' | 'volltextAlle' | null>(null);
+    const [modus, setModus] = useState<Volltextziel>(null);
     return (
       <>
-        <button onClick={() => setModus('volltextSuche')}>Einzel öffnen</button>
-        <button onClick={() => setModus('volltextAlle')}>Alle öffnen</button>
-        <Volltextsuche
-          modus={modus}
-          aktivesGesetz={gesetz}
-          suchverzeichniseintraege={eintraege}
-          suchverzeichnisWirdVorbereitet={false}
+        <button onClick={() => setModus(VOLLTEXT_GESETZ)}>Einzel öffnen</button>
+        <button onClick={() => setModus(VOLLTEXT_ALLE)}>Alle öffnen</button>
+        <SuchoverlayProbe
+          suchziel={modus}
+          setSuchziel={setModus}
+          gesetz={gesetz}
+          eintraege={eintraege}
           ladeGesetz={ladeGesetz}
-          onSchliessen={() => setModus(null)}
-          onNormOeffnen={(referenz, xmlId, suchmodus, bestaetigen) => {
-            normOeffnen(referenz, xmlId, suchmodus);
+          onNormNavigieren={(referenz, xmlId, suchmodus, bestaetigen) => {
+            normmodusOeffnen(referenz, xmlId, suchmodus);
             bestaetigen();
             return () => {};
           }}
-          minimalistischerModus={false}
-          onModusWechseln={setModus}
-          onZumOeffnen={() => {}}
         />
       </>
     );
@@ -262,10 +332,10 @@ it('öffnet in beiden Suchmodi das richtige Ziel und hält den Index je Hauptfen
     await oeffnen(0, 'Einzel öffnen');
     await eingeben('Kündigung');
     await trefferOeffnen();
-    expect(normOeffnen).toHaveBeenCalledExactlyOnceWith(
+    expect(normmodusOeffnen).toHaveBeenCalledExactlyOnceWith(
       { kurztitel: 'A', normgeber: 'de-bund' },
       'n1',
-      'volltextSuche',
+      'aktivesGesetz',
     );
     expect(dateilesungen).not.toHaveBeenCalled();
 
@@ -275,14 +345,13 @@ it('öffnet in beiden Suchmodi das richtige Ziel und hält den Index je Hauptfen
     );
     assert(umschalter);
     await act(async () => umschalter.click());
-    expect(dom.host.querySelector('input')?.placeholder).toBe('Text in allen Gesetzen suchen …');
     await warteAufDateilesungen(1);
     await eingeben('Kündigung');
     await trefferOeffnen();
-    expect(normOeffnen).toHaveBeenLastCalledWith(
+    expect(normmodusOeffnen).toHaveBeenLastCalledWith(
       { kurztitel: 'A', normgeber: 'de-bund' },
       'n1',
-      'volltextAlle',
+      'alleGesetze',
     );
 
     await oeffnen(0, 'Alle öffnen');
@@ -310,28 +379,27 @@ it('ersetzt beim Folgetreffer den vorigen Öffnungsauftrag und entwertet ihn bei
   const abbrueche: string[] = [];
   let auftrag = 0;
   let steuerung: {
-    setModus: (modus: 'volltextSuche' | 'volltextAlle' | null) => void;
+    setModus: (modus: Volltextziel) => void;
     setTab: (tab: string) => void;
   } = { setModus: () => {}, setTab: () => {} };
   function Fenster() {
-    const [modus, setModus] = useState<'volltextSuche' | 'volltextAlle' | null>('volltextSuche');
+    const [modus, setModus] = useState<Volltextziel>(VOLLTEXT_GESETZ);
     const [tab, setTab] = useState('t1');
-    steuerung = { setModus, setTab };
+    useLayoutEffect(() => {
+      steuerung = { setModus, setTab };
+    }, []);
     return (
-      <Volltextsuche
-        modus={modus}
-        aktivesGesetz={gesetz}
-        suchverzeichniseintraege={eintraege}
-        suchverzeichnisWirdVorbereitet={false}
+      <SuchoverlayProbe
+        suchziel={modus}
+        setSuchziel={setModus}
+        gesetz={gesetz}
+        eintraege={eintraege}
         ladeGesetz={bestand.ladeGesetz}
-        onSchliessen={() => setModus(null)}
         ausgangsTabId={tab}
-        onNormOeffnen={() => {
+        onNormNavigieren={() => {
           const nummer = ++auftrag;
           return () => abbrueche.push(`auftrag ${nummer}`);
         }}
-        minimalistischerModus={false}
-        onModusWechseln={setModus}
       />
     );
   }
@@ -345,7 +413,7 @@ it('ersetzt beim Folgetreffer den vorigen Öffnungsauftrag und entwertet ihn bei
     await trefferWaehlen();
     await trefferWaehlen();
     expect(abbrueche).toEqual(['auftrag 1']);
-    await act(async () => steuerung.setModus('volltextAlle'));
+    await act(async () => steuerung.setModus(VOLLTEXT_ALLE));
     expect(abbrueche).toEqual(['auftrag 1', 'auftrag 2']);
     await trefferWaehlen();
     await act(async () => steuerung.setTab('t2'));
@@ -374,7 +442,7 @@ it('erneuert den geklammerten Volltexttreffer nach einer Änderung der nichtamtl
   function Fenster() {
     const suchstand = useVolltextSuchtext(eintraege, false, bestand.ladeGesetz, true);
     return (
-      <VolltextSucheOverlay
+      <VolltextSuchProbe
         suchstand={suchstand}
         onSchliessen={() => {}}
         onNormNavigieren={() => {}}

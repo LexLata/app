@@ -71,7 +71,7 @@ export function KonfliktbestandMeldungen({
             color: 'var(--text-sekundaer)',
           }}
         >
-          <TextAnzeige text="Wird geladen…" />
+          <TextAnzeige text="Wird geladen …" />
         </div>
       ) : null}
       {pruefstatus === 'ausstehend' ? (
@@ -92,7 +92,7 @@ export function KonfliktbestandMeldungen({
       ) : null}
       {aktionsAbschlussOffen ? (
         <div style={{ ...textRollen.fehlertext, padding: hinweisboxPadding(uiFaktor) }}>
-          <TextAnzeige text="Nach der Aktion ist kein verlässlicher Prüfabschluss bestätigt. Vorhandene Befunde können überholt sein. Bitte alle Markierungen erneut prüfen." />
+          <TextAnzeige text="Es ist unklar, ob die Prüfung nach der Aktion erfolgreich abgeschlossen wurde. Vorhandene Befunde können überholt sein. Bitte alle Markierungen erneut prüfen." />
         </div>
       ) : null}
       {zeigeLeerstand &&

@@ -17,6 +17,8 @@ Website: [lexlata.org](https://lexlata.org/)
   Falls SmartScreen vor einer unbekannten App warnt, wählen Sie _Weitere Informationen_ → _Trotzdem ausführen_.
 - [Linux (x86_64, AppImage)](https://github.com/LexLata/app/releases/latest/download/LexLata-linux-x86_64.AppImage) · [DEB und RPM](https://github.com/LexLata/app/releases/latest)
 
+Für die Windows-Direktinstallation ist der oben verlinkte NSIS-Installer vorgesehen. Die Installation über den Microsoft Store ist als weiterer Vertriebsweg vorbereitet. Die Release-Datei `LexLata_<Version>_x64-store-unsigned.msix` dient der Einreichung bei Microsoft. Über den Store wird die von Microsoft signierte Fassung installiert.
+
 ## Funktionen
 
 - Import und automatische Aktualisierung von Gesetzestexten aus amtlichen Quellen

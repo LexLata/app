@@ -17,7 +17,6 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
   pruefeGesetzDatei: mocks.pruefen,
   sichereUngueltigeGesetzDatei: mocks.sichern,
 }));

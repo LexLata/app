@@ -251,7 +251,7 @@ abgedeckt.
 
 ## Beenden-Anfrage
 
-Vor der Installation eines App-Updates und vor dem Beenden fragt die App alle
+Vor der Installation eines App-Updates durch LexLata und vor dem Beenden fragt die App alle
 offenen Fenster, ob sie beendet werden dürfen. Es läuft höchstens eine Beenden-Anfrage zugleich.
 Zuerst antworten die Hilfsfenster, danach die Hauptfenster; so beenden
 Hauptfenster ihr Speichern erst, wenn kein Hilfsfenster mehr abbricht.
@@ -298,7 +298,7 @@ Beenden-Wege:
   Beenden-Anfrage. Seine Sitzung bleibt erhalten wie beim Beenden auf macOS;
   bei Abbruch bleiben alle Fenster offen. Sind weitere Hauptfenster offen,
   schließt das Fenster und entfernt seinen Fensterzustand.
-- Der Neustart zur Installation eines App-Updates und das Beenden durch den
+- Der Neustart zur Installation eines App-Updates durch LexLata und das Beenden durch den
   Windows-Installer folgen erst auf eine erfolgreiche Beenden-Anfrage und
   fragen nicht erneut.
 

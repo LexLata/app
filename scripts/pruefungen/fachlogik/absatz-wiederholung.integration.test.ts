@@ -30,7 +30,7 @@ import {
 } from '@/lib/markierungen/intern/markierungs-xml/markierungs-xml.index';
 import type { Textstelle } from '@/lib/domain/textpfad/textpfad.index';
 import { formatiereZitat } from '@/lib/zitatformatierung/zitatformatierung.index';
-import { taggeGesetzesXMLMitKontext } from '@/lib/import/intern/importabschluss/importabschluss.index';
+import { taggeGesetzesXML } from '@/lib/import/intern/importabschluss/importabschluss.index';
 import { berechneElementstand } from '@/lib/domain/gesetz/darstellung/gesetzDarstellungAuswertung';
 import type { NormDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { MarkierungsEintrag } from '@/lib/markierungen/markierungsmodell.types';
@@ -294,7 +294,7 @@ it('behält nach dem Neutagging Bezugstext und Elementstand ohne Markierungskonf
   const gespeichert = parseEintraege(baueXML(referenz, [markierung])).eintraege[0]!;
   expect(pruefeMarkierung(gespeichert, alt, [], new Set())).toEqual([]);
 
-  const xml = await taggeGesetzesXMLMitKontext(vorher, referenz.kurztitel, referenz.normgeber, {
+  const xml = await taggeGesetzesXML(vorher, referenz.kurztitel, referenz.normgeber, {
     gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
   });
   const neu = parseGesetzesXML(xml);

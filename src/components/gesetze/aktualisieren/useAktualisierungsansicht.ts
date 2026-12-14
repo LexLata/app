@@ -1,16 +1,23 @@
 // Ermittelt die sichtbaren Aktualisierungskandidaten und die Steuervorgaben für beide Oberflächen.
 import { vergleicheNachKurztitelUndNormgeber } from '@/lib/domain/gesetz/kurztitelVergleich';
 import { hatImportindex } from '@/lib/domain/gesetz/normgeber';
+import { istVorAktualisierungGeschuetzt } from '@/lib/domain/gesetz/gesetzInfos';
 import { useState, useEffect, useEffectEvent, useRef } from 'react';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { LesbarerSuchverzeichniseintrag } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import {
   ermittleAktualisierbareGesetze,
   type AktualisierbareGesetzeErgebnis,
-  ermittleFruehesteVerarbeitungszeit,
+  ermittleFruehesteQuellabrufzeit,
   filtereAktualisierungskandidaten,
 } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 import type { Aktualisierungssteuerung } from '@/hooks/aktualisierung/aktualisierung.index';
+import { useEinstellung } from '@/hooks/einstellungen/useEinstellung';
+import { einstellungen } from '@/lib/einstellungen/einstellungen.index';
+import type { Datenbankwahl } from './AktualisierenWegwahl';
+
+/** Ab dieser Zahl ungeschützter Gesetze warnt die Ansicht vor einer Sammelaktion ohne Datenbank. */
+const DIREKTWARNUNG_AB = 20;
 
 export function useAktualisierungsansicht(
   gesetze: LesbarerSuchverzeichniseintrag[],
@@ -25,6 +32,13 @@ export function useAktualisierungsansicht(
   const bestand = new Set(gesetze.map(gesetzesreferenzSchluessel));
   const gesetzesmenge = JSON.stringify([...bestand].sort());
   const generation = useRef(0);
+  const [hakenGesetzt, setHakenGesetzt] = useState(true);
+  const [datenbankVerwenden] = useEinstellung(einstellungen.datenbankVerwenden);
+  const ueberDatenbank = datenbankVerwenden && hakenGesetzt;
+  /** Bei ausgeschalteter LexLata-Datenbank kein Haken; die Direktwarnung bleibt. */
+  const datenbankwahl: Datenbankwahl | undefined = datenbankVerwenden
+    ? { ueberDatenbank, onChange: setHakenGesetzt }
+    : undefined;
   const [ermittlung, setErmittlung] = useState<{
     menge: string;
     ergebnis: AktualisierbareGesetzeErgebnis | null;
@@ -56,9 +70,14 @@ export function useAktualisierungsansicht(
   const sammelaktionGesperrt = aktionenGesperrt || laeuft || treffer.length === 0;
   const listenstand = ermittleListenstand(kandidaten.length, laeuft, wirdVorbereitet, ergebnis);
 
-  const zuletztAktualisiert = ermittleFruehesteVerarbeitungszeit(
-    kandidaten.filter((gesetz) => bestand.has(gesetzesreferenzSchluessel(gesetz))),
+  const ungeschuetzte = kandidaten.filter(
+    (gesetz) =>
+      bestand.has(gesetzesreferenzSchluessel(gesetz)) && !istVorAktualisierungGeschuetzt(gesetz),
   );
+  const zuletztGeprueft = ermittleFruehesteQuellabrufzeit(ungeschuetzte);
+  const direktwarnung =
+    !ueberDatenbank &&
+    treffer.filter((gesetz) => !istVorAktualisierungGeschuetzt(gesetz)).length >= DIREKTWARNUNG_AB;
 
   return {
     treffer,
@@ -67,7 +86,11 @@ export function useAktualisierungsansicht(
     aktionenGesperrt,
     sammelaktionGesperrt,
     listenstand,
-    zuletztAktualisiert,
+    zuletztGeprueft,
+    datenbankwahl,
+    direktwarnung,
+    /** Startet die Sammelaktion für die aktuellen Treffer mit dem gewählten Weg. */
+    alleStarten: () => steuerung.gesammeltStarten(treffer, { ueberDatenbank }),
   };
 }
 function ermittleListenstand(
@@ -112,6 +135,6 @@ function importindexHinweis(anzahl: number) {
   return anzahl === 0
     ? undefined
     : anzahl === 1
-      ? '1 Gesetz steht nicht im Importindex (z. B. aus einer Datei importiert) und wird nicht aktualisiert. Fehlt es nur, weil der Importindex veraltet ist, hilft es, den Importindex zu aktualisieren.'
-      : `${anzahl} Gesetze stehen nicht im Importindex (z. B. aus Dateien importierte) und werden nicht aktualisiert. Fehlt ein Gesetz nur, weil der Importindex veraltet ist, hilft es, den Importindex zu aktualisieren.`;
+      ? '1 Gesetz steht nicht im Importindex und wird deshalb nicht aktualisiert.'
+      : `${anzahl} Gesetze stehen nicht im Importindex und werden deshalb nicht aktualisiert.`;
 }

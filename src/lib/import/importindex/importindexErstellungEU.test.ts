@@ -22,7 +22,7 @@ vi.mock('@/lib/import/intern/importindexbestand/importindexbestand.index', async
   mitImportindexVorgang: vi.fn(async (_k, _t, arbeit) => arbeit(m.banner)),
   speichereImportindexAktualisierung: m.speichern,
 }));
-import { bereiteIndexVor, erstelleEuImportindex } from './importindexErstellungEU';
+import { erstelleEuImportindex } from './importindexErstellungEU';
 const zeile = (celex: string, typ = 'REG') => ({
   celex: { value: celex },
   typ: { value: `http://publications.europa.eu/resource/authority/resource-type/${typ}` },
@@ -34,21 +34,6 @@ beforeEach(() => {
   m.abbruch = false;
   m.banner.pruefeAbbruch.mockImplementation(() => m.abbruch);
   m.speichern.mockResolvedValue({ unveraendert: false });
-});
-it('dedupliziert, filtert Berichtigungen und markiert beide Kollisionen', () => {
-  const result = bereiteIndexVor([
-    zeile('32016R0001'),
-    zeile('32016R00001'),
-    zeile('32016R0001'),
-    zeile('32016R0001R(01)'),
-    zeile('32004L0038', 'DIR_IMPL'),
-  ]);
-  expect(result.map((e) => e.kurztitel)).toEqual([
-    'DurchfRL 2004/38',
-    'VO 2016/1 (32016R00001)',
-    'VO 2016/1 (32016R0001)',
-  ]);
-  expect(result[0]).toMatchObject({ typ: 'durchfuehrungsrichtlinie', langtitel: 'Titel' });
 });
 it.each([{ rows: [] }, { rows: [zeile('32016R0679')] }])(
   'erhält bei leerem oder unplausiblem Index den Bestand',

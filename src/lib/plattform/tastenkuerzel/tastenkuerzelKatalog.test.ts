@@ -2,7 +2,9 @@
 import { expect, it } from 'vitest';
 import fc from 'fast-check';
 import {
+  findeTastenkuerzel,
   parseTastenkuerzel,
+  reservierteTastenkuerzel,
   tastenkuerzelAnzeige,
   tastenkuerzelKatalog,
 } from './tastenkuerzelKatalog';
@@ -23,6 +25,7 @@ it.each([
   'PageDown',
   'Home',
   'End',
+  'F4',
   '.',
   ',',
 ])('liest Taste %s mit allen Modifiern', (taste) => {
@@ -67,8 +70,7 @@ it('zerlegt Primärtaste, Shift, Alt und Taste unabhängig von der Eingabereihen
   );
 });
 
-it('ermittelt Katalogtreffer mit exakten Modifikatoren und physischen Tasten', async () => {
-  const { findeTastenkuerzel } = await import('./tastenkuerzelKatalog');
+it('ermittelt mobile Katalogtreffer mit exakten Modifikatoren und physischen Tasten', () => {
   const event = {
     key: 'd',
     code: 'KeyD',
@@ -137,5 +139,67 @@ it.each([true, false])(
     expect(tastenkuerzelAnzeige('favoriten-53-78', istMac)).toBe(istMac ? '⌥\u202fA–Z' : 'Alt+A–Z');
     expect(tastenkuerzelAnzeige('favoriten-1-26', istMac, 0)).toBe('a');
     expect(tastenkuerzelAnzeige('favoriten-1-26', istMac, 1)).toBe('b');
+  },
+);
+
+it.each(['macos', 'windows', 'linux', 'unbekannt'] as const)(
+  'reserviert App- und Systemvarianten exakt auf %s',
+  (plattform) => {
+    const { tasten, codes } = reservierteTastenkuerzel(plattform);
+    const mac = plattform === 'macos';
+    const normal = { meta: false, ctrl: false, shift: false, alt: false };
+    const primaer = { ...normal, meta: mac, ctrl: !mac };
+    const reserviert = (taste: string, modifier = primaer) =>
+      tasten.some(
+        (k) =>
+          k.taste === taste &&
+          k.meta === modifier.meta &&
+          k.ctrl === modifier.ctrl &&
+          k.shift === modifier.shift &&
+          k.alt === modifier.alt,
+      );
+    for (const taste of ['x', 'c', 'v', 'a', 'd']) expect(reserviert(taste)).toBe(true);
+    for (const taste of ['h', 'm', 'q']) expect(reserviert(taste)).toBe(mac);
+    expect(reserviert('l', { ...normal, ctrl: true })).toBe(mac);
+    expect(reserviert('l', { ...normal, ctrl: true, shift: true })).toBe(false);
+    expect(reserviert('m', { ...primaer, alt: true })).toBe(false);
+    expect(reserviert('f4', { ...normal, alt: true })).toBe(!mac);
+    expect(reserviert('f4', { ...normal, alt: true, shift: true })).toBe(false);
+    expect(reserviert('+', primaer)).toBe(true);
+    expect(reserviert('+', { ...primaer, shift: true })).toBe(true);
+    expect(reserviert('+', { ...primaer, shift: true, alt: true })).toBe(false);
+    expect(codes).toContainEqual({ code: 'KeyD', ...primaer, alt: true, shift: true });
+    expect(codes.some((k) => k.code === 'KeyF' && k.ctrl && k.alt && k.shift && !k.meta)).toBe(mac);
+  },
+);
+
+it.each(['macos', 'windows', 'linux', 'unbekannt'] as const)(
+  'matcht Primärmodifier, Plus-Varianten und physische Option-Tasten auf %s',
+  (plattform) => {
+    const mac = plattform === 'macos';
+    const normal = {
+      key: '+',
+      code: 'Equal',
+      metaKey: mac,
+      ctrlKey: !mac,
+      shiftKey: false,
+      altKey: false,
+    };
+    expect(findeTastenkuerzel(normal, undefined, plattform)?.id).toBe(
+      'gesetzesschrift-vergroessern',
+    );
+    expect(findeTastenkuerzel({ ...normal, shiftKey: true }, undefined, plattform)?.id).toBe(
+      'gesetzesschrift-vergroessern',
+    );
+    expect(
+      findeTastenkuerzel({ ...normal, metaKey: !mac, ctrlKey: mac }, undefined, plattform),
+    ).toBeUndefined();
+    const option = { ...normal, key: 'ß', code: 'KeyD', altKey: true, shiftKey: true };
+    expect(findeTastenkuerzel(option, undefined, plattform)?.id).toBe('alle-lesezeichen-entfernen');
+    expect(findeTastenkuerzel({ ...option, code: 'KeyS' }, undefined, plattform)).toBeUndefined();
+    const system = { ...normal, key: 'F4', metaKey: false, ctrlKey: false, altKey: true };
+    expect(findeTastenkuerzel(system, undefined, plattform)?.id).toBe(
+      mac ? undefined : 'system-fenster-schliessen-f4',
+    );
   },
 );

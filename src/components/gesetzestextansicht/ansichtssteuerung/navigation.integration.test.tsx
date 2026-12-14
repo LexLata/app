@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 // Navigation über die öffentliche Ansichtssteuerung mit gemeinsamer DOM-Geometrie.
+import * as tauriPlattform from '@/lib/plattform/tauriHelpers';
 import { act } from 'react';
 import { expect, it, vi } from 'vitest';
 import {
@@ -76,6 +77,9 @@ it.each([
   ['Navigation mit Control', true, 'ArrowDown', { ctrlKey: true }, 1872],
   ['Navigation mit Meta', true, 'ArrowDown', { metaKey: true }, 1872],
 ])('%s erhält den vorgesehenen Sprung', async (_fall, innen, key, modifier, erwartet) => {
+  const plattform = vi
+    .spyOn(tauriPlattform, 'plattformFallsBekannt')
+    .mockReturnValue('metaKey' in modifier ? 'macos' : 'windows');
   await starten();
   const button = document.createElement('button');
   (innen ? container() : fixture.host).append(button);
@@ -86,6 +90,7 @@ it.each([
   );
   await abwarten();
   expect(container().scrollTop).toBe(erwartet);
+  plattform.mockRestore();
 });
 it('PageDown mit Fokus in der Textansicht beendet den laufenden Sprung', async () => {
   await starten();

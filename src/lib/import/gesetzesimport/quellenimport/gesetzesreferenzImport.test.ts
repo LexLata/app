@@ -23,7 +23,6 @@ vi.mock(
 );
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
   leseSuchverzeichnis: async () => ({ eintraege: [] }),
   leseGesetz: async (referenz: { kurztitel: string; normgeber: string }, empfangen: unknown) => {
     let befunde: import('@/lib/persistenz/gesetz/gesetz.index').GesetzLadeBefund[] = [];
@@ -254,7 +253,7 @@ it('meldet einen fehlenden Indexeintrag als nicht verfügbar ohne Quellenwechsel
     await importiereGesetzesreferenz({ kurztitel: 'TestG', normgeber: 'de-bw' }),
   ).toMatchObject({
     art: 'fehler',
-    fehler: { grund: 'nichtVerfuegbar', meldung: '‚TestG‘ ist für den Import nicht verfügbar.' },
+    fehler: { grund: 'nichtVerfuegbar', meldung: '„TestG“ ist für den Import nicht verfügbar.' },
   });
   expect(mocks.importieren).toHaveBeenCalledTimes(1);
 });

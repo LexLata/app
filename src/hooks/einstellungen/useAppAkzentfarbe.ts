@@ -3,7 +3,7 @@
 // Verwaltet die Einstellung "App-Akzentfarbe" (Einstellungen >
 // Erscheinungsbild, siehe AllgemeinAbschnitt.tsx): betrifft
 // Textauswahl (::selection), das ausgewählte Element im
-// Öffnen-Overlay, Buttonfarben, den Link auf der Willkommensseite u. Ä.
+// Suchoverlay, Buttonfarben, den Link auf der Willkommensseite u. Ä.
 // (siehe --akzent/--akzent-blass/--auswahl-bg/--textauswahl-bg in
 // design-tokens.css).
 //

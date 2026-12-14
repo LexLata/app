@@ -27,15 +27,13 @@ async function erzeugeFenster(
   ) => boolean,
   beobachte: (start: { startAbgeschlossen: boolean; startaufgabenBereit: boolean }) => void,
 ) {
-  const { createElement, useEffect, useRef } = await import('react');
+  const { createElement, useEffect } = await import('react');
   const { useAppTabs } = await import('@/desktop/hooks/tabs/useAppTabs');
   const { useFensterRestore } = await import('@/desktop/hooks/fenster/useFensterRestore');
   const { useFensterstartInitialisierung } =
     await import('@/desktop/hooks/useFensterstartInitialisierung');
   const { useSuchverzeichnis } = await import('@/hooks/useSuchverzeichnis');
-  const { useImportindizesBereithalten } =
-    await import('@/desktop/hooks/useImportindizesBereithalten');
-  const { useFensterVorladen } = await import('@/desktop/hooks/useFensterVorladen');
+  const { useOeffnenBereithaltung } = await import('@/hooks/app-start/app-start.index');
   return function Fenster() {
     const tabs = useAppTabs();
     const restore = useFensterRestore(
@@ -47,13 +45,11 @@ async function erzeugeFenster(
       tabs.verlaufSetzen,
       tabs.uebernehmeTabGesetz,
     );
-    const vorbereitung = useRef<Promise<void> | null>(null);
     const start = useFensterstartInitialisierung({
       ...tabs,
       // Dieser Start fordert keine Tabwiederöffnung an.
       tabWiederherstellen: () => {},
       fensterRestore: restore,
-      importindexVorbereitungRef: vorbereitung,
       tiefenLinks: {
         leseAppStartZiel: async () => null,
         oeffneTiefenLinkZiel: () => {},
@@ -61,8 +57,11 @@ async function erzeugeFenster(
       },
     });
     const { eintraege } = useSuchverzeichnis(ausloeser(start, restore));
-    const indizes = useImportindizesBereithalten(start.startAbgeschlossen, vorbereitung);
-    useFensterVorladen(start.startAbgeschlossen, indizes, tabs.vorladen);
+    useOeffnenBereithaltung({
+      fensterstart: start.fensterstart,
+      startaufgaben: start.startaufgaben,
+      vorladen: tabs.vorladen,
+    });
     useEffect(() => beobachte(start));
     return createElement('output', null, eintraege.map((e) => e.kurztitel).join(','));
   };
@@ -122,6 +121,53 @@ it('zeigt nach dem Restorefehler die vorhandene Gesetzesliste ohne einen erfolgr
     expect(a.banner.leseBannerStand().some((b) => b.text.includes('nicht wiederhergestellt'))).toBe(
       true,
     );
+  } finally {
+    weiter();
+    schreiben.mockRestore();
+    await act(async () => root.unmount());
+    fehler.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('beginnt nach dem Restorefehler die nachrangigen Startschritte, ohne einen erfolgreichen Start vorzutäuschen', async () => {
+  const { n, speichereFensterZustand } = await grenzeMitGesetz();
+  speichereFensterZustand('main', { tabs: [], aktiverIndex: -1 });
+  speichereFensterZustand('anderes', { tabs: [{ gesetzesreferenz: REF }], aktiverIndex: 0 });
+  // Der Restore scheitert beim Speichern; danach ist der Speicher wieder nutzbar.
+  let weiter = () => {};
+  const warten = new Promise<void>((r) => {
+    weiter = r;
+  });
+  n.anzeigen(() => warten);
+  const schreiben = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+    throw new Error('Speicher voll');
+  });
+  const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const { act, createElement } = await import('react');
+  const { createRoot } = await import('react-dom/client');
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  let startAbgeschlossen = true;
+  const Fenster = await erzeugeFenster(
+    (start, restore) => start.startaufgabenBereit || restore.fensterSichtbar,
+    (start) => {
+      startAbgeschlossen = start.startAbgeschlossen;
+    },
+  );
+  const root = createRoot(document.createElement('div'));
+  try {
+    await act(async () => root.render(createElement(Fenster)));
+    schreiben.mockRestore();
+    await act(async () => weiter());
+    await vi.waitFor(
+      async () => {
+        await act(async () => {});
+        expect(n.schritt).toBe(5);
+      },
+      { timeout: 3000 },
+    );
+    expect(n.stand.fehler).toBeNull();
+    expect(startAbgeschlossen).toBe(false);
   } finally {
     weiter();
     schreiben.mockRestore();

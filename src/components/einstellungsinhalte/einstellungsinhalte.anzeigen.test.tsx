@@ -30,8 +30,12 @@ type WerkzeugeProps = Parameters<typeof WerkzeugeAbschnitt>[0];
 
 function werkzeugeProps(abweichend: Partial<WerkzeugeProps> = {}): WerkzeugeProps {
   return {
-    autoAktualisierungsIntervall: 'woechentlich',
-    onAutoAktualisierungsIntervallAendern: vi.fn(),
+    datenbankVerwenden: true,
+    onDatenbankVerwendenAendern: vi.fn(),
+    datenbankAktualisierungsintervall: 'sechsstuendlich',
+    onDatenbankAktualisierungsintervallAendern: vi.fn(),
+    direktAktualisierungsintervall: 'woechentlich',
+    onDirektAktualisierungsintervallAendern: vi.fn(),
     markierungenDeaktiviert: false,
     onMarkierungenDeaktiviertAendern: vi.fn(),
     markierungsfarbe: 'blau',
@@ -75,13 +79,13 @@ it('schützt die vollständige Zitat-Erklärung einschließlich römischer Kurzf
   await act(async () => root.render(<WerkzeugeAbschnitt {...props} />));
   const erklaerung = host.lastElementChild!.lastElementChild!;
   expect(erklaerung.textContent).toBe(
-    'Z.\u00a0B. „§\u00a0433 Abs.\u00a01 S.\u00a01" → „§\u00a0433 I\u00a01".',
+    'Z.\u00a0B. „§\u00a0433 Abs.\u00a01 S.\u00a01“ → „§\u00a0433 I\u00a01“.',
   );
   const gruppen = [...erklaerung.querySelectorAll('span')]
     .filter((span) => span.style.whiteSpace === 'nowrap')
     .map((span) => span.textContent);
   expect(gruppen).toEqual(
-    expect.arrayContaining(['„§\u00a0433', 'Abs.\u00a01', 'S.\u00a01"', 'I\u00a01".']),
+    expect.arrayContaining(['„§\u00a0433', 'Abs.\u00a01', 'S.\u00a01“', 'I\u00a01“.']),
   );
   const roemischLabel = labelMitText('Absätze als römische Zahlen (Abs.\u00a01 → I)');
   await act(async () => roemischLabel.click());
@@ -214,7 +218,7 @@ it('erhält Gesetzestextwerte, Regleranzeige, Labelklick und gesperrte Auswahlel
   expect(akzent.disabled).toBe(false);
 });
 
-it('sichert vollständige Erweitert-Erklärungen und erhält Werte, Plattformvorschau und Zurücksetzen-Sperrung', async () => {
+it('prüft Werte, Hinweise zur EU-Fassung, Plattformvorschau und Zurücksetzen-Sperrung', async () => {
   const importAendern = vi.fn();
   const titelleiste = vi.fn();
   const zuruecksetzen = vi.fn();
@@ -239,11 +243,6 @@ it('sichert vollständige Erweitert-Erklärungen und erhält Werte, Plattformvor
     onZuruecksetzen: zuruecksetzen,
   };
   await act(async () => root.render(<ErweitertAbschnitt {...props} />));
-  const gruppen = [...host.querySelectorAll('span')]
-    .filter((span) => span.style.whiteSpace === 'nowrap')
-    .map((span) => span.textContent);
-  expect(gruppen).toEqual(expect.arrayContaining(['(z.\u00a0B.']));
-  expect(gruppen.filter((text) => text === '(z.\u00a0B.')).toHaveLength(2);
   expect(host.textContent).toContain(' Auf dieser Plattform wirkungslos – nur zur Vorschau.');
   const euFassung = host.querySelector<HTMLSelectElement>('#eu-fassung-select')!;
   expect([...euFassung.options].map((option) => option.textContent)).toEqual([
@@ -315,7 +314,7 @@ it.each([false, true])(
       root.render(
         <WerkzeugeAbschnitt
           {...werkzeugeProps({
-            onAutoAktualisierungsIntervallAendern: intervall,
+            onDirektAktualisierungsintervallAendern: intervall,
             markierungenDeaktiviert: deaktiviert,
             onMarkierungenDeaktiviertAendern: markierungen,
           })}
@@ -325,10 +324,10 @@ it.each([false, true])(
     const select = host.querySelector<HTMLSelectElement>('#auto-aktualisierung-select')!;
     expect(select.value).toBe('woechentlich');
     expect([...select.options].map((option) => [option.value, option.textContent])).toEqual([
+      ['nie', 'Nie'],
       ['taeglich', 'Täglich'],
       ['woechentlich', 'Wöchentlich'],
-      ['zweiwoechentlich', 'Zweiwöchentlich'],
-      ['nie', 'Nie'],
+      ['zweiwoechentlich', 'Alle zwei Wochen'],
     ]);
     expect(
       host.querySelector<HTMLSelectElement>('#markierungsfarbe-select')!.options[0]!.textContent,

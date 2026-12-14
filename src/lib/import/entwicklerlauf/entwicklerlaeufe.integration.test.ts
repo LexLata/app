@@ -51,25 +51,38 @@ async function lauf(auftrag: EntwicklerlaufAuftrag) {
   await vi.runAllTimersAsync();
   await arbeit;
 }
-function b(neu = false) {
-  return lauf({ modus: 'gesetzesxml', normgeber, anzahl: 3, ...(neu ? { neu } : {}) });
+// Dateiauftrag wie aus `npm run gesetze` geplant: vorhandene Quellen ohne GesetzesXML; mit
+// `alle` werden auch Gesetze mit vorhandenem XML beauftragt (gezielte Neuerzeugung).
+function b(alle = false) {
+  const gesetze = ['A', 'B', 'C']
+    .filter(
+      (k) =>
+        dateien.has(`${normgeber}/quelle/${k}`) &&
+        (alle || !dateien.has(`${normgeber}/gesetzesxml/${k}`)),
+    )
+    .map((k) => ({ kurztitel: k, langtitel: `Gesetz ${k}`, abrufkennung: k.toLowerCase() }));
+  return lauf({ modus: 'gesetzesxml', normgeber, kennung: 'test', gesetze });
 }
-function a() {
-  return lauf({ modus: 'quelldateien', normgeber, anzahl: 3 });
+// Dateiauftrag wie aus `npm run gesetze -- quelldateien` geplant: fehlende Quellen bzw. die genannten.
+function a(kurztitel?: string[]) {
+  const gesetze = ['A', 'B', 'C']
+    .filter((k) => (kurztitel ? kurztitel.includes(k) : !dateien.has(`${normgeber}/quelle/${k}`)))
+    .map((k) => ({ kurztitel: k, langtitel: `Gesetz ${k}`, abrufkennung: k.toLowerCase() }));
+  return lauf({ modus: 'quelldateien', normgeber, kennung: 'test', gesetze });
 }
-function standard(gescheitert = false) {
-  return lauf({ modus: 'praefix', normgeber, anzahl: 3, gescheitert });
-}
+// Dateiauftrag wie aus `npm run gesetze -- praefixstrukturen` geplant: vorhandenes GesetzesXML
+// ohne bestehenden Eintrag in der Präfixliste.
 function c() {
-  return lauf({ modus: 'auswerten', normgeber });
+  const xml = listen.get(normgeber) ?? '';
+  const gesetze = ['A', 'B', 'C']
+    .filter((k) => dateien.has(`${normgeber}/gesetzesxml/${k}`) && !xml.includes(`>${k}<`))
+    .map((k) => ({ kurztitel: k, langtitel: `Gesetz ${k}`, abrufkennung: k.toLowerCase() }));
+  return lauf({ modus: 'praefixstrukturen', normgeber, kennung: 'test', gesetze });
 }
 const schreibungen = () =>
   extern.invoke.mock.calls.filter(
     ([b, args]) => b === 'entwicklerlauf_arbeitsdatei_schreiben' && args?.art === 'gesetzesxml',
   ).length;
-const bericht = () =>
-  extern.invoke.mock.calls.filter(([b]) => b === 'entwicklerlauf_bericht_schreiben').at(-1)?.[1]
-    .inhalt;
 beforeEach(() => {
   vi.clearAllMocks();
   vi.useFakeTimers();
@@ -127,31 +140,31 @@ beforeEach(() => {
   });
 });
 afterEach(() => vi.useRealTimers());
-it('verbindet a), b), Standardlauf und c) für drei Gesetze ohne weitere Abrufe', async () => {
+it('verbindet quelldateien, gesetzesxml und praefixstrukturen für drei Gesetze ohne weitere Abrufe', async () => {
   await a();
   expect(abrufe).toBe(3);
-  expect(schreibungen()).toBe(3);
+  expect(schreibungen()).toBe(0);
   await b();
   expect(schreibungen()).toBe(3);
-  await standard();
+  await c();
   expect(abrufe).toBe(3);
-  expect(schreibungen()).toBe(6);
   const liste = listen.get('de-bund');
   expect(liste).toContain('<gesetz>A</gesetz>');
   await c();
   expect(abrufe).toBe(3);
   expect(listen.get('de-bund')).toBe(liste);
 });
-it('lädt nur die gelöschte Quelle neu und erzeugt fehlendes XML sowie geänderte Befunde offline', async () => {
+it('lädt nur die gelöschte Quelle neu und erzeugt fehlendes XML sowie neue Befunde offline', async () => {
   await a();
   dateien.delete('de-bund/quelle/B');
-  await standard();
+  await a();
   expect(abrufe).toBe(4);
+  await b();
   dateien.delete('de-bund/gesetzesxml/C');
   await b();
   expect(dateien.has('de-bund/gesetzesxml/C')).toBe(true);
   expect(abrufe).toBe(4);
-  // Ein früherer Importer hinterließ einen abweichenden Befund; die gespeicherte Quelle bleibt gleich.
+  // Ein geändertes GesetzesXML wird erst nach Löschen des bisherigen Listeneintrags neu ausgewertet.
   const bisher = dateien.get('de-bund/gesetzesxml/A');
   if (!bisher) throw new Error('GesetzesXML fehlt');
   dateien.set(
@@ -161,57 +174,38 @@ it('lädt nur die gelöschte Quelle neu und erzeugt fehlendes XML sowie geänder
   await c();
   expect(listen.get('de-bund')).toContain('praefixstruktur="artikel"');
   await b(true);
+  listen.delete('de-bund');
   await c();
   expect(listen.get('de-bund')).not.toContain('praefixstruktur="artikel"');
   expect(listen.get('de-bund')).toContain('<gesetz>A</gesetz>');
   expect(abrufe).toBe(4);
 });
-it('behält nach Gesetzfehler die Quelle und erzeugt nach Behebung das fehlende XML ohne Netz', async () => {
+it('P4-A4: ersetzt bei erneuter Beschaffung nur die Quelle; die Erzeugung erhält bei Fehler das GesetzesXML', async () => {
   await a();
-  defekteQuelle = true;
-  await lauf({
-    modus: 'quelldateien',
-    normgeber: 'de-bund',
-    anzahl: 1,
-    kurztitel: ['A'],
-    neu: true,
-  });
-  expect(dateien.has('de-bund/gesetzesxml/A')).toBe(false);
-  expect(dateien.get('de-bund/quelle/A')).toBe('<dokumente/>');
-  expect(bericht()).toContain('GesetzesXML gelöscht');
-  expect(bericht()).toContain('Quelldatei bleibt gespeichert');
-  const vorher = abrufe;
-  dateien.set('de-bund/quelle/A', quelle());
   await b();
-  expect(dateien.has('de-bund/gesetzesxml/A')).toBe(true);
+  const xml = dateien.get('de-bund/gesetzesxml/A');
+  defekteQuelle = true;
+  await a(['A']);
+  expect(dateien.get('de-bund/quelle/A')).toBe('<dokumente/>');
+  expect(dateien.get('de-bund/gesetzesxml/A')).toBe(xml);
+  const vorher = abrufe;
+  await b(true);
+  expect(dateien.get('de-bund/gesetzesxml/A')).toBe(xml);
+  expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 1 });
+  dateien.set('de-bund/quelle/A', quelle());
+  extern.invoke.mockClear();
+  await b(true);
+  expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 0 });
   expect(abrufe).toBe(vorher);
 });
-it('lädt gescheiterte Gesetze neu und bearbeitet vorhandene Quellen ohne Netzprüfung oder Wartezeit', async () => {
-  defekteQuelle = true;
-  await standard();
-  expect(abrufe).toBe(3);
-  expect(listen.get('de-bund')).toContain('gescheitert');
-  defekteQuelle = false;
-  await standard(true);
-  expect(abrufe).toBe(6);
-  listen.delete('de-bund');
-  extern.fetch.mockClear();
-  extern.invoke.mockClear();
-  const vorher = Date.now();
-  await standard();
-  expect(Date.now()).toBe(vorher);
-  expect(extern.fetch).not.toHaveBeenCalled();
-});
 it.each(['de-bund', 'de-bw'] as const)(
-  'nimmt %s nach Quellschreibung und vor XML-Schreibung offline wieder auf',
+  'P4-A4: beschafft %s nur Quellen und erzeugt das GesetzesXML danach ohne Netz',
   async (n) => {
     normgeber = n;
-    fehlerBeimSchreiben = 'gesetzesxml';
     await a();
     expect(dateien.has(`${n}/quelle/A`)).toBe(true);
     expect(dateien.has(`${n}/gesetzesxml/A`)).toBe(false);
     const vorher = abrufe;
-    fehlerBeimSchreiben = '';
     await b();
     expect(dateien.has(`${n}/gesetzesxml/A`)).toBe(true);
     expect(abrufe).toBe(vorher);
@@ -221,12 +215,14 @@ it.each(['de-bund', 'de-bw'] as const)(
   'erhält bei a), b) und c) die Listen des jeweils anderen Normgebers (%s)',
   async (n) => {
     normgeber = n;
-    await standard();
+    await a();
+    await b();
+    await c();
     const eigene = listen.get(n);
     if (!eigene) throw new Error('Liste fehlt');
     const anderer = n === 'de-bund' ? 'de-bw' : 'de-bund';
     listen.set(anderer, 'Unveränderte andere Liste');
-    await lauf({ modus: 'quelldateien', normgeber: n, anzahl: 1, kurztitel: ['A'] });
+    await a(['A']);
     await b(true);
     expect(listen.get(n)).toBe(eigene);
     await c();
@@ -236,7 +232,7 @@ it.each(['de-bund', 'de-bw'] as const)(
 
 it('liefert für alle Läufe kompakte Ergebnisse und nachvollziehbare Statusphasen an das Terminal', async () => {
   await a();
-  for (const ausfuehren of [() => b(true), () => standard(), () => c()]) {
+  for (const ausfuehren of [() => b(true), () => c()]) {
     extern.invoke.mockClear();
     await ausfuehren();
     const meldungen = extern.invoke.mock.calls
@@ -258,8 +254,11 @@ it('liefert für alle Läufe kompakte Ergebnisse und nachvollziehbare Statusphas
   }
 });
 it('hält Gesetzfehler als Ergebnis sichtbar und zählt sie als abgearbeitet', async () => {
-  defekteQuelle = true;
   await a();
+  defekteQuelle = true;
+  for (const k of ['A', 'B', 'C']) dateien.set(`de-bund/quelle/${k}`, '<dokumente/>');
+  extern.invoke.mockClear();
+  await b();
   const meldungen = extern.invoke.mock.calls
     .filter(([befehl]) => befehl === 'entwicklerlauf_ausgabe')
     .map(([, args]) => args);
@@ -268,9 +267,4 @@ it('hält Gesetzfehler als Ergebnis sichtbar und zählt sie als abgearbeitet', a
     zeile: 'Abgeschlossen: 3 · erfolgreich: 0 · fehlgeschlagen: 3 · aktiv: 0',
   });
   expect(meldungen.filter((m) => m.art === 'ergebnis' && /^[ABC]:/.test(m.zeile))).toHaveLength(3);
-  expect(
-    meldungen.some(
-      (m) => m.art === 'ergebnis' && m.zeile.includes('Quelldatei bleibt gespeichert'),
-    ),
-  ).toBe(true);
 });

@@ -12,6 +12,4 @@
 - Notarisierungsprofil = benannter Schlüsselbundeintrag mit Zugangsdaten zum Apple-Notarisierungsdienst
 - Updatesignatur = kryptografischer Nachweis der Herkunft und Unversehrtheit eines Updatepakets unter dem in LexLata hinterlegten öffentlichen Updateschlüssel; wird vor der Installation geprüft. Abgrenzung: Codesignatur
 - Code-Identität = von Apple über Prüfwerte (CDHash) erfasste Identität der signierten Codebestandteile einer App. Abgrenzung: Signierungsidentität
-- Prüfbau = macOS-Bau aus dem geprüften öffentlichen Tag zur Abnahme, ohne Veröffentlichung, Updatesignatur oder Updatemanifest mit vollständiger Apple-Prüfkette
 - Testschlüssel = vom produktiven Updateschlüssel verschiedener Schlüssel ausschließlich für den lokalen Endpunkt-Test
-- Prüfbau = macOS-Bau aus dem geprüften öffentlichen Tag mit vollständiger Apple-Prüfkette zur Abnahme, ohne Veröffentlichung, Updatesignatur oder Updatemanifest (unter macOS `.app.tar.gz`)

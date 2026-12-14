@@ -2,7 +2,7 @@
 //
 // Zweig für mitgelieferte, fertig verarbeitete GesetzesXML-Dateien der Import-Pipeline. Übernimmt vollständig verarbeitetes
 // GesetzesXML aus dem App-Bundle. Die Operation
-// gehört zu lib/import: Sie installiert ein Gesetz aus dem Öffnen-Overlay und
+// gehört zu lib/import: Sie installiert ein Gesetz aus dem Suchoverlay und
 // ist kein Austausch von Nutzerdateien über lib/import-export.
 
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
@@ -52,27 +52,21 @@ export async function importiereGesetzesXML(
   const bestehendes = gelesen.status === 'geladen' ? gelesen.gesetz : undefined;
 
   if (bestehendes) {
-    const beideMitLetzterNeuerung = gesetz.letzteNeuerung && bestehendes.letzteNeuerung;
-    const neu =
-      (beideMitLetzterNeuerung ? gesetz.letzteNeuerung : gesetz.verarbeitungszeit)?.getTime() ?? 0;
-    const alt =
-      (beideMitLetzterNeuerung
-        ? bestehendes.letzteNeuerung
-        : bestehendes.verarbeitungszeit
-      )?.getTime() ?? 0;
-    if (neu <= alt) {
+    const neu = gesetz.letzteNeuerung?.getTime();
+    const alt = bestehendes.letzteNeuerung?.getTime();
+    if (neu === undefined || (alt !== undefined && neu <= alt)) {
       return {
         art: 'fehler',
         fehler: {
           grund: 'bereitsVorhanden',
-          meldung: `„${gesetz.kurztitel}" ist bereits in einer gleich aktuellen oder neueren Version vorhanden.`,
+          meldung: `„${gesetz.kurztitel}“ liegt bereits in derselben oder einer neueren Version vor.`,
         },
       };
     }
   }
 
   fortschritt?.({ phase: 'speichern', meldung: 'Wird gespeichert …' });
-  const fehler = await speichereImportGesetz(gesetz, xmlString, undefined, meldungEmpfangen);
+  const fehler = await speichereImportGesetz(gesetz, xmlString, meldungEmpfangen);
   if (fehler) return { art: 'fehler', fehler };
 
   fortschritt?.({

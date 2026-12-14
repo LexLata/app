@@ -107,6 +107,37 @@ it('lässt einen längeren Namen auch bei unterdrücktem Importangebot die Namen
   expect(berechneTreffer('1 2 TAG', installiert, null, index)).toEqual([]);
 });
 
+it('behält den kürzeren Originalnamen eines über den Langtitel zulässigen Importangebots', () => {
+  const laengererName = { ...angebot('Lang'), alternativen: ['2 TAG'] };
+  const teiltreffer = {
+    ...angebot('Kurz'),
+    langtitel: 'Verordnung TAG',
+    alternativen: ['TAG'],
+  };
+  const index = { 'de-bund': [], 'de-bw': [], eu: [teiltreffer, laengererName] };
+  expect(berechneTreffer('1 2 TAG', [], null, index)).toEqual([
+    { art: 'index', eintrag: laengererName, quelle: 'eu', gefundenUeber: '2 TAG' },
+    { art: 'index', eintrag: teiltreffer, quelle: 'eu', gefundenUeber: 'TAG' },
+  ]);
+});
+
+it('behält den kürzeren Originalnamen eines installierten EG-Treffers ohne eigenen Anzeigehinweis', () => {
+  const laengererName = { ...angebot('Lang'), alternativen: ['2 TAGeg'] };
+  const egTreffer = { ...angebot('EG2 TAG'), alternativen: ['TAGeg'] };
+  const index = { 'de-bund': [], 'de-bw': [], eu: [egTreffer, laengererName] };
+  const installiert = alsSuchverzeichniseintraege([
+    gesetzMitNormen(['Art. 1', 'Art. 2'], { kurztitel: 'EG2 TAG', normgeber: 'eu' }),
+  ]);
+  expect(berechneTreffer('1 2 TAGeg', installiert, null, index)).toEqual([
+    { art: 'index', eintrag: laengererName, quelle: 'eu', gefundenUeber: '2 TAGeg' },
+    expect.objectContaining({
+      art: 'installiert',
+      gefundenUeber: 'TAGeg',
+      norm: expect.objectContaining({ bezeichnung: 'Art. 1' }),
+    }),
+  ]);
+});
+
 it.each(['EGBGB', 'BGBEG'])(
   'ordnet den tatsächlich exakten Namen vor der installierten EG-Variante und Teiltreffern ein (%s)',
   (eingabe) => {

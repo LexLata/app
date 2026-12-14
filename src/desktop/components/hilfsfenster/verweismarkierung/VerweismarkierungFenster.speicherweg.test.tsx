@@ -159,7 +159,7 @@ it.each(['wartefrist', 'ipc'])(
       expect(dom.host.textContent).toContain(
         fehler === 'wartefrist'
           ? 'Die Datei wird noch bearbeitet. Bitte erneut versuchen.'
-          : 'Die Dateisperre konnte nicht erworben werden. Bitte erneut versuchen.',
+          : 'Die Datei konnte nicht für die Bearbeitung gesperrt werden. Bitte erneut versuchen.',
       );
     });
     pruefeAbgewiesen();
@@ -180,7 +180,7 @@ it.each(['lesen', 'sicherung', 'pruefbedarf'])(
           ? 'konnte nicht gelesen'
           : fall === 'sicherung'
             ? 'nicht bereinigt'
-            : 'Prüfbedarf konnte nicht vorgemerkt',
+            : 'Die Änderung wird nicht gespeichert.',
       );
     });
     pruefeAbgewiesen();
@@ -489,7 +489,7 @@ it('erhält den präzisen Verweistextfehler und den unveränderten Verweistext o
 function bereiteImportVor(kurztitel = ['TestG']) {
   m.dateien.set(
     'importindizes/de-bund.xml',
-    `<importindex version="1"><infos><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt>${kurztitel.map((titel) => `<gesetz><kurztitel>${titel}</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>${titel}</abrufkennung></gesetz>`).join('')}</inhalt></importindex>`,
+    `<importindex version="1"><infos><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt>${kurztitel.map((titel) => `<gesetz><kurztitel>${titel}</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>${titel}</abrufkennung></gesetz>`).join('')}</inhalt></importindex>`,
   );
   netz.fetch.mockImplementation(async (url: string) => {
     const titel =
@@ -903,7 +903,7 @@ function bereiteWeitereQuelleVor(quelle: 'de-bw' | 'eu') {
   if (quelle === 'de-bw') {
     m.dateien.set(
       'importindizes/de-bw.xml',
-      '<importindex version="1"><infos><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>',
+      '<importindex version="1"><infos><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>',
     );
     const vorher = m.invoke.getMockImplementation()!;
     m.invoke.mockImplementation((name, args) =>
@@ -916,7 +916,7 @@ function bereiteWeitereQuelleVor(quelle: 'de-bw' | 'eu') {
   } else {
     m.dateien.set(
       'resources/europa/EMRK_europarat.xml',
-      '<gesetz version="1"><infos><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><normgeber>eu</normgeber><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt><norm id="n"><bezeichnung>Art. 1</bezeichnung><text><absatz>Text</absatz></text></norm></inhalt></gesetz>',
+      '<gesetz version="1"><infos><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><normgeber>eu</normgeber><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit></infos><inhalt><norm id="n"><bezeichnung>Art. 1</bezeichnung><text><absatz>Text</absatz></text></norm></inhalt></gesetz>',
     );
   }
 }

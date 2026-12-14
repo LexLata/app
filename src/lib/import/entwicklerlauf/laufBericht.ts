@@ -1,7 +1,11 @@
 // laufBericht.ts
-// Gemeinsame Zusammenfassung und getrennte Gesetzfehlerabschnitte aller Entwicklerläufe.
+// Gemeinsame Zusammenfassung und getrennte Gesetzfehlerabschnitte aller Entwicklerläufe sowie
+// die Abschlussantwort von Dateiaufträgen (Format: `LaufAntwort` im Auftragsvertrag).
+import type { LaufAntwort } from '@/lib/plattform/entwicklerlaufAuftrag';
 export interface LaufBericht {
   gespeichert: number;
+  /** Einzeln bestätigt gespeicherte Gesetze (Kurztitel), soweit der Lauf sie führt. */
+  gespeicherteGesetze?: string[];
   teilerfolge: { kurztitel: string; meldung: string }[];
   fehlgeschlagen: { kurztitel: string; meldung: string }[];
   zusatzzeilen?: string[];
@@ -21,4 +25,23 @@ export function formatiereLaufBericht(bericht: LaufBericht): string {
       abschnitt('Fehlgeschlagen', bericht.fehlgeschlagen),
     ].join('\n\n') + '\n'
   );
+}
+
+/** Serialisiert die Abschlussantwort eines Dateiauftrags für den nativen Transport. */
+export function erzeugeLaufAntwort(
+  auftrag: { kennung: string; normgeber: string },
+  bericht: LaufBericht,
+  abgeschlossen: boolean,
+): string {
+  const antwort: LaufAntwort = {
+    kennung: auftrag.kennung,
+    normgeber: auftrag.normgeber,
+    abgeschlossen,
+    bericht: {
+      gespeicherteGesetze: bericht.gespeicherteGesetze ?? [],
+      teilerfolge: bericht.teilerfolge,
+      fehlgeschlagen: bericht.fehlgeschlagen,
+    },
+  };
+  return JSON.stringify(antwort);
 }

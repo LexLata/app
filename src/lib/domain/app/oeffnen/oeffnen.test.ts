@@ -326,8 +326,8 @@ it('erhält leere Eingabe und reine Normsuche mit aktivem Gesetz und Fallback', 
   const a = gesetz('A', 'de-bund', ['§ 1']);
   const b = gesetz('B', 'de-bund', ['§ 433']);
   expect(berechneTreffer('', alsSuchverzeichniseintraege([b, a]), a, index())).toEqual([
-    { art: 'installiert', ...suchtrefferKopfangaben(b) },
     { art: 'installiert', ...suchtrefferKopfangaben(a) },
+    { art: 'installiert', ...suchtrefferKopfangaben(b) },
   ]);
   expect(berechneTreffer('1', alsSuchverzeichniseintraege([b, a]), a, index())).toEqual([
     { art: 'installiert', ...suchtrefferKopfangaben(a), norm: norm('§ 1') },
@@ -814,7 +814,7 @@ it('findet vollständige Alternativbezeichnungen ohne die Eingabe oder Gesetzesi
 });
 
 import fc from 'fast-check';
-it('ordnet kollidierende Alternativen ohne Verlust nach Installationsstatus und Normgeber', () => {
+it('ordnet kollidierende Suchnamen ohne Verlust nach Titelstufe und Installationsstatus', () => {
   for (const name of ['KI-VO', 'euv']) {
     const eu = { ...angebot('AI Act'), alternativen: [name], normgeber: 'eu' };
     const indizes = { 'de-bund': [angebot(name)], eu: [eu], 'de-bw': [angebot(name)] };
@@ -827,7 +827,7 @@ it('ordnet kollidierende Alternativen ohne Verlust nach Installationsstatus und 
         null,
         indizes,
       );
-      const rang = name === 'euv' ? ['eu', 'de-bund', 'de-bw'] : ['de-bund', 'eu', 'de-bw'];
+      const direkteNormgeber = ['de-bund', 'de-bw'];
       expect(
         ergebnis.map((t) => [
           t.art,
@@ -836,11 +836,15 @@ it('ordnet kollidierende Alternativen ohne Verlust nach Installationsstatus und 
             : (t.eintrag.normgeber ?? (t.quelle === 'de-bund' ? 'de-bund' : 'de-bw')),
         ]),
       ).toEqual(
-        ['installiert', 'index'].flatMap((art) =>
-          rang
-            .filter((n) => installiert.some((g) => g.normgeber === n) === (art === 'installiert'))
-            .map((n) => [art, n]),
-        ),
+        ['installiert', 'index']
+          .flatMap((art) =>
+            direkteNormgeber
+              .filter((n) => installiert.some((g) => g.normgeber === n) === (art === 'installiert'))
+              .map((n) => [art, n]),
+          )
+          .concat([
+            [installiert.some((g) => g.normgeber === 'eu') ? 'installiert' : 'index', 'eu'],
+          ]),
       );
       expect(ergebnis).toHaveLength(3);
     }

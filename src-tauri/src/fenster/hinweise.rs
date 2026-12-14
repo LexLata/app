@@ -601,6 +601,7 @@ mod tests {
     fn app() -> tauri::App<tauri::test::MockRuntime> {
         tauri::test::mock_builder()
             .manage(HauptfensterHinweise::default())
+            .manage(crate::fenster::FensterImBau::default())
             .build(tauri::test::mock_context(tauri::test::noop_assets()))
             .unwrap()
     }
@@ -806,6 +807,7 @@ mod tests {
     fn ipc_annahme_ist_absenderunabhaengig_und_nur_nutzlasten_werden_uebertragen() {
         let app = tauri::test::mock_builder()
             .manage(HauptfensterHinweise::default())
+            .manage(crate::fenster::FensterImBau::default())
             .invoke_handler(tauri::generate_handler![
                 hauptfenster_hinweis_senden,
                 hauptfenster_hinweise_bereit,

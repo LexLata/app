@@ -24,7 +24,6 @@ it('zeigt die Schritte an und bietet Überspringen und Abschließen an', async (
   const props = {
     teilaktion: 0,
     fertig: false,
-    appName: '§ 9999',
     istAktuellFavorit: false,
     onUeberspringen: ueberspringen,
     onFertig: fertig,
@@ -46,7 +45,6 @@ it('zeigt die Schritte an und bietet Überspringen und Abschließen an', async (
     expect(ueberspringen).toHaveBeenCalledTimes(1);
     await act(async () => root.render(<EinfuehrungsOverlay {...props} teilaktion={8} fertig />));
     expect(host.textContent).toContain('Einführung abgeschlossen');
-    expect(host.textContent).toMatch(/§\s+9999/);
     expect(host.firstElementChild?.hasAttribute('data-overlay-aktiv')).toBe(false);
     await act(async () => host.querySelector('button')!.click());
     expect(fertig).toHaveBeenCalledTimes(1);
@@ -72,7 +70,6 @@ it('zeigt den Verbindungshinweis nur bei fehlender Verbindung in Teilaktion 1', 
             <EinfuehrungsOverlay
               teilaktion={teilaktion}
               fertig={teilaktion === 8}
-              appName="LexLata"
               istAktuellFavorit={false}
               keineVerbindung={keineVerbindung}
               onUeberspringen={() => {}}
@@ -102,7 +99,6 @@ it.each([
           <EinfuehrungsOverlay
             teilaktion={fertig ? 8 : 0}
             fertig={fertig}
-            appName="LexLata"
             istAktuellFavorit={false}
             onUeberspringen={() => {}}
             onFertig={() => {}}

@@ -5,7 +5,7 @@ import { useMenueEvents } from '@/desktop/hooks/eingabe/useMenueEvents';
 import type { AktivesOverlay } from '@/lib/domain/app/appTypes';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { AppOverlayHost } from './OverlayHost';
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { parseMiniMarkdown } from '@/lib/utils/miniMarkdown';
@@ -42,7 +42,7 @@ const inlineBereiche = bloecke.flatMap((block): Inline[] => {
 const anzahlInline = (art: Inline[number]['art']) =>
   inlineBereiche.flatMap(alleInlineKnoten).filter((knoten) => knoten.art === art).length;
 const kommentar = /<!--([\s\S]*?)-->/.exec(roottext)?.[1]?.trim().split('\n')[0];
-let props: ComponentProps<typeof AppOverlayHost>;
+let props: ComponentProps<typeof OverlayHostMitSucheingabe>;
 beforeEach(() => {
   localStorage.clear();
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
@@ -56,7 +56,7 @@ async function anzeigen() {
   await act(async () =>
     dom.root.render(
       <UiGroesseProvider>
-        <AppOverlayHost {...props} />
+        <OverlayHostMitSucheingabe {...props} />
       </UiGroesseProvider>,
     ),
   );
@@ -93,7 +93,7 @@ function AppMitMenue() {
   useMenueEvents({
     setAktivesOverlay,
     sucheAufrufen: nichts,
-    setOeffnenOverlayInitial: nichts,
+    belegeSucheVor: nichts,
     handleExportOeffnen: nichts,
     tabOderFensterSchliessen: nichts,
     fensterSchliessen: nichts,
@@ -119,7 +119,7 @@ function AppMitMenue() {
   });
   return (
     <UiGroesseProvider>
-      <AppOverlayHost {...props} aktivesOverlay={aktivesOverlay} />
+      <OverlayHostMitSucheingabe {...props} aktivesOverlay={aktivesOverlay} />
     </UiGroesseProvider>
   );
 }

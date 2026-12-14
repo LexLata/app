@@ -3,7 +3,7 @@
    in main.tsx global), damit Desktop-Styles unangetastet bleiben.
    Safe-Area-Insets (Notch/Dynamic Island, Home-Indicator) werden pro
    Screen-Komponente inline via env(safe-area-inset-*) berücksichtigt (siehe
-   OeffnenScreen.tsx und .mobiler-gesetzestext) –
+   MobileNormmodusErgebnisse.tsx und .mobiler-gesetzestext) –
    hier nur die App-weiten Grundeinstellungen. */
 
 html,
@@ -27,7 +27,7 @@ body {
   touch-action: none;
 }
 
-/* Selbst gezeichneter blinkender Cursor (OeffnenScreen.tsx), da der
+/* Selbst gezeichneter blinkender Cursor (MobileNormmodusErgebnisse.tsx), da der
    native Caret bei readOnly-Inputs auf vielen mobilen Browsern unsichtbar
    bleibt. */
 .custom-cursor {

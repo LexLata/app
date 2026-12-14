@@ -140,63 +140,66 @@ describe('RelaxNG: nichtamtliche Titel', () => {
 
 describe('RelaxNG: Datenbankindex', () => {
   const zeitpunkt = '2026-10-05T04:12:00Z';
-  const eintrag =
-    '<gesetz><kurztitel>BGB</kurztitel><normgeber>de-bund</normgeber><letzteNeuerung>2026-08-14T09:00:00Z</letzteNeuerung></gesetz>';
+  const zeiten =
+    '<letzteNeuerung>2026-08-14T09:00:00Z</letzteNeuerung><quellabrufzeit>2026-09-10T09:00:00Z</quellabrufzeit>';
+  const eintrag = `<gesetz><kurztitel>BGB</kurztitel><normgeber>de-bund</normgeber>${zeiten}</gesetz>`;
   const index = (inhalt = eintrag) =>
     `<datenbankindex version="1"><infos><verarbeitungszeit>${zeitpunkt}</verarbeitungszeit></infos><inhalt>${inhalt}</inhalt></datenbankindex>`;
+  const eu = (attribute: string) =>
+    `<gesetz><kurztitel>DSGVO</kurztitel><normgeber>eu</normgeber><angebot ${attribute}>${zeiten}</angebot></gesetz>`;
 
-  it('validiert den vereinbarten Vertrag mit keinem, einem oder mehreren Gesetzen', async () => {
-    for (const inhalt of ['', eintrag, eintrag + eintrag.replace('BGB', 'GG')]) {
-      await pruefe('datenbankindex', index(inhalt));
-    }
-  });
-
-  it('erlaubt unbekannte Attribute und verschachtelte Zusatzangaben auf allen Ebenen', async () => {
-    let xml = index().replace('<datenbankindex ', '<datenbankindex neu="ja" ');
-    for (const name of ['infos', 'inhalt', 'gesetz']) {
-      xml = xml.replace(
-        `<${name}>`,
-        `<${name} neu="ja"><zukunft extra="ja">Text<${name}/></zukunft>`,
-      );
-    }
-    for (const name of ['verarbeitungszeit', 'kurztitel', 'normgeber', 'letzteNeuerung']) {
-      xml = xml.replace(`<${name}>`, `<${name} neu="ja">`);
-    }
+  it('validiert leeren Index, Bund, BW, alle EU-Fassungsarten und drei Importindizes', async () => {
+    await pruefe('datenbankindex', index(''));
     await pruefe(
       'datenbankindex',
-      xml.replace('</datenbankindex>', '<zukunft><infos/></zukunft></datenbankindex>'),
+      index(
+        [
+          eintrag,
+          eintrag.replace('BGB', 'LBO').replace('de-bund', 'de-bw'),
+          eu('fassung="original"'),
+          ...['konsolidiert', 'konsolidiert-mit-erwaegungsgruenden'].map((fassung) =>
+            eu(`fassung="${fassung}" stichtag="2025-01-01"`),
+          ),
+          ...['de-bund', 'de-bw', 'eu'].map(
+            (normgeber) =>
+              `<importindex><normgeber>${normgeber}</normgeber>${zeiten}</importindex>`,
+          ),
+        ].join(''),
+      ),
     );
   });
 
   it.each([
-    'unbekannt',
-    'at-bund',
-    'de-bund',
-    'de-bw',
-    'de-by',
-    'de-by',
-    'x1',
-    'aaaaaaaaaaaaaaaaaaaa',
-  ])('erlaubt den offenen Normgeber %s', async (normgeber) => {
-    await pruefe('datenbankindex', index().replace('de-bund', normgeber));
+    eintrag.replace('de-bund', 'eu'),
+    eintrag.replace('de-bund', 'unbekannt'),
+    eintrag.replace('de-bund', 'at-bund'),
+    eintrag.replace('<gesetz>', '<gesetz url="https://beispiel.de"/>'),
+    eu('fassung="original" stichtag="2025-01-01"'),
+    eu('fassung="konsolidiert"'),
+    eu('fassung="konsolidiert" stichtag="2025-02-31"'),
+    eu('fassung="konsolidiert" stichtag="2025-01-01Z"'),
+    eu('fassung="neu"'),
+    eu('fassung="original"').replace('<normgeber>eu', '<normgeber>de-bund'),
+    `<importindex><normgeber>at-bund</normgeber>${zeiten}</importindex>`,
+  ])('weist unzulässigen Eintrag zurück (%s)', async (inhalt) => {
+    await pruefe('datenbankindex', index(inhalt), false);
   });
-  it.each(['', '😀', 'aaaaaaaaaaaaaaaaaaaaa', 'Bund!', 'a b', '²'])(
-    'weist ungültigen Normgeber %s zurück',
-    async (normgeber) => {
-      await pruefe('datenbankindex', index().replace('de-bund', normgeber), false);
-    },
-  );
 
-  it.each(['infos', 'inhalt', 'verarbeitungszeit', 'kurztitel', 'normgeber', 'letzteNeuerung'])(
-    'weist fehlendes oder doppeltes Pflichtfeld %s zurück',
-    async (name) => {
-      const feld = index().match(new RegExp(`<${name}>[\\s\\S]*?</${name}>`))?.[0];
-      expect(feld).toBeDefined();
-      await pruefe('datenbankindex', index().replace(feld!, ''), false);
-      await pruefe('datenbankindex', index().replace(feld!, feld! + feld!), false);
-      await pruefe('datenbankindex', index().replace(feld!, `<zukunft>${feld}</zukunft>`), false);
-    },
-  );
+  it.each([
+    'infos',
+    'inhalt',
+    'verarbeitungszeit',
+    'kurztitel',
+    'normgeber',
+    'letzteNeuerung',
+    'quellabrufzeit',
+  ])('weist fehlendes oder doppeltes Pflichtfeld %s zurück', async (name) => {
+    const feld = index().match(new RegExp(`<${name}>[\\s\\S]*?</${name}>`))?.[0];
+    expect(feld).toBeDefined();
+    await pruefe('datenbankindex', index().replace(feld!, ''), false);
+    await pruefe('datenbankindex', index().replace(feld!, feld! + feld!), false);
+    await pruefe('datenbankindex', index().replace(feld!, `<zukunft>${feld}</zukunft>`), false);
+  });
 
   it.each(['', '2'])('weist fehlende oder falsche Version %s zurück', async (version) => {
     await pruefe(
@@ -208,7 +211,7 @@ describe('RelaxNG: Datenbankindex', () => {
   it.each(['', '   '])('weist leeren Kurztitel zurück', async (kurztitel) => {
     await pruefe('datenbankindex', index().replace('BGB', kurztitel), false);
   });
-  it.each(['verarbeitungszeit', 'letzteNeuerung'])(
+  it.each(['verarbeitungszeit', 'letzteNeuerung', 'quellabrufzeit'])(
     'erzwingt UTC-Z ohne Sekundenbruchteile für %s',
     async (name) => {
       for (const wert of [
@@ -232,27 +235,29 @@ describe('RelaxNG: Datenbankindex', () => {
 
 describe('RelaxNG: Grundbestand', () => {
   const geaendert = '<geaendert>2026-11-18T12:00:30Z</geaendert>';
-  const liste = (inhalt = '<bund><gesetz>BGB</gesetz></bund>', version = ' version="1"') =>
+  const liste = (inhalt = '<de-bund><gesetz>BGB</gesetz></de-bund>', version = ' version="1"') =>
     `<grundbestand${version}><infos>${geaendert}</infos><inhalt>${inhalt}</inhalt></grundbestand>`;
 
   it('P1-A1: validiert die mitgelieferte Liste', async () => {
     await pruefe(
       'grundbestand',
       readFileSync(
-        new URL('../../../../docs/doku/testdaten/wichtigste-gesetze.xml', import.meta.url),
+        new URL('../../../../docs/doku/testdaten/grundbestand.xml', import.meta.url),
         'utf8',
       ),
     );
   });
   it('erlaubt fehlende Normgeber, leere Gruppen und Zusatzangaben in infos', async () => {
     await pruefe('grundbestand', liste(''));
-    await pruefe('grundbestand', liste('<eu/><bw><gesetz>LBO</gesetz></bw>'));
+    await pruefe('grundbestand', liste('<eu/><de-bw><gesetz>LBO</gesetz></de-bw>'));
     await pruefe('grundbestand', liste().replace('</infos>', '<quelle>Sartorius</quelle></infos>'));
   });
   it.each([
     ['unbekannten Normgeber', liste('<by><gesetz>X</gesetz></by>')],
-    ['doppelten Normgeber', liste('<bund/><bund/>')],
-    ['leeren Kurztitel', liste('<bund><gesetz> </gesetz></bund>')],
+    ['verkürzten Normgeber bund', liste('<bund><gesetz>BGB</gesetz></bund>')],
+    ['verkürzten Normgeber bw', liste('<bw><gesetz>LBO</gesetz></bw>')],
+    ['doppelten Normgeber', liste('<de-bund/><de-bund/>')],
+    ['leeren Kurztitel', liste('<de-bund><gesetz> </gesetz></de-bund>')],
     ['fehlende Version', liste(undefined, '')],
     ['falsche Version', liste(undefined, ' version="2"')],
     ['fehlendes inhalt', `<grundbestand version="1"><infos>${geaendert}</infos></grundbestand>`],
@@ -309,6 +314,25 @@ it.each([
     titel(`<gesetz normgeber="${normgeber}">G</gesetz>`),
     gueltig,
   );
-  const xml = `<datenbankindex version="1"><infos>${zeit}</infos><inhalt><gesetz><kurztitel>G</kurztitel><normgeber>${normgeber}</normgeber><letzteNeuerung>2026-08-14T09:00:00Z</letzteNeuerung></gesetz></inhalt></datenbankindex>`;
-  await pruefe('datenbankindex', xml, gueltig);
+  const xml = `<datenbankindex version="1"><infos>${zeit}</infos><inhalt><gesetz><kurztitel>G</kurztitel><normgeber>${normgeber}</normgeber><letzteNeuerung>2026-08-14T09:00:00Z</letzteNeuerung><quellabrufzeit>2026-08-15T09:00:00Z</quellabrufzeit></gesetz></inhalt></datenbankindex>`;
+  await pruefe('datenbankindex', xml, normgeber === 'de-bund');
+});
+
+describe('RelaxNG: Zeitstempel im GesetzesXML', () => {
+  const gesetz = (zeitstempel: string) =>
+    `<gesetz version="1"><infos><langtitel>Testgesetz</langtitel><kurztitel>TestG</kurztitel><normgeber>de-bund</normgeber>${zeitstempel}</infos></gesetz>`;
+  it('erlaubt Zeitstempel ohne Attribute', async () => {
+    await pruefe(
+      'gesetz',
+      gesetz(
+        '<quellabrufzeit>2026-09-10T09:00:00Z</quellabrufzeit><letzteNeuerung>2026-08-14T09:00:00Z</letzteNeuerung>',
+      ),
+    );
+  });
+  it.each([
+    '<quellabrufzeit herkunft="nutzer">2026-09-10T09:00:00Z</quellabrufzeit>',
+    '<letzteNeuerung herkunft="nutzer">2026-08-14T09:00:00Z</letzteNeuerung>',
+  ])('weist ein Attribut am Zeitstempel zurück: %s', async (zeitstempel) => {
+    await pruefe('gesetz', gesetz(zeitstempel), false);
+  });
 });

@@ -71,7 +71,9 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 }));
 vi.mock('@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher', () => ({
   pruefeGesetzeskurzbefehleImport: () => 1,
-  zusammenfuehrenGesetzeskurzbefehle: vi.fn(),
+  zusammenfuehrenGesetzeskurzbefehle: vi
+    .fn()
+    .mockResolvedValue({ geaendert: true, verwendbar: 1, abgelehnt: 0 }),
   leseGesetzeskurzbefehleRohtext: vi.fn(),
 }));
 vi.mock('@tauri-apps/api/event', () => ({
@@ -506,7 +508,6 @@ describe('verarbeiteEinfacheDatei: Verdrahtung pro Format', () => {
       expect(ergebnis).toMatchObject({
         art: 'gesetzeskurzbefehle',
         anzeigename: 'Gesetzeskurzbefehle',
-        kurztitel: undefined,
       });
     });
   });

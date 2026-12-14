@@ -2,8 +2,9 @@
 import { it, expect } from 'vitest';
 import { suchverzeichnisNativ, xml } from '@/test/suchverzeichnis/suchverzeichnisNativeAttrappe';
 import { warteAufSpeicherBatchAbschluss } from '@/lib/persistenz/gesetz/gesetz.index';
-it('verwendet beim Verweistagging den abgeglichenen Stand ohne fremde XML und sieht den Abschluss eines Folgeimports', async () => {
-  const { gleicheSuchverzeichnisAb } = await import('@/lib/persistenz/gesetz/gesetz.index');
+it('taggt unabhängig vom Suchverzeichnis vor und nach einem Datei-Import', async () => {
+  const { gleicheSuchverzeichnisAb, leseSuchverzeichnis } =
+    await import('@/lib/persistenz/gesetz/gesetz.index');
   const { mitGesetzDateiImport } = await import('@/lib/import/gesetzesimport/gesetzesimport.index');
   const { taggeGesetzesXML } =
     await import('@/lib/import/intern/importabschluss/importabschluss.index');
@@ -12,10 +13,10 @@ it('verwendet beim Verweistagging den abgeglichenen Stand ohne fremde XML und si
   await gleicheSuchverzeichnisAb();
   suchverzeichnisNativ.lesen.mockClear();
   const neu = xml.replaceAll('Probe', 'Neu').replace('Inhalt', 'Siehe § 1 Probe.');
-  expect(await taggeGesetzesXML(neu, 'Neu', 'de-bund')).toContain('gesetz="Probe"');
-  expect(
-    suchverzeichnisNativ.lesen.mock.calls.filter(([pfad]) => pfad.startsWith('gesetze/')),
-  ).toEqual([]);
+  const getaggt = await taggeGesetzesXML(neu, 'Neu', 'de-bund');
+  expect(getaggt).toContain('<verweis norm="§ 1">');
+  expect(getaggt).not.toContain('gesetz="Probe"');
+  erwarteKeineBestandszugriffe();
   const vorher = suchverzeichnisNativ.invoke.getMockImplementation();
   if (!vorher) throw Error('Native Ausgangsattrappe fehlt');
   suchverzeichnisNativ.invoke.mockImplementation(async (name, args) =>
@@ -25,17 +26,24 @@ it('verwendet beim Verweistagging den abgeglichenen Stand ohne fremde XML und si
     await mitGesetzDateiImport((importiereDatei) => importiereDatei('kanonisch-xml', neu)),
   ).toMatchObject({ art: 'neu' });
   await warteAufSpeicherBatchAbschluss();
-  // Die ausdrücklich unveränderte strenge Markierungsprüfung darf beim Speicherabschluss Vollbedarf bearbeiten.
-  // Die folgende Verweiserkennung muss anschließend wieder allein mit dem veröffentlichten Verzeichnis auskommen.
+  expect((await leseSuchverzeichnis()).eintraege).toContainEqual(
+    expect.objectContaining({ kurztitel: 'Neu', normgeber: 'de-bund', status: 'in-ordnung' }),
+  );
   suchverzeichnisNativ.lesen.mockClear();
-  expect(
-    await taggeGesetzesXML(
-      xml.replaceAll('Probe', 'Weiter').replace('Inhalt', 'Siehe § 1 Neu.'),
-      'Weiter',
-      'de-bund',
-    ),
-  ).toContain('gesetz="Neu"');
-  expect(
-    suchverzeichnisNativ.lesen.mock.calls.filter(([pfad]) => pfad.startsWith('gesetze/')),
-  ).toEqual([]);
+  const danach = await taggeGesetzesXML(
+    xml.replaceAll('Probe', 'Weiter').replace('Inhalt', 'Siehe § 1 Neu.'),
+    'Weiter',
+    'de-bund',
+  );
+  expect(danach).toContain('<verweis norm="§ 1">');
+  expect(danach).not.toContain('gesetz="Neu"');
+  erwarteKeineBestandszugriffe();
 });
+
+function erwarteKeineBestandszugriffe() {
+  expect(
+    suchverzeichnisNativ.lesen.mock.calls.filter(
+      ([pfad]) => pfad === 'cache/suchverzeichnis.json' || pfad.startsWith('gesetze/'),
+    ),
+  ).toEqual([]);
+}

@@ -4,7 +4,7 @@
 import { act, useLayoutEffect } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, assert, beforeEach, expect, it } from 'vitest';
-import { importangebotsziel, useTrefferImport } from './oeffnen-treffer.index';
+import { importangebotsziel, useTrefferImport } from './useTrefferImport';
 import { parseSuchanfrage } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 
@@ -52,7 +52,7 @@ it('zeigt das Ladesymbol erst mit Importbeginn und verwirft es nach der Anzeige'
   act(() => auftrag.importBeginnt());
   expect(ergebnis.zeile('bgb')).toEqual({ wirdImportiert: true });
   expect(ergebnis.zeile('stgb')).toEqual({ wirdImportiert: false });
-  expect(ergebnis.statusmeldung).toBe('„BGB" wird importiert …');
+  expect(ergebnis.statusmeldung).toBe('„BGB“ wird importiert …');
 
   act(() => auftrag.melden(true));
   expect(ergebnis.zeile('bgb')).toEqual({ wirdImportiert: false });
@@ -63,7 +63,7 @@ it('zeigt beim Warten auf eine Sperre den Hinweis als zweite Zeile', () => {
   const auftrag = waehle('bgb');
   act(() => auftrag.importBeginnt());
   act(() => auftrag.beiWartenAufSperre());
-  const text = '„BGB" wird gerade an anderer Stelle gespeichert. Es wird danach geöffnet …';
+  const text = '„BGB“ wird gerade an anderer Stelle gespeichert. Es wird danach geöffnet …';
   expect(ergebnis.zeile('bgb')).toEqual({ wirdImportiert: true, hinweis: text });
   expect(ergebnis.statusmeldung).toBe(text);
 });
@@ -105,7 +105,7 @@ it('verwirft Rückmeldungen einer abgelösten Auswahl', () => {
   });
   expect(ergebnis.zeile('bgb')).toEqual({ wirdImportiert: false });
   act(() => zweiter.importBeginnt());
-  expect(ergebnis.statusmeldung).toBe('„StGB" wird importiert …');
+  expect(ergebnis.statusmeldung).toBe('„StGB“ wird importiert …');
 });
 
 it('löscht bei neuer Eingabe nur Fehler; Zurücksetzen verwirft auch laufende Anzeigen', () => {

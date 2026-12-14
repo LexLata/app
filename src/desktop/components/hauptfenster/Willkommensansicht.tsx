@@ -14,12 +14,12 @@ import { useRadiusRollen } from '@/hooks/stil/useRadiusRollen';
 import '@/assets/startbildschirm.css';
 
 export function Willkommensansicht({
-  onOeffnenOverlayOeffnen,
+  onSucheOeffnen,
   wirdGeladen = false,
   titel = 'LexLata',
 }: { titel?: string } & (
-  | { onOeffnenOverlayOeffnen?: () => void; wirdGeladen?: false }
-  | { wirdGeladen: true; onOeffnenOverlayOeffnen?: never }
+  | { onSucheOeffnen?: () => void; wirdGeladen?: false }
+  | { wirdGeladen: true; onSucheOeffnen?: never }
 )) {
   const iconGroessen = useIconGroessen();
   const textRollen = useTextRollen();
@@ -53,7 +53,7 @@ export function Willkommensansicht({
         style={{ fontSize: pxSkaliert(16, uiFaktor), fontWeight: 500 }}
         text={titel}
       />
-      {wirdGeladen || onOeffnenOverlayOeffnen ? (
+      {wirdGeladen || onSucheOeffnen ? (
         <div
           style={{
             fontSize: pxSkaliert(13, uiFaktor),
@@ -68,7 +68,7 @@ export function Willkommensansicht({
           ) : (
             <>
               <button
-                onClick={onOeffnenOverlayOeffnen}
+                onClick={onSucheOeffnen}
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',

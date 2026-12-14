@@ -39,6 +39,11 @@ export { repariereGesetze } from './reparatur/gesetzReparatur';
  * Arbeitsfehler bleiben erhalten. Leere Arbeit erzeugt kein Referenzfehlerbanner.
  */
 export { mitGesetzDateiImport } from './dateiimport/gesetzDateiVerarbeitung';
+/** Fensterlokal: Gesetze, die ein Datei-Import tatsächlich übernommen hat (neu installiert nach
+ * Ende des Sammelvorgangs, ersetzt nach Konfliktentscheidung), mit ihren Zeitstempelelementen.
+ * Keine Meldung bei unverändertem Inhalt, offenem Konflikt oder Fehler vor dem Schreiben. */
+export { meldeDateiuebernahmen, abonniereDateiuebernahmen } from './dateiimport/dateiuebernahmen';
+export type { Dateiuebernahme } from './dateiimport/dateiuebernahmen';
 /** Reine Erkennung, keine Validierung/Installation und keine Nebenwirkungen. */
 export { erkenneGesetzDateiFormat, istHtmlDatei } from './dateiimport/gesetzDateiFormat';
 export type {
@@ -57,14 +62,19 @@ export type { GesetzDateiErgebnis, GesetzDateiFormat } from './dateiimport/datei
 // 2. Gesetze aktualisieren
 // ---------------------------------------------------------------------------
 
-/** Reine Auswahl, Zeitermittlung und Nachrichtenformatierung; keine Aktualisierung. */
-export { ermittleFaelligeGesetze } from './aktualisierung/aktualisierungsKandidaten';
 /** Liest benötigte Indizes einmal; unlesbarer Index verwirft die gesamte Auswahl, ohne Aktualisierung. */
 export { ermittleAktualisierbareGesetze } from './aktualisierung/aktualisierungsKandidaten';
 /** Filtert über Kurz- und Langtitel in Eingabereihenfolge und liefert das Label der Sammelaktion. */
 export { filtereAktualisierungskandidaten } from './aktualisierung/aktualisierungsKandidaten';
 /** Reine Zeitermittlung ohne Dateizugriffe. */
-export { ermittleFruehesteVerarbeitungszeit } from './aktualisierung/aktualisierungsKandidaten';
+export { ermittleFruehesteQuellabrufzeit } from './aktualisierung/aktualisierungsKandidaten';
+/** Wirksame Intervalle der automatischen Wege und Hinweis zu ihrer Kombination. */
+export {
+  bewerteIntervalle,
+  leseAutomatischeIntervalle,
+  type Aktualisierungsintervalle,
+  type Intervallhinweis,
+} from './aktualisierung/aktualisierungsintervalle';
 /** Formatiert Ergebnisse erfolgreicher Aktualisierungen ohne Nebenwirkungen. */
 export { baueAktualisierungsNachricht } from './aktualisierung/aktualisierungsNachricht';
 /** Aktualisiert Bund/BW/EU anhand des Normgebers mit interner Registrierung/Sperre.
@@ -95,7 +105,33 @@ export { aktualisiereGesetze } from './aktualisierung/gesetzAktualisierung';
  * Ein optionales Abbruchsignal wirkt auch während der Quellen- und Indexvorprüfung.
  * Die optionale Beobachtung erhält die feste Auswahl nach der Vorprüfung und den Fortschritt je Gesetz.
  */
-export { aktualisiereGesetzeAutomatisch } from './aktualisierung/gesetzAktualisierung';
+export { aktualisiereGesetzeAutomatisch } from './aktualisierung/automatischeAktualisierung';
+
+/** Automatischer Datenbanklauf nach erfolgreicher Registrierung: ein Indexabruf, zuerst
+ * die drei Importindizes unabhängig, dann alle ungeschützten Gesetze mit Angebot; kein
+ * Direktabruf. Indexfehler still (datenbankindexFehler); konkrete Gesetzes- und
+ * Importindexfehler sowie gegenüber dem zuvor gespeicherten Index neue EU-Blockaden
+ * gehen an den Meldungsempfänger. Beobachtung wie beim automatischen Direktlauf.
+ * Optional `importindizes: false` ohne Importindexabgleich (gezielte Prüfung). */
+export { aktualisiereGesetzeUeberDatenbankAutomatisch } from './aktualisierung/automatischeAktualisierung';
+
+/** Regulärer automatischer Lauf über die appweite native Voll-Lauf-Sperre mit zwei internen,
+ * nicht exportierten Betriebszeitpunkten. Fällig: Intervall aktiv (null = Nie) und letzter
+ * Lauf fehlt, ungültig, in der Zukunft oder >= Intervall alt. Datenbankweg zuerst mit dem
+ * ganzen Bestand; danach Direktkandidaten allein aus lokaler Q nach G = min(I/2, 72 h)
+ * einschließlich der neuen Q aus dem Datenbankweg. Fortgeschrieben (Wegbeginn) nur bei
+ * erfolg, teilfehler, keineKandidaten. */
+export { fuehreRegulaerenAutomatischenLaufAus } from './aktualisierung/automatischeWege';
+/** Ordnet Ergebnisse automatischer Datenbank- und Direktläufe der Fortschreibungsregel zu:
+ * erfolg, teilfehler, keineKandidaten, fehlschlag oder abgebrochen, samt neuer Q. */
+export { automatischerWegbericht } from './aktualisierung/automatischeWege';
+/** Gezielte Prüfung nach Datei-Import ohne Koordinator und ohne Betriebszeitpunkte:
+ * nur übergebene ungeschützte Gesetze mit fehlender/ungültiger/Zukunfts-Q oder Q mindestens
+ * ein Datenbankintervall alt über den Datenbankweg (ohne Importindizes), danach Direktkandidaten
+ * nach G aus den aktuellen Q. Nie-Wege entfallen; beide Nie ohne Aufruf. */
+export { fuehreGezieltePruefungAus } from './aktualisierung/automatischeWege';
+export type { AutomatischerWegbericht } from './aktualisierung/automatischeWege';
+export type { AutomatischerWeg } from './aktualisierung/automatischeLaufkoordination';
 
 export type { ImportFehlerKategorie } from '@/lib/import/intern/quellenabruf/quellenabruf.index';
 /** Allgemeiner Hinweis auf eine fehlende Internetverbindung. */
@@ -111,3 +147,9 @@ export {
 } from './quellenimport/gesetzesreferenzImport';
 
 export type { GesetzesreferenzImportErgebnis } from './quellenimport/gesetzesreferenzImport';
+
+/** Nachrangiger Startabruf: beschafft bei Datenbankfreigabe einen fehlenden, ungültigen oder
+ * versionsfremden gespeicherten Datenbankindex (unabhängig vom Aktualisierungsintervall) über
+ * die native Abrufkoordination; gültiger Index unverändert, Lesefehler ohne Abruf. Keine
+ * Gesetze, Importindizes oder Betriebszeitpunkte; Abruffehlschläge still; wirft nicht. */
+export { stelleFehlendenDatenbankindexBereit } from '@/lib/import/intern/datenbankzugriff/datenbankzugriff.index';

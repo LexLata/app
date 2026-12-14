@@ -3,42 +3,39 @@ const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/daten
 import { vi } from 'vitest';
 import { richteNativeEreignisgrenzeEin } from './nativeEreignisgrenze';
 import { verweigereRessourcenAuflistung } from '@/test/plattform/ressourcenAuflistung';
+import { leseVorbehalt } from './startaufgabenEinzelfenster';
+import { pruefvorgangGrenze } from './pruefvorgangGrenze';
 
 type Auftrag = { kennung: number; schritt: number };
 type Anmeldung = { label: string; anmeldung: string };
 export function startaufgabenGrenze() {
   localStorage.clear();
   const dateien = new Map<string, string>();
-  const quellen = new Set<string>();
-  const pruefungen = new Set<string>();
-  let vollbedarf = false;
+  const pruefvorgang = pruefvorgangGrenze();
   let nummer = 0;
-  function aktualisiereVorgang(name: string, id: string) {
-    if (name === 'pruefvorgang_quelle_abschliessen' && quellen.delete(id)) pruefungen.add(id);
-    if (name === 'pruefvorgang_teilpruefung_abschliessen') pruefungen.delete(id);
-    if (name === 'pruefvorgang_abbrechen') quellen.delete(id);
-    if (name === 'pruefvorgang_fehler') {
-      quellen.delete(id);
-      pruefungen.delete(id);
-      vollbedarf = true;
+  let netz: ((url: string) => Promise<Response>) | undefined;
+  let indexabruf: string | null = null;
+  /** Datenbankindex nur bei ausdrücklich eingerichtetem Netz (`datenbanknetz`); eine Abrufsperre. */
+  const datenbankbefehl = (
+    name: string,
+    args: Record<string, unknown>,
+  ): { antwort: unknown } | undefined => {
+    if (!netz) return undefined;
+    if (name === 'datenbankindex_lesen')
+      return { antwort: dateien.get('datenbankindex.xml') ?? null };
+    if (name === 'app_vorgang_beginnen') {
+      if (indexabruf) throw new Error('Paralleler Datenbankindexabruf');
+      indexabruf = `index-${++nummer}`;
+      return { antwort: { art: 'erworben', token: indexabruf } };
     }
-  }
-  function pruefvorgang(name: string, args: Record<string, unknown>) {
-    if (name === 'pruefvorgang_registrieren') {
-      const id = `v-${++nummer}`;
-      quellen.add(id);
-      return id;
-    }
-    if (name === 'pruefvorgang_wiederholung_uebernehmen') return false;
-    for (const id of Array.isArray(args.vorgaenge) ? args.vorgaenge : [])
-      aktualisiereVorgang(name, id);
-    if (name === 'pruefvorgang_vollbedarf') vollbedarf = true;
-    if (name === 'pruefvorgang_vollpruefung_abschliessen') {
-      pruefungen.clear();
-      vollbedarf = false;
-    }
-    return { offeneQuellen: quellen.size, offenePruefungen: pruefungen.size, vollbedarf };
-  }
+    if (name !== 'app_vorgang_abschliessen') return undefined;
+    if (args.token !== indexabruf) return { antwort: null };
+    indexabruf = null;
+    const abschluss = args.index ?? { Err: { art: 'abbruch' } };
+    if (typeof abschluss === 'object' && abschluss !== null && 'Ok' in abschluss)
+      dateien.set('datenbankindex.xml', String(abschluss.Ok));
+    return { antwort: abschluss };
+  };
   const native = async (name: string, args: Record<string, unknown>) => {
     if (name === 'interne_navigation_anzeigen') return false;
     if (name === 'fenster_menu_status_aktualisieren') return;
@@ -62,6 +59,8 @@ export function startaufgabenGrenze() {
       return { status: 'archiviert', sicherungspfad: pfad + '.sicherung' };
     }
     if (name.startsWith('pruefvorgang_')) return pruefvorgang(name, args);
+    const datenbank = datenbankbefehl(name, args);
+    if (datenbank) return datenbank.antwort;
     throw new Error(`Unerwarteter nativer Aufruf: ${name}`);
   };
   const anmeldungen: Anmeldung[] = [];
@@ -70,6 +69,9 @@ export function startaufgabenGrenze() {
   let besitzer: Anmeldung | undefined;
   let kennung = 0;
   let schritt = 0;
+  let fehler: { schritt: number; meldung: string } | null = null;
+  let vorbehalte: Array<{ schritt: number; nutzbar: boolean; meldung: string }> = [];
+  const angemeldet = new Set<string>();
   let vorLesen: (label: string, pfad: string) => Promise<void> | undefined = () => undefined;
   let vorBefehl: (label: string, name: string, pfad: string) => Promise<void> | undefined = () =>
     undefined;
@@ -117,15 +119,73 @@ export function startaufgabenGrenze() {
       if (eintrag && passt(eintrag)) anmeldungen.splice(i, 1);
     }
     if (besitzer && passt(besitzer)) {
+      fehler = null;
       besitzer = undefined;
       waehlen();
     }
     wecken();
   }
   function auftrag(label: string, anmeldung: unknown): Auftrag | null {
-    return besitzer?.label === label && besitzer.anmeldung === anmeldung && schritt < 5
+    return besitzer?.label === label && besitzer.anmeldung === anmeldung && schritt < 5 && !fehler
       ? { kennung, schritt }
       : null;
+  }
+  /** Emulation von commands/startaufgaben.rs; `undefined` für übrige Befehle. */
+  function startbefehl(
+    label: string,
+    name: string,
+    args: Record<string, unknown>,
+  ): { antwort: unknown } | undefined {
+    if (name === 'startaufgaben_anmelden') {
+      anmeldungen.push({ label, anmeldung: String(args.anmeldung) });
+      angemeldet.add(label);
+      waehlen();
+      return { antwort: auftrag(label, args.anmeldung) };
+    }
+    if (name === 'startaufgaben_lesen') {
+      const antwort = auftrag(label, args.anmeldung);
+      protokoll.push({ label, name: 'startaufgaben_lesen_abgeschlossen', schritt });
+      return { antwort: antwort };
+    }
+    if (name === 'startaufgaben_fortschritt')
+      return { antwort: { schritt, fehler, vorbehalte: vorbehalte.map((v) => ({ ...v })) } };
+    const gueltig = () =>
+      !!auftrag(label, args.anmeldung) && args.kennung === kennung && args.schritt === schritt;
+    if (name === 'startaufgaben_fehlschlagen') {
+      if (!gueltig()) return { antwort: false };
+      fehler = { schritt, meldung: String(args.meldung) };
+      wecken();
+      return { antwort: true };
+    }
+    if (name === 'startaufgaben_wiederholen') {
+      if (!fehler) return { antwort: false };
+      fehler = null;
+      kennung++;
+      waehlen();
+      wecken();
+      return { antwort: true };
+    }
+    if (name === 'startaufgaben_vorbehalt_aufheben')
+      vorbehalte = vorbehalte.filter((v) => v.schritt !== args.schritt);
+    else if (name === 'startaufgaben_abmelden') entfernen(label, String(args.anmeldung));
+    else return startaufgabenAbschluss(label, name, args, gueltig);
+    return { antwort: undefined };
+  }
+  function startaufgabenAbschluss(
+    label: string,
+    name: string,
+    args: Record<string, unknown>,
+    gueltig: () => boolean,
+  ): { antwort: unknown } | undefined {
+    if (name === 'startaufgaben_abschliessen') {
+      if (!gueltig()) return { antwort: null };
+      const vorbehalt = leseVorbehalt(args.vorbehalt);
+      if (vorbehalt) vorbehalte.push({ schritt, ...vorbehalt });
+      schritt++;
+      wecken();
+      return { antwort: auftrag(label, args.anmeldung) };
+    }
+    return undefined;
   }
   async function kontext(label: string) {
     vi.resetModules();
@@ -134,6 +194,10 @@ export function startaufgabenGrenze() {
       resolveResource: async (pfad: string) => pfad,
       downloadDir: async () => '/export',
       dirname: async () => '/export',
+    }));
+    vi.doMock('@tauri-apps/plugin-http', () => ({
+      fetch: (url: string) =>
+        netz ? netz(url) : Promise.reject(new Error(`Unerwarteter Abruf: ${url}`)),
     }));
     vi.doMock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
     vi.doMock('@tauri-apps/plugin-dialog', () => ({
@@ -159,32 +223,9 @@ export function startaufgabenGrenze() {
       invoke: mitDatenordner(async (name: string, args: Record<string, unknown> = {}) => {
         protokoll.push({ label, name, pfad: String(args.relativerPfad ?? ''), schritt });
         await vorBefehl(label, name, String(args.relativerPfad ?? ''));
-        if (name === 'startaufgaben_anmelden') {
-          anmeldungen.push({ label, anmeldung: String(args.anmeldung) });
-          waehlen();
-          return auftrag(label, args.anmeldung);
-        }
-        if (name === 'startaufgaben_lesen') {
-          const antwort = auftrag(label, args.anmeldung);
-          protokoll.push({ label, name: 'startaufgaben_lesen_abgeschlossen', schritt });
-          return antwort;
-        }
-        if (name === 'startaufgaben_fortschritt') return schritt;
-        if (name === 'startaufgaben_abmelden') {
-          entfernen(label, String(args.anmeldung));
-          return;
-        }
-        if (name === 'startaufgaben_abschliessen') {
-          if (
-            !auftrag(label, args.anmeldung) ||
-            args.kennung !== kennung ||
-            args.schritt !== schritt
-          )
-            return null;
-          schritt++;
-          wecken();
-          return auftrag(label, args.anmeldung);
-        }
+        const start = startbefehl(label, name, args);
+        if (start) return start.antwort;
+        if (name === 'importindex_existiert') return dateien.has(String(args.relativerPfad));
         if (name === 'gesetz_dateistempel_lesen')
           return [...dateien]
             .filter(([p]) => p.startsWith('gesetze/') && p.endsWith('.xml'))
@@ -256,17 +297,91 @@ export function startaufgabenGrenze() {
     const persistenz = await import('@/lib/persistenz/gesetz/gesetz.index');
     const markierungen =
       await import('@/lib/markierungen/markierungskonflikte/markierungskonflikte.index');
-    const start = await import('@/desktop/hooks/app-start/startaufgaben');
+    const start = await startanschluss(label);
     const laden = await import('@/lib/gesetz-laden/gesetz-laden.index');
     markierungen.initialisiereMarkierungen();
     const banner = await import('@/lib/banner/banner.index');
     return { persistenz, markierungen, start, laden, banner };
   }
+  /** Rendert den echten Startanschluss eines Fensters; `bereit` nach nativer Anmeldung. */
+  async function startanschluss(label: string) {
+    const { useAppStartAufgaben, useOeffnenBereithaltung } =
+      await import('@/hooks/app-start/app-start.index');
+    const { createElement, useEffect } = await import('react');
+    const { createRoot } = await import('react-dom/client');
+    return {
+      /** `sofort: false` rendert ohne Start; `starten()` holt ihn nach (Bedarf vor Anmeldung).
+       * `bereithaltung`: verdrahtet die Öffnen-Bereithaltung wie die Plattformwurzeln (erste
+       * Anzeige gilt mit dem Start als abgeschlossen). */
+      anmelden(
+        plattform: 'desktop' | 'mobile' = 'desktop',
+        { sofort = true, bereithaltung = false } = {},
+      ) {
+        const root = createRoot(document.createElement('div'));
+        let schnittstelle: ReturnType<typeof useAppStartAufgaben> | undefined;
+        let indexcacheBereit = false;
+        function Bereithaltung({
+          anschluss,
+        }: {
+          anschluss: ReturnType<typeof useAppStartAufgaben>;
+        }) {
+          indexcacheBereit = useOeffnenBereithaltung({
+            fensterstart: 'abgeschlossen',
+            startaufgaben: anschluss,
+            vorladen: undefined,
+          });
+          return null;
+        }
+        function Startanschluss() {
+          const anschluss = useAppStartAufgaben(plattform);
+          useEffect(() => {
+            schnittstelle = anschluss;
+            if (sofort) anschluss.starten();
+          }, [anschluss]);
+          return bereithaltung ? createElement(Bereithaltung, { anschluss }) : null;
+        }
+        // Ohne act(): mehrere Fenster rendern gleichzeitig; Effekte laufen über den Scheduler.
+        const gerendert = Promise.resolve().then(() => {
+          root.render(createElement(Startanschluss));
+          return vi.waitFor(() => {
+            if (!schnittstelle) throw new Error('Startanschluss nicht gerendert');
+          });
+        });
+        return {
+          /** Nach nativer Anmeldung (erst abfragen, wenn der Start angefordert ist). */
+          get bereit() {
+            return gerendert.then(() =>
+              vi.waitFor(() => {
+                if (!angemeldet.has(label)) throw new Error(`${label} nicht angemeldet`);
+              }),
+            );
+          },
+          starten: async () => {
+            await gerendert;
+            schnittstelle?.starten();
+          },
+          /** Indexcache der Öffnen-Bereithaltung bereit (nur mit `bereithaltung`). */
+          get indexcacheBereit() {
+            return indexcacheBereit;
+          },
+          importindizesVorbereiten: async () => {
+            await gerendert;
+            if (!schnittstelle) throw new Error('Startanschluss nicht gerendert');
+            return schnittstelle.importindizesVorbereiten();
+          },
+          abmelden: async () => {
+            await gerendert;
+            root.unmount();
+          },
+        };
+      },
+    };
+  }
   function ressourcen() {
     for (const k of ['de-bund', 'de-bw', 'eu'])
       dateien.set(
         `resources/importindizes/${k}.xml`,
-        `<importindex version="1"><infos><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit><normgeber>${k}</normgeber><datenquelle name="Probe"/></infos><inhalt/></importindex>`,
+        `<importindex version="1"><infos><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung><normgeber>${k}</normgeber><datenquelle name="Probe"/></infos><inhalt/></importindex>`,
       );
   }
   dateien.set(
@@ -281,6 +396,9 @@ export function startaufgabenGrenze() {
     get schritt() {
       return schritt;
     },
+    get stand() {
+      return { schritt, fehler, vorbehalte };
+    },
     zerstoeren: entfernen,
     vorLesen: (fn: typeof vorLesen) => {
       vorLesen = fn;
@@ -293,6 +411,13 @@ export function startaufgabenGrenze() {
     },
     anzeigen: (fn: typeof anzeigen) => {
       anzeigen = fn;
+    },
+    /** Richtet Datenbankindexspeicher, native Abrufsperre und Netzantworten ein. */
+    datenbanknetz: (fn: (url: string) => Promise<Response>) => {
+      netz = fn;
+    },
+    get indexabrufGesperrt() {
+      return indexabruf !== null;
     },
   };
 }

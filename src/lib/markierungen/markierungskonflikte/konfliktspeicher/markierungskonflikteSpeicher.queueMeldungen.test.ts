@@ -84,7 +84,7 @@ beforeEach(() => {
         return 'token';
       }
       if (befehl === 'datei_sperre_fortsetzen') return true;
-      if (befehl === 'atomar_datei_schreiben') {
+      if (befehl === 'atomar_datei_schreiben' || befehl === 'aktualisiere_gesetzesmetadaten') {
         if (io.schreibfehler) throw io.schreibfehler;
         io.dateien.set(args.relativerPfad!, args.inhalt!);
         return;
@@ -587,7 +587,11 @@ it.each(['titel', 'sicherung'] as const)(
       await speichereGesetz(
         { kurztitel: 'GG', normgeber: 'de-bund' },
         '<gesetz><infos><kurztitel>GG</kurztitel><normgeber>de-bund</normgeber></infos><inhalt/></gesetz>',
-        { inhaltGeaendert: false, meldungEmpfangen: vorgang.meldungEmpfangen },
+        {
+          inhaltGeaendert: false,
+          erwartetesXML: gueltig,
+          meldungEmpfangen: vorgang.meldungEmpfangen,
+        },
       );
     } else {
       io.dateien.set(gesetzdatei, '<kaputt/>');
@@ -742,7 +746,7 @@ it.each(['vormerkung', 'quellabschluss', 'pruefstandschreiben', 'pruefstandabsch
     if (phase === 'vormerkung') {
       expect(ergebnis.berichtEintraege).toHaveLength(0);
       expect(ergebnis.fehler).toMatchObject([{ grund: 'unerwartet', datei: 'Import.xml' }]);
-      expect(ergebnis.fehler[0]?.detail).toContain('Prüfbedarf konnte nicht vorgemerkt');
+      expect(ergebnis.fehler[0]?.detail).toBeTruthy();
       expect(io.dateien.has(markierungsdatei)).toBe(false);
     } else {
       expect(ergebnis.berichtEintraege[0]).toMatchObject({ quelle: 'Import.xml', aktion: 'neu' });

@@ -20,33 +20,65 @@ function lokaleKontexte(eintrag: (typeof tastenkuerzelKatalog)[number]): string[
   ];
 }
 
-it('enthält eindeutige IDs, parsebare Formate und keine Doppelbelegung im selben Bereich', () => {
+const PLATTFORMEN = ['macos', 'windows', 'linux', 'ios', 'android'] as const;
+type Plattform = (typeof PLATTFORMEN)[number];
+
+function modifierAufPlattform(primaer: 'CmdOrCtrl' | 'Ctrl' | null, plattform: Plattform) {
+  const cmd = plattform === 'macos' || plattform === 'ios';
+  return {
+    meta: primaer === 'CmdOrCtrl' && cmd,
+    ctrl: primaer === 'Ctrl' || (primaer === 'CmdOrCtrl' && !cmd),
+  };
+}
+
+it('enthält eindeutige IDs, gültige Plattformen und parsebare Formate', () => {
   const ids = new Set<string>();
-  const belegungen = new Set<string>();
   for (const eintrag of tastenkuerzelKatalog) {
     expect(ids.has(eintrag.id), eintrag.id).toBe(false);
     ids.add(eintrag.id);
-    for (const accelerator of tastenkuerzelFamilie(eintrag.accelerator)) {
-      const parsed = parseTastenkuerzel(accelerator);
-      const kontexte = lokaleKontexte(eintrag);
-      for (const kontext of kontexte) {
-        const schluessel = `${eintrag.bereich}:${kontext}:${JSON.stringify(parsed)}`;
-        expect(belegungen.has(schluessel), schluessel).toBe(false);
+    if (eintrag.plattformen !== undefined) {
+      expect(eintrag.plattformen.length, eintrag.id).toBeGreaterThan(0);
+      expect(new Set(eintrag.plattformen).size, eintrag.id).toBe(eintrag.plattformen.length);
+      expect(PLATTFORMEN, eintrag.id).toEqual(expect.arrayContaining(eintrag.plattformen));
+    }
+    if (eintrag.bereich === 'system') {
+      expect(eintrag).toMatchObject({ menue: false, behandlung: 'A' });
+    }
+    if (eintrag.menue) expect(eintrag.plattformen, eintrag.id).toBeUndefined();
+  }
+});
+
+function katalogAufPlattform(plattform: Plattform) {
+  return tastenkuerzelKatalog.filter((e) => e.plattformen?.includes(plattform) ?? true);
+}
+
+function belegungenAufPlattform(accelerator: string, plattform: Plattform) {
+  const { taste, primaer, shift, alt } = parseTastenkuerzel(accelerator);
+  const modifier = modifierAufPlattform(primaer, plattform);
+  const shiftVarianten = taste === '+' && !shift ? [false, true] : [shift];
+  return shiftVarianten.map((shift) => ({ taste, ...modifier, shift, alt }));
+}
+
+it.each(PLATTFORMEN)('belegt Tastenkürzel je Bereich auf %s eindeutig', (plattform) => {
+  const belegungen = new Set<string>();
+  const systembelegungen = new Set<string>();
+  const appbelegungen = new Set<string>();
+  for (const eintrag of katalogAufPlattform(plattform)) {
+    const varianten = tastenkuerzelFamilie(eintrag.accelerator).flatMap((accelerator) =>
+      belegungenAufPlattform(accelerator, plattform),
+    );
+    for (const variante of varianten) {
+      const belegung = JSON.stringify(variante);
+      const system = eintrag.bereich === 'system';
+      expect((system ? appbelegungen : systembelegungen).has(belegung), eintrag.id).toBe(false);
+      (system ? systembelegungen : appbelegungen).add(belegung);
+      lokaleKontexte(eintrag).forEach((kontext) => {
+        const schluessel = `${eintrag.bereich}:${kontext}:${belegung}`;
+        expect(belegungen.has(schluessel), `${eintrag.id}: ${schluessel}`).toBe(false);
         belegungen.add(schluessel);
-      }
+      });
     }
   }
-  for (const taste of ['X', 'C', 'V', 'A', 'M', 'Q', 'H']) {
-    expect(
-      tastenkuerzelKatalog.some(
-        (e) => e.bereich === 'system' && e.accelerator === `CmdOrCtrl+${taste}`,
-      ),
-    ).toBe(true);
-  }
-  // Z/Shift+Z sind bereits durch die Markierungsaktionen reserviert.
-  expect(
-    tastenkuerzelKatalog.filter((e) => /CmdOrCtrl\+(Shift\+)?Z$/.test(e.accelerator)),
-  ).toHaveLength(2);
 });
 
 const NATIV_PER_APPKIT_SCHRIFTKUERZEL = new Set([
@@ -104,21 +136,6 @@ it('bezieht jedes Windows/Linux-Menü-Kürzel ohne Literale aus dem Katalog', ()
   pruefe(HAMBURGER_MENU_STRUKTUR);
 });
 
-it('belegt bekannte Systemtasten ausschließlich im Systembereich', () => {
-  const systemtasten = new Set(['x', 'c', 'v', 'a', 'm', 'q', 'h']);
-  for (const eintrag of tastenkuerzelKatalog.filter((e) => e.bereich !== 'system')) {
-    for (const accelerator of tastenkuerzelFamilie(eintrag.accelerator)) {
-      const parsed = parseTastenkuerzel(accelerator);
-      const kollidiert =
-        parsed.primaer === 'CmdOrCtrl' &&
-        !parsed.shift &&
-        !parsed.alt &&
-        systemtasten.has(parsed.taste);
-      expect(kollidiert, eintrag.id).toBe(false);
-    }
-  }
-});
-
 it('ordnet jedem J-Eintrag genau eine Aktion und jeder Aktion einen J-Eintrag zu', () => {
   const handler = readFileSync('src/desktop/hooks/eingabe/useTastenkuerzel.ts', 'utf8');
   const zuordnung = handler.match(
@@ -169,34 +186,14 @@ it('führt die Navigation im Gesetztext einschließlich aller neuen Pfeilbelegun
   }
 });
 
-it('reserviert die Navigationsmodifier einschließlich Verlauf auf beiden Plattformen', () => {
-  const { tasten } = reservierteTastenkuerzel();
-  for (const taste of ['arrowup', 'arrowdown', 'arrowleft', 'arrowright']) {
-    for (const modifier of ['alt', 'meta', 'ctrl'] as const) {
-      expect(tasten).toContainEqual({
-        taste,
-        meta: modifier === 'meta',
-        ctrl: modifier === 'ctrl',
-        alt: modifier === 'alt',
-        shift: false,
-      });
-    }
-  }
-  for (const taste of ['arrowleft', 'arrowright']) {
-    expect(tasten).toContainEqual({ taste, meta: false, ctrl: false, alt: false, shift: true });
-  }
-});
-
-it('führt Overlay- und Hilfsfensterkürzel nur als Anzeige und reserviert sie nicht', () => {
-  const { tasten, codes } = reservierteTastenkuerzel();
+it('führt Overlay- und Hilfsfensterkürzel ohne globale Reservierung', () => {
+  const { tasten, codes } = reservierteTastenkuerzel('windows');
   for (const eintrag of tastenkuerzelKatalog.filter((e) =>
     ['overlay', 'hilfsfenster'].includes(e.bereich),
   )) {
     expect(eintrag).toMatchObject({ behandlung: 'A', menue: false, physisch: false });
   }
-  for (const taste of ['enter', ' ']) {
-    expect(tasten.some((e) => e.taste === taste)).toBe(false);
-  }
+  expect(tasten.some((e) => e.taste === 'enter' || e.taste === ' ')).toBe(false);
   expect(codes.some((e) => ['Enter', 'Space'].includes(e.code))).toBe(false);
 });
 
@@ -220,26 +217,24 @@ it('zeigt jedes native Katalog-Menükürzel auch im Windows/Linux-Menü', () => 
   }
 });
 
-it.each(tastenkuerzelKatalog.filter((e) => ['global', 'gesetztext', 'system'].includes(e.bereich)))(
-  'reserviert sämtliche Kombinationen mit Modifier von $id',
-  (eintrag) => {
-    const { tasten, codes } = reservierteTastenkuerzel();
-    for (const accelerator of tastenkuerzelFamilie(eintrag.accelerator)) {
-      const { taste, primaer, shift, alt } = parseTastenkuerzel(accelerator);
-      if (![primaer, shift, alt].some(Boolean)) continue;
-      const primaerVarianten = primaer === 'CmdOrCtrl' ? ['meta', 'Ctrl'] : [primaer];
-      for (const variante of primaerVarianten) {
-        const modifier = {
-          meta: variante === 'meta',
-          ctrl: variante === 'Ctrl',
-          shift,
-          alt,
-        };
+it.each(PLATTFORMEN)(
+  'reserviert sämtliche anwendbaren App- und Systembelegungen auf %s',
+  (plattform) => {
+    const { tasten, codes } = reservierteTastenkuerzel(plattform);
+    const eintraege = katalogAufPlattform(plattform).filter((eintrag) =>
+      ['global', 'gesetztext', 'system'].includes(eintrag.bereich),
+    );
+    for (const eintrag of eintraege) {
+      const varianten = tastenkuerzelFamilie(eintrag.accelerator).flatMap((accelerator) =>
+        belegungenAufPlattform(accelerator, plattform),
+      );
+      for (const { taste, ...modifier } of varianten) {
+        if (!Object.values(modifier).some(Boolean)) continue;
         if (eintrag.physisch) {
           const code = /^\d$/.test(taste) ? `Digit${taste}` : `Key${taste.toUpperCase()}`;
-          expect(codes, accelerator).toContainEqual({ code, ...modifier });
+          expect(codes, eintrag.id).toContainEqual({ code, ...modifier });
         } else {
-          expect(tasten, accelerator).toContainEqual({ taste, ...modifier });
+          expect(tasten, eintrag.id).toContainEqual({ taste, ...modifier });
         }
       }
     }

@@ -118,7 +118,7 @@ vi.mock('@/lib/import/gesetzesimport/gesetzesimport.index', () => ({
   importiereGesetzesreferenz: native.importieren,
 }));
 vi.mock('@/lib/import/importindex/importindex.index', () => ({
-  synchronisiereStartupImportindizes: async () => {},
+  bereiteImportindizesVor: async () => ({ art: 'vollstaendig' }),
   istImportindexSuchbestandAktuell: () => true,
   sucheKandidatenAlleQuellen: async () => ({ 'de-bund': [], 'de-bw': [], eu: [] }),
 }));

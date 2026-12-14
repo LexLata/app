@@ -227,6 +227,26 @@ describe('versucheFehlendeGesetzeImportieren', () => {
     expect(ergebnis.aktualisierungsHinweis).toBeNull();
   });
 
+  it('P2-A3: Aktualisierung ohne Übernahme ist kein fehlgeschlagener Import; das Ziel bleibt verfügbar', async () => {
+    vi.mocked(ladeAlleGesetze).mockResolvedValue([gesetz('ZPO')]);
+    aktualisiereGesetz.mockResolvedValue({ art: 'keineUebernahme' });
+
+    const ergebnis = await versucheFehlendeGesetzeImportieren(
+      [gesetzesreferenz({ kurztitel: 'ZPO' })],
+      markierungsEinzelzugriffFuerTest,
+      undefined,
+      [gesetzesreferenz({ kurztitel: 'ZPO' })],
+    );
+
+    expect(aktualisiereGesetz).toHaveBeenCalledTimes(1);
+    expect(ergebnis.mindestensEinErfolg).toBe(true);
+    expect(ergebnis.neuFehlgeschlagen).toEqual([]);
+    expect(ergebnis.aktualisierungsHinweis).toBeNull();
+    expect(ergebnis.abschluesse).toEqual([
+      expect.objectContaining({ art: 'aktualisierung', ergebnis: { art: 'keineUebernahme' } }),
+    ]);
+  });
+
   it('Aktualisierung fehlgeschlagen -> in neuFehlgeschlagen eingetragen (vollständige Referenz)', async () => {
     vi.mocked(ladeAlleGesetze).mockResolvedValue([gesetz('ZPO')]);
     aktualisiereGesetz.mockResolvedValue({

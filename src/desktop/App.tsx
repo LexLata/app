@@ -1,7 +1,6 @@
 // App.tsx
 // Verbindet Hauptansicht, Tabs, Overlays und Fensteraktionen.
-import { useImportindizesBereithalten } from '@/desktop/hooks/useImportindizesBereithalten';
-import { useFensterVorladen } from '@/desktop/hooks/useFensterVorladen';
+import { useOeffnenBereithaltung } from '@/hooks/app-start/app-start.index';
 import { setzeAktiv } from '@/desktop/lib/plattform/menu/menu.index';
 import { useSuchverzeichnis } from '@/hooks/useSuchverzeichnis';
 import { rufeBefehl } from '@/lib/plattform/tauri-befehle/tauri-befehle.index';
@@ -11,6 +10,7 @@ import { useZuletztAngezeigt } from '@/hooks/useZuletztAngezeigt';
 import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
 import { BannerHost } from '@/desktop/components/hauptfenster/meldungsanzeige/meldungsanzeige.index';
 import { useAktivesOverlay } from '@/desktop/hooks/fenster/useAktivesOverlay';
+import { suchzielFuerKuerzel } from '@/hooks/suchsteuerung/suchsteuerung.index';
 import { Hauptansicht } from '@/desktop/components/hauptfenster/Hauptansicht';
 import { useHauptfensterDarstellung } from '@/desktop/hooks/useHauptfensterDarstellung';
 import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
@@ -95,22 +95,26 @@ export default function App() {
     tabAusUebertragungUebernehmen,
   } = useAppTabs();
 
+  // Suche, Einführung und Eingabeaktionen benötigen den aktiven Tab samt Klappzustand.
+  const aktiverTab = tabs.find((t) => t.id === aktiverTabId) ?? null;
+  const aktivesGesetz = holeTabGesetz(aktiverTab);
   const {
     aktivesOverlay,
+    suchziel,
     leseAktivesOverlay,
     setAktivesOverlay,
     beimVerlassenAnmelden,
     sucheAufrufen,
     belegeSucheVor,
-    oeffnenOverlayInitial,
-    suchtext,
-    setSuchtext,
-  } = useAktivesOverlay();
+    suchvorbelegung,
+    sucheingabe,
+    suchauftrag,
+    setSuchwechselGesperrt,
+  } = useAktivesOverlay({ gesetzAktiv: !!aktivesGesetz });
   const uebersichtExportAktionRef = useRef<(() => void) | null>(null);
   const uebersichtExportAktionAnmelden = useCallback((aktion: (() => void) | null) => {
     uebersichtExportAktionRef.current = aktion;
   }, []);
-  const importindexVorbereitungRef = useRef<Promise<void> | null>(null);
 
   const {
     markierungenDeaktiviertRef,
@@ -225,16 +229,13 @@ export default function App() {
     oeffnenLinkEmpfangen: (auftrag, beimAppStart) =>
       rufeBefehl('oeffnen_link_navigation_senden', { auftrag, beimAppStart }),
   });
-  const oeffnenLinkAusfuehren = useOeffnenLinkNavigation({
-    importindexVorbereitungRef,
-    zeigeSuchfehler: (zustand) => {
-      belegeSucheVor(zustand);
-      setAktivesOverlay('oeffnen');
-    },
-  });
-
-  const { startAbgeschlossen, startaufgabenBereit } = useFensterstartInitialisierung({
-    importindexVorbereitungRef,
+  const {
+    startAbgeschlossen,
+    startaufgabenBereit,
+    fensterstart,
+    startaufgaben,
+    importindizesVorbereiten,
+  } = useFensterstartInitialisierung({
     ladeGesetz,
     tabAusUebertragungUebernehmen,
     tabWiederherstellen,
@@ -247,11 +248,16 @@ export default function App() {
   // nach dem Laden aller Starttabs; der Abgleich aktualisiert sie danach.
   const suchverzeichnis = useSuchverzeichnis(startaufgabenBereit || fensterRestore.fensterSichtbar);
   const { eintraege, wirdVorbereitet } = suchverzeichnis;
-  const importindizesBereit = useImportindizesBereithalten(
-    startAbgeschlossen,
-    importindexVorbereitungRef,
-  );
-  useFensterVorladen(startAbgeschlossen, importindizesBereit, vorladen);
+  const oeffnenLinkAusfuehren = useOeffnenLinkNavigation({
+    importindizesVorbereiten,
+    zeigeSuchfehler: belegeSucheVor,
+  });
+  useOeffnenBereithaltung({
+    fensterstart,
+    startaufgaben,
+    vorladen,
+    oeffnenBedarf: suchziel?.modus === 'normmodus',
+  });
   useEffect(() => {
     setzeAktiv('gesetze-aktualisieren', eintraege.length > 0);
   }, [eintraege]);
@@ -267,11 +273,6 @@ export default function App() {
     elementOeffnen,
   });
 
-  // Einführung und Eingabeaktionen benötigen den aktiven Tab samt Klappzustand.
-  const aktiverTab = tabs.find((t) => t.id === aktiverTabId) ?? null;
-  const aktivesGesetz = holeTabGesetz(aktiverTab);
-  const rufeSucheAuf: Parameters<typeof useAppEingabe>[0]['sucheAufrufen'] = (ziel, umschalten) =>
-    sucheAufrufen(ziel, !!aktivesGesetz, umschalten);
   useZuletztAngezeigt(aktivesGesetz ?? null);
   // Meldet den offenen Gesetzestext über die fokusfeste Menüzustand-Synchronisierung.
   useEffect(() => {
@@ -299,6 +300,7 @@ export default function App() {
     klappstufenStatus,
     klappstufenStatusRef: seitenleistenStatus.klappstufenStatusRef,
     aktivesOverlay,
+    suchziel,
     handleFavoritSpeichern,
     handleLesezeichenSpeichern,
     minimalistischerModus,
@@ -311,7 +313,6 @@ export default function App() {
     einfuehrungAktiv,
     einfuehrungTeilaktion,
     einfuehrungFertig,
-    einfuehrungAppName,
     einfuehrungBeenden,
     einfuehrungNeuStarten,
     favoritSpeichernMitEinfuehrung,
@@ -361,8 +362,8 @@ export default function App() {
     erstelleLeerenTab,
     setAktiverTabId,
     setAktivesOverlay,
-    setOeffnenOverlayInitial: belegeSucheVor,
-    sucheAufrufen: rufeSucheAuf,
+    belegeSucheVor,
+    sucheAufrufen: sucheAufrufen,
     tabOderFensterSchliessen,
     fensterSchliessen,
     handleExportOeffnen,
@@ -439,7 +440,7 @@ export default function App() {
           verlaufAktivierung={verlaufAktivierung}
           verlaufBedienung={verlaufBedienung}
           onUebersichtOeffnen={() => setAktivesOverlay('uebersicht')}
-          onOeffnenOverlayUmschalten={() => rufeSucheAuf('oeffnen', true)}
+          onSucheUmschalten={() => sucheAufrufen(suchzielFuerKuerzel('oeffnen'), true)}
         />
 
         <AppOverlayHost
@@ -448,19 +449,22 @@ export default function App() {
           onKeineVerbindung={onKeineVerbindung}
           textDarstellung={textDarstellung}
           aktivesOverlay={aktivesOverlay}
+          suchziel={suchziel}
           onSchliessen={() => setAktivesOverlay(null)}
           ladeGesetz={ladeGesetz}
           suchverzeichnis={suchverzeichnis}
           aktiverTab={aktiverTab}
           aktivesGesetz={aktivesGesetz}
           gesetzeskurzbefehle={gesetzeskurzbefehle}
-          oeffnenOverlayInitial={oeffnenOverlayInitial}
-          sucheingabe={{ suchtext, setSuchtext }}
+          suchvorbelegung={suchvorbelegung}
+          sucheingabe={sucheingabe}
+          suchauftrag={suchauftrag}
           verlaufNavigieren={verlaufNavigieren}
           verlauf={aktiverTab ? verlaufLesen(aktiverTab.id) : undefined}
           gesetzesreferenzOeffnen={gesetzesreferenzOeffnen}
           minimalistischerModus={minimalistischerModusEffektiv}
-          onSuchmodusWechseln={rufeSucheAuf}
+          onSuchmodusWechseln={sucheAufrufen}
+          onSuchwechselSperren={setSuchwechselGesperrt}
           onOeffnenNavigation={onOeffnenNavigation}
           onLoeschen={handleLoeschen}
           onExportieren={handleExportieren}
@@ -482,7 +486,6 @@ export default function App() {
             keineVerbindung={keineVerbindung}
             teilaktion={einfuehrungTeilaktion}
             fertig={einfuehrungFertig}
-            appName={einfuehrungAppName}
             istAktuellFavorit={favoritenStatus.istAktuellFavorit}
             onUeberspringen={einfuehrungBeenden}
             onFertig={einfuehrungBeenden}

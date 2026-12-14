@@ -37,6 +37,23 @@ const norm = (absaetze: ImpAbsatz[], zusatz: Partial<GesammelteNorm> = {}): Gesa
 });
 
 describe('Strenges Schreibschema des GesetzesXML', () => {
+  it.each([
+    ['', true],
+    ['<letzteNeuerung>2024-01-01T10:00:00Z</letzteNeuerung>', true],
+    ['<quellabrufzeit>2024-01-01T10:00:00Z</quellabrufzeit><importweg>direkt</importweg>', true],
+    ['<importweg>datenbank</importweg>', true],
+    ['<importweg>andere Quelle</importweg>', false],
+    ['<quellabrufzeit>2024-02-30T10:00:00Z</quellabrufzeit>', false],
+    ['<letzteNeuerung/>', false],
+  ])('prüft optionale Zeitangaben und Importweg %s', async (felder, gueltig) => {
+    await erwarteGueltig(hülle('Text').replace('</infos>', felder + '</infos>'), gueltig);
+    const gelesen = await pruefeSchema(
+      'gesetz',
+      hülle('Text').replace('</infos>', felder + '</infos>'),
+    );
+    expect(gelesen.valid).toBe(!felder.includes('<importweg>andere Quelle</importweg>'));
+  });
+
   it('prüft alle erzeugten Textformen und ihre Nachbereitung', async () => {
     const liste: ImpAbsatz = {
       nummer: '(1)',

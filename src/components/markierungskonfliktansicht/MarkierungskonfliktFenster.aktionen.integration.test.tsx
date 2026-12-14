@@ -183,7 +183,7 @@ async function bereiteKonfliktImportVor() {
   gesetze = [{ gesetz: auswahl.gesetz, fehlendesGesetz: true, eintraege: [] }];
   m.dateien.set(
     'importindizes/de-bund.xml',
-    '<importindex version="1"><infos><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>',
+    '<importindex version="1"><infos><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>TestG</abrufkennung></gesetz></inhalt></importindex>',
   );
   const { zipSync, strToU8 } = await import('fflate');
   netz.fetch.mockImplementation(async () => {

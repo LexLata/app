@@ -8,7 +8,7 @@ import {
   MobileAktualisierungsansicht,
   MobileAktualisierungsinfos,
 } from './MobileAktualisierungsansicht';
-import type { OVERLAY_DARSTELLUNG } from './mobileOverlayArten';
+import type { MobileBedienkontext, OVERLAY_DARSTELLUNG } from './mobileOverlayArten';
 import type { OverlaySteuerung } from './stapel/useOverlaySteuerung';
 
 type MobileOverlayArt = keyof typeof OVERLAY_DARSTELLUNG;
@@ -68,10 +68,9 @@ export function useMobileAktualisierung(
   }
 
   return {
-    perTasteVerfuegbar(bedienbar: boolean) {
+    perTasteVerfuegbar(bedienbar: boolean, art: MobileBedienkontext) {
       if (!bedienbar) return false;
-      const art = overlays.stapel.at(-1)?.art;
-      return !art || art === 'oeffnen' || art === 'menue' || art === 'aktualisieren';
+      return !art || art === 'normmodus' || art === 'menue' || art === 'aktualisieren';
     },
     oeffne: () => {
       if (overlays.liesStapel().at(-1)?.art !== 'aktualisieren') overlays.oeffne('aktualisieren');

@@ -53,7 +53,7 @@ function FensterTextbezugCheckbox({
     >
       <Checkbox checked={checked} disabled={disabled} onChange={onChange} />
       <TextAnzeige
-        text={`Bezug auf markierten Text ("${kuerzeAnWortgrenze(bezugstext, BEZUGSTEXT_MAX_ZEICHEN)}")`}
+        text={`Bezug auf markierten Text („${kuerzeAnWortgrenze(bezugstext, BEZUGSTEXT_MAX_ZEICHEN)}“)`}
       />
     </label>
   );
@@ -88,7 +88,7 @@ export function FensterTextbezugMitSpeicherAbschluss({
       {pruefung?.bezugErhalten ? (
         <TextAnzeige
           style={textRollen.hinweistext}
-          text="Die Ausgangsstelle ist nicht eindeutig zuordenbar. Der gespeicherte Bezug bleibt erhalten."
+          text="Die Ausgangsstelle kann nicht eindeutig zugeordnet werden. Der gespeicherte Bezug bleibt erhalten."
         />
       ) : null}
       {pruefung?.bezugPrueffehler ? (

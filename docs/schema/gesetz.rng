@@ -222,25 +222,21 @@
           </element>
         </optional>
         <optional>
-          <element name="verarbeitungszeit">
-            <zeroOrMore>
-              <attribute>
-                <anyName/>
-                <text/>
-              </attribute>
-            </zeroOrMore>
+          <element name="quellabrufzeit">
             <text/>
           </element>
         </optional>
         <optional>
           <element name="letzteNeuerung">
-            <zeroOrMore>
-              <attribute>
-                <anyName/>
-                <text/>
-              </attribute>
-            </zeroOrMore>
             <text/>
+          </element>
+        </optional>
+        <optional>
+          <element name="importweg">
+            <choice>
+              <value type="string">datenbank</value>
+              <value type="string">direkt</value>
+            </choice>
           </element>
         </optional>
         <zeroOrMore>
@@ -257,8 +253,9 @@
                 <name>normgeber</name>
                 <name>sprache</name>
                 <name>normpraefix</name>
-                <name>verarbeitungszeit</name>
+                <name>quellabrufzeit</name>
                 <name>letzteNeuerung</name>
+                <name>importweg</name>
               </except>
             </anyName>
             <ref name="beliebigInhalt"/>

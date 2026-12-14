@@ -23,7 +23,7 @@ export function pruefeReparaturreferenz(
     return null;
   return {
     grund: 'format',
-    meldung: `Das geladene Gesetz passt nicht zum Reparaturziel „${ziel.kurztitel}" (${ziel.dateiBasis}).`,
+    meldung: `Das geladene Gesetz entspricht nicht dem Gesetz, das repariert werden soll: „${ziel.kurztitel}“ (${ziel.dateiBasis}).`,
   };
 }
 

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Desktoplisten und Bereinigung verwenden echte Persistenz ohne geladenen Fensterbestand.
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, expect, it, vi } from 'vitest';
 import {
   speichereGesetz,
   warteAufSpeicherBatchAbschluss,
@@ -12,6 +12,8 @@ import {
   ladeAlleGesetzeskurzbefehle,
   speichereGesetzeskurzbefehl,
 } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
+
+vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
 
 const gehalteneSperren = new Map<string, string>();
 const sperrpfade = new Map<string, string>();
@@ -111,7 +113,7 @@ it('bewahrt Kurzbefehle nach einer durch Pflegefehler entwerteten Verzeichnisdat
   await speichereGesetz(
     { kurztitel: 'ZPO', normgeber: 'de-bund' },
     '<gesetz><infos><kurztitel>ZPO</kurztitel><normgeber>de-bund</normgeber></infos><inhalt /></gesetz>',
-    { inhaltGeaendert: false },
+    { inhaltGeaendert: false, erwartetesXML: io.dateien.get('gesetze/ZPO_de-bund.xml') ?? '' },
   );
   await warteAufSpeicherBatchAbschluss();
   expect((await leseSuchverzeichnis()).abgeglichen).toBe(false);
@@ -173,7 +175,7 @@ it.each([
     await speichereGesetz(
       { kurztitel: 'StGB', normgeber: 'de-bund' },
       '<gesetz><infos><kurztitel>StGB</kurztitel><normgeber>de-bund</normgeber></infos><inhalt /></gesetz>',
-      { inhaltGeaendert: false },
+      { inhaltGeaendert: false, erwartetesXML: io.dateien.get('gesetze/StGB_de-bund.xml') ?? '' },
     );
     await warteAufSpeicherBatchAbschluss();
     expect((await leseSuchverzeichnis()).abgeglichen).toBe(false);
@@ -238,7 +240,7 @@ it('schützt den frischen Abschluss bis nach Sicherung und Schreiben und meldet 
   await speichereGesetz(
     { kurztitel: 'StGB', normgeber: 'de-bund' },
     '<gesetz><infos><kurztitel>StGB</kurztitel><normgeber>de-bund</normgeber></infos><inhalt /></gesetz>',
-    { inhaltGeaendert: false },
+    { inhaltGeaendert: false, erwartetesXML: io.dateien.get('gesetze/StGB_de-bund.xml') ?? '' },
   );
   const batch = warteAufSpeicherBatchAbschluss();
   await pflegeAngefordert;

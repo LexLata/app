@@ -18,7 +18,7 @@ export function HauptansichtFixture({
   setKlappstufenStatus = nichts,
   einfuehrung,
   status,
-  onOeffnenOverlayUmschalten,
+  onSucheUmschalten,
   markierungenDeaktiviert = true,
   minimalistischerModus = true,
   leistenTauschen = false,
@@ -31,7 +31,7 @@ export function HauptansichtFixture({
   seitenleistenTastenkuerzel?: boolean;
   einfuehrung?: ComponentProps<typeof Hauptansicht>['einfuehrung'];
   status?: ComponentProps<typeof Hauptansicht>['status'];
-  onOeffnenOverlayUmschalten?: () => void;
+  onSucheUmschalten?: () => void;
   lesezeichen: ReturnType<typeof useLesezeichenUndFavoriten>;
   setFavoritenStatus: ComponentProps<typeof Hauptansicht>['status']['setFavoritenStatus'];
   setKlappstufenStatus?: ComponentProps<typeof Hauptansicht>['status']['setKlappstufenStatus'];
@@ -109,7 +109,7 @@ export function HauptansichtFixture({
         }
       }
       onUebersichtOeffnen={nichts}
-      onOeffnenOverlayUmschalten={onOeffnenOverlayUmschalten ?? nichts}
+      onSucheUmschalten={onSucheUmschalten ?? nichts}
       {...anschluesse}
     />
   );

@@ -26,15 +26,14 @@ const io = vi.hoisted(() => ({
   invoke: vi.fn(),
   emit: vi.fn(),
   registriert: false,
+  vollLauf: false,
   listener: new Map<string, Set<(ereignis: { payload: unknown }) => void>>(),
 }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke: mitDatenordner(io.invoke) }));
-// Erreichbarkeitsvorabprüfung (Teilliste) beantwortet das Netz-Double selbst; io.fetch zählt nur Gesetzesabrufe.
+// Erreichbarkeitsvorabprüfung (Inhaltsverzeichnis) beantwortet das Netz-Double selbst; io.fetch zählt nur Gesetzesabrufe.
 vi.mock('@tauri-apps/plugin-http', () => ({
   fetch: (url: string, ...rest: unknown[]) =>
-    url.endsWith('/Teilliste_A.html')
-      ? Promise.resolve(new Response(null))
-      : io.fetch(url, ...rest),
+    url.endsWith('/gii-toc.xml') ? Promise.resolve(new Response(null)) : io.fetch(url, ...rest),
 }));
 vi.mock('@tauri-apps/api/path', () => ({
   join: async (...teile: string[]) => teile.join('/'),
@@ -61,7 +60,8 @@ const grundgesetz: GesetzDarstellung = {
   langtitel: 'Testgesetz',
   elemente: [],
   hatGliederungsartikel: false,
-  verarbeitungszeit: ALT,
+  quellabrufzeitVorhanden: true,
+  quellabrufzeit: ALT,
 };
 const bundesXML =
   '<dokumente doknr="G001"><norm doknr="G001"><metadaten><jurabk>TestG</jurabk><langue>Testgesetz</langue></metadaten></norm><norm doknr="N001"><metadaten><enbez>§ 1</enbez><titel>Anwendung</titel></metadaten><textdaten><text><Content><P>Ein Satz.</P></Content></text></textdaten></norm></dokumente>';
@@ -141,10 +141,13 @@ beforeEach(async () => {
   );
   io.listener.clear();
   io.registriert = false;
+  io.vollLauf = false;
   alleBannerSchliessen();
   localStorage.clear();
-  localStorage.setItem('lexlata.autoAktualisierungIntervall', 'woechentlich');
+  localStorage.setItem('lexlata.direktAktualisierungsintervall', 'woechentlich');
   localStorage.setItem('lexlata.nachbereitungBeiImport', 'aus');
+  // Die Fälle betreffen den Direktweg; die Datenbankautomatik bleibt hier aus.
+  localStorage.setItem('lexlata.datenbankAktualisierungsintervall', 'nie');
   registrierePruefpflichtigeAenderung(pruefEmpfaenger);
   io.lesen.mockImplementation(async (pfad: string) => {
     if (pfad.endsWith('/importindizes/de-bund.xml')) return index;
@@ -177,11 +180,12 @@ beforeEach(async () => {
         io.registriert = false;
         return;
       }
+      if (name.startsWith('app_vorgang_')) return vollLaufSperre(name);
       if (name === 'gesetz_dateistempel_lesen') return gesetzDateistempelAttrappe(io.dateien);
       if (name === 'gesetz_vorgangs_sperre_versuchen_zu_erhalten') return true;
       if (name === 'datei_sperre_erwerben') return 'token';
       if (name === 'gesetz_vorgangs_sperre_freigeben' || name === 'datei_sperre_freigeben') return;
-      if (name === 'atomar_datei_schreiben') {
+      if (name === 'atomar_datei_schreiben' || name === 'aktualisiere_gesetzesmetadaten') {
         io.dateien.set(args.relativerPfad, args.inhalt);
         return;
       }
@@ -189,6 +193,16 @@ beforeEach(async () => {
     },
   );
 });
+// Appweite Voll-Lauf-Sperre: ein Halter über alle Fenster.
+function vollLaufSperre(name: string) {
+  if (name === 'app_vorgang_abschliessen') {
+    io.vollLauf = false;
+    return null;
+  }
+  if (io.vollLauf) return { art: 'belegt' };
+  io.vollLauf = true;
+  return { art: 'erworben', token: 'voll' };
+}
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
@@ -263,8 +277,8 @@ it('P2-A5: fasst Erfolg und Fehler eines Laufs in einem bleibenden, gegliederten
 it('aktualisiert wöchentlich nur das fällige indexierte Gesetz und lässt MKH/MKN ohne Meldung und Prüfzeit', async () => {
   const gesetz = await bestand();
   const mKH = { ...gesetz, kurztitel: 'MKH' };
-  const mKN = { ...gesetz, kurztitel: 'MKN', verarbeitungszeit: undefined };
-  const frisch = { ...gesetz, kurztitel: 'Frisch', verarbeitungszeit: JETZT };
+  const mKN = { ...gesetz, kurztitel: 'MKN', quellabrufzeit: undefined };
+  const frisch = { ...gesetz, kurztitel: 'Frisch', quellabrufzeit: JETZT };
   const aufruf = vi.spyOn(importAPI, 'aktualisiereGesetzeAutomatisch');
   const gesetze = [gesetz, mKH, mKN, frisch];
   await act(async () => dom.root.render(<Ansicht gesetze={gesetze} startAbgeschlossen={false} />));
@@ -293,18 +307,19 @@ it('aktualisiert wöchentlich nur das fällige indexierte Gesetz und lässt MKH/
     },
   });
   expect(leseBannerStand()).toEqual([]);
-  expect(mKH.verarbeitungszeit).toEqual(ALT);
-  expect(mKN.verarbeitungszeit).toBeUndefined();
+  expect(mKH.quellabrufzeit).toEqual(ALT);
+  expect(mKN.quellabrufzeit).toBeUndefined();
   io.lesen.mockClear();
   await zeit(STUNDE - 10_000);
-  expect(indexLesen()).toBeGreaterThan(0); // MKH/MKN bleiben fällig, das bestätigte Gesetz nicht.
+  // Der globale Direktzeitpunkt ist fortgeschrieben; MKH/MKN warten auf den nächsten regulären Lauf.
+  expect(indexLesen()).toBe(0);
   expect(io.fetch).toHaveBeenCalledTimes(1);
   expect(leseBannerStand()).toEqual([]);
   await zeit(WOCHE);
   expect(io.fetch).toHaveBeenCalledTimes(2);
 });
 it('registriert und liest ohne fällige Gesetze weder zuerst noch stündlich oder bei Bestandsereignissen', async () => {
-  await mount([{ ...grundgesetz, verarbeitungszeit: JETZT }]);
+  await mount([{ ...grundgesetz, quellabrufzeit: JETZT }]);
   await zeit(STUNDE);
   io.listener.get('gesetze-geaendert')?.forEach((fn) => fn({ payload: {} }));
   expect(befehle('import_aktualisierung_automatisch_starten')).toHaveLength(0);
@@ -312,11 +327,12 @@ it('registriert und liest ohne fällige Gesetze weder zuerst noch stündlich ode
   expect(io.fetch).not.toHaveBeenCalled();
 });
 it('prüft auch ein nie geprüftes Gesetz und erneuert ohne Indexeintrag keine Prüfzeit', async () => {
-  await mount([{ ...grundgesetz, kurztitel: 'MKH', verarbeitungszeit: undefined }]);
+  await mount([{ ...grundgesetz, kurztitel: 'MKH', quellabrufzeit: undefined }]);
   expect(befehle('import_aktualisierung_automatisch_starten')).toHaveLength(1);
   expect(indexLesen()).toBeGreaterThan(0);
   expect(io.fetch).not.toHaveBeenCalled();
   expect(befehle('atomar_datei_schreiben')).toHaveLength(0);
+  expect(befehle('aktualisiere_gesetzesmetadaten')).toHaveLength(0);
 });
 it('meldet einen unlesbaren Index einmal je Fenster dauerhaft und ohne Broadcast', async () => {
   io.lesen.mockRejectedValue(new Error('defekt'));
@@ -339,7 +355,10 @@ it('meldet einen unlesbaren Index einmal je Fenster dauerhaft und ohne Broadcast
   expect(leseBannerStand()).toHaveLength(2);
 });
 it('hält die Registrierung während des verzögerten Indexlesens und stellt weitere Fenster und Auslöser ohne Arbeit zurück', async () => {
-  io.dateien.set('gesetze/TestG_de-bund.xml', '<gesetz/>');
+  io.dateien.set(
+    'gesetze/TestG_de-bund.xml',
+    '<gesetz><infos><kurztitel>TestG</kurztitel><normgeber>de-bund</normgeber><quellabrufzeit>2026-10-01T12:00:00Z</quellabrufzeit></infos></gesetz>',
+  );
   let freigeben!: () => void;
   const warten = new Promise<void>((resolve) => {
     freigeben = resolve;
@@ -360,7 +379,9 @@ it('hält die Registrierung während des verzögerten Indexlesens und stellt wei
   );
   await zeit(10_000);
   expect(io.registriert).toBe(true);
-  expect(befehle('import_aktualisierung_automatisch_starten')).toHaveLength(2);
+  // Das zweite Fenster scheitert schon an der appweiten Voll-Lauf-Sperre.
+  expect(befehle('app_vorgang_beginnen')).toHaveLength(2);
+  expect(befehle('import_aktualisierung_automatisch_starten')).toHaveLength(1);
   expect(io.lesen).toHaveBeenCalledTimes(1);
   expect(io.fetch).not.toHaveBeenCalled();
   await zeit(STUNDE);
@@ -420,7 +441,7 @@ it.each(['unlesbar', 'leer', 'quellenfehler'] as const)(
     expect(befehle('import_aktualisierung_starten')).toHaveLength(0);
   },
 );
-it('übernimmt unveränderte Prüfzeiten nur lokal: ein offenes zweites Fenster wiederholt später, ein neues liest den gespeicherten Stand', async () => {
+it('P28-A3: zwei Fenster führen einen Lauf aus; erst der nächste reguläre Direktlauf prüft erneut, ein neues Fenster startet vorher keinen', async () => {
   const gesetz = await bestand();
   let freigeben!: () => void;
   const warten = new Promise<void>((resolve) => {
@@ -449,32 +470,22 @@ it('übernimmt unveränderte Prüfzeiten nur lokal: ein offenes zweites Fenster 
   });
   expect(io.fetch).toHaveBeenCalledTimes(1);
   expect(io.emit.mock.calls.some(([, name]) => name === 'gesetze-geaendert')).toBe(false);
+  // Das zweite Fenster sieht den alten lokalen Stand, der globale Zeitpunkt verhindert den Doppellauf.
   await zeit(STUNDE - 10_000);
-  expect(io.fetch).toHaveBeenCalledTimes(2);
+  expect(io.fetch).toHaveBeenCalledTimes(1);
   const gespeichert = await ladeAlleGesetze();
-  expect(gespeichert.at(0)?.verarbeitungszeit?.getTime()).toBeGreaterThanOrEqual(JETZT.getTime());
-  await act(async () => dom.root.render(null));
-  io.lesen.mockClear();
-  io.invoke.mockClear();
-  await mount(gespeichert);
-  expect(befehle('import_aktualisierung_automatisch_starten')).toHaveLength(0);
-  expect(indexLesen()).toBe(0);
-  expect(io.fetch).toHaveBeenCalledTimes(2);
+  expect(gespeichert.at(0)?.quellabrufzeit?.getTime()).toBeGreaterThanOrEqual(JETZT.getTime());
 
   await act(async () => dom.root.render(null));
-  const mKH = { ...gesetz, kurztitel: 'MKH' };
-  const mKN = { ...gesetz, kurztitel: 'MKN', verarbeitungszeit: undefined };
-  const dateienVorher = new Map(io.dateien);
+  const mKN = { ...gesetz, kurztitel: 'MKN', quellabrufzeit: undefined };
   io.lesen.mockClear();
   io.invoke.mockClear();
-  await mount([...gespeichert, mKH, mKN]);
+  await mount([...gespeichert, mKN]);
+  expect(befehle('app_vorgang_beginnen')).toHaveLength(0);
+  expect(indexLesen()).toBe(0);
+  await zeit(WOCHE);
   expect(befehle('import_aktualisierung_automatisch_starten')).toHaveLength(1);
-  expect(indexLesen()).toBeGreaterThan(0);
   expect(io.fetch).toHaveBeenCalledTimes(2);
-  expect(befehle('atomar_datei_schreiben')).toHaveLength(0);
-  expect(io.dateien).toEqual(dateienVorher);
-  expect(mKH.verarbeitungszeit).toEqual(ALT);
-  expect(mKN.verarbeitungszeit).toBeUndefined();
   expect(leseBannerStand()).toEqual([]);
 });
 

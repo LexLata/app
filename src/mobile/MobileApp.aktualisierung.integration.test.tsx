@@ -10,6 +10,7 @@ import {
   mobileAppTestumgebung,
   offeneOverlayArten,
   tippe,
+  verlasseEingabe,
 } from '@/test/mobile/mobileAppTestumgebung';
 
 import { warteAufSpeicherBatchAbschluss } from '@/lib/persistenz/gesetz/gesetz.index';
@@ -38,6 +39,11 @@ function mitText<T extends HTMLElement>(wurzel: ParentNode, selektor: string, te
 const knopf = (wurzel: ParentNode, text: string) =>
   mitText<HTMLButtonElement>(wurzel, 'button', text);
 
+const datenbankhaken = (wurzel: ParentNode) =>
+  [...wurzel.querySelectorAll('label')]
+    .find((label) => label.textContent?.includes('über die LexLata-Datenbank aktualisieren'))
+    ?.querySelector<HTMLInputElement>('input[type="checkbox"]');
+
 async function klicke(element: HTMLElement | null | undefined) {
   assert(element);
   await act(async () => element.click());
@@ -56,15 +62,17 @@ async function oeffneAusMenue() {
 const vermerk = 'Zuletzt geändert durch ein sehr ausführlich bezeichnetes Änderungsgesetz';
 beforeEach(() => {
   nativ.fetch.mockReset();
+  // Die Fälle betreffen den Direktweg; Datenbankfälle setzen das Intervall ausdrücklich.
+  localStorage.setItem('lexlata.datenbankAktualisierungsintervall', 'nie');
   dom.host.ownerDocument.body.append(dom.host);
   io.dateien.set(
     'gesetze/BGB_de-bund.xml',
-    `<gesetz><infos><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><stand><aenderungsvermerk>${vermerk}</aenderungsvermerk></stand><normgeber>de-bund</normgeber></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text>Anfang</text></norm></inhalt></gesetz>`,
+    `<gesetz><infos><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><stand><aenderungsvermerk>${vermerk}</aenderungsvermerk></stand><normgeber>de-bund</normgeber><quellabrufzeit>2020-01-01T00:00:00Z</quellabrufzeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text>Anfang</text></norm></inhalt></gesetz>`,
   );
   for (const titel of ['GG', 'Fehlt']) {
     io.dateien.set(
       `gesetze/${titel}_de-bund.xml`,
-      `<gesetz><infos><kurztitel>${titel}</kurztitel><normgeber>de-bund</normgeber></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text>Text</text></norm></inhalt></gesetz>`,
+      `<gesetz><infos><kurztitel>${titel}</kurztitel><normgeber>de-bund</normgeber><quellabrufzeit>2020-01-01T00:00:00Z</quellabrufzeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text>Text</text></norm></inhalt></gesetz>`,
     );
   }
   io.dateien.set(
@@ -138,6 +146,11 @@ it('legt Suchfeld und scrollende Aktionen auseinander und bewahrt die Ansicht un
 it('beansprucht Cmd+R nur ohne fokussierte Eingabe und außerhalb der Komposition', async () => {
   await starten();
   await vi.waitFor(() => expect(dom.host.querySelector('[aria-label="Menü"]')).not.toBeNull());
+  // Das Suchfeld der Hauptansicht ist nach dem Start fokussiert und behält Cmd+R.
+  const suchfeld = dom.host.querySelector('input');
+  expect(document.activeElement).toBe(suchfeld);
+  expect(await drueckeMobileTaste('r', { metaKey: true })).toBe(false);
+  await verlasseEingabe();
   expect(await drueckeMobileTaste('r', { ctrlKey: true })).toBe(false);
   expect(await drueckeMobileTaste('r', { metaKey: true, isComposing: true })).toBe(false);
   expect(await drueckeMobileTaste('r', { metaKey: true })).toBe(true);
@@ -167,12 +180,14 @@ it('erhält den Sammelauftrag nach Schließen, öffnet ihn per Kürzel erneut un
   const suche = ansicht.querySelector('input');
   assert(suche);
   await tippe(suche, 'BGB');
+  await klicke(datenbankhaken(ansicht));
+  expect(datenbankhaken(ansicht)?.checked).toBe(false);
   await klicke(knopf(ansicht, '1 Gesetz aktualisieren'));
   await vi.waitFor(() => expect(nativ.fetch).toHaveBeenCalledOnce());
   expect(nativ.fetch.mock.calls[0]?.[0]).toContain('/bgb/');
   expect(ansicht.querySelector('[role="status"]')?.textContent).toContain('0 von 1');
   expect(ansicht.querySelector('progress, [role="progressbar"]')).toBeNull();
-  expect(ansicht.textContent).not.toContain('Zuletzt aktualisiert:');
+  expect(ansicht.textContent).not.toContain('Zuletzt geprüft:');
   await klicke(ansicht.querySelector<HTMLElement>('[aria-label="Zurück"]'));
   expect(arten()).toEqual(['menue']);
   expect(netzsignale[0]?.aborted).toBe(false);
@@ -184,16 +199,70 @@ it('erhält den Sammelauftrag nach Schließen, öffnet ihn per Kürzel erneut un
   expect(aktiv('aktualisieren')).toBe(wieder);
   await klicke(knopf(wieder, 'Aktualisierung abbrechen'));
   await vi.waitFor(() => expect(wieder.textContent).toContain('Aktualisierung abgebrochen'));
-  expect(wieder.textContent).toContain('Zuletzt aktualisiert:');
+  expect(wieder.textContent).toContain('Zuletzt geprüft:');
   expect(netzsignale[0]?.aborted).toBe(true);
   expect(nativ.fetch).toHaveBeenCalledOnce();
   expect(arten()).toEqual(['menue', 'aktualisieren']);
+});
+
+it('bricht die Sammelaktion mit gesetztem Datenbankhaken ohne Gesetzesabruf ab, wenn der Datenbankindex fehlt', async () => {
+  const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+  await starten();
+  const ansicht = await oeffneAusMenue();
+  expect(datenbankhaken(ansicht)?.checked).toBe(true);
+  await klicke(knopf(ansicht, 'Alle aktualisieren'));
+  await vi.waitFor(() =>
+    expect(ansicht.textContent).toContain('Die LexLata-Datenbank ist derzeit nicht erreichbar.'),
+  );
+  expect(ansicht.textContent).toContain('entfernen Sie den Haken');
+  // Nur der gescheiterte Indexabruf, kein Gesetzesabruf.
+  expect(nativ.fetch.mock.calls.map(([url]) => url)).toEqual([
+    'https://raw.githubusercontent.com/lexlata/gesetze/main/datenbankindex.xml',
+  ]);
+  expect(knopf(ansicht, 'Alle aktualisieren')?.disabled).toBe(false);
+  fehler.mockRestore();
+});
+
+it('P30-A1: startet mit den Standardwerten die Datenbankautomatik mit genau einem Indexabruf', async () => {
+  localStorage.removeItem('lexlata.datenbankAktualisierungsintervall');
+  const invoke = io.invoke.getMockImplementation();
+  io.invoke.mockImplementation(async (name, args) =>
+    name === 'import_aktualisierung_automatisch_starten'
+      ? args?.vorgangskennung
+      : invoke?.(name, args),
+  );
+  const fehler = vi.spyOn(console, 'error').mockImplementation(() => {});
+  nativ.fetch.mockRejectedValue(new Error('offline'));
+  await starten();
+  await vi.waitFor(() => expect(nativ.fetch).toHaveBeenCalled());
+  expect(nativ.fetch.mock.calls[0]?.[0]).toBe(
+    'https://raw.githubusercontent.com/lexlata/gesetze/main/datenbankindex.xml',
+  );
+  fehler.mockRestore();
+});
+
+it('P30-A1/A3: blendet bei ausgeschalteter LexLata-Datenbank den Haken aus und ruft keinen Index ab', async () => {
+  localStorage.setItem('lexlata.datenbankVerwenden', 'false');
+  localStorage.setItem('lexlata.datenbankAktualisierungsintervall', 'stuendlich');
+  localStorage.setItem('lexlata.direktAktualisierungsintervall', 'nie');
+  nativ.fetch.mockRejectedValue(new Error('offline'));
+  await starten();
+  const ansicht = await oeffneAusMenue();
+  expect(datenbankhaken(ansicht)).toBeUndefined();
+  await klicke(knopf(ansicht, 'Alle aktualisieren'));
+  await vi.waitFor(() => expect(knopf(ansicht, 'Alle aktualisieren')?.disabled).toBe(false));
+  expect(nativ.fetch.mock.calls.map(([url]) => String(url))).not.toContainEqual(
+    expect.stringContaining('lexlata/gesetze'),
+  );
+  expect(nativ.fetch).toHaveBeenCalled();
+  expect(localStorage.getItem('lexlata.datenbankAktualisierungsintervall')).toBe('stuendlich');
 });
 
 it('zeigt den Indexfehler und sperrt Aktualisierungen, wenn der Index unlesbar bleibt', async () => {
   io.dateien.set('importindizes/de-bund.xml', '<defekt/>');
   io.dateien.set('resources/importindizes/de-bund.xml', '<defekt/>');
   await starten();
+  await verlasseEingabe();
   expect(await drueckeMobileTaste('r', { metaKey: true })).toBe(true);
   const ansicht = aktiv('aktualisieren');
   assert(ansicht);
@@ -281,8 +350,9 @@ it('startet Automatik nach Bestandsbereitschaft ohne Overlay und bricht die Quel
   );
   await starten();
   await vi.waitFor(() => expect(nativ.fetch).toHaveBeenCalledOnce());
-  expect(nativ.fetch.mock.calls[0]?.[0]).toContain('/Teilliste_A.html');
+  expect(nativ.fetch.mock.calls[0]?.[0]).toContain('/gii-toc.xml');
   expect(arten()).toEqual([]);
+  await verlasseEingabe();
   expect(await drueckeMobileTaste('r', { metaKey: true })).toBe(true);
   const ansicht = aktiv('aktualisieren');
   assert(ansicht);
@@ -299,7 +369,7 @@ it('startet Automatik nach Bestandsbereitschaft ohne Overlay und bricht die Quel
     'Aktualisierung abgebrochen',
   );
   expect(nativ.fetch).toHaveBeenCalledOnce();
-  expect(localStorage.getItem('lexlata.autoAktualisierungIntervall')).toBeNull();
+  expect(localStorage.getItem('lexlata.direktAktualisierungsintervall')).toBeNull();
 });
 
 it('übernimmt die automatisch geänderte aktive Fassung und behält bei unveränderter Prüfung die Textansicht', async () => {
@@ -322,7 +392,7 @@ it('übernimmt die automatisch geänderte aktive Fassung und behält bei unverä
   });
   const lieferungen: string[] = [];
   nativ.fetch.mockImplementation(async (url: string) => {
-    if (url.endsWith('Teilliste_A.html')) return new Response(null);
+    if (url.endsWith('gii-toc.xml')) return new Response(null);
     if (!url.includes('/bgb/')) return { ok: false, status: 404 };
     lieferungen.push(url);
     await ersteLieferung;
@@ -343,6 +413,7 @@ it('übernimmt die automatisch geänderte aktive Fassung und behält bei unverä
   await vi.waitFor(() => expect(dom.host.textContent).toContain('Anfang'));
   await vi.waitFor(() => expect(lieferungen).toHaveLength(1));
   expect(arten()).toEqual([]);
+  await verlasseEingabe();
   expect(await drueckeMobileTaste('r', { metaKey: true })).toBe(true);
   const ansicht = aktiv('aktualisieren');
   const suche = ansicht?.querySelector('input');
@@ -412,7 +483,7 @@ it('überspringt eine unerreichbare Quelle ohne Abschlussbanner und gibt den Vor
 });
 
 it('übernimmt das Aktualisierungsintervall erst nach Abschluss der Einstellungen', async () => {
-  localStorage.setItem('lexlata.autoAktualisierungIntervall', 'nie');
+  localStorage.setItem('lexlata.direktAktualisierungsintervall', 'nie');
   const invoke = io.invoke.getMockImplementation();
   io.invoke.mockImplementation(async (name, args) =>
     name === 'import_aktualisierung_automatisch_starten'
@@ -430,6 +501,7 @@ it('übernimmt das Aktualisierungsintervall erst nach Abschluss der Einstellunge
   };
   await starten();
   expect(nativ.fetch).not.toHaveBeenCalled();
+  await verlasseEingabe();
   expect(await drueckeMobileTaste(',', { metaKey: true })).toBe(true);
   const einstellungen = aktiv('einstellungen');
   assert(einstellungen);
@@ -442,11 +514,11 @@ it('übernimmt das Aktualisierungsintervall erst nach Abschluss der Einstellunge
   // Zwischenwert: keine Prüfung bei Rückkehr in den Vordergrund.
   await kehreZurueck();
   expect(nativ.fetch).not.toHaveBeenCalled();
-  expect(localStorage.getItem('lexlata.autoAktualisierungIntervall')).toBe('nie');
+  expect(localStorage.getItem('lexlata.direktAktualisierungsintervall')).toBe('nie');
 
   await klicke(einstellungen.querySelector<HTMLElement>('[aria-label="Zurück"]'));
   expect(arten()).toEqual([]);
-  expect(localStorage.getItem('lexlata.autoAktualisierungIntervall')).toBe('taeglich');
+  expect(localStorage.getItem('lexlata.direktAktualisierungsintervall')).toBe('taeglich');
   expect(nativ.fetch).not.toHaveBeenCalled();
   await kehreZurueck();
   await vi.waitFor(() => expect(nativ.fetch).toHaveBeenCalledOnce());

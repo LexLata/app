@@ -3,10 +3,12 @@
 Weitere Begriffe nach Thema in `docs/glossar/`; bei Arbeit im Thema zusätzlich lesen:
 
 - `markierungen.md`: Markierungs-Datenmodell und Konfliktbegriffe (auch bei Markierungs-Oberfläche in components und hooks)
-- `oeffnen-und-import.md`: Suchtreffer, Importangebote, Quelldateien, EU-Rechtsbegriffe
+- `oeffnen-und-import.md`: Suchtreffer, Importangebote, Quelldateien, Erstimport, EU-Rechtsbegriffe einschließlich Fassungsarten
 - `navigation.md`: Verlauf (Sprung, Schritt, Nachtragen), Normzeile, Klappen
 - `laden-und-tabs.md`: Laden bei Bedarf, Suchverzeichnisabgleich, App-Start, Fensterstart, Tabs
+- `aktualisierung.md`: Zeitstempel, LexLata-Datenbank, Aktualisierungswege, Grundbestand
 - `veroeffentlichung.md`: Codesignierung, Notarisierung und Updatesignatur
+- `synchronisierung.md`: Bestände, Datenarten, Kennungen, Synchronisierungskonflikte
 - `mobile.md`: Plattformart, Teiloverlay, ausgewählte Gesetze
 - siehe [mod](/.agents/skills/mod/SKILL.md) zu Architektur- und Modulbegriffen
 
@@ -45,14 +47,15 @@ Weitere Begriffe nach Thema in `docs/glossar/`; bei Arbeit im Thema zusätzlich 
 - nichtamtlicher Titel = selbst erstellter Titel für eine Norm, die im GesetzesXML keinen amtlichen Titel (keinen titel-Tag) hat
 - nichtamtlicheTitelXML = Datei in der für ein spezifisches Gesetz nichtamtliche Titel gespeichert werden
 - Importindex = Verzeichnis der zum Import verfügbaren Rechtstexte eines Normgebers mit Abrufkennungen, Lang- und Kurztiteln
-- Suchverzeichnis = abgeleitete Datei mit einem Eintrag je installiertem Gesetz; Grundlage des Öffnen-Overlays und der Gesetzeslisten
+- Suchverzeichnis = abgeleitete Datei mit einem Eintrag je installiertem Gesetz; Grundlage für den Normmodus und die Gesetzeslisten
 - Backup = vom Programm selbst im Datenordner geführte Kopie von Nutzerdaten zur Wiederherstellung nach Datenverlust. Abgrenzung: Export (vom Nutzer ausgelöst)
+- Markierungs- und Favoritenbackup = automatisch erstelltes ZIP mit dem vollständigen Markierungs- und Favoritenbestand; Abgrenzung: Einstellungen-Backup, Sicherung (.bak)
 - Sicherung = vom Programm im Datenordner abgelegter Originalstand einer Datei (.bak), bevor es sie wegen Beschädigung oder abweichender Schemaversion überschreibt, ersetzt oder automatisch löscht
 - abgeleitete Daten = aus den Gesetzesdateien jederzeit neu erzeugbare Daten, z. B. das Suchverzeichnis. Abgrenzung: Nutzerdaten
-- Entwicklerlauf = per npm-Befehl gestarteter Lauf, der Quelldateien beschafft, GesetzesXML erzeugt oder Präfixstrukturen auswertet; kein Teil der Nutzerfunktionen
+- Entwicklerlauf = CLI-Werkzeug zum Beschaffen, Erzeugen, Zusammenstellen und Auswerten von Gesetzen und abgeleiteten Daten; kein Teil der Nutzerfunktionen
 - Schemaversion = die Version eines LexLata-Formats steht im Wurzelelement der XML (zB version="1"); Abgrenzung: Version der XML-Deklaration; App-Version
 - App-Version = die installierte Version von LexLata selbst, angezeigt als Versionsnummer (z. B. 1.4.2). Abgrenzung: Schemaversion
-- App-Update = neue App-Version von LexLata, die die App über die GitHub-Releases findet und nach Bestätigung installiert. Abgrenzung: Aktualisierung (Gesetze)
+- App-Update = neue App-Version von LexLata, die über den jeweiligen Distributionskanal installiert werden kann. Abgrenzung: Aktualisierung (Gesetze)
 
 ## Markierungen und Annotationen
 
@@ -71,24 +74,25 @@ Weitere Begriffe nach Thema in `docs/glossar/`; bei Arbeit im Thema zusätzlich 
 - Hauptfenster = Fenster mit der Hauptansicht; Overlays und Banner erscheinen darin darüber; mehrere Hauptfenster sind möglich
 - Hilfsfenster = eigenständige Fenster mit ergänzender Aufgabe (zB Einstellungen, Kommentarfenster)
 
-- Hauptansicht = Tableiste, Seitenleisten und Gesetzestextansicht (ohne geöffnetes Gesetz die Willkommensansicht). Abgrenzung: Overlay und Banner (liegen darüber)
-- Gesetzestextansicht = Darstellung des Gesetzes eines Tabs, je Tab eine eigene, mit StrukturKontextLeiste und Auswahlleiste
+- Hauptansicht = Gesetzestextansicht und Seitenleisten (auf Mobile nur eine), auf Desktop zusätzlich Tableiste; ohne geöffnetes Gesetz Willkommensansicht (Desktop) bzw. Suchansicht (Mobile). Abgrenzung: Overlay und Banner (liegen darüber)
+- Gesetzestextansicht = Darstellung eines Gesetzes mit StrukturKontextLeiste und bedarfsweise Auswahlleiste; auf Desktop je Tab eine eigene
 - StrukturKontextLeiste = obere Leiste, zeigt dem Nutzer, unter welchen Überschriften er sich befindet
-- Auswahlleiste = die Leiste erscheint über der Auswahl im Gesetzestext, bietet Markier- und Kopierfunktionen
+- Auswahlleiste = Leiste mit Markier- und Kopierfunktionen bei einer Textauswahl im Gesetzestext
 - Zitat = Normangabe als Text, z.B. "§ 433 Abs. 1 BGB", kann über die Auswahlleiste kopiert werden. Abgrenzung: Verweismarkierung (gespeichert) und getaggter Verweis (Teil des Rechtstextes)
-- Favoriten = werden pro Gesetz gespeichert
-- Lesezeichen = werden gesetzesübergreifend gespeichert
-- Seitenleiste der Hauptansicht = Leiste am linken oder rechten Rand der Hauptansicht; nimmt Favoritenleiste, Lesezeichenleiste und Schnellaktionen auf
-- Seitenleisten-Tastenkürzel = Tastenkürzel zum Öffnen von Favoriten (Buchstaben) und Lesezeichen (⌥+Ziffer); nur bei aktivierter Einstellung wirksam
+- Favoriten = pro Gesetz gespeicherte Normen für den schnellen Zugriff
+- Lesezeichen = gesetzesübergreifend gespeicherte Normen für den schnellen Zugriff
+- Seitenleiste der Hauptansicht = Leiste am linken oder rechten Rand der Hauptansicht mit Schnellaktionen; auf Desktop auch Favoritenleiste und Lesezeichenleiste
+- Seitenleisten-Tastenkürzel = Desktop-Tastenkürzel zum Öffnen von Favoriten (Buchstaben) und Lesezeichen (⌥+Ziffer); nur bei aktivierter Einstellung wirksam
 - Schnellaktionen = Symbole in der Seitenleiste der Hauptansicht für die wichtigsten Appaktionen
 - Einführung = geführter Ablauf zur Bedienung der Hauptansicht, in dem je Schritt nur die erklärte Aktion bedienbar ist
 - aktives Element = das durch Aufruf, Klick, Scrollen oä aktivierte Element; wird zB zum Speichern von Favoriten und Lesezeichen verwendet
 
-- Overlay = vorübergehende Ebene innerhalb des Hauptfensters, die zusätzliche Inhalte oder Bedienmöglichkeiten über der Hauptansicht zeigt
-- Öffnen-Overlay = Overlay zum Öffnen eines Gesetzes oder einer Norm durch Eingabe; importiert bei Bedarf. In der Bedienoberfläche „Gesetz oder Norm öffnen“
+- Overlay = vorübergehende Ebene über der Hauptansicht oder einem anderen Overlay mit zusätzlichen Inhalten oder Bedienmöglichkeiten
+- Suchansicht = Bedienoberfläche mit zwei Suchmodi: Normmodus zum Öffnen von Gesetzen und Normen (mit Import bei Bedarf) und Volltextmodus zur Volltextsuche
+- Suchbereich = aktives Gesetz oder alle installierten Gesetze; betrifft den Volltextmodus
 - Volltextsuche = Suche nach Text in den Normen eines Gesetzes oder aller installierten Gesetze
-- Gesetzesübersicht = Overlay zur Verwaltung der Gesetze (Öffnen, Löschen, Exportieren, Gesetzeskurzbefehle)
-- Gesetzeskurzbefehl = benutzerdefinierte Tastenkombination zum Öffnen eines bestimmten Gesetzes; in der Gesetzesübersicht kurz „Kurzbefehl"
-- Banner = vorübergehende Benachrichtigung innerhalb eines Hauptfensters
+- Gesetzesübersicht = Overlay zur Verwaltung der Gesetze (Öffnen, Löschen, Exportieren; auf Desktop auch Gesetzeskurzbefehle)
+- Gesetzeskurzbefehl = benutzerdefinierte Desktop-Tastenkombination zum Öffnen eines bestimmten Gesetzes; in der Gesetzesübersicht kurz „Kurzbefehl"
+- Banner = Benachrichtigung über der App-Oberfläche, gegebenenfalls mit Aktionen
 - Verlauf = Liste der zuletzt besuchten Elemente; auf dem Desktop je Tab geführt, auf Mobile für die Hauptansicht
-- Sitzungswiederherstellung = Fenster, Position, Größe und Tabs der letzten Sitzung beim App-Start wiederherstellen. Abgrenzung: Backup-Wiederherstellung (nach Datenverlust); Wiederöffnen eines geschlossenen Tabs (⇧⌘T)
+- Sitzungswiederherstellung = auf Desktop Fenster, Position, Größe und Tabs der letzten Sitzung beim App-Start wiederherstellen. Abgrenzung: Backup-Wiederherstellung (nach Datenverlust); Wiederöffnen eines geschlossenen Tabs (⇧⌘T)

@@ -10,6 +10,7 @@ import { IMPORTINDEX_KATEGORIEN, NORMGEBER_EU } from '@/lib/domain/gesetz/normge
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { istDurchfuehrungsakt } from '@/lib/domain/gesetz/euRechtsakt';
 import { anfrageFuerKurztitelAbPosition } from '@/lib/domain/app/oeffnen/oeffnenAnfrage';
+import { gesetzesrangNachSchluessel } from '@/lib/domain/app/oeffnen/gesetzesrangliste';
 import { suchnamenFuerEintrag, type Suchname } from './oeffnenNamen';
 
 export type ImportindexEintraege = Record<ImportindexKategorie, ImportindexSucheEintrag[]>;
@@ -34,26 +35,29 @@ export function bereiteImportindexVor(
   }
   const vorhanden = nachQuelle.get(quelle);
   if (vorhanden) return vorhanden;
-  const kandidaten = eindeutigAbrufbareEintraege(eintraege).map((eintrag, reihenfolge) => ({
-    eintrag,
-    reihenfolge,
-    quelle,
-    normgeber: quelle === NORMGEBER_EU ? (eintrag.normgeber ?? quelle) : quelle,
-    referenz: gesetzesreferenzSchluessel({
-      kurztitel: eintrag.kurztitel.trim(),
-      normgeber: eintrag.normgeber ?? quelle,
-    }),
-    originalReferenz: gesetzesreferenzSchluessel({
+  const kandidaten = eindeutigAbrufbareEintraege(eintraege).map((eintrag, reihenfolge) => {
+    const normgeber = eintrag.normgeber ?? quelle;
+    const originalReferenz = gesetzesreferenzSchluessel({
       kurztitel: eintrag.kurztitel,
-      normgeber: eintrag.normgeber ?? quelle,
-    }),
-    titel: {
-      kurz: kurztitelVergleichsform(eintrag.kurztitel).trim(),
-      lang: kurztitelVergleichsform(eintrag.langtitel),
-    },
-    namen: suchnamenFuerEintrag(eintrag, quelle),
-    durchfuehrungsakt: quelle === NORMGEBER_EU && istDurchfuehrungsakt(eintrag.typ),
-  }));
+      normgeber,
+    });
+    const referenz = gesetzesreferenzSchluessel({ kurztitel: eintrag.kurztitel.trim(), normgeber });
+    return {
+      eintrag,
+      quelle,
+      normgeber,
+      referenz,
+      originalReferenz,
+      reihenfolge,
+      rang: gesetzesrangNachSchluessel(originalReferenz),
+      titel: {
+        kurz: kurztitelVergleichsform(eintrag.kurztitel).trim(),
+        lang: kurztitelVergleichsform(eintrag.langtitel),
+      },
+      namen: suchnamenFuerEintrag(eintrag, quelle),
+      durchfuehrungsakt: quelle === NORMGEBER_EU && istDurchfuehrungsakt(eintrag.typ),
+    };
+  });
   const nachReferenz = new Map<string, ImportindexKandidat>();
   const nachSuchname = new Map<string, Suchnamenszuordnung[]>();
   for (const kandidat of kandidaten) {
@@ -75,6 +79,7 @@ export function bereiteImportindexVor(
 }
 export type ImportindexKandidat = {
   eintrag: ImportindexSucheEintrag;
+  rang: number;
   reihenfolge: number;
   quelle: ImportindexKategorie;
   normgeber: string;

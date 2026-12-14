@@ -10,15 +10,21 @@ export type GesetzDateiFormat = 'bja-xml' | 'kanonisch-xml' | 'html-bw';
 /** Nachbereitungsfehler melden ausgelassenen Satzaufbau einzelner Normen;
  * das sichere Importergebnis bleibt für Speicherung oder Konfliktentscheidung erhalten. */
 export type GesetzDateiErgebnis =
-  | { art: 'neu' | 'unveraendert'; kurztitel: string; nachbereitungsfehler?: string[] }
+  | {
+      art: 'neu' | 'unveraendert';
+      kurztitel: string;
+      /** Bei neu: gespeicherte Kopfangaben, Grundlage der gezielten Prüfung. */
+      gesetz?: GesetzInfos;
+      nachbereitungsfehler?: string[];
+    }
   | {
       art: 'konflikt';
       kurztitel: string;
       neuesXML: string;
       neuesGesetz: GesetzInfos;
       nachbereitungsfehler?: string[];
-      bestehendeVerarbeitungszeit?: Date;
-      importierteVerarbeitungszeit?: Date;
+      bestehendeQuellabrufzeit?: Date;
+      importierteQuellabrufzeit?: Date;
     }
   | { art: 'fehler'; fehler: ImportFehler };
 

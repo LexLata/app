@@ -19,7 +19,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import fc from 'fast-check';
 import { referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
-import type { taggeVerweise as Tagger } from '@/lib/import/intern/gesetzesxml-nachbereitung/gesetzesxml-nachbereitung.index';
+import type { taggeGesetzesXMLMitKontext as Tagger } from '@/lib/import/intern/gesetzesxml-nachbereitung/gesetzesxml-nachbereitung.index';
 
 const ladeAlleGesetze = vi.fn<() => Promise<GesetzDarstellung[]>>(() => Promise.resolve([]));
 function speichereGesetzImpl(
@@ -35,7 +35,6 @@ const ladeGesetzesXML = vi.fn<(referenz: Gesetzesreferenz) => Promise<string | n
 );
 vi.mock('@/lib/persistenz/gesetz/gesetz.index', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()),
-  leseAbgeglichenesSuchverzeichnis: async () => ({ abgeglichen: true, eintraege: [] }),
   GesetzSpeicherFolgefehler: (
     await importOriginal<typeof import('@/lib/persistenz/gesetz/gesetz.index')>()
   ).GesetzSpeicherFolgefehler,
@@ -73,13 +72,14 @@ vi.mock('@/lib/import/intern/importindexbestand/importindexbestand.index', () =>
 // Identität als Default: die meisten Tests hier prüfen die Vergleichs-/
 // Kategorisierungslogik von taggeUndSpeichereGesetzesXML, nicht das
 // Tagging selbst (siehe verweisTagger.test.ts). Einzelne Tests überschreiben
-// dies, um die Weiterleitung an taggeVerweise zu prüfen.
-const taggeVerweise = vi.fn<typeof Tagger>((xml) => xml);
+// dies, um die Ergebnis der Nachbereitung zu prüfen.
+const taggeGesetzesXMLMitKontext = vi.fn<typeof Tagger>(async (xml) => xml);
 vi.mock(
   '@/lib/import/intern/gesetzesxml-nachbereitung/gesetzesxml-nachbereitung.index',
   async (importOriginal) => ({
     ...(await importOriginal<Record<string, unknown>>()),
-    taggeVerweise: (...args: Parameters<typeof Tagger>) => taggeVerweise(...args),
+    taggeGesetzesXMLMitKontext: (...args: Parameters<typeof Tagger>) =>
+      taggeGesetzesXMLMitKontext(...args),
   }),
 );
 
@@ -88,13 +88,13 @@ vi.mock('@tauri-apps/api/core', () => ({
   invoke: (...args: unknown[]) => invoke(...args),
 }));
 
-import { taggeUndSpeichereGesetzesXML, taggeGesetzesXML } from './importabschluss.index';
+import { taggeUndSpeichereGesetzesXML } from './importabschluss.index';
 import {
   type ImportFortschritt,
   type GesetzImportZielpruefung,
 } from '@/lib/import/intern/importvertrag.types';
-import { gesetzesXMLOhneVeraenderlicheFelder } from './gesetzVergleich';
-import { ermittleFruehesteVerarbeitungszeit } from '@/lib/import/gesetzesimport/gesetzesimport.index';
+import { gesetzesXMLOhneVeraenderlicheFelder } from '@/lib/domain/gesetz/gesetzesXMLReferenz';
+import { ermittleFruehesteQuellabrufzeit } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -102,7 +102,7 @@ beforeEach(() => {
   leseGesamtenImportindex.mockResolvedValue([]);
   ladeGesetzesXML.mockResolvedValue(null);
   speichereGesetz.mockImplementation(speichereGesetzImpl);
-  taggeVerweise.mockImplementation((xml: string) => xml);
+  taggeGesetzesXMLMitKontext.mockImplementation(async (xml) => xml);
   invoke.mockResolvedValue(undefined);
 });
 
@@ -117,7 +117,7 @@ beforeEach(() => {
 function gesetzesXML(opts: {
   id?: string;
   kurztitel: string;
-  verarbeitungszeit?: string;
+  quellabrufzeit?: string;
   letzteNeuerung?: string;
   ausfertigung?: string;
   aenderungsvermerk?: string;
@@ -127,7 +127,7 @@ function gesetzesXML(opts: {
   const {
     id = 'irgendeine-id',
     kurztitel,
-    verarbeitungszeit = '2026-01-01T00:00:00',
+    quellabrufzeit = '2026-01-01T00:00:00',
     letzteNeuerung,
     ausfertigung,
     aenderungsvermerk,
@@ -141,7 +141,7 @@ function gesetzesXML(opts: {
   const stand = standInhalt ? `<stand>${standInhalt}</stand>` : '';
   return `<?xml version="1.0"?><gesetz id="${id}"><infos><langtitel>Testgesetz ${kurztitel}</langtitel><kurztitel>${kurztitel}</kurztitel><normgeber>de-bund</normgeber>${
     ausfertigung ? `<ausfertigung>${ausfertigung}</ausfertigung>` : ''
-  }${stand}<verarbeitungszeit>${verarbeitungszeit}</verarbeitungszeit>${letzteNeuerung ? `<letzteNeuerung>${letzteNeuerung}</letzteNeuerung>` : ''}</infos><inhalt><norm><bezeichnung>§ ${inhaltsMarker}</bezeichnung><absatz></absatz></norm></inhalt></gesetz>`;
+  }${stand}<quellabrufzeit>${quellabrufzeit}</quellabrufzeit>${letzteNeuerung ? `<letzteNeuerung>${letzteNeuerung}</letzteNeuerung>` : ''}</infos><inhalt><norm><bezeichnung>§ ${inhaltsMarker}</bezeichnung><absatz></absatz></norm></inhalt></gesetz>`;
 }
 
 function gesetz(kurztitel: string): GesetzDarstellung {
@@ -159,29 +159,29 @@ function gesetz(kurztitel: string): GesetzDarstellung {
 // ---------------------------------------------------------------------------
 
 describe('gesetzesXMLOhneVeraenderlicheFelder', () => {
-  it('entfernt das komplette <verarbeitungszeit>-Tag samt Inhalt (und - als Nebeneffekt der zweiten Regex - auch das id-Attribut, siehe eigener Test unten)', () => {
+  it('entfernt das komplette <quellabrufzeit>-Tag samt Inhalt (und - als Nebeneffekt der zweiten Regex - auch das id-Attribut, siehe eigener Test unten)', () => {
     const xml =
-      '<gesetz id="x"><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit><inhalt>bleibt</inhalt></gesetz>';
+      '<gesetz id="x"><infos><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit></infos><inhalt>bleibt</inhalt></gesetz>';
     expect(gesetzesXMLOhneVeraenderlicheFelder(xml)).toBe(
-      '<gesetz><inhalt>bleibt</inhalt></gesetz>',
+      '<gesetz><infos></infos><inhalt>bleibt</inhalt></gesetz>',
     );
   });
 
   it('entfernt das id-Attribut des Wurzelelements', () => {
-    const xml = '<gesetz id="beliebige-uuid"><verarbeitungszeit>t</verarbeitungszeit></gesetz>';
+    const xml = '<gesetz id="beliebige-uuid"></gesetz>';
     expect(gesetzesXMLOhneVeraenderlicheFelder(xml)).toBe('<gesetz></gesetz>');
   });
 
-  it('zwei ansonsten identische XML mit unterschiedlicher id UND verarbeitungszeit werden gleich', () => {
+  it('zwei ansonsten identische XML mit unterschiedlicher id UND quellabrufzeit werden gleich', () => {
     const a = gesetzesXML({
       id: 'uuid-a',
       kurztitel: 'BGB',
-      verarbeitungszeit: '2026-01-01T00:00:00',
+      quellabrufzeit: '2026-01-01T00:00:00',
     });
     const b = gesetzesXML({
       id: 'uuid-b',
       kurztitel: 'BGB',
-      verarbeitungszeit: '2026-06-15T12:30:00',
+      quellabrufzeit: '2026-06-15T12:30:00',
     });
     expect(gesetzesXMLOhneVeraenderlicheFelder(a)).toBe(gesetzesXMLOhneVeraenderlicheFelder(b));
   });
@@ -193,18 +193,22 @@ describe('gesetzesXMLOhneVeraenderlicheFelder', () => {
 
 describe('taggeUndSpeichereGesetzesXML - Erst-Import (istAktualisierung=false, Default)', () => {
   it('speichert immer, ohne ladeGesetzesXML aufzurufen, und liefert kein kategorie-Feld', async () => {
-    const xml = gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' }));
+    const xml = gesetzesXML({
+      kurztitel: 'BGB',
+      letzteNeuerung: '2026-01-01T00:00:00Z',
+    });
 
-    const ergebnis = await taggeUndSpeichereGesetzesXML(xml, 'BGB');
+    const ergebnis = await taggeUndSpeichereGesetzesXML(xml, 'BGB', new Date());
 
     expect(ladeGesetzesXML).not.toHaveBeenCalled();
     expect(speichereGesetz).toHaveBeenCalledWith(
       expect.objectContaining({ kurztitel: 'BGB', normgeber: 'de-bund' }),
-      xml,
+      expect.stringContaining('<importweg>direkt</importweg>'),
     );
     if (ergebnis.art !== 'erfolg') throw new Error('unerwarteter Fehler');
     expect(ergebnis.gesetz).toMatchObject({ kurztitel: 'BGB', normgeber: 'de-bund' });
     expect(ergebnis.gesetz).not.toHaveProperty('id');
+    expect(ergebnis.gesetz.letzteNeuerung).toEqual(ergebnis.gesetz.quellabrufzeit);
   });
 
   it('meldet die Fortschritts-Phasen vertaggen -> speichern -> fertig', async () => {
@@ -212,15 +216,16 @@ describe('taggeUndSpeichereGesetzesXML - Erst-Import (istAktualisierung=false, D
     await taggeUndSpeichereGesetzesXML(
       gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
       'BGB',
+      new Date(),
       (f) => meldungen.push(f.phase),
     );
     expect(meldungen).toEqual(['vertaggen', 'speichern', 'fertig']);
   });
 
   it('gibt einen Fehler zurück (Standardtext), wenn das getaggte XML nicht geparst werden kann', async () => {
-    taggeVerweise.mockReturnValue('kaputt, kein <gesetz>');
+    taggeGesetzesXMLMitKontext.mockResolvedValue('kaputt, kein <gesetz>');
 
-    const ergebnis = await taggeUndSpeichereGesetzesXML('irrelevant', 'BGB');
+    const ergebnis = await taggeUndSpeichereGesetzesXML('irrelevant', 'BGB', new Date());
 
     expect(ergebnis).toEqual({
       art: 'fehler',
@@ -230,11 +235,12 @@ describe('taggeUndSpeichereGesetzesXML - Erst-Import (istAktualisierung=false, D
   });
 
   it('nutzt einen übergebenen individuellen parseFehlerText statt des Standardtexts', async () => {
-    taggeVerweise.mockReturnValue('kaputt, kein <gesetz>');
+    taggeGesetzesXMLMitKontext.mockResolvedValue('kaputt, kein <gesetz>');
 
     const ergebnis = await taggeUndSpeichereGesetzesXML(
       'irrelevant',
       'BGB',
+      new Date(),
       undefined,
       'Eigener Fehlertext',
     );
@@ -249,7 +255,11 @@ describe('taggeUndSpeichereGesetzesXML - Erst-Import (istAktualisierung=false, D
     speichereGesetz.mockRejectedValueOnce(new Error('Datenträger voll'));
 
     await expect(
-      taggeUndSpeichereGesetzesXML(gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })), 'BGB'),
+      taggeUndSpeichereGesetzesXML(
+        gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
+        'BGB',
+        new Date(),
+      ),
     ).resolves.toEqual({
       art: 'fehler',
       fehler: {
@@ -261,7 +271,11 @@ describe('taggeUndSpeichereGesetzesXML - Erst-Import (istAktualisierung=false, D
 
   it('funktioniert ohne fortschritt-Callback (optional)', async () => {
     await expect(
-      taggeUndSpeichereGesetzesXML(gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })), 'BGB'),
+      taggeUndSpeichereGesetzesXML(
+        gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
+        'BGB',
+        new Date(),
+      ),
     ).resolves.not.toThrow();
   });
 });
@@ -271,26 +285,27 @@ describe('taggeUndSpeichereGesetzesXML - Erst-Import (istAktualisierung=false, D
 // ---------------------------------------------------------------------------
 
 describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt UNVERÄNDERT', () => {
-  it('erkennt Gleichheit trotz unterschiedlicher verarbeitungszeit/id und speichert nur den aufgefrischten verarbeitungszeit-Tag (inhaltGeaendert=false)', async () => {
+  it('erkennt Gleichheit trotz unterschiedlicher quellabrufzeit/id und bestätigt den neuen Abrufzeitpunkt bei gleicher letzter Neuerung (inhaltGeaendert=false)', async () => {
     const altesXML = gesetzesXML({
       id: 'alte-uuid',
       kurztitel: 'BGB',
-      verarbeitungszeit: '2026-01-01T00:00:00',
-      letzteNeuerung: '2026-01-01T00:00:00',
-    });
+      quellabrufzeit: '2026-01-01T00:00:00',
+      letzteNeuerung: '2026-01-01T00:00:00Z',
+    }).replace('</infos>', '<importweg>datenbank</importweg></infos>');
     const neuesXML = gesetzesXML({
       id: 'neue-uuid',
       kurztitel: 'BGB',
-      verarbeitungszeit: '2026-06-15T12:00:00',
+      quellabrufzeit: '2026-06-15T12:00:00',
       letzteNeuerung: '2026-06-15T12:00:00',
     });
     ladeGesetzesXML.mockResolvedValue(altesXML);
-    taggeVerweise.mockReturnValue(neuesXML);
+    taggeGesetzesXMLMitKontext.mockResolvedValue(neuesXML);
     vi.setSystemTime(new Date('2026-08-31T10:00:00.000Z'));
 
     const ergebnis = await taggeUndSpeichereGesetzesXML(
       gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
       'BGB',
+      new Date(),
       undefined,
       undefined,
       true,
@@ -301,15 +316,17 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt UNVERÄNDERT', (
     expect(optionenArg?.inhaltGeaendert).toBe(false);
     expect(gesetzArg).toMatchObject({ kurztitel: 'BGB', normgeber: 'de-bund' });
     pruefeXmlWohlgeformtheit(xmlArg);
-    expect(xmlArg).toContain('<verarbeitungszeit>2026-08-31T10:00:00Z</verarbeitungszeit>');
-    expect(xmlArg).toContain('<letzteNeuerung>2026-01-01T00:00:00</letzteNeuerung>');
-    // Der Rest der Datei bleibt das ALTE XML (nur verarbeitungszeit gepatcht):
+    expect(xmlArg).toContain('<quellabrufzeit>2026-08-31T10:00:00Z</quellabrufzeit>');
+    expect(xmlArg).toContain('<letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung>');
+    // Der Rest der Datei bleibt das ALTE XML (nur quellabrufzeit gepatcht):
     expect(gesetzesXMLOhneVeraenderlicheFelder(xmlArg as string)).toBe(
       gesetzesXMLOhneVeraenderlicheFelder(altesXML),
     );
 
     if ('fehler' in ergebnis) throw new Error('unerwarteter Fehler');
     expect(ergebnis.kategorie).toBe('unveraendert');
+    expect(ergebnis.gesetz.importweg).toBe('datenbank');
+    expect(xmlArg).toContain('<importweg>datenbank</importweg>');
 
     vi.useRealTimers();
   });
@@ -317,12 +334,13 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt UNVERÄNDERT', (
   it('meldet die Fortschritts-Phasen speichern ("Prüfzeitpunkt") -> fertig ("keine Neuerungen")', async () => {
     const xml = gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' }));
     ladeGesetzesXML.mockResolvedValue(xml);
-    taggeVerweise.mockReturnValue(xml);
+    taggeGesetzesXMLMitKontext.mockResolvedValue(xml);
 
     const meldungen: ImportFortschritt[] = [];
     await taggeUndSpeichereGesetzesXML(
       gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
       'BGB',
+      new Date(),
       (f) => meldungen.push(f),
       undefined,
       true,
@@ -336,13 +354,14 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt UNVERÄNDERT', (
   it('gibt bei übergebenem bestehendesGesetz eine Kopie mit Bestandsreferenz und Prüfzeitpunkt zurück, ohne neu zu parsen', async () => {
     const xml = gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' }));
     ladeGesetzesXML.mockResolvedValue(xml);
-    taggeVerweise.mockReturnValue(xml);
+    taggeGesetzesXMLMitKontext.mockResolvedValue(xml);
     vi.setSystemTime(new Date('2026-08-31T10:00:00.000Z'));
 
     const bestehendesGesetz = gesetz('BGB');
     const ergebnis = await taggeUndSpeichereGesetzesXML(
       gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
       'BGB',
+      new Date(),
       undefined,
       undefined,
       true,
@@ -354,7 +373,7 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt UNVERÄNDERT', (
     expect(ergebnis.gesetz).toMatchObject({
       ...bestehendesGesetz,
       normgeber: 'de-bund',
-      verarbeitungszeit: new Date('2026-08-31T10:00:00.000Z'),
+      quellabrufzeit: new Date('2026-08-31T10:00:00.000Z'),
     });
 
     vi.useRealTimers();
@@ -363,11 +382,12 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt UNVERÄNDERT', (
   it('ohne bestehendesGesetz: parst das aufgefrischte XML neu und übernimmt die Bestandsreferenz', async () => {
     const xml = gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' }));
     ladeGesetzesXML.mockResolvedValue(xml);
-    taggeVerweise.mockReturnValue(xml);
+    taggeGesetzesXMLMitKontext.mockResolvedValue(xml);
 
     const ergebnis = await taggeUndSpeichereGesetzesXML(
       gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
       'BGB',
+      new Date(),
       undefined,
       undefined,
       true,
@@ -401,11 +421,12 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt GEÄNDERT', () =
       letzteNeuerung: '2026-06-01T00:00:00',
     });
     ladeGesetzesXML.mockResolvedValue(altesXML);
-    taggeVerweise.mockReturnValue(neuesXML);
+    taggeGesetzesXMLMitKontext.mockResolvedValue(neuesXML);
 
     const ergebnis = await taggeUndSpeichereGesetzesXML(
       gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
       'BGB',
+      new Date(),
       undefined,
       undefined,
       true,
@@ -413,9 +434,15 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt GEÄNDERT', () =
 
     if ('fehler' in ergebnis) throw new Error('unerwarteter Fehler');
     expect(ergebnis.kategorie).toBe('aktualisiert');
+    expect(ergebnis.gesetz.letzteNeuerung).toEqual(ergebnis.gesetz.quellabrufzeit);
     expect(speichereGesetz).toHaveBeenCalledWith(
       expect.objectContaining({ kurztitel: 'BGB', normgeber: 'de-bund' }),
-      neuesXML,
+      expect.stringContaining('<importweg>direkt</importweg>'),
+    );
+    const gespeichert = speichereGesetz.mock.calls[0]?.[1];
+    if (!gespeichert) throw new Error('Das Gesetz wurde nicht gespeichert.');
+    expect(gesetzesXMLOhneVeraenderlicheFelder(gespeichert)).toBe(
+      gesetzesXMLOhneVeraenderlicheFelder(neuesXML),
     );
   });
 
@@ -433,11 +460,12 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt GEÄNDERT', () =
       inhaltsMarker: 'neu',
     });
     ladeGesetzesXML.mockResolvedValue(altesXML);
-    taggeVerweise.mockReturnValue(neuesXML);
+    taggeGesetzesXMLMitKontext.mockResolvedValue(neuesXML);
 
     const ergebnis = await taggeUndSpeichereGesetzesXML(
       gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
       'BGB',
+      new Date(),
       undefined,
       undefined,
       true,
@@ -461,11 +489,12 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt GEÄNDERT', () =
       inhaltsMarker: 'neu',
     });
     ladeGesetzesXML.mockResolvedValue(altesXML);
-    taggeVerweise.mockReturnValue(neuesXML);
+    taggeGesetzesXMLMitKontext.mockResolvedValue(neuesXML);
 
     const ergebnis = await taggeUndSpeichereGesetzesXML(
       gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
       'BGB',
+      new Date(),
       undefined,
       undefined,
       true,
@@ -489,11 +518,12 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt GEÄNDERT', () =
       inhaltsMarker: 'neu',
     });
     ladeGesetzesXML.mockResolvedValue(altesXML);
-    taggeVerweise.mockReturnValue(neuesXML);
+    taggeGesetzesXMLMitKontext.mockResolvedValue(neuesXML);
 
     const ergebnis = await taggeUndSpeichereGesetzesXML(
       gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
       'BGB',
+      new Date(),
       undefined,
       undefined,
       true,
@@ -506,11 +536,12 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt GEÄNDERT', () =
   it('keine vorherige Datei vorhanden (ladeGesetzesXML liefert null) -> "aktualisiert"', async () => {
     ladeGesetzesXML.mockResolvedValue(null);
     const neuesXML = gesetzesXML({ kurztitel: 'BGB', inhaltsMarker: 'neu' });
-    taggeVerweise.mockReturnValue(neuesXML);
+    taggeGesetzesXMLMitKontext.mockResolvedValue(neuesXML);
 
     const ergebnis = await taggeUndSpeichereGesetzesXML(
       gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
       'BGB',
+      new Date(),
       undefined,
       undefined,
       true,
@@ -523,12 +554,15 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt GEÄNDERT', () =
   it('meldet die Fortschritts-Phasen speichern ("Wird gespeichert") -> fertig ("erfolgreich aktualisiert")', async () => {
     const altesXML = gesetzesXML({ kurztitel: 'BGB', inhaltsMarker: 'alt' });
     ladeGesetzesXML.mockResolvedValue(altesXML);
-    taggeVerweise.mockReturnValue(gesetzesXML({ kurztitel: 'BGB', inhaltsMarker: 'neu' }));
+    taggeGesetzesXMLMitKontext.mockResolvedValue(
+      gesetzesXML({ kurztitel: 'BGB', inhaltsMarker: 'neu' }),
+    );
 
     const meldungen: ImportFortschritt[] = [];
     await taggeUndSpeichereGesetzesXML(
       gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
       'BGB',
+      new Date(),
       (f) => meldungen.push(f),
       undefined,
       true,
@@ -541,26 +575,28 @@ describe('taggeUndSpeichereGesetzesXML - Aktualisierung, Inhalt GEÄNDERT', () =
 });
 
 // ---------------------------------------------------------------------------
-// ermittleFruehesteVerarbeitungszeit
+// ermittleFruehesteQuellabrufzeit
 // ---------------------------------------------------------------------------
 
-describe('ermittleFruehesteVerarbeitungszeit', () => {
+describe('ermittleFruehesteQuellabrufzeit', () => {
   it('gibt null zurück, wenn keine Kandidaten vorliegen', () => {
-    expect(ermittleFruehesteVerarbeitungszeit([])).toBeNull();
+    expect(ermittleFruehesteQuellabrufzeit([])).toBeNull();
   });
 
-  it('berücksichtigt nur vorhandene verarbeitungszeit-Werte', () => {
+  it('gibt bei einer unbekannten oder zukünftigen quellabrufzeit kein Datum an', () => {
+    const jetzt = new Date('2026-07-01').getTime();
     const kandidat: GesetzDarstellung = {
       ...gesetz('BGB'),
-      verarbeitungszeit: new Date('2026-06-01'),
+      quellabrufzeit: new Date('2026-06-01'),
     };
-    expect(ermittleFruehesteVerarbeitungszeit([gesetz('StGB'), kandidat])).toEqual(
-      new Date('2026-06-01'),
-    );
+    const zukunft = { ...gesetz('StGB'), quellabrufzeit: new Date('2026-08-01') };
+    expect(ermittleFruehesteQuellabrufzeit([gesetz('StGB'), kandidat], jetzt)).toBeNull();
+    expect(ermittleFruehesteQuellabrufzeit([zukunft, kandidat], jetzt)).toBeNull();
+    expect(ermittleFruehesteQuellabrufzeit([kandidat], jetzt)).toEqual(new Date('2026-06-01'));
   });
 
-  it('gibt null zurück, wenn kein Kandidat eine verarbeitungszeit hat', () => {
-    expect(ermittleFruehesteVerarbeitungszeit([gesetz('BGB'), gesetz('StGB')])).toBeNull();
+  it('gibt null zurück, wenn kein Kandidat eine quellabrufzeit hat', () => {
+    expect(ermittleFruehesteQuellabrufzeit([gesetz('BGB'), gesetz('StGB')])).toBeNull();
   });
 
   it('MUTATIONSTEST: property - liefert stets das früheste Datum unter allen Kandidaten (Vergleich mit Math.min)', () => {
@@ -570,9 +606,9 @@ describe('ermittleFruehesteVerarbeitungszeit', () => {
         (zeitstempel) => {
           const kandidaten = zeitstempel.map((t) => ({
             ...gesetz('X'),
-            verarbeitungszeit: new Date(t),
+            quellabrufzeit: new Date(t),
           }));
-          const ergebnis = ermittleFruehesteVerarbeitungszeit(kandidaten);
+          const ergebnis = ermittleFruehesteQuellabrufzeit(kandidaten, 2_000_000_000_000);
           expect(ergebnis?.getTime()).toBe(Math.min(...zeitstempel));
         },
       ),
@@ -606,6 +642,7 @@ describe('Reparaturzielprüfung vor jedem Schreiben', () => {
       const ergebnis = await taggeUndSpeichereGesetzesXML(
         xml(),
         'BGB',
+        new Date(),
         undefined,
         undefined,
         false,
@@ -632,6 +669,7 @@ describe('Reparaturzielprüfung vor jedem Schreiben', () => {
         await taggeUndSpeichereGesetzesXML(
           xml(),
           'BGB',
+          new Date(),
           undefined,
           undefined,
           false,
@@ -642,6 +680,7 @@ describe('Reparaturzielprüfung vor jedem Schreiben', () => {
         await taggeUndSpeichereGesetzesXML(
           xml(),
           'BGB',
+          new Date(),
           undefined,
           undefined,
           true,
@@ -668,6 +707,7 @@ describe('Reparaturzielprüfung vor jedem Schreiben', () => {
           ? taggeUndSpeichereGesetzesXML(
               xml(),
               'BGB',
+              new Date(),
               undefined,
               undefined,
               false,
@@ -677,6 +717,7 @@ describe('Reparaturzielprüfung vor jedem Schreiben', () => {
           : taggeUndSpeichereGesetzesXML(
               xml(),
               'BGB',
+              new Date(),
               undefined,
               undefined,
               true,
@@ -694,10 +735,19 @@ describe('Reparaturzielprüfung vor jedem Schreiben', () => {
       .replace('Gesetze im Internet', 'Landesrecht BW')
       .replace('<normgeber>de-bund</normgeber>', '<normgeber>de-bw</normgeber>');
     await expect(
-      taggeUndSpeichereGesetzesXML(bwXML, 'BGB', undefined, undefined, false, undefined, {
-        ...pruefung,
-        ziel: { dateiBasis: 'BGB_de-bw', kurztitel: 'BGB', quelle: 'de-bw' },
-      }),
+      taggeUndSpeichereGesetzesXML(
+        bwXML,
+        'BGB',
+        new Date(),
+        undefined,
+        undefined,
+        false,
+        undefined,
+        {
+          ...pruefung,
+          ziel: { dateiBasis: 'BGB_de-bw', kurztitel: 'BGB', quelle: 'de-bw' },
+        },
+      ),
     ).resolves.toMatchObject({ art: 'erfolg', gesetz: { kurztitel: 'BGB', normgeber: 'de-bw' } });
     expect(pruefung.vorSchreiben).toHaveBeenCalledTimes(1);
   });
@@ -709,6 +759,7 @@ it('erhält das tatsächliche Reparaturdateiziel bei abweichender Schreibweise d
   const ergebnis = await taggeUndSpeichereGesetzesXML(
     gesetzesXML(gesetzesreferenz({ kurztitel: 'BGB' })),
     'BGB',
+    new Date(),
     undefined,
     undefined,
     false,
@@ -729,25 +780,6 @@ it('erhält das tatsächliche Reparaturdateiziel bei abweichender Schreibweise d
   expect(vorSchreiben).toHaveBeenCalledExactlyOnceWith();
 });
 
-describe('taggeGesetzesXML – Weitergabe des Normpräfix-Profils', () => {
-  it.each([
-    ['<normpraefix>Can.</normpraefix>', 'canon'],
-    ['<normpraefix>§</normpraefix>', 'paragraph'],
-    ['<normpraefix>Art.</normpraefix>', 'artikel'],
-    ['', undefined],
-  ])('reicht das XML-Profil %s ohne neue Referenzen weiter', async (feld, familie) => {
-    const xml = `<gesetz><infos><normgeber>unbekannt</normgeber><kurztitel>CIC</kurztitel>${feld}</infos><inhalt/></gesetz>`;
-    expect(await taggeGesetzesXML(xml, 'CIC', 'unbekannt')).toBe(xml);
-    expect(taggeVerweise).toHaveBeenCalledExactlyOnceWith(
-      xml,
-      { kurztitel: 'CIC', normgeber: 'unbekannt' },
-      expect.objectContaining({ finde: expect.any(Function) }),
-      { normpraefix: familie, ausgangsstruktur: expect.objectContaining({ elemente: [] }) },
-    );
-    expect(leseGesamtenImportindex).not.toHaveBeenCalled();
-  });
-});
-
 it.each([false, true])(
   'übernimmt die gespeicherte Referenz mit Normgeber unbekannt aus Rückgabe oder Folgefehler (%s)',
   async (folgefehler) => {
@@ -763,7 +795,7 @@ it.each([false, true])(
         }),
       );
     else speichereGesetz.mockResolvedValueOnce({ kurztitel: 'XYZ', normgeber: 'unbekannt' });
-    expect(await speichereImportGesetz(eingabe, '<gesetz/>', true, () => {})).toBeNull();
+    expect(await speichereImportGesetz(eingabe, '<gesetz/>', () => {})).toBeNull();
     expect(eingabe.kurztitel).toBe('XYZ');
     expect(eingabe.normgeber).toBe('unbekannt');
     expect(speichereGesetz).toHaveBeenCalledTimes(1);
@@ -817,7 +849,7 @@ describe('taggeUndSpeichereGesetzesXML - Leerschutz', () => {
   const ohneNormen = gesetzesXML({ kurztitel: 'BGB' }).replace(/<norm>.*<\/norm>/, '');
 
   it('weist einen Erstimport ohne Normen als Formatfehler ab und speichert nichts', async () => {
-    const ergebnis = await taggeUndSpeichereGesetzesXML(ohneNormen, 'BGB');
+    const ergebnis = await taggeUndSpeichereGesetzesXML(ohneNormen, 'BGB', new Date());
     expect(ergebnis).toMatchObject({ art: 'fehler', fehler: { grund: 'format' } });
     expect(speichereGesetz).not.toHaveBeenCalled();
   });
@@ -828,6 +860,7 @@ describe('taggeUndSpeichereGesetzesXML - Leerschutz', () => {
     const ergebnis = await taggeUndSpeichereGesetzesXML(
       ohneNormen,
       'BGB',
+      new Date(),
       undefined,
       undefined,
       true,

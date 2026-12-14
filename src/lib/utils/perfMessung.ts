@@ -21,7 +21,7 @@ function beginneFunktionsmessung<T>(name: string) {
 
 /** Misst fn() synchron; im Produktionsbau ein reiner Durchreicher. */
 export function messeSync<T>(name: string, fn: () => T, detail?: (ergebnis: T) => string): T {
-  if (!import.meta.env.DEV) return fn();
+  if (!import.meta.env?.DEV) return fn();
   const messung = beginneFunktionsmessung<T>(name);
   try {
     return messung.beende(fn(), detail);

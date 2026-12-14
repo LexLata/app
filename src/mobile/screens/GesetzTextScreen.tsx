@@ -166,7 +166,7 @@ export function GesetzTextScreen({
         onKommentarKlick={onKommentarKlick}
       />
       <MobileSeitenleiste
-        onOeffnenOverlayOeffnen={onOeffnenAnzeigen}
+        onSucheOeffnen={onOeffnenAnzeigen}
         onMenueOeffnen={onMenueOeffnen}
         onFavoritenOeffnen={onFavoritenOeffnen}
         istFavorit={norm?.istFavorit ?? false}

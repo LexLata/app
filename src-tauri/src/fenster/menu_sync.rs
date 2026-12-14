@@ -14,7 +14,7 @@ use tauri::Manager;
 /// zu erzeugen. Holt sich seine Daten beim Laden selbst (siehe
 /// main.tsx-Label-Routing, MarkierungskonfliktFenster.tsx) – anders als beim
 /// Verweismarkierung-/Kommentar-Fenster ist kein Kontext-Transfer nötig.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn markierungskonflikte_fenster_oeffnen(app: tauri::AppHandle) {
     // Unsichtbar-starten/sichtbar-machen (siehe useFensterSichtbarMachen.ts)
     // und fenster_collection_behavior_setzen (macOS-Space-Verhalten)

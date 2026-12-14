@@ -91,5 +91,5 @@ export interface HauptansichtProps {
   verlaufBedienung: ReturnType<typeof useVerlaufSteuerung>['verlaufBedienung'];
   verlaufAktivierung: ReturnType<typeof useVerlaufSteuerung>['verlaufAktivierung'];
   onUebersichtOeffnen: () => void;
-  onOeffnenOverlayUmschalten: () => void;
+  onSucheUmschalten: () => void;
 }

@@ -2,16 +2,16 @@
 // laufen über AppUpdateQuelle. Die Installation wartet auf die Beenden-Anfrage.
 // Hauptfenster zeigen den zuletzt gemeldeten Stand. Während `herunterladen`
 // oder `bereit` blendet die Updateprüfung das Angebot wieder ein.
-use crate::fenster::beenden_anfrage::{
-    BeendenAnfrage, BeendenErgebnis, BeendenFenster, BeendenFrist,
-};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
+mod installation;
 mod plugin;
 mod update_befehle;
+mod zustaendigkeit;
 pub use plugin::einrichten;
 pub use update_befehle::*;
+pub use zustaendigkeit::AppUpdateZustaendigkeit;
 
 /// Abstand automatischer Prüfungen; die Frontends fragen stündlich, Rust entscheidet.
 const AUTOMATISCH_ABSTAND: Duration = Duration::from_secs(24 * 60 * 60);
@@ -90,6 +90,7 @@ pub enum Ergebnisart {
     Gefunden,
     Aktuell,
     NichtFaellig,
+    Gesperrt,
     LaeuftBereits,
     Fehler,
 }
@@ -212,39 +213,42 @@ impl<F, P> Stand<F, P> {
     }
 }
 
-pub struct AppUpdate<F, P>(Mutex<Stand<F, P>>);
-
-struct Installationswache<'a, F, P> {
-    stand: &'a Mutex<Stand<F, P>>,
+pub struct AppUpdate<F, P> {
+    stand: Mutex<Stand<F, P>>,
+    zustaendigkeit: AppUpdateZustaendigkeit,
 }
 
-impl<F, P> Drop for Installationswache<'_, F, P> {
-    fn drop(&mut self) {
-        crate::sperren::sperren(self.stand).installation_laeuft = false;
+impl<F, P> AppUpdate<F, P> {
+    fn neu(zustaendigkeit: AppUpdateZustaendigkeit) -> Self {
+        Self {
+            stand: Mutex::new(Stand {
+                zustand: AppUpdateZustand::Ruhe,
+                folge: 0,
+                naechste_automatische: None,
+                fund: None,
+                paket: None,
+                installation_laeuft: false,
+            }),
+            zustaendigkeit,
+        }
     }
 }
 
+#[cfg(test)]
 impl<F, P> Default for AppUpdate<F, P> {
     fn default() -> Self {
-        Self(Mutex::new(Stand {
-            zustand: AppUpdateZustand::Ruhe,
-            folge: 0,
-            naechste_automatische: None,
-            fund: None,
-            paket: None,
-            installation_laeuft: false,
-        }))
+        Self::neu(AppUpdateZustaendigkeit::Selbstupdate)
     }
 }
 
 impl<F: Clone, P> AppUpdate<F, P> {
     fn meldung(&self) -> AppUpdateMeldung {
-        crate::sperren::sperren(&self.0).meldung()
+        crate::sperren::sperren(&self.stand).meldung()
     }
 
     fn setzen(&self, neu: AppUpdateZustand, melden: &impl Fn(&AppUpdateMeldung)) {
         let meldung = {
-            let mut stand = crate::sperren::sperren(&self.0);
+            let mut stand = crate::sperren::sperren(&self.stand);
             stand.zustand = neu;
             stand.zustandsaenderung()
         };
@@ -261,11 +265,13 @@ impl<F: Clone, P> AppUpdate<F, P> {
         anlass: Anlass,
         jetzt: SystemTime,
         quelle: &Q,
-        installierbar: bool,
         melden: impl Fn(&AppUpdateMeldung),
     ) -> Pruefergebnis {
+        if !self.zustaendigkeit.suchen_erlaubt() {
+            return Pruefergebnis::nur(Ergebnisart::Gesperrt);
+        }
         let (vorher, pruefung) = {
-            let mut stand = crate::sperren::sperren(&self.0);
+            let mut stand = crate::sperren::sperren(&self.stand);
             if stand.zustand == AppUpdateZustand::Pruefung {
                 return Pruefergebnis::laeuft_bereits(LaufenderVorgang::Pruefung);
             }
@@ -301,11 +307,11 @@ impl<F: Clone, P> AppUpdate<F, P> {
         melden(&pruefung);
         match quelle.suchen().await {
             Ok(Some((version, fund))) => {
-                crate::sperren::sperren(&self.0).fund = Some(fund);
+                crate::sperren::sperren(&self.stand).fund = Some(fund);
                 self.setzen(
                     AppUpdateZustand::Verfuegbar {
                         version,
-                        installierbar,
+                        installierbar: self.zustaendigkeit == AppUpdateZustaendigkeit::Selbstupdate,
                         ausgeblendet: false,
                     },
                     &melden,
@@ -313,13 +319,13 @@ impl<F: Clone, P> AppUpdate<F, P> {
                 Pruefergebnis::nur(Ergebnisart::Gefunden)
             }
             Ok(None) => {
-                crate::sperren::sperren(&self.0).fund = None;
+                crate::sperren::sperren(&self.stand).fund = None;
                 self.setzen(AppUpdateZustand::Ruhe, &melden);
                 Pruefergebnis::nur(Ergebnisart::Aktuell)
             }
             Err(AppUpdateFehler { grund, detail }) => {
                 if anlass == Anlass::Automatisch {
-                    crate::sperren::sperren(&self.0).naechste_automatische =
+                    crate::sperren::sperren(&self.stand).naechste_automatische =
                         Some(jetzt + AUTOMATISCH_ABSTAND_NACH_FEHLER);
                 }
                 self.setzen(vorher, &melden);
@@ -336,7 +342,7 @@ impl<F: Clone, P> AppUpdate<F, P> {
     /// Blendet ein angebotenes Update in allen Hauptfenstern aus.
     fn ausblenden(&self, melden: impl Fn(&AppUpdateMeldung)) {
         let neu = {
-            let mut stand = crate::sperren::sperren(&self.0);
+            let mut stand = crate::sperren::sperren(&self.stand);
             let Some(ausgeblendet) = stand.zustand.ausgeblendet_mut() else {
                 return;
             };
@@ -354,8 +360,11 @@ impl<F: Clone, P> AppUpdate<F, P> {
         quelle: &Q,
         melden: impl Fn(&AppUpdateMeldung),
     ) -> Result<(), String> {
+        if self.zustaendigkeit != AppUpdateZustaendigkeit::Selbstupdate {
+            return Err("Diese Installation erlaubt keine eigenen App-Updates.".into());
+        }
         let (version, fund, start) = {
-            let mut stand = crate::sperren::sperren(&self.0);
+            let mut stand = crate::sperren::sperren(&self.stand);
             let version = match &stand.zustand {
                 AppUpdateZustand::Herunterladen { .. } => return Ok(()),
                 AppUpdateZustand::Verfuegbar {
@@ -393,7 +402,7 @@ impl<F: Clone, P> AppUpdate<F, P> {
                 }
                 gemeldet = neu;
                 let meldung = {
-                    let mut stand = crate::sperren::sperren(&self.0);
+                    let mut stand = crate::sperren::sperren(&self.stand);
                     if let AppUpdateZustand::Herunterladen { prozent, .. } = &mut stand.zustand {
                         *prozent = neu;
                     }
@@ -404,7 +413,7 @@ impl<F: Clone, P> AppUpdate<F, P> {
             .await;
 
         let neu = {
-            let mut stand = crate::sperren::sperren(&self.0);
+            let mut stand = crate::sperren::sperren(&self.stand);
             stand.zustand = match ergebnis {
                 Ok(paket) => {
                     stand.paket = Some(Arc::new(paket));
@@ -427,68 +436,6 @@ impl<F: Clone, P> AppUpdate<F, P> {
         };
         melden(&neu);
         Ok(())
-    }
-
-    /// Nur aus `bereit`: erst die Beenden-Anfrage, dann Installation und Neustart.
-    async fn installieren<Q: AppUpdateQuelle<Fund = F, Paket = P>>(
-        &self,
-        quelle: &Q,
-        anfrage: &BeendenAnfrage,
-        fenster: &impl BeendenFenster,
-        frist: &impl BeendenFrist,
-        melden: impl Fn(&AppUpdateMeldung),
-    ) -> Result<Installationsergebnis, String> {
-        let _wache = {
-            let mut stand = crate::sperren::sperren(&self.0);
-            if stand.installation_laeuft {
-                return Ok(Installationsergebnis::BeendenLaeuftBereits);
-            }
-            let bereit = matches!(stand.zustand, AppUpdateZustand::Bereit { .. })
-                && stand.paket.is_some()
-                && stand.fund.is_some();
-            if !bereit {
-                return Err("Kein installationsbereites App-Update.".into());
-            }
-            stand.installation_laeuft = true;
-            Installationswache { stand: &self.0 }
-        };
-        let vorbereitet = match anfrage.anfragen(fenster, frist).await {
-            BeendenErgebnis::AlleBereit(vorbereitet) => vorbereitet,
-            BeendenErgebnis::Abbruch => return Ok(Installationsergebnis::Abbruch),
-            BeendenErgebnis::LaeuftBereits => {
-                return Ok(Installationsergebnis::BeendenLaeuftBereits)
-            }
-        };
-
-        let (version, fund, paket) = {
-            let stand = crate::sperren::sperren(&self.0);
-            match (&stand.zustand, &stand.fund, &stand.paket) {
-                (AppUpdateZustand::Bereit { version, .. }, Some(fund), Some(paket)) => {
-                    (version.clone(), fund.clone(), Arc::clone(paket))
-                }
-                _ => return Err("Kein installationsbereites App-Update.".into()),
-            }
-        };
-
-        // In der App kehrt die Installation nur im Fehlerfall zurück.
-        let ergebnis = quelle.installieren(&fund, &paket);
-        crate::sperren::sperren(&self.0).paket = None;
-        match ergebnis {
-            Ok(()) => vorbereitet.abschliessen(),
-            Err(AppUpdateFehler { grund, detail }) => {
-                eprintln!("App-Update: Installation fehlgeschlagen: {detail}");
-                self.setzen(
-                    AppUpdateZustand::Fehler {
-                        version: Some(version),
-                        grund,
-                        detail,
-                        ausgeblendet: false,
-                    },
-                    &melden,
-                );
-            }
-        }
-        Ok(Installationsergebnis::InstallationAufgerufen)
     }
 }
 

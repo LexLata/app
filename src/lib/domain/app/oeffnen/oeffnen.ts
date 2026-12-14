@@ -1,14 +1,13 @@
 // oeffnen.ts
 // Gemeinsame Gesetzes- und Normsuche mit Importvorschlägen und kuratiertem Normgebervorrang.
 import { kurztitelVergleichsform } from '@/lib/domain/gesetz/kurztitelVergleich';
+import type { Anzeigezeitpunkte } from './oeffnenAnzeige';
 import {
-  sortiereNachAnzeige,
-  vergleicheNachAnzeige,
-  type Anzeigezeitpunkte,
-} from './oeffnenAnzeige';
-
-import { NORMGEBER_DE_BUND, NORMGEBER_DE_BW, NORMGEBER_EU } from '@/lib/domain/gesetz/normgeber';
-import { IMPORTINDEX_KATEGORIEN, type ImportindexKategorie } from '@/lib/domain/gesetz/normgeber';
+  NORMGEBER_DE_BUND,
+  NORMGEBER_DE_BW,
+  NORMGEBER_EU,
+  type ImportindexKategorie,
+} from '@/lib/domain/gesetz/normgeber';
 import type { Suchverzeichniseintrag } from './suchbestand/suchverzeichnis';
 import {
   holeInstalliertVorbereitung,
@@ -18,19 +17,24 @@ import {
 import type { GesetzDarstellung, Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import { bildeNormtreffer, type SucheTrefferNorm } from './normsuche/oeffnenNormtreffer';
 export { loeseNormzielAuf } from './normsuche/oeffnenNormtreffer';
-import { filtereUndSortiereNachTitel, vergleicheSuchNormgeber } from './oeffnenTitel';
+import { exakteTitelstufe, priorisiereGesetze, titelstufe } from './oeffnenTitel';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
 import {
   holeImportindexVorbereitung,
   type ImportindexEintraege,
+  type ImportindexKandidat,
   loeseExakteImportindexSuchnamenAuf,
   loeseExakteEgSuchnamenAuf,
 } from './suchbestand/oeffnenVorberechnung';
-import { gesetzesrang } from './gesetzesrangliste';
 import type { ImportindexSucheEintrag } from '@/lib/domain/importindex/importindexSucheEintrag';
 
 import { type Suchname } from './suchbestand/oeffnenNamen';
-import { parseSuchanfrage, egSuchanfragen, type Suchanfrage } from './oeffnenAnfrage';
+import {
+  parseSuchanfrage,
+  egSuchanfragen,
+  egNamensvariante,
+  type Suchanfrage,
+} from './oeffnenAnfrage';
 
 // Typen
 
@@ -44,7 +48,7 @@ export const IMPORTINDEX_QUELLE_TEXT: Record<ImportindexQuelle, string> = {
   [NORMGEBER_EU]: 'eur-lex.europa.eu',
 };
 
-/** Ein einzelner Treffer des Öffnen-Overlays: entweder ein bereits installiertes
+/** Ein einzelner Treffer des Suchoverlays: entweder ein bereits installiertes
  *  Gesetz oder ein noch nicht installiertes Importangebot aus den Indizes. */
 export type SucheTreffer =
   | {
@@ -63,22 +67,6 @@ export type SucheTreffer =
       /** Tatsächlich zugeordneter Suchname für die Normauflösung nach dem Import. */
       egSuchname?: string;
     };
-
-// Je Indexeintrag einmal ermittelt; der Sortiervergleich läuft sonst O(n log n) mal.
-const importraenge = new WeakMap<ImportindexSucheEintrag, number>();
-const importrang = (k: Indexkandidat) => {
-  let rang = importraenge.get(k.eintrag);
-  if (rang === undefined) {
-    rang = gesetzesrang({
-      kurztitel: k.eintrag.kurztitel,
-      normgeber: importNormgeber(k),
-    });
-    importraenge.set(k.eintrag, rang);
-  }
-  return rang;
-};
-
-const importNormgeber = (k: Indexkandidat) => k.eintrag.normgeber ?? k.quelle;
 
 // Alle Suchanfragen werden nach vollständiger Sortierung auf höchstens 30 Treffer begrenzt.
 export const MAX_TREFFER = 30;
@@ -102,7 +90,7 @@ export function brauchtIndexFuerAnfrage(anfrage: Suchanfrage): boolean {
 
 // Haupt-Trefferberechnung
 
-/** Gemeinsame Trefferberechnung. Leere Eingabe liefert installierte Gesetze nach Anzeige. */
+/** Gemeinsame Trefferberechnung einschließlich leerer Eingabe. */
 export function berechneTreffer(
   suchtext: string,
   eintraege: readonly Suchverzeichniseintrag[],
@@ -112,10 +100,6 @@ export function berechneTreffer(
   anzeigezeitpunkte?: Anzeigezeitpunkte,
   aktivesElementId?: string | null,
 ): SucheTreffer[] {
-  if (!suchtext.trim())
-    return sortiereNachAnzeige(holeInstalliertVorbereitung(eintraege).gesetze, anzeigezeitpunkte)
-      .slice(0, MAX_TREFFER)
-      .map((gesetz) => ({ art: 'installiert', ...trefferKopfangaben(gesetz.eintrag) }));
   return berechneSuchtreffer(
     parseSuchanfrage(suchtext),
     eintraege,
@@ -127,9 +111,29 @@ export function berechneTreffer(
   );
 }
 
-/** Suche für eine nicht leere Eingabe.
- * Das längste bekannte Kurztitelsuffix grenzt den Titel von der Normangabe ab.
- * Exakte Gesetzeseingaben stehen vor dem bisherigen Namen-Fallback. */
+export function leereInstallierteTreffer(
+  gesetze: readonly VorbereitetesGesetz[],
+  anzeigezeitpunkte: Anzeigezeitpunkte | undefined,
+  ohneReferenzdubletten = false,
+): SucheTreffer[] {
+  const reihenfolge = priorisiereGesetze([...gesetze], anzeigezeitpunkte);
+  const treffer: SucheTreffer[] = [];
+  const gesehen = new Set<string>();
+  for (const { eintrag, referenz } of reihenfolge) {
+    if (ohneReferenzdubletten && gesehen.has(referenz)) continue;
+    if (ohneReferenzdubletten) gesehen.add(referenz);
+    treffer.push({
+      art: 'installiert',
+      gesetzesreferenz: { kurztitel: eintrag.kurztitel, normgeber: eintrag.normgeber },
+      langtitel: eintrag.langtitel,
+    });
+    if (treffer.length === MAX_TREFFER) break;
+  }
+  return treffer;
+}
+
+/** Das längste bekannte Titelsuffix grenzt Titel und Normangabe ab.
+ * Die Treffergrenze gilt für die Zeilen der gemeinsam priorisierten Kandidaten. */
 export function berechneSuchtreffer(
   anfrage: Suchanfrage,
   eintraege: readonly Suchverzeichniseintrag[],
@@ -141,254 +145,223 @@ export function berechneSuchtreffer(
 ): SucheTreffer[] {
   const installiert = holeInstalliertVorbereitung(eintraege);
   const { gesetze, nachReferenz } = installiert;
-  const anzeige = vergleicheNachAnzeige(anzeigezeitpunkte);
+  const text = anfrage.suchtext ?? '';
+  if (!text || text === '§') return leereInstallierteTreffer(gesetze, anzeigezeitpunkte);
+
   const aktiverEintrag = aktivesGesetz
     ? nachReferenz.get(gesetzesreferenzSchluessel(aktivesGesetz))?.[0]
     : undefined;
-  const text = anfrage.suchtext ?? '';
   const q = kurztitelVergleichsform(text);
   const gesetzQ = kurztitelVergleichsform(anfrage.gesetzQuery);
   const vorbereitung = importindexEintraege
     ? holeImportindexVorbereitung(importindexEintraege)
     : [];
-  const eu = vorbereitung.find((v) => v.kandidaten[0]?.quelle === NORMGEBER_EU);
-  const sichtbar = (k: { durchfuehrungsakt: boolean; titel: { kurz: string } }) =>
+  const sichtbar = (k: ImportindexKandidat) =>
     euDurchfuehrungsaktSuche || !k.durchfuehrungsakt || k.titel.kurz === q;
+  const namen = ermittleSuchnamen(text, installiert, vorbereitung, sichtbar);
+  const { laengsterOriginalname, laengsterEgName } = namen;
+
+  function installierterTreffer(
+    gesetz: VorbereitetesGesetz,
+    gemeint: boolean,
+    originalname?: Suchname,
+    egName?: Suchname,
+  ) {
+    const aktiv = gesetz === aktiverEintrag;
+    return bildeNormtreffer(
+      egName ? { ...anfrage, egSuchname: egName.name } : anfrage,
+      gesetz.eintrag,
+      gemeint,
+      (originalname ?? egName)?.gefundenUeber,
+      aktiv ? aktivesElementId : undefined,
+      aktiv ? aktivesGesetz : null,
+    );
+  }
+
+  if (!gesetzQ && !laengsterOriginalname && !laengsterEgName) {
+    const reihenfolge = priorisiereGesetze([...gesetze], anzeigezeitpunkte, '', aktiverEintrag);
+    return sucheNormBisObergrenze(reihenfolge, (g) =>
+      installierterTreffer(g, g === aktiverEintrag),
+    );
+  }
+
+  const egVariante = egNamensvariante(gesetzQ);
+  // Ein kürzerer Suffixname bleibt nur über die gewöhnliche Titelsuche zulässig.
+  const erlaubtExaktenKurztitel = gesetzQ.length >= laengsterOriginalname;
+  const grundstufe = (k: VorbereitetesGesetz | ImportindexKandidat) =>
+    titelstufe(k.titel, gesetzQ, egVariante, erlaubtExaktenKurztitel);
+  const kandidaten: Kandidat[] = installierteTitelkandidaten(gesetze, namen, grundstufe);
+  ergaenzeImportangebote(
+    kandidaten,
+    vorbereitung,
+    namen,
+    grundstufe,
+    nachReferenz,
+    sichtbar,
+    !!gesetzQ,
+  );
+
+  // Ein über seinen Namen erkanntes Gesetz erhält bei der Sortierung keinen Aktivvorrang.
+  const aktiv = gesetzQ
+    ? undefined
+    : kandidaten.find(
+        (k) => 'gesetz' in k && k.gesetz === aktiverEintrag && !k.originalname && !k.egName,
+      );
+  const reihenfolge = priorisiereGesetze(kandidaten, anzeigezeitpunkte, gesetzQ, aktiv);
+  return sucheNormBisObergrenze(reihenfolge, (k) =>
+    'quelle' in k
+      ? [importtreffer(k)]
+      : installierteTrefferDesTitelkandidaten(k, gesetzQ, k === aktiv, installierterTreffer),
+  );
+}
+
+type InstallierteVorbereitung = ReturnType<typeof holeInstalliertVorbereitung>;
+type ImportindexVorbereitung = ReturnType<typeof holeImportindexVorbereitung>;
+type Grundstufe = (k: VorbereitetesGesetz | ImportindexKandidat) => number | null;
+type Namenszuordnung = { originalname?: Suchname; egName?: Suchname; stufe: number };
+type InstallierterKandidat = Namenszuordnung &
+  VorbereitetesGesetz & { gesetz: VorbereitetesGesetz; kuerzererName?: Suchname };
+type Angebotskandidat = Namenszuordnung & ImportindexKandidat;
+type Kandidat = InstallierterKandidat | Angebotskandidat;
+
+function ermittleSuchnamen(
+  text: string,
+  installiert: InstallierteVorbereitung,
+  vorbereitung: ImportindexVorbereitung,
+  sichtbar: (k: ImportindexKandidat) => boolean,
+) {
+  const eu = vorbereitung.find((v) => v.kandidaten[0]?.quelle === NORMGEBER_EU);
   const egAnfragen = egSuchanfragen(text);
   const originalnamen = loeseExakteImportindexSuchnamenAuf(text, vorbereitung, sichtbar);
   const egnamen = loeseExakteEgSuchnamenAuf(egAnfragen.keys(), vorbereitung, sichtbar);
-  const original = neueNamensklasse(anfrage.gesetzQuery);
-  const eg = neueNamensklasse(anfrage.gesetzQuery);
   const installierteNamen = loeseInstallierteSuchnamenAuf(text, installiert, egAnfragen.keys(), {
     nachReferenz: eu?.nachReferenz,
     originalnamen,
     egnamen,
     sichtbar,
   });
-  original.beruecksichtigeGesetze(installierteNamen.original, anzeige);
-  eg.beruecksichtigeGesetze(installierteNamen.eg, anzeige);
-  original.beruecksichtigeAngebote(originalnamen, nachReferenz);
-  eg.beruecksichtigeAngebote(egnamen, nachReferenz);
-  const quellen = [NORMGEBER_DE_BUND, NORMGEBER_EU, NORMGEBER_DE_BW];
-
-  function exakteTreffer(klasse: ReturnType<typeof neueNamensklasse>, istEgVariante = false) {
-    const query = klasse.gesetzQuery();
-    const installierte = [...klasse.gesetze.keys()]
-      .filter((g) => klasse.istLaengsterName(klasse.gesetze.get(g)))
-      .filter((g) => !istEgVariante || !original.istLaengsterName(original.gesetze.get(g)))
-      .sort(
-        (a, b) =>
-          anzeige(a, b) || vergleicheSuchNormgeber(a.eintrag.normgeber, b.eintrag.normgeber, query),
-      )
-      .flatMap((g) => {
-        const name = klasse.gesetze.get(g);
-        return bildeNormtreffer(
-          istEgVariante ? { ...anfrage, egSuchname: name?.name } : anfrage,
-          g.eintrag,
-          true,
-          name?.gefundenUeber,
-          g === aktiverEintrag ? aktivesElementId : undefined,
-          g === aktiverEintrag ? aktivesGesetz : null,
-        );
-      });
-    const angebote = [...klasse.angebote.keys()]
-      .filter(klasse.istExaktesAngebot)
-      .filter((k) => !istEgVariante || !original.istExaktesAngebot(k))
-      .sort(
-        (a, b) =>
-          vergleicheSuchNormgeber(importNormgeber(a), importNormgeber(b), query) ||
-          quellen.indexOf(a.quelle) - quellen.indexOf(b.quelle),
-      );
-    return { installierte, angebote };
-  }
-  const normaleInstallierte = berechneNormUndTitelTreffer(
-    anfrage,
-    gesetzQ,
-    gesetze,
-    aktivesGesetz,
-    aktiverEintrag,
-    anzeige,
-    anzeigezeitpunkte,
-    aktivesElementId,
-  );
-  const normaleAngebote = gesetzQ
-    ? filtereUndSortiereNachTitel(
-        vorbereitung.map((v) => v.kandidaten),
-        gesetzQ,
-        (k) => k.titel,
-        (a, b) => vergleicheSuchNormgeber(importNormgeber(a), importNormgeber(b), gesetzQ),
-        undefined,
-        importrang,
-        (k) =>
-          sichtbar(k) &&
-          !nachReferenz.has(k.referenz) &&
-          !original.istExaktesAngebot(k) &&
-          !eg.istExaktesAngebot(k),
-      )
-    : [];
-  const istExakterHauptkurztitel = (t: SucheTreffer) =>
-    t.art === 'installiert' &&
-    nachReferenz.get(gesetzesreferenzSchluessel(t.gesetzesreferenz))?.[0]?.titel.kurz === gesetzQ;
-  const installierte = normaleInstallierte.filter(
-    (t) => !original.istExakterInstallierter(t) && !eg.istExakterInstallierter(t),
-  );
-  const treffer: SucheTreffer[] = [];
-  function ergaenzeInstallierte(liste: SucheTreffer[]) {
-    for (const t of liste) {
-      if (treffer.length === MAX_TREFFER) break;
-      const name = original.nameFuerInstallierten(t);
-      treffer.push(
-        !t.gefundenUeber && name?.gefundenUeber ? { ...t, gefundenUeber: name.gefundenUeber } : t,
-      );
-    }
-  }
-  function ergaenzeAngebote(liste: Indexkandidat[], istEgVariante = false) {
-    for (const k of liste) {
-      if (treffer.length === MAX_TREFFER) break;
-      const name = istEgVariante ? eg.angebote.get(k) : original.angebote.get(k);
-      treffer.push({
-        art: 'index',
-        eintrag: k.eintrag,
-        quelle: k.quelle,
-        ...(istEgVariante && name ? { egSuchname: name.name } : {}),
-        ...(name?.gefundenUeber ? { gefundenUeber: name.gefundenUeber } : {}),
-      });
-    }
-  }
-  const exaktOriginal = exakteTreffer(original);
-  const exaktEg = exakteTreffer(eg, true);
-  ergaenzeInstallierte(exaktOriginal.installierte);
-  ergaenzeAngebote(exaktOriginal.angebote);
-  ergaenzeInstallierte(exaktEg.installierte);
-  ergaenzeAngebote(exaktEg.angebote, true);
-  ergaenzeInstallierte(installierte.filter(istExakterHauptkurztitel));
-  ergaenzeAngebote(normaleAngebote.filter((k) => k.titel.kurz === gesetzQ));
-  ergaenzeInstallierte(installierte.filter((t) => !istExakterHauptkurztitel(t)));
-  ergaenzeAngebote(normaleAngebote.filter((k) => k.titel.kurz !== gesetzQ));
-  return treffer;
-}
-
-type Indexkandidat = ReturnType<typeof holeImportindexVorbereitung>[number]['kandidaten'][number];
-
-function neueNamensklasse(gesetzQuery: string) {
-  let laenge = 0;
-  const gesetze = new Map<VorbereitetesGesetz, Suchname>();
-  const referenzen = new Map<string, Suchname>();
-  const angebote = new Map<Indexkandidat, Suchname>();
-  function beruecksichtigeName(name: Suchname) {
-    const namenslaenge = name.name.trim().length;
-    if (namenslaenge > laenge) {
-      laenge = namenslaenge;
-      gesetzQuery = name.name;
-    }
-  }
-  const nameFuerInstallierten = (t: SucheTreffer) =>
-    t.art === 'installiert'
-      ? referenzen.get(gesetzesreferenzSchluessel(t.gesetzesreferenz))
-      : undefined;
-  const istLaengsterName = (name: Suchname | undefined) => name?.name.trim().length === laenge;
   return {
-    gesetze,
-    angebote,
-    gesetzQuery: () => gesetzQuery,
-    nameFuerInstallierten,
-    istLaengsterName,
-    istExakterInstallierter: (t: SucheTreffer) =>
-      laenge > 0 && istLaengsterName(nameFuerInstallierten(t)),
-    istExaktesAngebot: (k: Indexkandidat) => laenge > 0 && istLaengsterName(angebote.get(k)),
-    beruecksichtigeGesetze(
-      namen: ReadonlyMap<VorbereitetesGesetz, Suchname>,
-      anzeige: (a: VorbereitetesGesetz, b: VorbereitetesGesetz) => number,
-    ) {
-      // Bei gleich langen Namen gilt weiterhin die Reihenfolge nach letzter Anzeige.
-      const nachAnzeige = [...namen].sort(
-        ([a], [b]) => anzeige(a, b) || a.reihenfolge - b.reihenfolge,
-      );
-      for (const [gesetz, name] of nachAnzeige) {
-        beruecksichtigeName(name);
-        gesetze.set(gesetz, name);
-        referenzen.set(gesetz.referenz, name);
-      }
-    },
-    beruecksichtigeAngebote(
-      namen: ReadonlyMap<Indexkandidat, Suchname>,
-      installiert: ReadonlyMap<string, readonly VorbereitetesGesetz[]>,
-    ) {
-      // Der direkte Namensnachschlag folgt Suffixen, nicht der ursprünglichen Indexreihenfolge.
-      const nachIndexreihenfolge = [...namen].sort(
-        ([a], [b]) =>
-          IMPORTINDEX_KATEGORIEN.indexOf(a.quelle) - IMPORTINDEX_KATEGORIEN.indexOf(b.quelle) ||
-          a.reihenfolge - b.reihenfolge,
-      );
-      for (const [kandidat, name] of nachIndexreihenfolge) {
-        beruecksichtigeName(name);
-        if (!installiert.has(kandidat.referenz)) angebote.set(kandidat, name);
-      }
-    },
+    originalnamen,
+    egnamen,
+    installierteNamen,
+    laengsterOriginalname: laengsterName(installierteNamen.original, originalnamen),
+    laengsterEgName: laengsterName(installierteNamen.eg, egnamen),
   };
 }
 
-/** Ordnet passende installierte Gesetze nach Titelrelevanz oder bei reiner Normeingabe
- * nach aktivem Gesetz und letzter Anzeige. */
-function berechneNormUndTitelTreffer(
-  anfrage: Suchanfrage,
+function installierteTitelkandidaten(
+  gesetze: readonly VorbereitetesGesetz[],
+  namen: ReturnType<typeof ermittleSuchnamen>,
+  grundstufe: Grundstufe,
+): InstallierterKandidat[] {
+  const kandidaten: InstallierterKandidat[] = [];
+  for (const gesetz of gesetze) {
+    const name = namen.installierteNamen.original.get(gesetz);
+    const originalname = nameMitLaenge(name, namen.laengsterOriginalname);
+    const egName = originalname
+      ? undefined
+      : nameMitLaenge(namen.installierteNamen.eg.get(gesetz), namen.laengsterEgName);
+    const stufe = exakteTitelstufe(gesetz.titel.kurz, grundstufe(gesetz), originalname, egName);
+    if (stufe !== null)
+      kandidaten.push({ ...gesetz, stufe, gesetz, kuerzererName: name, originalname, egName });
+  }
+  return kandidaten;
+}
+
+function ergaenzeImportangebote(
+  kandidaten: Kandidat[],
+  vorbereitung: ImportindexVorbereitung,
+  namen: ReturnType<typeof ermittleSuchnamen>,
+  grundstufe: Grundstufe,
+  nachReferenz: InstallierteVorbereitung['nachReferenz'],
+  sichtbar: (k: ImportindexKandidat) => boolean,
+  hatGesetzQuery: boolean,
+): void {
+  const exakteAngebote = new Set<ImportindexKandidat>();
+  const { originalnamen, egnamen, laengsterOriginalname, laengsterEgName } = namen;
+  for (const angebot of new Set([...originalnamen.keys(), ...egnamen.keys()])) {
+    const originalname = nameMitLaenge(originalnamen.get(angebot), laengsterOriginalname);
+    const egName = originalname ? undefined : nameMitLaenge(egnamen.get(angebot), laengsterEgName);
+    if (!originalname && !egName) continue;
+    if (nachReferenz.has(angebot.referenz)) continue;
+    const stufe = exakteTitelstufe(angebot.titel.kurz, grundstufe(angebot), originalname, egName);
+    if (stufe === null) continue;
+    kandidaten.push({ ...angebot, stufe, originalname, egName });
+    exakteAngebote.add(angebot);
+  }
+
+  // Zahlentitel sind über die Namensauflösung zugeordnet. Ohne Gesetzeseingabe
+  // braucht es daher keinen Durchlauf durch die übrigen Importangebote.
+  if (!hatGesetzQuery) return;
+  const hatExakteAngebote = exakteAngebote.size > 0;
+  for (const quelle of vorbereitung) ergaenzeTeiltreffer(quelle.kandidaten);
+
+  function ergaenzeTeiltreffer(angebote: readonly ImportindexKandidat[]) {
+    for (const angebot of angebote) {
+      if (hatExakteAngebote && exakteAngebote.has(angebot)) continue;
+      const stufe = grundstufe(angebot);
+      if (stufe === null || !sichtbar(angebot) || nachReferenz.has(angebot.referenz)) continue;
+      kandidaten.push({ ...angebot, stufe, originalname: originalnamen.get(angebot) });
+    }
+  }
+}
+
+function nameMitLaenge(name: Suchname | undefined, laenge: number) {
+  return name?.name.trim().length === laenge ? name : undefined;
+}
+
+function importtreffer(k: Angebotskandidat): SucheTreffer {
+  return {
+    art: 'index',
+    eintrag: k.eintrag,
+    quelle: k.quelle,
+    ...(k.egName ? { egSuchname: k.egName.name } : {}),
+    ...suchnameHinweis(k.originalname ?? k.egName),
+  };
+}
+
+function installierteTrefferDesTitelkandidaten(
+  k: InstallierterKandidat,
   gesetzQ: string,
-  gesetze: readonly VorbereitetesGesetz[],
-  aktivesGesetz: GesetzDarstellung | null,
-  aktiverEintrag: VorbereitetesGesetz | undefined,
-  anzeige: (a: VorbereitetesGesetz, b: VorbereitetesGesetz) => number,
-  anzeigezeitpunkte: Anzeigezeitpunkte | undefined,
-  aktivesElementId: string | null | undefined,
+  aktiv: boolean,
+  suche: (
+    g: VorbereitetesGesetz,
+    gemeint: boolean,
+    originalname?: Suchname,
+    egName?: Suchname,
+  ) => SucheTreffer[],
 ): SucheTreffer[] {
-  const suche = (g: VorbereitetesGesetz, gemeint: boolean) =>
-    bildeNormtreffer(
-      anfrage,
-      g.eintrag,
-      gemeint || g.titel.kurz === gesetzQ,
-      undefined,
-      g === aktiverEintrag ? aktivesElementId : undefined,
-      g === aktiverEintrag ? aktivesGesetz : null,
-    );
-  if (!gesetzQ) {
-    const sortiert = sortiereNachAnzeige(gesetze, anzeigezeitpunkte);
-    const reineNormeingabe =
-      anfrage.normNummer !== null ||
-      anfrage.artikelNummer !== null ||
-      anfrage.erwaegungsgrundNummer !== null;
-    return reineNormeingabe
-      ? sucheNormBisObergrenze(sortiert, aktiverEintrag, (g) => suche(g, g === aktiverEintrag))
-      : sortiert.flatMap((g) => suche(g, false));
-  }
-  return filtereUndSortiereNachTitel(
-    [gesetze],
-    gesetzQ,
-    (g) => g.titel,
-    (a, b) => vergleicheSuchNormgeber(a.eintrag.normgeber, b.eintrag.normgeber, gesetzQ),
-    anzeige,
-  ).flatMap((g) => suche(g, false));
+  const gemeint = !!(k.originalname || k.egName) || k.titel.kurz === gesetzQ || aktiv;
+  const treffer = suche(k.gesetz, gemeint, k.originalname, k.egName);
+  // Kürzere Originalnamen dienen hier weiterhin nur als Anzeigehinweis.
+  const hinweis = k.kuerzererName?.gefundenUeber;
+  return hinweis
+    ? treffer.map((t) => (t.gefundenUeber ? t : { ...t, gefundenUeber: hinweis }))
+    : treffer;
 }
 
-/** Aktives Gesetz mit gemeintem Kontext, danach die nach Anzeige sortierten übrigen Gesetze
- * mit strengem Treffer; keine weiteren Gesetze, sobald die Obergrenze erreicht ist. */
-function sucheNormBisObergrenze(
-  gesetze: readonly VorbereitetesGesetz[],
-  aktiverEintrag: VorbereitetesGesetz | undefined,
-  suche: (g: VorbereitetesGesetz) => SucheTreffer[],
-): SucheTreffer[] {
-  const reihenfolge = aktiverEintrag
-    ? [aktiverEintrag, ...gesetze.filter((g) => g !== aktiverEintrag)]
-    : gesetze;
-  const gesammelt: SucheTreffer[] = [];
-  for (const g of reihenfolge) {
-    gesammelt.push(...suche(g));
-    if (gesammelt.length >= MAX_TREFFER) break;
-  }
-  return gesammelt;
+function laengsterName(...namensklassen: ReadonlyMap<unknown, Suchname>[]) {
+  let laenge = 0;
+  for (const klasse of namensklassen)
+    for (const name of klasse.values()) laenge = Math.max(laenge, name.name.trim().length);
+  return laenge;
 }
 
-function trefferKopfangaben(gesetz: { kurztitel: string; normgeber: string; langtitel: string }) {
-  return {
-    gesetzesreferenz: { kurztitel: gesetz.kurztitel, normgeber: gesetz.normgeber },
-    langtitel: gesetz.langtitel,
-  };
+function suchnameHinweis(name?: Suchname) {
+  return name?.gefundenUeber ? { gefundenUeber: name.gefundenUeber } : {};
+}
+
+function sucheNormBisObergrenze<T>(
+  kandidaten: readonly T[],
+  suche: (kandidat: T) => SucheTreffer[],
+): SucheTreffer[] {
+  const treffer: SucheTreffer[] = [];
+  for (const kandidat of kandidaten) {
+    treffer.push(...suche(kandidat));
+    if (treffer.length >= MAX_TREFFER) {
+      treffer.length = MAX_TREFFER;
+      break;
+    }
+  }
+  return treffer;
 }

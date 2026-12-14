@@ -8,7 +8,7 @@ import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
 import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
 import { gesetzOeffnenFixture } from '@/test/hauptfenster/gesetzOeffnenFixture';
-import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { appOverlayHostFixture } from '@/test/hauptfenster/appOverlayHostFixture';
 import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzeichnisSuchdaten';
 import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
@@ -62,9 +62,9 @@ function Probe() {
     tabs = t;
   });
   return suche ? (
-    <AppOverlayHost
+    <OverlayHostMitSucheingabe
       {...appOverlayHostFixture({
-        aktivesOverlay: 'oeffnen',
+        aktivesOverlay: 'suche',
         gesetzesreferenzOeffnen: n.gesetzesreferenzOeffnen,
         onSchliessen: () => setSuche(false),
       })}
@@ -110,12 +110,12 @@ it('zeigt Ladesymbol und Sperrhinweis in der Trefferzeile und öffnet das import
   await vi.waitFor(() =>
     expect(zeile('Neuges')?.querySelector('[role="progressbar"]')).not.toBeNull(),
   );
-  expect(statusmeldung()).toBe('„Neuges" wird importiert …');
+  expect(statusmeldung()).toBe('„Neuges“ wird importiert …');
   expect(leseBannerStand()).toEqual([]);
 
   await act(async () => lauf.beiWartenAufSperre?.());
   const sperrhinweis =
-    '„Neuges" wird gerade an anderer Stelle gespeichert. Es wird danach geöffnet …';
+    '„Neuges“ wird gerade an anderer Stelle gespeichert. Es wird danach geöffnet …';
   expect(zeile('Neuges')?.textContent).toContain(sperrhinweis);
   expect(statusmeldung()).toBe(sperrhinweis);
 
@@ -152,7 +152,7 @@ it('bleibt während des Imports bedienbar; eine andere Wahl löst die Öffnung o
 
   await beende(erster, importfehlerFuerTest('keineVerbindung', 'Keine Verbindung.'));
   expect(dom.host.textContent).not.toContain('Keine Verbindung');
-  expect(statusmeldung()).toBe('„Zweitges" wird importiert …');
+  expect(statusmeldung()).toBe('„Zweitges“ wird importiert …');
   expect(leseBannerStand()).toEqual([]);
   expect(zeile('Zweitges')?.querySelector('[role="progressbar"]')).not.toBeNull();
   expect(geoeffnet()).toEqual([]);

@@ -15,11 +15,16 @@ import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetz/ges
 import { useState, useEffect, useRef, useCallback, type ReactElement } from 'react';
 import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { LesbarerSuchverzeichniseintrag } from '@/lib/domain/app/oeffnen/oeffnen.index';
-import type { Gesetzeskurzbefehl } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
+import type { KurzbefehlAufnahme } from './Gesetzesuebersicht.kurzbefehlChip';
 import { Gesetzeszeile } from './Gesetzesuebersicht.zeile';
 import { usePlattform } from '@/hooks/utils/usePlattform';
 import { bestimmeTastaturAktion } from './Gesetzesuebersicht.tastatur';
-import { tastenkuerzelAnzeige } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
+import {
+  gesetzeskurzbefehlAlsText,
+  schlageGesetzeskurzbefehlVor,
+  tastenkuerzelAnzeige,
+  type Gesetzeskurzbefehl,
+} from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
 import { useTextRollen } from '@/hooks/stil/useTextRollen';
 import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
 import {
@@ -74,7 +79,7 @@ export function Gesetzesuebersicht({
   const textRollen = useTextRollen();
   const uiFaktor = useUiSkalierungsFaktor();
   const abstandRollen = useAbstandRollen();
-  const { istMac } = usePlattform();
+  const { istMac, plattform } = usePlattform();
   const buttonRollen = useButtonRollen();
   const {
     suchtext,
@@ -91,9 +96,21 @@ export function Gesetzesuebersicht({
   const [hoverSchluessel, setHoverSchluessel] = useState<string | null>(null);
   const [dragAktiv, setDragAktiv] = useState(false);
 
-  // Welches Gesetz nimmt gerade einen Kurzbefehl auf? (nur für Footer-Hinweis + anyRecording)
-  // Die eigentliche Recording-Logik liegt im KurzbefehlChip selbst.
-  const [aufnahmeSchluessel, setAufnahmeSchluessel] = useState<string | null>(null);
+  const aufnahmeFusszeile = useRef<HTMLDivElement>(null);
+  const aufnahmeAktionen = useRef<{ abbrechen: () => void; loeschen: () => void }>(null);
+  const [aufnahme, setAufnahme] = useState<(KurzbefehlAufnahme & { schluessel: string }) | null>(
+    null,
+  );
+  const aufnahmeSchluessel = aufnahme?.schluessel ?? null;
+  useEffect(() => {
+    if (
+      !aufnahme ||
+      gefiltert.some((gesetz) => gesetzesreferenzSchluessel(gesetz) === aufnahme.schluessel)
+    )
+      return;
+    // Ein laufender Auftrag der entfernten Zeile darf fertig schreiben.
+    setAufnahme((aktuell) => (aktuell === aufnahme ? null : aktuell));
+  }, [aufnahme, gefiltert]);
 
   const sucheRef = useRef<HTMLInputElement>(null);
 
@@ -218,10 +235,22 @@ export function Gesetzesuebersicht({
         onSelektieren={() => setAuswahlSchluessel(schluessel)}
         onOeffnen={() => handleOeffnen(gesetz)}
         onHover={(aktiv) => setHoverSchluessel(aktiv ? schluessel : null)}
-        onAufnahmeStart={setAufnahmeSchluessel}
-        onAufnahmeStop={(beendet) =>
-          setAufnahmeSchluessel((vorher) => (vorher === beendet ? null : vorher))
-        }
+        aufnahme={aufnahme?.schluessel === schluessel ? aufnahme : null}
+        onAufnahmeStart={() => {
+          const vorschlag = schlageGesetzeskurzbefehlVor(
+            gesetz.kurztitel,
+            schluessel,
+            gesetzeskurzbefehle,
+            plattform,
+          );
+          setAufnahme({
+            fusszeile: aufnahmeFusszeile,
+            aktionen: aufnahmeAktionen,
+            schluessel,
+            beispiel: vorschlag ? gesetzeskurzbefehlAlsText(vorschlag, plattform) : null,
+          });
+        }}
+        onAufnahmeStop={() => setAufnahme((vorher) => (vorher === aufnahme ? null : vorher))}
         onGesetzeskurzbefehleGeaendert={onGesetzeskurzbefehleGeaendert}
       />
     );
@@ -229,7 +258,7 @@ export function Gesetzesuebersicht({
 
   const buttonsDeaktiviert = !ausgewaehltesGesetz || aktionenGesperrt;
   const aktionsButtonStil = {
-    ...buttonRollen.sekundaerKompakt(buttonsDeaktiviert),
+    ...buttonRollen.sekundaerKompakt(!aufnahme && buttonsDeaktiviert),
     display: 'inline-flex',
     flexShrink: 0,
     alignItems: 'center',
@@ -285,6 +314,13 @@ export function Gesetzesuebersicht({
         }}
       >
         <div
+          ref={aufnahme ? aufnahmeFusszeile : undefined}
+          onMouseDown={(e) => {
+            // WebKit fokussiert Buttons beim Mausklick nicht zuverlässig.
+            if (aufnahme && e.target instanceof Element && e.target.closest('button')) {
+              e.preventDefault();
+            }
+          }}
           style={{
             ...textRollen.hinweistext,
             display: 'flex',
@@ -293,41 +329,63 @@ export function Gesetzesuebersicht({
             gap: abstandRollen.gross,
           }}
         >
-          <button
-            disabled={buttonsDeaktiviert}
-            onClick={() => handleOeffnen()}
-            style={aktionsButtonStil}
-          >
-            <TextAnzeige text="Öffnen" />
-            <Kbd text="↵" />
-          </button>
-          <button
-            disabled={buttonsDeaktiviert}
-            onClick={handleExportieren}
-            style={aktionsButtonStil}
-          >
-            <TextAnzeige text="Exportieren" />
-            <Kbd text={tastenkuerzelAnzeige('gesetzesuebersicht-export', istMac)} />
-          </button>
-          <button disabled={buttonsDeaktiviert} onClick={handleLoeschen} style={aktionsButtonStil}>
-            <TextAnzeige text="Löschen" />
-            <Kbd text="⌫" />
-          </button>
+          {aufnahme ? (
+            <>
+              {gesetzeskurzbefehle[aufnahme.schluessel] ? (
+                <button
+                  onClick={() => aufnahmeAktionen.current?.loeschen()}
+                  style={aktionsButtonStil}
+                >
+                  <TextAnzeige text="Kurzbefehl löschen" />
+                  <Kbd
+                    text={tastenkuerzelAnzeige('gesetzesuebersicht-loeschen-ruecktaste', istMac)}
+                  />
+                </button>
+              ) : null}
+              <button
+                onClick={() => aufnahmeAktionen.current?.abbrechen()}
+                style={aktionsButtonStil}
+              >
+                <TextAnzeige text="Abbrechen" />
+                <Kbd text={tastenkuerzelAnzeige('overlays-schliessen', istMac)} />
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                disabled={buttonsDeaktiviert}
+                onClick={() => handleOeffnen()}
+                style={aktionsButtonStil}
+              >
+                <TextAnzeige text="Öffnen" />
+                <Kbd text={tastenkuerzelAnzeige('gesetzesuebersicht-oeffnen', istMac)} />
+              </button>
+              <button
+                disabled={buttonsDeaktiviert}
+                onClick={handleExportieren}
+                style={aktionsButtonStil}
+              >
+                <TextAnzeige text="Exportieren" />
+                <Kbd text={tastenkuerzelAnzeige('gesetzesuebersicht-export', istMac)} />
+              </button>
+              <button
+                disabled={buttonsDeaktiviert}
+                onClick={handleLoeschen}
+                style={aktionsButtonStil}
+              >
+                <TextAnzeige text="Löschen" />
+                <Kbd
+                  text={tastenkuerzelAnzeige('gesetzesuebersicht-loeschen-ruecktaste', istMac)}
+                />
+              </button>
+            </>
+          )}
         </div>
-        {!!aufnahmeSchluessel && (
-          <div style={{ ...textRollen.hinweistext, marginBottom: pxSkaliert(8, uiFaktor) }}>
-            <TextAnzeige text="Tastenkombination drücken · " />
-            <Kbd text="⌫" />
-            <TextAnzeige text=" löscht den Kurzbefehl · " />
-            <Kbd text="Esc" />
-            <TextAnzeige text=" abbrechen" />
-          </div>
-        )}
 
         <>
           {!!dragAktiv && (
             <span style={{ ...textRollen.hinweistext }}>
-              <TextAnzeige text="Datei(en) hier loslassen zum Importieren …" />
+              <TextAnzeige text="Dateien zum Importieren hier loslassen" />
             </span>
           )}
         </>

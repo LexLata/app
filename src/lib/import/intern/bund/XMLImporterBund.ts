@@ -18,6 +18,7 @@ import {
   type ImportErgebnis,
 } from '@/lib/import/intern/gesetzesxml-erzeugung/gesetzesxml-erzeugung.index';
 import { parseP } from '@/lib/import/intern/bund/parseP';
+import { istKopfnorm } from '@/lib/import/intern/bundquelle/bundquelle.index';
 
 // ---------------------------------------------------------------------------
 // Exportierte Funktionen
@@ -99,13 +100,6 @@ class XMLImporterBund {
       if (q) datenquellenname = q;
     }
 
-    // Liest das <importtime>-Tag der Bundesjustizamt-Quell-XML (deren
-    // Schema, nicht umbenannt) – unser eigenes kanonisches Tag heißt
-    // <verarbeitungszeit> (siehe gesetzesXMLBauer.ts).
-    let verarbeitungszeit: Date | undefined;
-    const importtimeText = meta.querySelector('importtime')?.textContent?.trim();
-    if (importtimeText) verarbeitungszeit = new Date(importtimeText);
-
     return {
       kurztitel: kurz,
       langtitel: lang,
@@ -114,7 +108,6 @@ class XMLImporterBund {
       aenderungsvermerk,
       neugefasst,
       datenquelle: datenquelleMitName(datenquellenname),
-      verarbeitungszeit,
     };
   }
 
@@ -281,14 +274,13 @@ class XMLImporterBund {
     let gesetzAenderungsvermerk = '';
     let gesetzNeugefasst = '';
     let gesetzDatenquelle: GesetzInfosFuerXML['datenquelle'] = datenquelleMitName(datenquellenname);
-    let gesetzVerarbeitungszeit: Date | undefined;
     let hatGliederungsartikel = false;
 
     const normen = Array.from(doc.querySelectorAll('norm'));
 
     for (const normEl of normen) {
       const normDoknr = normEl.getAttribute('doknr') ?? '';
-      const istErsteNorm = normDoknr === docDoknr;
+      const istErsteNorm = istKopfnorm(normEl, docDoknr);
 
       const meta = normEl.querySelector('metadaten');
       if (!meta) continue;
@@ -303,7 +295,6 @@ class XMLImporterBund {
         gesetzAenderungsvermerk = infos.aenderungsvermerk ?? '';
         gesetzNeugefasst = infos.neugefasst ?? '';
         gesetzDatenquelle = infos.datenquelle;
-        gesetzVerarbeitungszeit = infos.verarbeitungszeit;
       }
 
       // --- Gliederungseinheit ---
@@ -367,7 +358,6 @@ class XMLImporterBund {
         neugefasst: gesetzNeugefasst || undefined,
         datenquelle: gesetzDatenquelle,
         normgeber: NORMGEBER_DE_BUND,
-        verarbeitungszeit: gesetzVerarbeitungszeit,
         hatGliederungsartikel,
       },
       gesammelteNormen,

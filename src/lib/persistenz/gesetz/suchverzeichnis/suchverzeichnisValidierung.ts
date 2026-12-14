@@ -1,5 +1,6 @@
 // Validiert den gesamten abgeleiteten Dateivertrag und stellt Datumsfelder wieder her.
 import type { Suchverzeichniseintrag, Suchnorm } from '@/lib/domain/app/oeffnen/oeffnen.index';
+import { leseGesetzZeitstempel } from '@/lib/domain/gesetz/gesetzInfos';
 import { istGueltigerNormgeber } from '@/lib/domain/gesetz/gesetzesreferenz';
 import { istRecord } from '@/lib/persistenz/kern/kern.index';
 import { istDateistempel } from '@/lib/persistenz/gesetz/gesetzspeicher/gesetzspeicher.index';
@@ -42,8 +43,9 @@ function istSuchnorm(n: unknown): n is Suchnorm {
 function stelleDatumHer(objekt: Record<string, unknown>, feld: string): boolean {
   if (objekt[feld] === undefined) return true;
   const wert = objekt[feld];
-  if (typeof wert !== 'string' || !Number.isFinite(Date.parse(wert))) return false;
-  objekt[feld] = new Date(wert);
+  const datum = typeof wert === 'string' ? leseGesetzZeitstempel(wert) : undefined;
+  if (!datum) return false;
+  objekt[feld] = datum;
   return true;
 }
 function optionaleKopfangaben(e: Record<string, unknown>): boolean {
@@ -70,7 +72,17 @@ function optionaleKopfangaben(e: Record<string, unknown>): boolean {
         typeof e.fassung.erwaegungsgruendeErgaenzt !== 'boolean'))
   )
     return false;
-  return stelleDatumHer(e, 'verarbeitungszeit') && stelleDatumHer(e, 'letzteNeuerung');
+  // Veraltete Kopfdaten aus dem abgeleiteten Verzeichnis werden aus der Gesetzdatei neu gelesen.
+  if ('verarbeitungszeit' in e) return false;
+  if (
+    (e.quellabrufzeit !== undefined && e.quellabrufzeitVorhanden !== true) ||
+    (e.letzteNeuerung !== undefined && e.letzteNeuerungVorhanden !== true) ||
+    (e.quellabrufzeitVorhanden !== undefined && e.quellabrufzeitVorhanden !== true) ||
+    (e.letzteNeuerungVorhanden !== undefined && e.letzteNeuerungVorhanden !== true) ||
+    (e.importweg !== undefined && e.importweg !== 'datenbank' && e.importweg !== 'direkt')
+  )
+    return false;
+  return stelleDatumHer(e, 'quellabrufzeit') && stelleDatumHer(e, 'letzteNeuerung');
 }
 export function istSuchverzeichniseintrag(e: unknown): e is Suchverzeichniseintrag {
   if (!istRecord(e) || !istDateistempel(e.dateistempel)) return false;

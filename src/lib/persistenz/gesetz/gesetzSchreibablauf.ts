@@ -46,14 +46,10 @@ beiSpeicherBatchAbgeschlossen((betroffene, _vorgaenge, ausloeser) => {
 
 /**
  * Speichert ein Gesetz als XML-Datei im AppData-Ordner.
- * `inhaltGeaendert` = false NUR für den "unveraendert"-Aktualisierungsfall
- * (siehe taggeUndSpeichereGesetzesXML in gesetzImportGemeinsam.ts): dort
- * wird lediglich der verarbeitungszeit-Tag aufgefrischt, ohne dass sich am Inhalt
- * etwas geändert hat – eine Neuprüfung der Markierungen wäre hier
- * verschwendete Arbeit (siehe Absprache: nicht jede Aktualisierung verändert
- * etwas). Default true, damit Erst-Import und echte Aktualisierungen (die
- * übrigen, deutlich häufigeren Aufrufer) ohne explizite Angabe korrekt als
- * relevant gezählt werden.
+ * Bei `inhaltGeaendert: false` werden ausschließlich Zeitstempel aktualisiert.
+ * `erwartetesXML` ist der geprüfte Stand der Datei. Bei Abweichung wird der
+ * Schreibvorgang abgelehnt. Die Markierungsprüfung bleibt in diesem Fall aus.
+ * Der Metadatenpfad kann den Titelabgleich auslassen.
  *
  * Verwendet die Referenz der tatsächlichen Datei auch in den Kopfangaben.
  * Die Eingabe bleibt unverändert; der Rückgabewert enthält nur diese Referenz.
@@ -70,20 +66,25 @@ export async function speichereGesetz(
   xmlString: string,
   {
     inhaltGeaendert = true,
+    erwartetesXML,
+    titelabgleich,
     meldungEmpfangen,
     zielGeschrieben,
     sammelbatch,
   }: {
-    inhaltGeaendert?: boolean;
     meldungEmpfangen?: AktionsMeldungEmpfaenger;
     zielGeschrieben?: () => void;
     sammelbatch?: SpeicherSammelbatch;
-  } = {},
+  } & (
+    | { inhaltGeaendert?: true; erwartetesXML?: never; titelabgleich?: never }
+    | { inhaltGeaendert: false; erwartetesXML: string; titelabgleich?: false }
+  ) = {},
 ): Promise<Gesetzesreferenz> {
   let gespeicherteReferenz = referenzVon(gesetz);
   const schreiben = (vorgang?: string, abgeschlossen?: (status: 'geaendert') => void) =>
     schreibeGesetzDatei(gesetz, xmlString, inhaltGeaendert, {
       vorgang,
+      erwartetesXML,
       meldungEmpfangen,
       nachSchreiben: async (referenz, xml) => {
         gespeicherteReferenz = referenz;
@@ -147,7 +148,7 @@ export async function speichereGesetz(
       false,
       async () => {
         await schreiben();
-        await titelErgaenzen();
+        if (titelabgleich !== false) await titelErgaenzen();
       },
       { sammelbatch },
     );

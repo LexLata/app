@@ -2,7 +2,12 @@
 // Gesetzesrangliste: gültige, eindeutige Referenzen in redaktioneller Reihenfolge.
 import { expect, it } from 'vitest';
 import rangliste from './gesetzesrangliste.json';
-import { bildeGesetzesrangliste, gesetzesrang } from './gesetzesrangliste';
+import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
+import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
+import { bildeGesetzesrangliste, gesetzesrangNachSchluessel } from './gesetzesrangliste';
+
+const gesetzesrang = (referenz: Gesetzesreferenz) =>
+  gesetzesrangNachSchluessel(gesetzesreferenzSchluessel(referenz));
 
 it('vergibt jeder Referenz der Rangliste ihre Arrayposition als Rang', () => {
   expect(rangliste.length).toBeGreaterThan(0);

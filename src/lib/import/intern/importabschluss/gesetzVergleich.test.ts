@@ -1,7 +1,7 @@
 // gesetzVergleich.test.ts
 // Inhaltsvergleiche erhalten feste Wurzelattribute und alle Norm-IDs.
 import { describe, expect, it } from 'vitest';
-import { gesetzesXMLOhneVeraenderlicheFelder } from './gesetzVergleich';
+import { gesetzesXMLOhneVeraenderlicheFelder } from '@/lib/domain/gesetz/gesetzesXMLReferenz';
 
 describe('gesetzesXMLOhneVeraenderlicheFelder', () => {
   it('erhält XML ohne veränderliche Felder unverändert', () => {
@@ -17,7 +17,7 @@ describe('gesetzesXMLOhneVeraenderlicheFelder', () => {
   });
   it('normalisiert nur die Wurzel-ID unabhängig von weiteren Attributen', () => {
     const xml = (id: string, zeit: string) =>
-      `<gesetz version="1" id="${id}" xml:space="preserve"><infos><verarbeitungszeit>${zeit}</verarbeitungszeit></infos><inhalt><norm id="norm-a"/></inhalt></gesetz>`;
+      `<gesetz version="1" id="${id}" xml:space="preserve"><infos><quellabrufzeit>${zeit}</quellabrufzeit></infos><inhalt><norm id="norm-a"/></inhalt></gesetz>`;
     expect(gesetzesXMLOhneVeraenderlicheFelder(xml('a', 'alt'))).toBe(
       gesetzesXMLOhneVeraenderlicheFelder(xml('b', 'neu')),
     );
@@ -48,4 +48,14 @@ it('gleicht nur direkte Referenzkopfangaben an und erhält Kommentare, CDATA und
   expect(gesetzesXMLOhneVeraenderlicheFelder(xml, { kurztitel: 'BGB', normgeber: 'de-bund' })).toBe(
     erwartet,
   );
+});
+
+it('ignoriert direkte variable Kopfangaben und erhält gleichnamige Felder im Inhalt', () => {
+  const alt =
+    '<gesetz version="1"><infos><kurztitel>BGB</kurztitel><!-- <importweg>Kommentar</importweg> --></infos><inhalt><importweg>Text</importweg></inhalt></gesetz>';
+  const neu = alt.replace(
+    '</infos>',
+    '<quellabrufzeit/><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung><importweg>datenbank</importweg></infos>',
+  );
+  expect(gesetzesXMLOhneVeraenderlicheFelder(neu)).toBe(alt);
 });

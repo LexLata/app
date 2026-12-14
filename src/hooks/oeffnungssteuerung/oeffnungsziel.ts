@@ -22,7 +22,7 @@ export function importFehlertext(
   if (grund === 'nichtVerfuegbar')
     return ziel.tiefenlink
       ? TIEFENLINK_ZIEL_HINWEIS
-      : `‚${ziel.gesetzesreferenz.kurztitel}‘ ist für den Import nicht verfügbar.`;
+      : `„${ziel.gesetzesreferenz.kurztitel}“ ist für den Import nicht verfügbar.`;
   if (grund === 'laden') return 'Das Gesetz konnte nicht verlässlich geladen werden.';
   if (grund === 'keineVerbindung')
     return meldung || 'Keine Internetverbindung. Das Gesetz konnte nicht importiert werden.';

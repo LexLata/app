@@ -12,6 +12,7 @@ import {
 import type { Suchverzeichniseintrag } from '@/lib/domain/app/oeffnen/oeffnen.index';
 import { useOeffnenWechselangebot } from './useOeffnenWechselangebot';
 import type { VolltextSuchstand } from './useVolltextSuchtext';
+import { useZeilenmarkierung } from '@/hooks/suchsteuerung/suchsteuerung.index';
 
 export type Volltexttreffer = SuchtextEintrag;
 
@@ -33,6 +34,13 @@ interface VolltextHinweise {
   weitereTreffer: string | null;
   /** Nur bei Suchwörtern, ohne Treffer und mit vollständigem Bestand. */
   keinTreffer: string | null;
+}
+
+/** Platzhalter des Suchfelds je tatsächlichem Suchbereich. */
+export function volltextPlatzhalter(alleGesetze: boolean): string {
+  return alleGesetze
+    ? 'Text in Gesetzen auf dem Gerät suchen …'
+    : 'Text im geöffneten Gesetz suchen …';
 }
 
 const SICHTBARE_TREFFER_GRENZE = 200;
@@ -59,13 +67,7 @@ export function useVolltextsuche(
     setSuchtext: setLokalenSuchtext,
   };
   const wechsel = useOeffnenWechselangebot(suchtext, optionen?.wechselangebot);
-  const [markierung, setMarkierung] = useState<string>();
   const gesetzeskennung = gesetz && gesetzesreferenzSchluessel(gesetz);
-  const [letzteSuche, setLetzteSuche] = useState({ suchtext, gesetzeskennung });
-  if (suchtext !== letzteSuche.suchtext || gesetzeskennung !== letzteSuche.gesetzeskennung) {
-    setLetzteSuche({ suchtext, gesetzeskennung });
-    setMarkierung(undefined);
-  }
   const suchIndex = useMemo(
     () =>
       messeSync(
@@ -101,50 +103,51 @@ export function useVolltextsuche(
     : vollstaendig && wechsel.sichtbar
       ? 0
       : -1;
-  const manuelleAuswahl = zeilen.findIndex((zeile) => zeile.kennung === markierung);
-  if (markierung !== undefined && manuelleAuswahl < 0) setMarkierung(undefined);
-  const markierterIndex = manuelleAuswahl >= 0 ? manuelleAuswahl : automatischeAuswahl;
-
-  function markiereZeile(index: number) {
-    const zeile = zeilen[index];
-    if (zeile) setMarkierung(zeile.kennung);
-  }
-  function verschiebeMarkierung(richtung: -1 | 1) {
-    setMarkierung((bisher) => {
-      const manuell = zeilen.findIndex((zeile) => zeile.kennung === bisher);
-      const index = manuell >= 0 ? manuell : automatischeAuswahl;
-      const ziel = zeilen[Math.max(0, Math.min(index + richtung, zeilen.length - 1))];
-      return ziel?.kennung;
-    });
-  }
+  const markierung = useZeilenmarkierung(
+    zeilen.map((zeile) => zeile.kennung),
+    { neubeginn: `${gesetzeskennung ?? ''}\u0000${suchtext}`, vorauswahl: automatischeAuswahl },
+  );
+  const { markierterIndex, markiere: markiereZeile, verschiebe: verschiebeMarkierung } = markierung;
   function liesWaehlbareZeile(index: number) {
     const zeile = zeilen[index];
     return zeile?.art === 'oeffnen' && !wechsel.waehlbar() ? undefined : zeile;
   }
-  const suchbereichZusatz = gesetz ? ` im ${gesetz.kurztitel}` : '';
+  /** Gemeinsame Aktivierung: Wechselzeile führt zum Normmodus, Trefferzeile zum Treffer. */
+  function aktiviereZeile(
+    index: number,
+    ziele: { zumOeffnen?: () => void; treffer: (treffer: Volltexttreffer) => void },
+  ) {
+    const zeile = liesWaehlbareZeile(index);
+    if (!zeile) return;
+    if (zeile.art === 'oeffnen') ziele.zumOeffnen?.();
+    else ziele.treffer(zeile.treffer);
+  }
   const hinweise: VolltextHinweise = {
     fortschritt: alleGesetze ? fortschrittstext(suchstand) : null,
     weitereTreffer:
       weitereTreffer > 0 ? `${weitereTreffer} weitere Treffer – Suche verfeinern` : null,
     keinTreffer:
       sichtbareTreffer.length === 0 && tokens.length > 0 && vollstaendig
-        ? `Kein Treffer${suchbereichZusatz}`
+        ? gesetz
+          ? `Kein Treffer im ${gesetz.kurztitel}`
+          : 'Kein Treffer in den Gesetzen auf dem Gerät'
         : null,
   };
   return {
     suchtext,
     setSuchtext,
     alleGesetze,
-    platzhalter: alleGesetze
-      ? 'Text in allen Gesetzen suchen …'
-      : 'Text im geöffneten Gesetz suchen …',
+    platzhalter: volltextPlatzhalter(alleGesetze),
     zeilen,
     tokens,
     markierterIndex,
-    manuelleAuswahl,
     markiereZeile,
     liesWaehlbareZeile,
+    aktiviereZeile,
     verschiebeMarkierung,
     hinweise,
   };
 }
+
+/** Ergebnis von useVolltextsuche für die gemeinsame Ergebnisliste. */
+export type Volltextsuche = ReturnType<typeof useVolltextsuche>;

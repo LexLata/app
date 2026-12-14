@@ -7,7 +7,7 @@
 // Bezeichnung-Format: für normale Normen das letzte Token der Bezeichnung
 //               (z.B. „433" aus „§ 433"), für Unterartikel-Normen das
 //               Zwei-Token-Format „249 3" – kompatibel mit dem
-//               Öffnen-Overlay (parseSuchanfrage in OeffnenOverlay.tsx)
+//               Suchoverlay (parseSuchanfrage in Suchoverlay)
 //               und der Bezeichnungslogik im Normmodul (normKurzform.ts).
 //
 // Jeder Favorit steht als <eintrag><bezeichnung>…</bezeichnung></eintrag>.
@@ -122,7 +122,7 @@ async function ladeBezeichnungListe(
   meldungEmpfangen =
     empfangen &&
     erzeugeAktionsMeldungsWeiterleitung(empfangen, (meldung) =>
-      empfangen({ ...meldung, text: `Bestandsdatei ‚${pfad}': ${meldung.text}` }),
+      empfangen({ ...meldung, text: `Bestandsdatei „${pfad}“: ${meldung.text}` }),
     );
   let xml = meldungEmpfangen
     ? await appDatenLesenGeschuetzt(pfad, 'favoriten', token, undefined, meldungEmpfangen)

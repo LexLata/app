@@ -17,10 +17,14 @@ import {
   tastenkuerzelKatalog,
 } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
 import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
-import { describe, it, expect, vi } from 'vitest';
+import { holePlattform } from '@/lib/plattform/tauriHelpers';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import type { Tab } from '@/lib/domain/app/appTypes';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type { Gesetzeskurzbefehl } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
+
+vi.mock('@tauri-apps/plugin-os', () => ({ platform: () => 'macos' }));
+beforeAll(() => holePlattform());
 
 // Alle Funktionen hier lesen nur einen Teil der echten KeyboardEvent-Felder
 // (siehe TastenkuerzelEvent-Typ in useTastenkuerzel.helpers.ts) – Tests bauen daher
@@ -86,7 +90,7 @@ describe('istTastenkuerzelWaehrendEinfuehrungErlaubt', () => {
         expect(
           istTastenkuerzelWaehrendEinfuehrungErlaubt(e, teilaktion),
           `${eintrag.id}, Teilaktion ${teilaktion}`,
-        ).toBe(teilaktionen[eintrag.id]?.includes(teilaktion) ?? false);
+        ).toBe(primaer === 'metaKey' && (teilaktionen[eintrag.id]?.includes(teilaktion) ?? false));
       }
     }
   });
@@ -97,19 +101,19 @@ describe('istTastenkuerzelWaehrendEinfuehrungErlaubt', () => {
       false,
     );
   });
-  it('Klappstufen behalten die Modifier-Erlaubnis des Sonderhandlers', () => {
+  it('sperrt Klappstufen bei nicht katalogisierten Modifier-Kombinationen', () => {
     expect(
       istTastenkuerzelWaehrendEinfuehrungErlaubt(
         fakeEvent({ key: 'ArrowRight', metaKey: true, ctrlKey: true }),
         6,
       ),
-    ).toBe(true);
+    ).toBe(false);
     expect(
       istTastenkuerzelWaehrendEinfuehrungErlaubt(
         fakeEvent({ key: 'ArrowLeft', metaKey: true, shiftKey: true }),
         6,
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 });
 
@@ -180,6 +184,14 @@ describe('behandleLesezeichenZiffernTastenkuerzel', () => {
 });
 
 describe('behandleTabPositionsTastenkuerzel', () => {
+  it('lässt Control+Ziffer auf macOS für andere Aktionen frei', () => {
+    const e = fakeEvent({ ctrlKey: true, key: '1' });
+    const setAktiverTabId = vi.fn();
+    expect(behandleTabPositionsTastenkuerzel(e, ref([]), setAktiverTabId)).toBe(false);
+    expect(e.preventDefault).not.toHaveBeenCalled();
+    expect(setAktiverTabId).not.toHaveBeenCalled();
+  });
+
   const tabs = [{ id: 't1' }, { id: 't2' }, { id: 't3' }] as Tab[];
 
   it('⌘2: wählt den zweiten Tab', () => {
@@ -331,19 +343,19 @@ describe('behandleKlappstufenTastenkuerzel', () => {
 });
 
 describe('behandleOeffnenZifferTastenkuerzel', () => {
-  it('Ziffer außerhalb eines Eingabefelds: öffnet Öffnen-Overlay mit der Ziffer vorbelegt', () => {
-    const setOeffnenOverlayInitial = vi.fn();
+  it('Ziffer außerhalb eines Eingabefelds: öffnet Suchoverlay mit der Ziffer vorbelegt', () => {
+    const belegeSucheVor = vi.fn();
     const setAktivesOverlay = vi.fn();
     const e = fakeEvent({ key: '7' });
     const verarbeitet = behandleOeffnenZifferTastenkuerzel(
       e,
-      setOeffnenOverlayInitial,
+      belegeSucheVor,
       setAktivesOverlay,
       () => false,
     );
     expect(verarbeitet).toBe(true);
-    expect(setOeffnenOverlayInitial).toHaveBeenCalledWith('7');
-    expect(setAktivesOverlay).toHaveBeenCalledWith('oeffnen');
+    expect(belegeSucheVor).toHaveBeenCalledWith('7');
+    expect(setAktivesOverlay).toHaveBeenCalledWith('suche');
   });
 
   it('§-Zeichen wird ebenfalls erkannt', () => {
@@ -352,16 +364,11 @@ describe('behandleOeffnenZifferTastenkuerzel', () => {
   });
 
   it('bei fokussiertem Eingabefeld: NICHT verarbeitet (false) – Ziffer bleibt normal eintippbar', () => {
-    const setOeffnenOverlayInitial = vi.fn();
+    const belegeSucheVor = vi.fn();
     const e = fakeEvent({ key: '7' });
-    const verarbeitet = behandleOeffnenZifferTastenkuerzel(
-      e,
-      setOeffnenOverlayInitial,
-      vi.fn(),
-      () => true,
-    );
+    const verarbeitet = behandleOeffnenZifferTastenkuerzel(e, belegeSucheVor, vi.fn(), () => true);
     expect(verarbeitet).toBe(false);
-    expect(setOeffnenOverlayInitial).not.toHaveBeenCalled();
+    expect(belegeSucheVor).not.toHaveBeenCalled();
   });
 });
 

@@ -20,5 +20,3 @@ export { importiereVomInternet } from '@/lib/import/intern/bund/gesetzImportBund
  * Ergebnis: aktualisiert/unverändert oder Importfehler; I/O-/Callbackfehler können werfen.
  */
 export { aktualisierungVomInternet } from '@/lib/import/intern/bund/gesetzImportBund';
-
-export { ladeUndEntpackeVonGesetzeImInternet } from './gesetzDownloadBund';

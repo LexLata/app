@@ -3,7 +3,7 @@ import { setzeSuchverzeichnisTestdaten } from '@/test/suchverzeichnis/suchverzei
 // Öffnen-Link mit echter Öffnungssteuerung und echtem Import; Fehler entstehen an nativen
 // Grenzen und erscheinen als Suchfehler mit der Linkeingabe.
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
-import { act, useEffect, useRef } from 'react';
+import { act, useEffect } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { useOeffnenLinkNavigation } from '@/hooks/useOeffnenLinkNavigation';
@@ -17,10 +17,8 @@ let oeffnenLink: ReturnType<typeof useOeffnenLinkNavigation>;
 const fehler = vi.fn();
 const angezeigt = vi.fn();
 function Probe() {
-  const vorbereitung = useRef(null);
   const oeffnen = useOeffnenLinkSteuerung(angezeigt);
   const navigieren = useOeffnenLinkNavigation({
-    importindexVorbereitungRef: vorbereitung,
     zeigeSuchfehler: fehler,
   });
   useEffect(() => {
@@ -36,7 +34,7 @@ beforeEach(async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   io.dateien.set(
     'importindizes/de-bw.xml',
-    '<?xml version="1.0"?><importindex version="1"><infos><verarbeitungszeit herkunft="nutzer">2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>test</abrufkennung></gesetz></inhalt></importindex>',
+    '<?xml version="1.0"?><importindex version="1"><infos><quellabrufzeit>2026-10-26T00:00:00Z</quellabrufzeit><letzteNeuerung herkunft="nutzer">2026-10-26T00:00:00Z</letzteNeuerung><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/></infos><inhalt><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>test</abrufkennung></gesetz></inhalt></importindex>',
   );
   await act(async () => dom.root.render(<Probe />));
 });
@@ -73,7 +71,7 @@ it.each(['Verbindung', 'Berechtigung'])(
 it('zeigt einen Verbindungsfehler des Imports quellbezogen mit der Linkeingabe', async () => {
   io.dateien.set(
     'importindizes/de-bund.xml',
-    '<?xml version="1.0"?><importindex version="1"><infos><verarbeitungszeit herkunft="nutzer">2026-10-26T00:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><abrufkennung>bgb</abrufkennung></gesetz></inhalt></importindex>',
+    '<?xml version="1.0"?><importindex version="1"><infos><quellabrufzeit>2026-10-26T00:00:00Z</quellabrufzeit><letzteNeuerung herkunft="nutzer">2026-10-26T00:00:00Z</letzteNeuerung><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><kurztitel>BGB</kurztitel><langtitel>Bürgerliches Gesetzbuch</langtitel><abrufkennung>bgb</abrufkennung></gesetz></inhalt></importindex>',
   );
   abruf.mockRejectedValue(new TypeError('Failed to fetch'));
   await act(async () => {

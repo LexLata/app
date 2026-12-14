@@ -85,7 +85,7 @@ const quelle = `<gesetz version="1"><infos><kurztitel>TestG</kurztitel><normgebe
 <norm id="p3"><bezeichnung>§ 3</bezeichnung><text>Untertext.</text></norm>
 </inhalt></gesetz>`;
 const eigeneTitel = `<nichtamtlicheTitel version="1"><infos><gesetz normgeber="de-bund">TestG</gesetz><geaendert>2026-11-05T10:00:00Z</geaendert></infos><inhalt><norm><bezeichnung>Art. 229 § 3</bezeichnung><titel>Mein Übergangstitel</titel></norm></inhalt></nichtamtlicheTitel>`;
-const importindex = `<importindex version="1"><infos><verarbeitungszeit herkunft="nutzer">2026-11-05T10:00:00Z</verarbeitungszeit><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><langtitel>Testgesetz</langtitel><kurztitel>TestG</kurztitel><abrufkennung>testg</abrufkennung></gesetz></inhalt></importindex>`;
+const importindex = `<importindex version="1"><infos><quellabrufzeit>2026-11-05T10:00:00Z</quellabrufzeit><letzteNeuerung herkunft="nutzer">2026-11-05T10:00:00Z</letzteNeuerung><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/></infos><inhalt><gesetz><langtitel>Testgesetz</langtitel><kurztitel>TestG</kurztitel><abrufkennung>testg</abrufkennung></gesetz></inhalt></importindex>`;
 function zeit(stunde: number) {
   vi.setSystemTime(new Date(`2026-11-05T${stunde}:00:00Z`));
 }
@@ -149,7 +149,7 @@ it('erhält alle Nutzerformate samt vollen Bezeichnungen und Zeitstempeln beim E
   await umschaltenLesezeichen(gesetz, 'Art. 229 § 3');
   expect(
     await speichereGesetzeskurzbefehl(gesetz, {
-      taste: 't',
+      taste: 'b',
       meta: true,
       ctrl: false,
       shift: true,

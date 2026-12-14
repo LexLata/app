@@ -17,7 +17,11 @@ interface HistorienBestaetigung {
   empfaengerLabel: string;
 }
 export interface GlobaleEreignisse {
-  'importindex-geaendert': { kategorie: ImportindexKategorie; absender: string };
+  'importindex-geaendert': {
+    kategorie: ImportindexKategorie;
+    inhaltGeaendert: boolean;
+    absender: string;
+  };
   'gesetze-geaendert': Gesetzesreferenz[];
   'gesetze-geloescht': Gesetzesreferenz[];
   'gesetzeskurzbefehle-geaendert': void;

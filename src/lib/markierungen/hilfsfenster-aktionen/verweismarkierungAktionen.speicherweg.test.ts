@@ -311,7 +311,9 @@ it('liest bei der Kandidatenermittlung keine zusätzliche Gesetzdatei', async ()
 });
 it('verhindert Speichern bei unlesbarer Ausgangsquelle und meldet den Ladefehler', async () => {
   nativ.lesen.mockRejectedValue(new Error('Ausgangsquelle'));
-  await expect(speichern()).rejects.toThrow('Ausgangsquelle konnte nicht zuverlässig gelesen');
+  await expect(speichern()).rejects.toThrow(
+    'Datei mit der Ausgangsstelle konnte nicht zuverlässig gelesen',
+  );
   expect(befunde).toEqual([expect.objectContaining({ anlass: 'lesen', art: 'fehler' })]);
   ohneSpeicherung();
 });
@@ -334,7 +336,7 @@ it('meldet auch Ladefehler der frischen Ausgangsquelle beim Bearbeiten', async (
         vorher: { elementstand: testElementstand(), verweisinhalt: eintrag.verweisinhalt! },
       },
     }),
-  ).rejects.toThrow('Ausgangsquelle');
+  ).rejects.toThrow('Datei mit der Ausgangsstelle');
   expect(befunde).toEqual([expect.objectContaining({ anlass: 'lesen', art: 'fehler' })]);
   ohneSpeicherung();
 });
@@ -396,7 +398,7 @@ it('trennt Meldungen paralleler Speicheraktionen ohne globalen Empfänger', asyn
   ]);
   expect(andere).toEqual([
     expect.objectContaining({
-      text: 'Die Dateisperre konnte nicht erworben werden. Bitte erneut versuchen.',
+      text: 'Die Datei konnte nicht für die Bearbeitung gesperrt werden. Bitte erneut versuchen.',
     }),
   ]);
   ohneSpeicherung();

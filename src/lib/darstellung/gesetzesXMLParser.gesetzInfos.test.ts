@@ -117,14 +117,14 @@ describe('parseGesetzesXML – alle optionalen <infos><normgeber>de-bund</normge
     ).toEqual(new Date('2024-01-01T10:00:00Z'));
     expect(parseGesetzesXML(gesetzXml('<langtitel>T</langtitel>'))?.letzteNeuerung).toBeUndefined();
   });
-  it('liest fundstelle, ausfertigung, datenquelle, sprache, stand/aenderungsvermerk, stand/neugefasst, verarbeitungszeit, hatGliederungsartikel', () => {
+  it('liest fundstelle, ausfertigung, datenquelle, sprache, stand/aenderungsvermerk, stand/neugefasst, quellabrufzeit, hatGliederungsartikel', () => {
     const g = parseGesetzesXML(
       gesetzXml(
         '<langtitel>Bürgerliches Gesetzbuch</langtitel><kurztitel>BGB</kurztitel>' +
           '<fundstelle>BGBl. I</fundstelle><ausfertigung>1896</ausfertigung>' +
           '<datenquelle name="bund"/><sprache>de</sprache>' +
           '<stand><aenderungsvermerk>2024</aenderungsvermerk><neugefasst>2002</neugefasst></stand>' +
-          '<verarbeitungszeit>2024-01-01T10:00:00Z</verarbeitungszeit>',
+          '<quellabrufzeit>2024-01-01T10:00:00Z</quellabrufzeit>',
       ),
     );
     expect(g).not.toBeNull();
@@ -139,16 +139,16 @@ describe('parseGesetzesXML – alle optionalen <infos><normgeber>de-bund</normge
       neugefasst: '2002',
       hatGliederungsartikel: false,
     });
-    expect(g!.verarbeitungszeit?.toISOString()).toBe('2024-01-01T10:00:00.000Z');
+    expect(g!.quellabrufzeit?.toISOString()).toBe('2024-01-01T10:00:00.000Z');
   });
 
-  it('titel, kurztitel, fundstelle, ausfertigung, datenquelle, sprache und verarbeitungszeit werden getrimmt (umschließender Whitespace im XML-Text)', () => {
+  it('titel, kurztitel, fundstelle, ausfertigung, datenquelle, sprache und quellabrufzeit werden getrimmt (umschließender Whitespace im XML-Text)', () => {
     const g = parseGesetzesXML(
       gesetzXml(
         '<langtitel>  Bürgerliches Gesetzbuch  </langtitel><kurztitel>  BGB  </kurztitel>' +
           '<fundstelle>  BGBl. I  </fundstelle><ausfertigung>  1896  </ausfertigung>' +
           '<datenquelle name="  bund  "/><sprache>  de  </sprache>' +
-          '<verarbeitungszeit>  2024-01-01T10:00:00Z  </verarbeitungszeit>',
+          '<quellabrufzeit>  2024-01-01T10:00:00Z  </quellabrufzeit>',
       ),
     );
     expect(g).toMatchObject({
@@ -159,7 +159,7 @@ describe('parseGesetzesXML – alle optionalen <infos><normgeber>de-bund</normge
       datenquelle: { name: 'bund', url: undefined },
       sprache: 'de',
     });
-    expect(g!.verarbeitungszeit?.toISOString()).toBe('2024-01-01T10:00:00.000Z');
+    expect(g!.quellabrufzeit?.toISOString()).toBe('2024-01-01T10:00:00.000Z');
   });
 
   it('<stand>/<aenderungsvermerk> wird getrimmt; fehlt <neugefasst> im vorhandenen <stand>, bleibt neugefasst undefined statt zu werfen', () => {
@@ -189,7 +189,7 @@ describe('parseGesetzesXML – alle optionalen <infos><normgeber>de-bund</normge
       sprache: undefined,
       aenderungsvermerk: undefined,
       neugefasst: undefined,
-      verarbeitungszeit: undefined,
+      quellabrufzeit: undefined,
     });
   });
 
@@ -203,9 +203,9 @@ describe('parseGesetzesXML – alle optionalen <infos><normgeber>de-bund</normge
     expect(g!.hatGliederungsartikel).toBe(true);
   });
 
-  it('erzeugt bei fehlender verarbeitungszeit keinen Prüfzeitpunkt', () => {
+  it('erzeugt bei fehlender quellabrufzeit keinen Prüfzeitpunkt', () => {
     const g = parseGesetzesXML(gesetzXml('<langtitel>T</langtitel><kurztitel>K</kurztitel>'));
-    expect(g!.verarbeitungszeit).toBeUndefined();
+    expect(g!.quellabrufzeit).toBeUndefined();
     expect(g).not.toHaveProperty('importDatum');
   });
 });
@@ -260,17 +260,17 @@ describe('parseGesetzesXML – Inhalt-Elemente: Norm/Gliederung-Filterung', () =
 });
 
 it.each([
-  ['2024-01-01T10:00:00', '2024-01-01T10:00:00.000Z'],
-  ['2024-07-01T12:00:00+02:00', '2024-07-01T10:00:00.000Z'],
+  ['2024-01-01T10:00:00', undefined],
+  ['2024-07-01T12:00:00+02:00', undefined],
   ['kein-datum', undefined],
   ['', undefined],
-])('liest Verarbeitungszeit %s mit UTC-Annahme', (wert, erwartung) => {
+])('liest Quellabrufzeit %s als UTC-Zeitstempel', (wert, erwartung) => {
   expect(
     parseGesetzesXML(
       gesetzXml(
-        `<langtitel>T</langtitel><kurztitel>K</kurztitel><verarbeitungszeit>${wert}</verarbeitungszeit>`,
+        `<langtitel>T</langtitel><kurztitel>K</kurztitel><quellabrufzeit>${wert}</quellabrufzeit>`,
       ),
-    )?.verarbeitungszeit?.toISOString(),
+    )?.quellabrufzeit?.toISOString(),
   ).toBe(erwartung);
 });
 it('unterstützt den alten Zeitstempel-Tag nicht zusätzlich', () => {
@@ -279,7 +279,7 @@ it('unterstützt den alten Zeitstempel-Tag nicht zusätzlich', () => {
       gesetzXml(
         '<langtitel>T</langtitel><kurztitel>K</kurztitel><importzeit>2024-01-01T10:00:00Z</importzeit>',
       ),
-    )?.verarbeitungszeit,
+    )?.quellabrufzeit,
   ).toBeUndefined();
 });
 

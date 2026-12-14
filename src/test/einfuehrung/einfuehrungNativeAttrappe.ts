@@ -1,8 +1,10 @@
 // Nur native Grenzen; React, Einführung, Banner und Dateispeicher laufen echt.
-const { mitRegistriertemImportvorgang } = await vi.hoisted(
+const { mitRegistriertemImportvorgang, mitFreierVollLaufSperre } = await vi.hoisted(
   () => import('@/test/plattform/datenordnerAttrappe'),
 );
 import { verweigereRessourcenAuflistung } from '@/test/plattform/ressourcenAuflistung';
+import { startaufgabenEinzelfenster } from '@/test/start/startaufgabenEinzelfenster';
+import { pruefvorgangGrenze } from '@/test/start/pruefvorgangGrenze';
 import { vi } from 'vitest';
 const io = vi.hoisted(() => ({
   dateien: new Map<string, string>(),
@@ -14,6 +16,10 @@ const io = vi.hoisted(() => ({
   callbacks: new Map<number, (event: { payload: unknown }) => void>(),
   listener: new Map<string, Set<(event: { payload: unknown }) => void>>(),
   zurueckHandler: new Set<() => void>(),
+  /** Zahl der abgeschlossenen nativen Startschritte (Einzelfenster-Koordination). */
+  startschritte: (): number => 0,
+  /** Startaufgaben beendet: alle Schritte abgeschlossen oder ein Schritt fehlgeschlagen. */
+  startaufgabenBeendet: (): boolean => false,
   invoke: vi.fn(),
   confirm: vi.fn(async () => true),
   message: vi.fn(),
@@ -23,12 +29,11 @@ const io = vi.hoisted(() => ({
   save: vi.fn(async () => '/daten/Export.xml'),
 }));
 vi.mock('@tauri-apps/api/core', () => ({
-  invoke: mitRegistriertemImportvorgang(io.invoke),
+  invoke: mitRegistriertemImportvorgang(mitFreierVollLaufSperre(io.invoke)),
   isTauri: () => true,
 }));
 // Android-System-Zurück: angemeldete Handler (Tauri `onBackButtonPress`).
 vi.mock('@tauri-apps/api/app', () => ({
-  getName: async () => 'LexLata',
   getVersion: async () => '0.0.0',
   onBackButtonPress: async (handler: () => void) => {
     io.zurueckHandler.add(handler);
@@ -117,7 +122,7 @@ export function nativeAttrappeZuruecksetzen() {
   Object.defineProperty(window, '__TAURI_INTERNALS__', {
     configurable: true,
     value: {
-      invoke: mitRegistriertemImportvorgang(io.invoke),
+      invoke: mitRegistriertemImportvorgang(mitFreierVollLaufSperre(io.invoke)),
       transformCallback: (callback: (event: { payload: unknown }) => void) => {
         const id = io.callbacks.size + 1;
         io.callbacks.set(id, callback);
@@ -140,6 +145,25 @@ export function nativeAttrappeZuruecksetzen() {
   });
   io.schreiben.mockReset().mockResolvedValue(undefined);
   io.confirm.mockResolvedValue(true);
+  const startaufgaben = startaufgabenEinzelfenster(() => {
+    for (const callback of io.listener.get('startaufgaben-verfuegbar') ?? [])
+      callback({ payload: undefined });
+  });
+  io.startschritte = () => startaufgaben.stand.schritt;
+  io.startaufgabenBeendet = () => startaufgaben.stand.schritt === 5 || !!startaufgaben.stand.fehler;
+  const pruefvorgang = pruefvorgangGrenze();
+  /** Ereignisversand, Start- und Prüfvorgangskoordination; `undefined` für übrige Befehle. */
+  const koordiniere = (name: string, args: Record<string, unknown>) => {
+    if (['plugin:event|emit', 'plugin:event|emit_to'].includes(name)) return { antwort: undefined };
+    if (name.startsWith('pruefvorgang_')) return { antwort: pruefvorgang(name, args) };
+    // Markierungsprüfung beim Start (beide Plattformen) unterbricht Dateisperren kooperativ.
+    if (name === 'datei_sperre_fortsetzen') return { antwort: true };
+    if (name === 'app_update_zustaendigkeit')
+      return { antwort: { zustaendigkeit: 'selbstupdate', storeProduktlink: null } };
+    if (name === 'app_update_zustand') return { antwort: { art: 'ruhe', folge: 0 } };
+    if (name === 'app_update_pruefen') return { antwort: { ergebnis: 'aktuell' } };
+    return startaufgaben.befehl(name, args);
+  };
   io.invoke.mockImplementation(
     async (
       name: string,
@@ -167,7 +191,8 @@ export function nativeAttrappeZuruecksetzen() {
         meldeNativenListenerAb(args.eventId);
         return;
       }
-      if (['plugin:event|emit', 'plugin:event|emit_to'].includes(name)) return;
+      const koordination = koordiniere(name, args);
+      if (koordination) return koordination.antwort;
       if (name === 'fenster_alle_positionen') return [];
       if (name === 'gesetz_dateistempel_lesen')
         return [...io.dateien]
@@ -182,23 +207,28 @@ export function nativeAttrappeZuruecksetzen() {
       if (
         [
           'datei_sperre_freigeben',
+          'datei_sperre_unterbrechen',
           'import_aktualisierung_beenden',
           'menu_item_aktivieren',
           'menueleiste_aktivieren',
         ].includes(name)
       )
         return;
-      if (name === 'atomar_datei_schreiben') {
-        await io.schreiben();
-        io.dateien.set(args.relativerPfad, args.inhalt);
-        return;
+      switch (name) {
+        case 'importindex_existiert':
+          return io.dateien.has(args.relativerPfad);
+        case 'atomar_datei_schreiben':
+        case 'aktualisiere_gesetzesmetadaten':
+          await io.schreiben();
+          io.dateien.set(args.relativerPfad, args.inhalt);
+          return;
+        case 'app_daten_loeschen':
+          await io.schreiben();
+          io.dateien.delete(args.relativerPfad);
+          return;
+        default:
+          throw new Error(`Unerwarteter nativer Aufruf: ${name}`);
       }
-      if (name === 'app_daten_loeschen') {
-        await io.schreiben();
-        io.dateien.delete(args.relativerPfad);
-        return;
-      }
-      throw new Error(`Unerwarteter nativer Aufruf: ${name}`);
     },
   );
 }

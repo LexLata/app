@@ -13,7 +13,7 @@ import {
 import { pruefeErreichbarkeit } from './internetVerbindung';
 
 const ERREICHBARKEITS_URL: Record<ImportindexKategorie, string> = {
-  [NORMGEBER_DE_BUND]: 'https://www.gesetze-im-internet.de/Teilliste_A.html',
+  [NORMGEBER_DE_BUND]: 'https://www.gesetze-im-internet.de/gii-toc.xml',
   [NORMGEBER_DE_BW]: 'https://www.landesrecht-bw.de/',
   // Die Portalseite leitet auf op.europa.eu um; geprüft wird der benötigte Cellar-Dienst.
   [NORMGEBER_EU]: 'https://publications.europa.eu/webapi/rdf/sparql?query=ASK%7B%7D',

@@ -10,12 +10,13 @@
 //
 // Gemeinsam für Desktop-Einstellungsfenster und mobile Einstellungen; die Hüllen
 // binden die Werte über useEinstellungsbearbeitung (Desktop sofort, Mobile beim Schließen).
-// Nur der Desktop übergibt `appUpdates` und erhält damit die letzte Zeile
-// „Automatisch nach Updates suchen“.
+// Nur der Desktop übergibt `appUpdates` für die zuständigkeitsabhängige Anzeige.
 //
 // Zeilen nutzen EinstellungenZeile.tsx (siehe dort – Vereinheitlichung der
 // Zeilenhöhe/-abstände, vormals hier per lokal dupliziertem Wrapper-Div).
 
+import { AppUpdateOption } from './AppUpdateOption';
+import type { AppUpdateZustaendigkeitMeldung } from '@/lib/domain/app/appUpdate';
 import { TextAnzeige } from '@/components/textanzeige/textanzeige.index';
 import type { Farbschema, Farbwahl } from '@/lib/einstellungen/einstellungen.index';
 import {
@@ -28,7 +29,6 @@ import {
   FarbAuswahlDropdown,
   EinstellungenZeile,
   EinstellungenSelect,
-  EinstellungenCheckboxZeile,
 } from '@/components/bedienbausteine/einstellungsbausteine/einstellungsbausteine.index';
 
 const FARBSCHEMA_OPTIONEN: { wert: Farbschema; label: string }[] = [
@@ -49,6 +49,7 @@ interface AllgemeinAbschnittProps {
 }
 
 interface AppUpdatesOption {
+  zustaendigkeit: AppUpdateZustaendigkeitMeldung | null;
   automatischSuchen: boolean;
   onAendern: (wert: boolean) => void;
 }
@@ -132,10 +133,10 @@ export function AllgemeinAbschnitt({
       </EinstellungenZeile>
 
       {appUpdates ? (
-        <EinstellungenCheckboxZeile
-          checked={appUpdates.automatischSuchen}
-          onChange={appUpdates.onAendern}
-          text="Automatisch nach Updates suchen"
+        <AppUpdateOption
+          zustaendigkeit={appUpdates.zustaendigkeit}
+          automatischSuchen={appUpdates.automatischSuchen}
+          onAendern={appUpdates.onAendern}
         />
       ) : null}
     </>

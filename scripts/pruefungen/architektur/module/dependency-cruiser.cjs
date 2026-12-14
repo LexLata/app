@@ -32,6 +32,8 @@ const {
 
 const TESTDATEI = '\\.test\\.tsx?$';
 const TESTQUELLEN = [TESTDATEI, '^src/test/'];
+const CLOUDQUELLEN = '^src/lib/import/cloud/';
+const QUELLEN_OHNE_WEBLAUFZEIT = [...TESTQUELLEN, CLOUDQUELLEN];
 const { MOBILE_TESTQUELLE, MOBILE_TESTZIEL } = APP_TESTAUSNAHMEN;
 // Gemeinsamer Bereich beider Apps; er importiert nie aus desktop/ oder mobile/.
 const GEMEINSAM = '^src/(components|hooks|lib)/';
@@ -175,17 +177,34 @@ module.exports = {
       to: { path: TESTQUELLEN },
     },
     {
+      name: 'app-ohne-cloudsteuerung',
+      severity: 'error',
+      comment: 'Die Cloud-Fassade bleibt außerhalb des Frontend-Ladepfades.',
+      from: { path: '^src/', pathNot: QUELLEN_OHNE_WEBLAUFZEIT },
+      to: { path: CLOUDQUELLEN, dependencyTypesNot: ['type-only'] },
+    },
+    {
+      name: 'cloud-ohne-tauri',
+      severity: 'error',
+      comment: 'Der Node-Cloud-Lauf verwendet ausschließlich lokale Node-Ein-/Ausgabe.',
+      from: { path: CLOUDQUELLEN, pathNot: TESTQUELLEN },
+      to: {
+        path: '^node_modules/@tauri-apps/|^src/lib/plattform/',
+        dependencyTypesNot: ['type-only'],
+      },
+    },
+    {
       name: 'keine-dev-pakete-im-anwendungscode',
       severity: 'error',
-      comment: 'Entwicklungswerkzeuge dürfen nur in Tests oder als reine Typen verwendet werden.',
-      from: { path: '^src/', pathNot: TESTQUELLEN },
+      comment: 'Entwicklungswerkzeuge gehören nicht zur Weboberfläche.',
+      from: { path: '^src/', pathNot: QUELLEN_OHNE_WEBLAUFZEIT },
       to: { dependencyTypes: ['npm-dev'], dependencyTypesNot: ['type-only'] },
     },
     {
       name: 'keine-node-module-im-anwendungscode',
       severity: 'error',
-      comment: 'Die Tauri-Weboberfläche hat keine Node-Laufzeit; Tests dürfen Node verwenden.',
-      from: { path: '^src/', pathNot: TESTQUELLEN },
+      comment: 'Die Tauri-Weboberfläche hat keine Node-Laufzeit.',
+      from: { path: '^src/', pathNot: QUELLEN_OHNE_WEBLAUFZEIT },
       to: { dependencyTypes: ['core'], dependencyTypesNot: ['type-only'] },
     },
     {

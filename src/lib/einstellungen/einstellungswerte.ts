@@ -12,7 +12,29 @@ export type SeitenleistenGroesse = (typeof SEITENLEISTEN_GROESSEN)[number];
 export const MOBILE_TASTATUR_MODI = ['system', 'normeingaben', 'lexlata'] as const;
 export type MobileTastaturModus = (typeof MOBILE_TASTATUR_MODI)[number];
 
+/** Intervalle der automatischen Datenbankaktualisierung in Anzeigereihenfolge. */
+const DATENBANK_AKTUALISIERUNGSINTERVALLE = [
+  'nie',
+  'stuendlich',
+  'sechsstuendlich',
+  'taeglich',
+  'woechentlich',
+] as const;
+export type DatenbankAktualisierungsintervall =
+  (typeof DATENBANK_AKTUALISIERUNGSINTERVALLE)[number];
+
 export const einstellungswerte = {
+  datenbankVerwenden(this: void, roh: string): boolean | undefined {
+    if (roh === 'true') return true;
+    if (roh === 'false') return false;
+    return undefined;
+  },
+  datenbankAktualisierungsintervall(
+    this: void,
+    roh: string,
+  ): DatenbankAktualisierungsintervall | undefined {
+    return DATENBANK_AKTUALISIERUNGSINTERVALLE.find((wert) => wert === roh);
+  },
   schriftgroesse(roh: string, plattform: Plattformart): number | undefined {
     const text = roh.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, '');
     const wert = Number(text);

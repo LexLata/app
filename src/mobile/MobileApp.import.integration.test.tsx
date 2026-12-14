@@ -12,6 +12,7 @@ import { act } from 'react';
 import { warteAufSpeicherBatchAbschluss } from '@/lib/persistenz/gesetz/gesetz.index';
 import { assert, expect, it, vi } from 'vitest';
 import {
+  drueckeMobileTaste,
   mobileAppTestumgebung,
   mobileImportTestvorbereitung,
   offeneOverlayArten,
@@ -92,10 +93,10 @@ it('Import läuft nach dem Schließen des Overlays weiter, aktualisiert den Best
   await starten('lexlata://de-bund/bgb/433');
   const ausgang = finde('[aria-label="Gesetzestext"]');
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  await suche('Neuges', '[data-overlay-art="oeffnen"]');
+  await suche('Neuges', '[data-overlay-art="suche"]');
   await waehleTreffer('Neuges');
   expect(importzeile()?.textContent).toContain('Neuges');
-  await klicke(finde('[data-overlay-art="oeffnen"] [aria-label="Zurück"]'));
+  await klicke(finde('[data-overlay-art="suche"] [aria-label="Zurück"]'));
   expect(overlayArten()).toEqual([]);
   expect(importzeile()).toBeUndefined();
   await schliesseAb('Neuges');
@@ -112,17 +113,17 @@ it('aktualisiert die bereits geöffnete Volltextsuche nach einem abgelösten Imp
   await warm('lexlata://bund/bgb/1');
   await vi.waitFor(() => expect(liesSpeicherbareNorm()?.gesetz.normgeber).toBe('bund'));
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  await suche('999 Neuges', '[data-overlay-art="oeffnen"]');
+  await suche('999 Neuges', '[data-overlay-art="suche"]');
   await waehleTreffer('Neuges');
-  await klicke(finde('[data-overlay-art="oeffnen"] [aria-label="Zurück"]'));
+  await klicke(finde('[data-overlay-art="suche"] [aria-label="Zurück"]'));
 
-  await klicke(finde('.mobile-seitenleiste [aria-label="Menü"]'));
+  await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
+  const volltext = '[data-overlay-art="suche"]:not([inert])';
   await klicke(
-    [...dom.host.querySelectorAll('[data-overlay-art="menue"] [role="button"]')].find(
-      (eintrag) => eintrag.textContent === 'Volltextsuche',
+    [...dom.host.querySelectorAll(`${volltext} [role="group"] button`)].find(
+      (knopf) => knopf.textContent === 'Volltextsuche',
     ),
   );
-  const volltext = '[data-overlay-art="volltextsuche"]:not([inert])';
   await klicke(finde(`${volltext} [role="group"] button:not([aria-pressed])`));
   await suche('Anfang de-bund', volltext);
   await vi.waitFor(() => expect(finde(`${volltext} [data-idx]`)?.textContent).toContain('Anfang'));
@@ -133,7 +134,7 @@ it('aktualisiert die bereits geöffnete Volltextsuche nach einem abgelösten Imp
   await vi.waitFor(() =>
     expect(finde(`${volltext} [data-idx]`)?.textContent).toContain('Inhalt Neuges'),
   );
-  expect(overlayArten()).toEqual(['menue', 'volltextsuche']);
+  expect(overlayArten()).toEqual(['suche']);
   expect(liesSpeicherbareNorm()?.gesetz.normgeber).toBe('bund');
   expect(bannerhost()?.textContent ?? '').not.toContain('gewünschte Norm');
 
@@ -172,9 +173,9 @@ it('neue Auswahl während eines Imports gewinnt; verspäteter Erfolg und Fehler 
   // Installierte Auswahl löst einen laufenden Import ab.
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
   importe.delete('Neuges');
-  await suche('Neuges', '[data-overlay-art="oeffnen"]');
+  await suche('Neuges', '[data-overlay-art="suche"]');
   await waehleTreffer('Neuges');
-  await suche('BGB', '[data-overlay-art="oeffnen"]');
+  await suche('BGB', '[data-overlay-art="suche"]');
   await waehleTreffer('BGB');
   await vi.waitFor(() => expect(text()).toContain('Ziel de-bund'));
   expect(overlayArten()).toEqual([]);
@@ -270,11 +271,11 @@ it.each(['Schließen', 'neue Zielwahl'])(
   async (weg) => {
     await starten('lexlata://de-bund/bgb/433');
     await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-    await suche('Neuges', '[data-overlay-art="oeffnen"]');
+    await suche('Neuges', '[data-overlay-art="suche"]');
     await waehleTreffer('Neuges');
-    await suche('Zweitges', '[data-overlay-art="oeffnen"]');
+    await suche('Zweitges', '[data-overlay-art="suche"]');
     if (weg === 'Schließen')
-      await klicke(finde('[data-overlay-art="oeffnen"] [aria-label="Zurück"]'));
+      await klicke(finde('[data-overlay-art="suche"] [aria-label="Zurück"]'));
     else await waehleTreffer('Zweitges');
     await schliesseAb('Neuges', false);
     for (let i = 0; i < 5; i++) await act(async () => {});
@@ -300,13 +301,13 @@ it.each(['geschlossen', 'abgelöst'])(
     await warm('lexlata://de-bund/neuges/1');
     await vi.waitFor(() => expect(importe.has('Neuges')).toBe(true));
     await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-    await suche('Neuges', '[data-overlay-art="oeffnen"]');
+    await suche('Neuges', '[data-overlay-art="suche"]');
     await klicke(await findeTreffer('Neuges'));
     expect(importzeile()?.textContent).toContain('Neuges');
     if (weg === 'geschlossen')
-      await klicke(finde('[data-overlay-art="oeffnen"] [aria-label="Zurück"]'));
+      await klicke(finde('[data-overlay-art="suche"] [aria-label="Zurück"]'));
     else {
-      await suche('BGB', '[data-overlay-art="oeffnen"]');
+      await suche('BGB', '[data-overlay-art="suche"]');
       await waehleTreffer('BGB');
     }
     await schliesseAb('Neuges');
@@ -331,11 +332,11 @@ it('Import, der während der Ausblendung des geschlossenen Overlays endet, navig
   await starten('lexlata://de-bund/bgb/433');
   const ausgang = finde('[aria-label="Gesetzestext"]');
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  await suche('Neuges', '[data-overlay-art="oeffnen"]');
+  await suche('Neuges', '[data-overlay-art="suche"]');
   await waehleTreffer('Neuges');
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   try {
-    await klicke(finde('[data-overlay-art="oeffnen"] [aria-label="Zurück"]'));
+    await klicke(finde('[data-overlay-art="suche"] [aria-label="Zurück"]'));
     expect(overlayArten()).toEqual([]);
     const auftrag = importe.get('Neuges');
     assert(auftrag);
@@ -356,16 +357,16 @@ it.each([true, false])(
   async (erfolg) => {
     await starten('lexlata://de-bund/bgb/433');
     await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-    await suche('Neuges', '[data-overlay-art="oeffnen"]');
+    await suche('Neuges', '[data-overlay-art="suche"]');
     await waehleTreffer('Neuges');
     await warm('lexlata://de-bund/fehlt/1');
     expect(text()).toContain('Das Linkziel konnte nicht geöffnet werden');
-    expect(overlayArten()).toEqual(['oeffnen']);
+    expect(overlayArten()).toEqual(['suche']);
     expect(importzeile()).toBeUndefined();
     await schliesseAb('Neuges', erfolg);
     expect(importzeile()).toBeUndefined();
     expect(text()).not.toContain('Erneut versuchen');
-    expect(overlayArten()).toEqual(['oeffnen']);
+    expect(overlayArten()).toEqual(['suche']);
     expect(text()).toContain('Ziel de-bund');
   },
 );
@@ -400,7 +401,7 @@ it('eine frühe Linknavigation bleibt erhalten, während Import und abgelöste N
     { timeout: 2500 },
   );
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
-  await suche('999 Neuges', '[data-overlay-art="oeffnen"]');
+  await suche('999 Neuges', '[data-overlay-art="suche"]');
   await waehleTreffer('Neuges');
 
   // Erst speichern lassen, dann wartet der spätere Öffnungsabschluss auf das Suchverzeichnis.
@@ -414,7 +415,7 @@ it('eine frühe Linknavigation bleibt erhalten, während Import und abgelöste N
     assert(auftrag);
     await act(async () => auftrag.abschliessen(true));
     await act(async () => vi.waitFor(() => expect(lesesperren.length).toBeGreaterThan(0)));
-    await klicke(finde('[data-overlay-art="oeffnen"] [aria-label="Zurück"]'));
+    await klicke(finde('[data-overlay-art="suche"] [aria-label="Zurück"]'));
     expect(overlayArten()).toEqual([]);
   } finally {
     io.vorLesen = () => undefined;
@@ -712,4 +713,27 @@ it('pausiert die Lesefrist beim Verlaufsimport, nach Fehler beginnt sie neu und 
   await schliesseAb('Zweitges');
   expect(text()).toContain('Inhalt Zweitges');
   expect(verlaufspfeil('Vorwärts')?.disabled).toBe(true);
+});
+
+it('sperrt Moduswechsel der Suchebene während eines laufenden Imports', async () => {
+  await starten('lexlata://de-bund/bgb/433');
+  await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
+  const ebene = '[data-overlay-art="suche"]';
+  const id = finde(ebene)?.dataset.overlayId;
+  await suche('Neuges', ebene);
+  await waehleTreffer('Neuges');
+  expect(importzeile()?.textContent).toContain('Neuges');
+  const volltextKnopf = () => finde(`${ebene} [role="group"] button[aria-pressed="false"]`);
+  await klicke(volltextKnopf());
+  // Auch das Hardware-Kürzel bleibt während des Imports wirkungslos.
+  await drueckeMobileTaste('F', { metaKey: true, shiftKey: true });
+  expect(finde(`${ebene} [role="dialog"]`)?.getAttribute('aria-label')).not.toBe('Volltextsuche');
+  expect(importzeile()?.textContent).toContain('Neuges');
+  await schliesseAb('Neuges', false);
+  await vi.waitFor(() => expect(importzeile()).toBeUndefined());
+  await klicke(volltextKnopf());
+  expect(finde(`${ebene} [role="dialog"]`)?.getAttribute('aria-label')).toBe('Volltextsuche');
+  expect(finde<HTMLInputElement>(`${ebene} input`)?.value).toBe('Neuges');
+  expect(finde(ebene)?.dataset.overlayId).toBe(id);
+  expect(overlayArten()).toEqual(['suche']);
 });

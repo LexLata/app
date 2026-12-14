@@ -175,11 +175,6 @@ export function erkenneMobileVolltextsuchbedienung(e: KeyboardEvent) {
   return erkenneTrefferlistenaktion(e, VOLLTEXTSUCH_TASTENKUERZEL);
 }
 
-/** Erkennt in der aktiven Suche die gemeinsamen Kürzel zum Wechsel des Suchbereichs. */
-export function erkenneMobileVolltextsuchmodus(e: KeyboardEvent) {
-  return erkenneTastenkuerzel(e, mobilePlattform(), VOLLTEXTSUCH_MODUS_TASTENKUERZEL);
-}
-
 /** Erkennt die Auswahl- und Öffnen-Aktionen der mobilen Gesetzesübersicht. */
 export function erkenneMobileGesetzesuebersichtBedienung(e: KeyboardEvent) {
   return erkenneTrefferlistenaktion(e, GESETZESUEBERSICHT_TASTENKUERZEL);

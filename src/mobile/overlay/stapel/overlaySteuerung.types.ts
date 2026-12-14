@@ -1,4 +1,5 @@
 // Ebenen, Oberflächenzustand und öffentliche Bedienung des mobilen Overlay-Stacks.
+import type { Suchziel } from '@/hooks/suchsteuerung/suchsteuerung.index';
 import type { Schliessvertrag } from './schliessvertrag';
 
 export type OverlayDarstellung = 'vollbild' | 'teiloverlay';
@@ -7,7 +8,8 @@ export type OverlayDarstellung = 'vollbild' | 'teiloverlay';
 export interface OverlayOberflaeche {
   scrollposition?: number;
   suchtext?: string;
-  volltextGesamtmodus?: boolean;
+  /** Suchmodus und gewünschter Suchbereich einer Suchansicht (Wiederherstellung). */
+  suchziel?: Suchziel;
   /** Anfangsmeldung zum vorbelegten Suchtext (Öffnen-Link ohne Treffer oder mit Fehler). */
   meldung?: string;
   /** Suche ohne Bezug zum angezeigten Gesetz (wie die Suche eines Öffnen-Links). */
@@ -69,14 +71,6 @@ export interface OverlaySteuerung<A extends string = string> {
   /** Schließt die oberste Ebene gemäß Vertrag, optional nur mit passender ID.
    *  Bei Erfolg läuft der Rückruf im selben Übergang wie das Entfernen. */
   schliesseOberste: (id?: number, danach?: () => void) => Promise<boolean>;
-  /** Tauscht die angegebene oberste Ebene nach ihrer Freigabe aus. Tiefere Ebenen
-   *  und das Rückkehrziel bleiben erhalten. Bei einem veralteten Auftrag false. */
-  ersetzeOberste: (
-    id: number,
-    art: A,
-    beimEntfernen?: (id: number) => void,
-    oberflaeche?: OverlayOberflaeche,
-  ) => Promise<boolean>;
   /** Liest den Oberflächenzustand einer offenen Ebene, vor dem ersten Render die Vorbelegung. */
   liesOberflaeche: (id: number) => OverlayOberflaeche | undefined;
   /** Interne Zurück-Aktion der passenden obersten Ebene, sonst Schließen. */

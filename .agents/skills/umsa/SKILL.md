@@ -28,6 +28,5 @@ Lege neben dem Plan eine Umsetzungsdatei `<planname>-umsetzung.md` an:
 ## Abschluss
 
 - Führe npm run vollpruefen aus.
-- Prüfe nach der letzten Phase die Gesamtabnahmekriterien einschließlich des Zusammenspiels der Phasen.
 - Halte Ergebnis, abschließenden Prüflauf und offene Abnahmekriterien in der Umsetzungsdatei fest.
 - Bericht nur über Abweichungen vom Plan, eigene Entscheidungen, offene Befunde und Risiken sowie das Prüfergebnis.

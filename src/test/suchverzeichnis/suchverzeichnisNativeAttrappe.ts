@@ -50,7 +50,7 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
 }));
 export const ref = { kurztitel: 'Probe', normgeber: 'de-bund' };
 export const xml =
-  '<gesetz><infos><kurztitel>Probe</kurztitel><langtitel>Probegesetz</langtitel><normgeber>de-bund</normgeber><verarbeitungszeit>2025-01-02T03:04:05Z</verarbeitungszeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text><absatz>Inhalt</absatz></text></norm></inhalt></gesetz>';
+  '<gesetz><infos><kurztitel>Probe</kurztitel><langtitel>Probegesetz</langtitel><normgeber>de-bund</normgeber><quellabrufzeit>2025-01-02T03:04:05Z</quellabrufzeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text><absatz>Inhalt</absatz></text></norm></inhalt></gesetz>';
 async function erwerbeSperre(pfad: string): Promise<string> {
   if (pfad === 'markierungskonflikte.xml' && suchverzeichnisNativ.pruefungBlockieren)
     await suchverzeichnisNativ.pruefwarte;
@@ -103,7 +103,7 @@ beforeEach(() => {
     if (name === 'datei_sperre_freigeben') suchverzeichnisNativ.freigaben.get(args.token)?.();
     if (['datei_sperre_fortsetzen', 'gesetz_vorgangs_sperre_versuchen_zu_erhalten'].includes(name))
       return true;
-    if (name === 'atomar_datei_schreiben') {
+    if (name === 'atomar_datei_schreiben' || name === 'aktualisiere_gesetzesmetadaten') {
       suchverzeichnisNativ.dateien.set(args.relativerPfad, args.inhalt);
       suchverzeichnisNativ.stempel.set(args.relativerPfad, ++suchverzeichnisNativ.zeit);
     }

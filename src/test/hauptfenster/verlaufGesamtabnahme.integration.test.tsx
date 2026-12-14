@@ -14,7 +14,7 @@ import { useGesetzOeffnen } from '@/desktop/hooks/tabs/useGesetzOeffnen';
 import { useAppAktionen } from '@/desktop/hooks/useAppAktionen';
 import { useLesezeichenUndFavoriten } from '@/desktop/hooks/useLesezeichenUndFavoriten';
 import { ungenutzteAktualisierungssteuerung } from '@/test/hauptfenster/appOverlayHostFixture';
-import { AppOverlayHost } from '@/desktop/components/hauptfenster/OverlayHost';
+import { OverlayHostMitSucheingabe } from '@/test/hauptfenster/OverlayHostMitSucheingabe';
 import { HauptansichtFixture } from './HauptansichtFixture';
 import { gesetzOeffnenFixture } from './gesetzOeffnenFixture';
 import { scrollNachfuehrungMessung, hauptansichtTestBeenden } from './scrollNachfuehrungMessung';
@@ -78,7 +78,7 @@ let host: HTMLDivElement;
 let tabs: ReturnType<typeof useAppTabs>;
 let navigation: ReturnType<typeof useGesetzOeffnen>;
 let aktionen: ReturnType<typeof useAppAktionen>;
-let overlay: 'verlauf' | 'oeffnen' | null = null;
+let overlay: 'verlauf' | 'suche' | null = null;
 let frames: FrameRequestCallback[];
 let zeichnen: () => void;
 let klappstufen: Parameters<
@@ -133,7 +133,7 @@ async function starten() {
           verlaufAktivierung={tabs.verlaufAktivierung}
           verlaufBedienung={tabs.verlaufBedienung}
         />
-        <AppOverlayHost
+        <OverlayHostMitSucheingabe
           ladeGesetz={tabs.ladeGesetz}
           einklappZustandRef={tabs.einklappZustandRef}
           aktivesOverlay={overlay}
@@ -158,7 +158,7 @@ async function starten() {
           }}
           aktiverTab={tabs.tabs.find((t) => t.id === tabs.aktiverTabId) ?? null}
           gesetzeskurzbefehle={{}}
-          oeffnenOverlayInitial="5"
+          suchvorbelegung="5"
           verlauf={tabs.verlaufLesen(id())}
           verlaufNavigieren={tabs.verlaufNavigieren}
           gesetzesreferenzOeffnen={navigation.gesetzesreferenzOeffnen}
@@ -233,7 +233,7 @@ it('prüft die gesamte Bedienfolge mit Liste und Zeiger nach jedem Schritt', asy
   stand(a, 0);
   expect(tabs.verlaufLesen(quelle)?.aktivesElement?.xmlId).toBe('C');
   await act(async () => {
-    overlay = 'oeffnen';
+    overlay = 'suche';
     zeichnen();
   });
   await taste('Enter');
@@ -252,9 +252,9 @@ it('prüft die gesamte Bedienfolge mit Liste und Zeiger nach jedem Schritt', asy
   await act(async () => favorit.click());
   const favoritenSprung = [`${k}:D`, `${k}:C`, `${k}:E`, ...a];
   stand(favoritenSprung, 0);
-  await taste('ArrowLeft', { metaKey: true });
+  await taste('ArrowLeft', { ctrlKey: true });
   stand(favoritenSprung, 0);
-  await taste('ArrowLeft', { metaKey: true });
+  await taste('ArrowLeft', { ctrlKey: true });
   // Der laufende D-Sprung bleibt beim Klappen erhalten; keine Nachführung nach A.
   const elternSprung = [`${k}:ueberschrift:001001`, ...favoritenSprung];
   stand(elternSprung, 0);
@@ -268,7 +268,7 @@ it('prüft die gesamte Bedienfolge mit Liste und Zeiger nach jedem Schritt', asy
   assert(zeile);
   await act(async () => zeile.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
   stand(elternSprung, 4);
-  await taste('T', { metaKey: true, shiftKey: true, code: 'KeyT' });
+  await taste('T', { ctrlKey: true, shiftKey: true, code: 'KeyT' });
   stand(['HGB:D', 'HGB:B'], 1);
   stand(elternSprung, 4, quelle);
   const wiederhergestellt = id();
@@ -466,9 +466,9 @@ it('P5-A8: Nachführung, schnelles Klappen und neuer Sprung erhalten Verlauf, Po
   frames = [];
   await act(async () => scrollFrames.forEach((fn) => fn(performance.now())));
   // Noch innerhalb der 250-ms-Ruhefrist: Klappen führt vorab von A nach B.
-  await taste('ArrowLeft', { metaKey: true });
+  await taste('ArrowLeft', { ctrlKey: true });
   expect(tabs.verlaufLesen(id())?.aktivesElement?.xmlId).toBe('B');
-  await taste('ArrowLeft', { metaKey: true });
+  await taste('ArrowLeft', { ctrlKey: true });
   const k = gesetz.kurztitel;
   stand([`${k}:ueberschrift:001001`, `${k}:B`, `${k}:A`], 0);
   const alteFrames = frames;

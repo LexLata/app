@@ -21,6 +21,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { arch, cpus, platform, totalmem } from 'node:os';
 import type * as ReactVirtual from '@tanstack/react-virtual';
+import { useMemo } from 'react';
 import { verteilung } from '@/lib/utils/messlaufKennzahlen';
 import { parseGesetzesXML } from '@/lib/darstellung/darstellung.index';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
@@ -148,18 +149,18 @@ function einmal<K extends object, V>(huellen: WeakMap<K, V>, original: K, bauen:
 
 /**
  * Durchreichende Hülle um die echte Bibliothek für `vi.mock('@tanstack/react-virtual', …)`.
- * Die Hüllfunktionen für `getItemKey` und `estimateSize` sind je Originalfunktion
- * zwischengespeichert, damit die Identität von `getItemKey` (Memo-Abhängigkeit der
- * Positionstabelle) unverändert stabil bleibt.
+ * Die Hülle für `getItemKey` bleibt pro Virtualizer bei unveränderter Originalfunktion
+ * stabil (Memo-Abhängigkeit der Positionstabelle). `estimateSize` wird je
+ * Originalfunktion zwischengespeichert.
  */
 export function umhuellteBibliothek(echt: Bibliothek): Bibliothek {
   const z = virtualizerZaehler;
-  const keyHuellen = new WeakMap<(i: number) => Schluessel, (i: number) => Schluessel>();
   const schaetzHuellen = new WeakMap<(i: number) => number, (i: number) => number>();
   let anzahl = 0;
   let lauf = { letzterIndex: -2, keys: 0, schaetzungen: 0 };
-  const umhuelleKey = (original: (i: number) => Schluessel) =>
-    einmal(keyHuellen, original, () => (i: number) => {
+  const umhuelleKey = <K extends Schluessel>(original: ((i: number) => K) | undefined) => {
+    if (!original) return undefined;
+    return (i: number) => {
       const start = echteZeit();
       const key = original(i);
       z.zeitGetItemKeyMs += echteZeit() - start;
@@ -175,7 +176,8 @@ export function umhuellteBibliothek(echt: Bibliothek): Bibliothek {
         z.estimateSizeInNeuberechnungen += lauf.schaetzungen;
       }
       return key;
-    });
+    };
+  };
   const umhuelleSchaetzung = (original: (i: number) => number) =>
     einmal(schaetzHuellen, original, () => (i: number) => {
       const start = echteZeit();
@@ -188,14 +190,17 @@ export function umhuellteBibliothek(echt: Bibliothek): Bibliothek {
       }
       return groesse;
     });
-  function useUmhuellterVirtualizer<S extends Element, I extends Element>(
-    optionen: Parameters<typeof echt.useVirtualizer<S, I>>[0],
-  ) {
+  function useUmhuellterVirtualizer<
+    S extends Element,
+    I extends Element,
+    K extends Schluessel = Schluessel,
+  >(optionen: Parameters<typeof echt.useVirtualizer<S, I, K>>[0]) {
     anzahl = optionen.count;
     const messen = optionen.measureElement ?? echt.measureElement;
-    return echt.useVirtualizer<S, I>({
+    const getItemKey = useMemo(() => umhuelleKey(optionen.getItemKey), [optionen.getItemKey]);
+    return echt.useVirtualizer<S, I, K>({
       ...optionen,
-      getItemKey: optionen.getItemKey && umhuelleKey(optionen.getItemKey),
+      getItemKey,
       estimateSize: umhuelleSchaetzung(optionen.estimateSize),
       measureElement: (element, eintrag, instanz) => {
         const bisher = instanz.measurementsCache[instanz.indexFromElement(element)];

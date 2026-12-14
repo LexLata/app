@@ -91,7 +91,7 @@ it.each(['wartefrist', 'ipc'])(
       expect(zeigeBanner).toHaveBeenCalledWith({
         art: 'dateibefunde',
         typ: 'fehler',
-        text: 'Die Dateisperre konnte nicht erworben werden. Bitte erneut versuchen.',
+        text: 'Die Datei konnte nicht für die Bearbeitung gesperrt werden. Bitte erneut versuchen.',
       });
   },
 );
@@ -205,7 +205,7 @@ it.each(['wartefrist', 'ipc'])(
         text:
           fehler === 'wartefrist'
             ? 'Die Datei wird noch bearbeitet. Bitte erneut versuchen.'
-            : 'Die Dateisperre konnte nicht erworben werden. Bitte erneut versuchen.',
+            : 'Die Datei konnte nicht für die Bearbeitung gesperrt werden. Bitte erneut versuchen.',
       }),
     );
     expect(zeigeBanner).not.toHaveBeenCalled();

@@ -22,6 +22,14 @@ export {
  */
 export { aktualisiereImportindex } from './importindexAktualisierung';
 
+/** Gleicht alle drei Importindizes unabhängig mit demselben Datenbankindexsnapshot ab;
+ * nur im regulären automatischen Datenbanklauf. Fehler eines Normgebers berühren die
+ * übrigen nicht, kein Rückfall auf Originalquellen. Wirft nicht. */
+export {
+  gleicheImportindizesMitDatenbankAb,
+  type ImportindexDatenbankabgleichErgebnis,
+} from './importindexDatenbankabgleich';
+
 export type {
   ImportindexExportDatei,
   ImportindexKategorie,
@@ -40,10 +48,13 @@ export { uebernehmeImportindexDatei } from '@/lib/import/intern/importindexbesta
 export { istImportindexAktiv } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
 /** Liefert vorhandene Exportdateien; keine Installation, unlesbare Dateien auslassen. */
 export { leseImportindizesFuerExport } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
-/** Prüft und synchronisiert beide mitgelieferten Indizes beim Start;
- * ein Einzelfehler verhindert nicht die andere Kategorie.
+/** Prüft und synchronisiert die mitgelieferten Indizes (gemeinsamer Startabgleich für
+ * Start und Bedarf). Ein Einzelfehler verhindert nicht die übrigen Kategorien; das
+ * Ergebnis unterscheidet vollständig, teilweise (übrige Quellen nutzbar) und
+ * fehlgeschlagen. Ein laufender Versuch und ein vollständiges Ergebnis werden geteilt;
+ * nach Teil- oder Fehlschlag wiederholt der nächste Aufruf. Wirft nicht.
  */
-export { synchronisiereStartupImportindizes } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
+export { bereiteImportindizesVor } from '@/lib/import/intern/importindexbestand/importindexbestand.index';
 /** Installiert ausdrücklich den zuvor geprüften Bundle-Standard; kann bei
  * unbrauchbarer Ressource oder I/O-Fehlern werfen. Kein ungeprüftes Ersetzen.
  */

@@ -1,7 +1,7 @@
 // volltextIndexMessung.test.ts
 // Offline-Messung für den Volltext-Indexaufbau mit synthetischem Bestand.
-// Öffnen, Laden und Rendern des Öffnen-Overlays misst die Desktop-Messung
-// (desktop/components/hauptfenster/oeffnen-overlay/oeffnenMessung.test.ts).
+// Öffnen, Laden und Rendern des Suchoverlays misst die Desktop-Messung
+// (desktop/components/hauptfenster/normmodus/oeffnenMessung.test.ts).
 import { expect, it } from 'vitest';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { cpus, platform, arch, totalmem } from 'node:os';

@@ -193,7 +193,7 @@ it.each([false, true])(
     expect(gesetzeskopf.closest('[data-mobile-bannerhost]')).toBeNull();
 
     await klick(finde('.mobile-seitenleiste [aria-label="Gesetz oder Norm öffnen"]'));
-    expect(finde('[data-overlay-art="oeffnen"] input')).not.toBeNull();
+    expect(finde('[data-overlay-art="suche"] input')).not.toBeNull();
     expect(host()).toBe(stapel);
     expect(stapel.style.left).toContain('safe-area-inset-left');
     expect(stapel.style.right).toContain('safe-area-inset-right');
@@ -202,9 +202,9 @@ it.each([false, true])(
       sendeTouchzeiger(stapel, 'pointermove', 280, 24);
       sendeTouchzeiger(stapel, 'pointerup', 280, 24);
     });
-    expect(finde('[data-overlay-art="oeffnen"]:not([data-overlay-schliessend])')).not.toBeNull();
+    expect(finde('[data-overlay-art="suche"]:not([data-overlay-schliessend])')).not.toBeNull();
     expect(meldung('Meldung über dem Gesetzeskopf')).toBeDefined();
-    await klick(finde('[data-overlay-art="oeffnen"] [aria-label="Zurück"]'));
+    await klick(finde('[data-overlay-art="suche"] [aria-label="Zurück"]'));
     expect(finde('[aria-label="BGB – Gesetzesinformation öffnen"]')).toBe(gesetzeskopf);
     expect(links ? stapel.style.left : stapel.style.right).toBe(randMitLeiste);
   },

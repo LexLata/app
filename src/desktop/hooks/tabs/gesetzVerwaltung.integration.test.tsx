@@ -68,7 +68,7 @@ function gesetz(normgeber = 'de-bund', zeit = 'alt'): GesetzDarstellung {
   return {
     kurztitel: 'PolG',
     normgeber,
-    verarbeitungszeit: new Date(zeit === 'neu' ? '2026-10-06' : '2026-10-05'),
+    quellabrufzeit: new Date(zeit === 'neu' ? '2026-10-06' : '2026-10-05'),
     elemente: [],
     langtitel: 'Polizeigesetz',
     hatGliederungsartikel: false,
@@ -474,7 +474,7 @@ it('meldet verspätete Listener nach StrictMode und Unmount ab und verwirft lauf
 
 describe('Bereits angezeigter Gesetzesstand', () => {
   const xml = `<gesetz><infos><kurztitel>PolG</kurztitel><normgeber>de-bund</normgeber>
-    <langtitel>Polizeigesetz</langtitel><verarbeitungszeit>2026-10-29T10:00:00Z</verarbeitungszeit>
+    <langtitel>Polizeigesetz</langtitel><quellabrufzeit>2026-10-29T10:00:00Z</quellabrufzeit>
     </infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><text>
     <absatz zahl="1"><satz zahl="1">Ein Text mit <verweis norm="§ 2">Verweis</verweis>.
     <nummer zahl="1">Ein Eintrag.</nummer></satz></absatz></text></norm></inhalt></gesetz>`;
@@ -546,7 +546,7 @@ describe('Bereits angezeigter Gesetzesstand', () => {
     expect(zustand('eins').tabs[0]?.reloadVersion).toBe(1);
     expect(zustand('zwei').tabs[0]).toBe(aktuellerTab);
   });
-  it('übernimmt bei geändertem Prüfzeitpunkt nur die Verarbeitungszeit, ohne die Ansicht neu aufzubauen', async () => {
+  it('übernimmt bei geändertem Prüfzeitpunkt nur die Quellabrufzeit, ohne die Ansicht neu aufzubauen', async () => {
     await oeffne();
     const alt = parseGesetzesXML(xml);
     const frisch = parseGesetzesXML(xml.replace('10:00:00Z', '11:00:00Z'));
@@ -555,7 +555,7 @@ describe('Bereits angezeigter Gesetzesstand', () => {
     native.laden.mockResolvedValue([frisch]);
     await act(async () => sende('gesetze-geaendert', [ref]));
     const angezeigt = zustand().holeTabGesetz(zustand().tabs[0]);
-    expect(angezeigt?.verarbeitungszeit).toEqual(frisch.verarbeitungszeit);
+    expect(angezeigt?.quellabrufzeit).toEqual(frisch.quellabrufzeit);
     expect(angezeigt?.elemente).toBe(alt.elemente);
     expect(zustand().tabs[0]?.reloadVersion).toBeUndefined();
   });
@@ -716,15 +716,24 @@ describe('Tablokale Position beim Darstellungstausch', () => {
     aktiveStelle('b', 'anderer-parse-p1');
     const klappen = { ...zustand().einklappZustandRef.current };
     const scroll = { ...zustand().scrollPositionenRef.current };
-    const frisch = { ...darstellung('neu'), verarbeitungszeit: new Date('2026-10-06') };
+    const frisch = {
+      ...darstellung('neu'),
+      quellabrufzeit: new Date('2026-10-06'),
+      letzteNeuerung: new Date('2026-10-01'),
+      quellabrufzeitVorhanden: true as const,
+      letzteNeuerungVorhanden: true as const,
+    };
     await act(async () => {
       zustand().gesetzInfoInTabsPatchen([frisch], [ref]);
     });
     for (const [index, bisher] of [alt, zweite].entries()) {
       const tab = zustand().tabs[index]!;
-      expect(geladenesTabGesetz(zustand(), tab).verarbeitungszeit).toEqual(
-        frisch.verarbeitungszeit,
-      );
+      expect(geladenesTabGesetz(zustand(), tab)).toMatchObject({
+        quellabrufzeit: frisch.quellabrufzeit,
+        letzteNeuerung: frisch.letzteNeuerung,
+        quellabrufzeitVorhanden: true,
+        letzteNeuerungVorhanden: true,
+      });
       expect(geladenesTabGesetz(zustand(), tab).elemente).toBe(bisher.elemente);
       expect(tab.reloadVersion).toBe(index === 0 ? 2 : 5);
       expect(tab.initialNorm).toBeUndefined();

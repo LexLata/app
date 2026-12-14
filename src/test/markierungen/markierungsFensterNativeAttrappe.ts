@@ -161,7 +161,8 @@ export function markierungsFensterBedienung(host: () => HTMLElement) {
     schreibaufrufe: () =>
       native.invoke.mock.calls.filter(
         ([befehl, args]) =>
-          befehl === 'atomar_datei_schreiben' && !args.relativerPfad.startsWith('cache/'),
+          (befehl === 'atomar_datei_schreiben' || befehl === 'aktualisiere_gesetzesmetadaten') &&
+          !args.relativerPfad.startsWith('cache/'),
       ),
     hinweise: () =>
       native.invoke.mock.calls
@@ -235,7 +236,7 @@ export function bereiteMarkierungsFensterDateienVor() {
       if (befehl === 'datei_sperre_erwerben') return args.relativerPfad;
       if (befehl === 'datei_sperre_freigeben' || befehl === 'datei_sperre_unterbrechen') return;
       if (befehl === 'datei_sperre_fortsetzen') return true;
-      if (befehl === 'atomar_datei_schreiben') {
+      if (befehl === 'atomar_datei_schreiben' || befehl === 'aktualisiere_gesetzesmetadaten') {
         native.dateien.set(args.relativerPfad, args.inhalt);
         return;
       }

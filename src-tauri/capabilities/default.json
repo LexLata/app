@@ -27,9 +27,10 @@
       "identifier": "http:allow-fetch",
       "allow": [
         { "url": "https://www.gesetze-im-internet.de/:kuerzel/xml.zip" },
-        { "url": "https://www.gesetze-im-internet.de/Teilliste_*.html" },
+        { "url": "https://www.gesetze-im-internet.de/gii-toc.xml" },
         { "url": "https://www.landesrecht-bw.de/*" },
-        { "url": "https://publications.europa.eu/**" }
+        { "url": "https://publications.europa.eu/**" },
+        { "url": "https://raw.githubusercontent.com/lexlata/gesetze/main/**" }
       ]
     },
     "fs:allow-read-file",

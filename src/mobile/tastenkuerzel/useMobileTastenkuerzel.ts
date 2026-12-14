@@ -41,9 +41,9 @@ interface MobileBefehlskontext {
   overlayAktiv: boolean;
   /** Die Gesetzestextansicht ist unüberdeckt und bedienbar. */
   textansichtAktiv: boolean;
-  /** Die Volltextsuche darf per Kürzel geöffnet werden (Hauptansicht, Öffnen oder Menü oben). */
+  /** Die Volltextsuche darf per Kürzel als Suchoverlay geöffnet werden (Textansicht oder Menü
+   *  oben); in der Suchansicht wechselt diese selbst Suchmodus und Suchbereich. */
   volltextsucheVerfuegbar: boolean;
-  volltextsucheOben: boolean;
   /** Hauptansicht, Öffnen oder Menü oben. */
   gesetzesuebersichtVerfuegbar: boolean;
   /** Hauptansicht, Öffnen oder Menü oben. */
@@ -68,7 +68,6 @@ interface MobileTastenkuerzelAnbindung {
   oeffneVolltextsuche: (alleGesetze: boolean) => void;
   /** Öffnet „Gesetz oder Norm öffnen“ als Overlay mit vorbelegtem Suchtext. */
   oeffneOeffnen: (vorbelegung: string) => void;
-  wechsleZumOeffnen: () => void;
   /** Öffnet „Gesetze verwalten“ als Vollbildoverlay. */
   oeffneGesetzesuebersicht: () => void;
   /** Öffnet den mobilen Exportbereich, wenn die aktuelle Ebene das erlaubt. */
@@ -114,7 +113,6 @@ export function useMobileTastenkuerzel({
   kontext,
   schliesseOberste,
   oeffneOeffnen,
-  wechsleZumOeffnen,
   oeffneGesetzesuebersicht,
   oeffneExportbereich,
   oeffneEinstellungen,
@@ -166,15 +164,12 @@ export function useMobileTastenkuerzel({
     return kontext.textansichtAktiv && !eingabeFokussiert() ? aktion : null;
   }
 
-  const oeffnenWechselVerfuegbar = kontext.overlayAktiv && kontext.volltextsucheOben;
-
   /** Aktion des Kürzels im aktuellen Kontext; null, wenn es nicht beansprucht wird. */
   function aktionFuer(id: MobilesAppTastenkuerzelId, taste: string): (() => void) | null {
     switch (id) {
       case 'overlays-schliessen':
         return kontext.overlayAktiv ? () => void schliesseOberste() : null;
       case 'oeffnen':
-        if (oeffnenWechselVerfuegbar) return wechsleZumOeffnen;
         return kontext.textansichtAktiv ? () => oeffneOeffnen('') : null;
       case 'gesetzesuebersicht':
         return kontext.gesetzesuebersichtVerfuegbar ? oeffneGesetzesuebersicht : null;

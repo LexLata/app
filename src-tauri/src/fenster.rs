@@ -19,6 +19,8 @@ pub use hauptfenster::*;
 
 pub(crate) mod beenden;
 pub(crate) mod beenden_anfrage;
+mod fensterbau;
+pub use fensterbau::FensterImBau;
 mod hilfsfenster;
 pub(crate) mod hinweise;
 pub(crate) mod laufzeitereignisse;
@@ -208,6 +210,10 @@ pub fn resizables_singleton_fenster_oeffnen(
     groesse: (f64, f64),
     min_groesse: (f64, f64),
 ) {
+    // Läuft bereits ein Bau desselben Singletons, zeigt dieser das Fenster.
+    let Some(_bau) = app.state::<FensterImBau>().inner().reservieren(label) else {
+        return;
+    };
     if let Some(fenster) = app.get_webview_window(label) {
         let _ = fenster.unminimize();
         let _ = fenster.show();

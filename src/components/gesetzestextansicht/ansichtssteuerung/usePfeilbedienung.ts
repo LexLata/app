@@ -6,6 +6,8 @@ import { useEffect, useEffectEvent, type RefObject } from 'react';
 import type { AnsichtssteuerungOptionen, KlappstufenStatus } from './Ansichtssteuerung.types';
 import type { StrukturMomentaufnahme, useStrukturZustand } from './struktur/struktur.index';
 import type { ScrollAuftrag, ScrollSteuerung } from './scrollen/scrollen.index';
+import { plattformFallsBekannt } from '@/lib/plattform/tauriHelpers';
+import { findeTastenkuerzel } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
 import { SCHRIFTGROESSE_DEFAULT, ZEILENABSTAND_DEFAULT } from '@/lib/stil/gesetzTextDarstellung';
 
 export function usePfeilbedienung(optionen: {
@@ -32,17 +34,16 @@ export function usePfeilbedienung(optionen: {
   const behandle = useEffectEvent((event: KeyboardEvent) => {
     const aktion = zugelassenePfeilaktion(event, aktuellRef.current);
     if (!aktion) return;
-    if (aktion !== 'standard') {
+    if (aktion === 'auf' || aktion === 'zu') {
       klappeStufeMitTaste(event, klappstufen, aktion);
       return;
     }
-    const hochRunter = istVertikalerPfeil(event);
     const { struktur: s, scrollen: scroll } = bedienungRef.current;
     if (s.sichtbareElemente.length === 0) return;
     event.preventDefault();
     aktuellRef.current.onBedienung?.();
     scroll.bereiteAuftragVor();
-    if (istPfeilScrollen(event)) {
+    if (aktion === 'scrollen') {
       setZielauftrag(null);
       scroll.beendeAuftragOhneZiel();
       const opts = aktuellRef.current;
@@ -61,7 +62,7 @@ export function usePfeilbedienung(optionen: {
     const ziel = s.fuehrePfeilaktionAus(richtung, {
       shift: event.shiftKey,
       alt: event.altKey,
-      meta: event.metaKey || event.ctrlKey,
+      meta: aktion === 'ueberschrift',
     });
     if (ziel.zielId)
       setZielauftrag({
@@ -69,7 +70,7 @@ export function usePfeilbedienung(optionen: {
         auftrag: {
           art: 'sichtbar-machen',
           elementId: ziel.zielId,
-          ...(hochRunter && (event.metaKey || event.ctrlKey)
+          ...(aktion === 'ueberschrift' && istVertikalerPfeil(event)
             ? { ausrichtung: 'oben' as const }
             : {}),
         },
@@ -87,16 +88,16 @@ export function usePfeilbedienung(optionen: {
 }
 
 function zugelassenePfeilaktion(event: KeyboardEvent, optionen: AnsichtssteuerungOptionen) {
-  const aktion = optionen.mobilePfeilbedienung
-    ? optionen.mobilePfeilbedienung(event)
-    : istPfeilbedienung(event)
-      ? 'standard'
-      : null;
-  if (!aktion || optionen.einfuehrungSperren?.normAuswahlGesperrt) return null;
+  if (!Object.hasOwn(pfeilRichtungen, event.key)) return null;
+  if (optionen.einfuehrungSperren?.normAuswahlGesperrt) return null;
   if (document.querySelector('[data-overlay-aktiv]') || istEingabeFokussiert()) return null;
-  if (optionen.mobilePfeilbedienung && document.activeElement instanceof HTMLSelectElement)
-    return null;
-  return aktion;
+  if (!optionen.mobilePfeilbedienung) return desktopPfeilaktion(event);
+  if (document.activeElement instanceof HTMLSelectElement) return null;
+  const aktion = optionen.mobilePfeilbedienung(event);
+  if (aktion !== 'standard') return aktion;
+  if (event.metaKey || event.ctrlKey) return 'ueberschrift';
+  if (istVertikalerPfeil(event) && !event.altKey) return 'scrollen';
+  return 'standard';
 }
 
 function klappeStufeMitTaste(
@@ -130,16 +131,24 @@ function istVertikalerPfeil(event: KeyboardEvent) {
   return event.key === 'ArrowUp' || event.key === 'ArrowDown';
 }
 
-function istPfeilScrollen(event: KeyboardEvent) {
-  return istVertikalerPfeil(event) && !event.altKey && !event.metaKey && !event.ctrlKey;
-}
+const DESKTOP_PFEILAKTIONEN: Record<string, 'scrollen' | 'ueberschrift' | 'standard'> = {
+  'scrollen-hoch': 'scrollen',
+  'scrollen-runter': 'scrollen',
+  'ueberschrift-vorherige': 'ueberschrift',
+  'ueberschrift-naechste': 'ueberschrift',
+  'element-vorheriges': 'standard',
+  'element-naechstes': 'standard',
+  elternelement: 'standard',
+  'elternelement-einklappen': 'standard',
+  'element-aufklappen': 'standard',
+  'element-einzeln-aufklappen': 'standard',
+};
 
-function istPfeilbedienung(event: KeyboardEvent): boolean {
-  const hochRunter = istVertikalerPfeil(event);
-  const linksRechts = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
-  if (!hochRunter && !linksRechts) return false;
-  if ([event.metaKey, event.ctrlKey, event.altKey, event.shiftKey].filter(Boolean).length > 1)
-    return false;
-  if (hochRunter) return !event.shiftKey;
-  return !event.altKey && !event.metaKey && !event.ctrlKey;
+function desktopPfeilaktion(event: KeyboardEvent) {
+  const treffer = findeTastenkuerzel(
+    event,
+    Object.keys(DESKTOP_PFEILAKTIONEN),
+    plattformFallsBekannt(),
+  );
+  return treffer ? DESKTOP_PFEILAKTIONEN[treffer.id] : null;
 }

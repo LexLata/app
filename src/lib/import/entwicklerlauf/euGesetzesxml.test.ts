@@ -25,9 +25,7 @@ function umgebung(stand = 'fehlgeschlagen', originalBytes: Uint8Array | null = n
     leseArchiv: vi.fn(async (art: string) => (art === 'konsolidiert' ? basis : originalBytes)),
     nachbereiten: async (xml: string) => xml,
     pruefeXML: () => true,
-    loescheGesetzesXML: vi.fn(async () => true),
     schreibeGesetzesXML: vi.fn(async () => {}),
-    schreibeHerkunft: vi.fn(async () => {}),
     jetzt: () => new Date('2026-01-01T00:00:00Z'),
   };
 }
@@ -42,19 +40,11 @@ it.each(['fehlgeschlagen', 'ergaenzt'])(
   },
 );
 it.each(['fehlgeschlagen', 'nicht-verfuegbar'])(
-  'ergänzt vorhandenes passendes Original bei %s vor der XML-Schreibung',
+  'ergänzt vorhandenes passendes Original bei %s, ohne die Herkunft zu ändern',
   async (stand) => {
     const u = umgebung(stand, original);
-    expect(await erzeugeEuGesetzesXMLAusBestand(eintrag, u)).toEqual({
-      gesetzesXMLGeloescht: true,
-    });
-    expect(u.schreibeHerkunft).toHaveBeenCalledWith(
-      'DSGVO',
-      expect.objectContaining({ ergaenzung: 'ergaenzt' }),
-    );
-    expect(u.schreibeHerkunft.mock.invocationCallOrder[0]).toBeLessThan(
-      u.schreibeGesetzesXML.mock.invocationCallOrder[0] ?? 0,
-    );
+    expect(await erzeugeEuGesetzesXMLAusBestand(eintrag, u)).toEqual({});
+    expect(u.schreibeGesetzesXML).toHaveBeenCalledOnce();
   },
 );
 it('meldet das nicht angebotene Original nicht als Teilerfolg', async () => {
@@ -78,7 +68,7 @@ it.each([
   'fehlende Basis',
   'defektes ZIP',
   'defektes Original',
-])('behandelt %s als Gesetzfehler mit Löschregel', async (fall) => {
+])('behandelt %s als Gesetzfehler', async (fall) => {
   const u = umgebung('ergaenzt', original);
   if (fall === 'fehlende Herkunft') u.leseHerkunft = vi.fn(async () => null);
   if (fall === 'ungültiges JSON') u.leseHerkunft.mockResolvedValue('{');
@@ -88,7 +78,7 @@ it.each([
   if (fall === 'defektes Original')
     u.leseArchiv = vi.fn(async (art) => (art === 'original' ? new Uint8Array([1, 2, 3]) : basis));
   expect(await erzeugeEuGesetzesXMLAusBestand(eintrag, u)).toMatchObject({
-    fehler: expect.stringContaining('GesetzesXML gelöscht'),
+    fehler: expect.any(String),
   });
   expect(u.schreibeGesetzesXML).not.toHaveBeenCalled();
 });
@@ -99,7 +89,6 @@ it.each(['Herkunft', 'Archiv'])(
     if (art === 'Herkunft') u.leseHerkunft.mockRejectedValue(new Error('Lesefehler'));
     else u.leseArchiv.mockRejectedValue(new Error('Lesefehler'));
     await expect(erzeugeEuGesetzesXMLAusBestand(eintrag, u)).rejects.toThrow('Lesefehler');
-    expect(u.loescheGesetzesXML).not.toHaveBeenCalled();
     expect(u.schreibeGesetzesXML).not.toHaveBeenCalled();
   },
 );
@@ -108,11 +97,11 @@ it('benötigt bei nicht nötiger Ergänzung kein Original', async () => {
   expect(await erzeugeEuGesetzesXMLAusBestand(eintrag, u)).toEqual({});
   expect(u.leseArchiv).toHaveBeenCalledTimes(1);
 });
-it('entfernt bei nicht lesbarem nachbereitetem GesetzesXML das alte XML', async () => {
+it('meldet nicht lesbares nachbereitetes GesetzesXML als Fehler ohne Schreibung', async () => {
   const u = umgebung();
   u.pruefeXML = () => false;
   expect(await erzeugeEuGesetzesXMLAusBestand(eintrag, u)).toMatchObject({
-    fehler: expect.stringContaining('GesetzesXML gelöscht'),
+    fehler: expect.any(String),
   });
   expect(u.schreibeGesetzesXML).not.toHaveBeenCalled();
 });
@@ -129,21 +118,15 @@ it.each(['Basis', 'Original'])(
       (art === 'Basis' ? a === 'konsolidiert' : a === 'original') ? kaputt : basis,
     );
     expect(await erzeugeEuGesetzesXMLAusBestand(eintrag, u)).toMatchObject({
-      fehler: expect.stringContaining('GesetzesXML gelöscht'),
+      fehler: expect.any(String),
     });
     expect(u.schreibeGesetzesXML).not.toHaveBeenCalled();
   },
 );
-it('entfernt vor nachgeholter Ergänzung altes XML und kann nach gescheiterter abschließender Schreibung fortsetzen', async () => {
+it('reicht eine gescheiterte abschließende Schreibung als Abbruch weiter', async () => {
   const u = umgebung('fehlgeschlagen', original);
   u.schreibeGesetzesXML.mockRejectedValue(new Error('Schreibfehler'));
   await expect(erzeugeEuGesetzesXMLAusBestand(eintrag, u)).rejects.toThrow('Schreibfehler');
-  expect(u.loescheGesetzesXML.mock.invocationCallOrder[0]).toBeLessThan(
-    u.schreibeHerkunft.mock.invocationCallOrder[0] ?? 0,
-  );
-  expect(u.schreibeHerkunft.mock.invocationCallOrder[0]).toBeLessThan(
-    u.schreibeGesetzesXML.mock.invocationCallOrder[0] ?? 0,
-  );
 });
 
 it.each([
@@ -155,16 +138,14 @@ it.each([
   { celex: '02016R0679-20160505' },
   { fassung: 'original' },
   { fassung: 'original', datum: undefined, celex: '02016R0679-20160504' },
-])('weist widersprüchliche Herkunft %j vor Archivlesung mit Löschregel ab', async (abweichung) => {
+])('weist widersprüchliche Herkunft %j vor Archivlesung ab', async (abweichung) => {
   const u = umgebung();
   const text = await u.leseHerkunft();
   u.leseHerkunft.mockResolvedValue(JSON.stringify({ ...JSON.parse(text ?? ''), ...abweichung }));
   expect(await erzeugeEuGesetzesXMLAusBestand(eintrag, u)).toMatchObject({
     fehler: expect.stringContaining('Ungültige Herkunftsangabe'),
   });
-  expect(u.loescheGesetzesXML).toHaveBeenCalledWith('DSGVO');
   expect(u.leseArchiv).not.toHaveBeenCalled();
-  expect(u.schreibeHerkunft).not.toHaveBeenCalled();
   expect(u.schreibeGesetzesXML).not.toHaveBeenCalled();
 });
 it('erzeugt gültige Originalherkunft offline als Originaltext', async () => {

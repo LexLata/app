@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // Echte Navigation, Abgleich und Einzelöffnung; nur native Zugriffe werden angehalten.
 import { io, nativeAttrappeZuruecksetzen } from '@/test/einfuehrung/einfuehrungNativeAttrappe';
-import { act, useEffect, useRef } from 'react';
+import { act, useEffect } from 'react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { domTestWurzel } from '@/test/plattform/domTestWurzel';
 import { useAppTabs } from '@/desktop/hooks/tabs/useAppTabs';
@@ -30,9 +30,7 @@ function Host() {
   const tabs = useAppTabs();
   const verwaltung = useGesetzVerwaltung(tabs);
   const oeffnen = useGesetzOeffnen({ ...tabs, ...verwaltung });
-  const importindexVorbereitungRef = useRef<Promise<void> | null>(null);
   const oeffnenLinkAusfuehren = useOeffnenLinkNavigation({
-    importindexVorbereitungRef,
     zeigeSuchfehler: suchfehler,
   });
   useInterneNavigation({ ...tabs, ...oeffnen, startAbgeschlossen: true, oeffnenLinkAusfuehren });
@@ -268,3 +266,19 @@ it.each(['ausdrückliche Zielwahl', 'ungültigen Link'] as const)(
     }
   },
 );
+
+it('bestätigt ein veraltet gespeichertes „abgeglichen“ vor der Leertrefferentscheidung', async () => {
+  // Gespeicherter Stand eines früheren Laufs: abgeglichen, aber ohne das inzwischen vorhandene X.
+  io.dateien.set(
+    'cache/suchverzeichnis.json',
+    JSON.stringify({ version: 1, abgeglichen: true, eintraege: [] }),
+  );
+  auftrag = { kennung: 1, auftrag: { type: 'oeffnen', suchtext: 'X' }, neuesFenster: false };
+  await act(async () => dom.root.render(<Host />));
+  await vi.waitFor(async () => {
+    await act(async () => {});
+    expect(auftrag).toBeNull();
+  });
+  expect(suchfehler).not.toHaveBeenCalled();
+  expect(aktivesGesetz()).toBe('X');
+});

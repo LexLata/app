@@ -481,19 +481,7 @@ export function parseGesetzesXML(xmlString: string): GesetzDarstellung | null {
   if (hatGliederungsartikel) ueberschriftartigMarkieren(elemente);
 
   return {
-    kurztitel: infos.kurztitel,
-    langtitel: infos.langtitel,
-    fundstelle: infos.fundstelle,
-    ausfertigung: infos.ausfertigung,
-    aenderungsvermerk: infos.aenderungsvermerk,
-    neugefasst: infos.neugefasst,
-    datenquelle: infos.datenquelle,
-    fassung: infos.fassung,
-    normgeber: infos.normgeber,
-    sprache: infos.sprache,
-    normpraefix: infos.normpraefix,
-    verarbeitungszeit: infos.verarbeitungszeit,
-    letzteNeuerung: infos.letzteNeuerung,
+    ...infos,
     hatGliederungsartikel,
     elemente,
   };

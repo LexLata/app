@@ -52,7 +52,10 @@ export function AktualisierenOverlay({
     aktionenGesperrt,
     sammelaktionGesperrt,
     listenstand,
-    zuletztAktualisiert,
+    zuletztGeprueft,
+    datenbankwahl,
+    direktwarnung,
+    alleStarten,
   } = useAktualisierungsansicht(gesetze, wirdVorbereitet, steuerung, suchtext);
 
   const behandleEnter = useEffectEvent((event: KeyboardEvent) => {
@@ -74,7 +77,7 @@ export function AktualisierenOverlay({
     const ziel = event.target instanceof HTMLElement ? event.target : document.activeElement;
     if (ziel && ziel !== document.body && ziel !== sucheRef.current) return;
     event.preventDefault();
-    steuerung.gesammeltStarten(treffer);
+    alleStarten();
   });
 
   useEffect(() => {
@@ -120,10 +123,12 @@ export function AktualisierenOverlay({
             sammelaktionGesperrt={sammelaktionGesperrt}
             sammelbeschriftung={beschriftung}
             hinweis={hinweis}
-            zuletztAktualisiert={zuletztAktualisiert}
+            zuletztGeprueft={zuletztGeprueft}
+            datenbankwahl={datenbankwahl}
+            direktwarnung={direktwarnung}
             abschluss={abschluss}
             onEinzeln={steuerung.einzelnStarten}
-            onAlle={() => steuerung.gesammeltStarten(treffer)}
+            onAlle={alleStarten}
           />
         )}
         {listenstand !== 'liste' && abschluss !== null && (

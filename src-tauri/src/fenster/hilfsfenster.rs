@@ -27,6 +27,13 @@ fn hilfsfenster_oeffnen(
     hoehe: f64,
     aufrufer_name: &str,
 ) {
+    let Some(_bau) = app
+        .state::<super::FensterImBau>()
+        .inner()
+        .reservieren(label)
+    else {
+        return;
+    };
     if app.get_webview_window(label).is_some() {
         return;
     }
@@ -70,7 +77,7 @@ fn hilfsfenster_oeffnen(
 /// handleVerweismarkierungAnfrage) – main.tsx erkennt anhand des Label-Präfixes
 /// "verweismarkierung-", dass VerweismarkierungFenster.tsx statt der normalen App
 /// gerendert werden muss, und holt sich den Kontext darüber selbst ab.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn verweismarkierung_fenster_oeffnen(
     app: tauri::AppHandle,
     label: String,
@@ -90,7 +97,7 @@ pub fn verweismarkierung_fenster_oeffnen(
 /// (siehe KommentarKontext in appTypes.ts) – identisches Fenster-Verhalten,
 /// nur mit eigenem Label-Präfix "kommentar-" (siehe main.tsx) und eigenem
 /// Kontext-Kanal (kommentar_kontext_ablegen/-abholen, commands.rs).
-#[tauri::command]
+#[tauri::command(async)]
 pub fn kommentar_fenster_oeffnen(app: tauri::AppHandle, label: String, titel: String, hoehe: f64) {
     hilfsfenster_oeffnen(&app, &label, &titel, hoehe, "kommentar_fenster_oeffnen");
 }
@@ -101,7 +108,7 @@ pub fn kommentar_fenster_oeffnen(app: tauri::AppHandle, label: String, titel: St
 /// hilfsfenster_oeffnen oben bewusst RESIZABLE MIT SCROLL statt fester
 /// Größe (Nutzerentscheidung) – daher resizables_singleton_fenster_oeffnen()
 /// (fenster.rs) statt hilfsfenster_oeffnen.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn einstellungen_fenster_oeffnen(app: tauri::AppHandle) {
     // Unsichtbar-starten/sichtbar-machen (siehe useFensterSichtbarMachen.ts)
     // steckt zentral in resizables_singleton_fenster_oeffnen (fenster.rs),

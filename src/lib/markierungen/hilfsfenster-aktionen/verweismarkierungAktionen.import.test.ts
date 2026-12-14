@@ -92,7 +92,7 @@ const euGesetz: GesetzDarstellung = {
   elemente: [],
 };
 function bundleXML(normgeber: string): string {
-  return `<gesetz version="1"><infos><kurztitel>DSGVO</kurztitel><langtitel>${euGesetz.langtitel}</langtitel><normgeber>${normgeber}</normgeber><verarbeitungszeit>2025-01-02T03:04:05Z</verarbeitungszeit></infos><inhalt><norm id="a1"><bezeichnung>Artikel 1</bezeichnung><text><absatz>Inhalt</absatz></text></norm></inhalt></gesetz>`;
+  return `<gesetz version="1"><infos><kurztitel>DSGVO</kurztitel><langtitel>${euGesetz.langtitel}</langtitel><normgeber>${normgeber}</normgeber><quellabrufzeit>2025-01-02T03:04:05Z</quellabrufzeit></infos><inhalt><norm id="a1"><bezeichnung>Artikel 1</bezeichnung><text><absatz>Inhalt</absatz></text></norm></inhalt></gesetz>`;
 }
 function gespeichertesGesetz(pfad: string): GesetzDarstellung {
   return { ...euGesetz, normgeber: pfad.slice('gesetze/DSGVO_'.length, -'.xml'.length) };

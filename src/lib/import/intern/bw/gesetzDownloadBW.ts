@@ -9,7 +9,7 @@ export async function ladeGesetzHTMLBW(
 ): Promise<{ gesamtausgabeHTML: string } | { fehler: ImportFehler }> {
   fortschritt?.({
     phase: 'download',
-    meldung: `Lade Gesetz „${eintrag.kurztitel}" (WebView) …`,
+    meldung: `${eintrag.kurztitel} wird geladen …`,
   });
   try {
     const gesamtausgabeHTML = await rufeBefehl('lade_gesetz_html_bw', {
@@ -20,7 +20,7 @@ export async function ladeGesetzHTMLBW(
     return {
       fehler: {
         grund: 'download',
-        meldung: `Gesetz „${eintrag.kurztitel}" konnte nicht von landesrecht-bw.de heruntergeladen werden: ${String(e)}`,
+        meldung: `Gesetz „${eintrag.kurztitel}“ konnte nicht von landesrecht-bw.de heruntergeladen werden: ${String(e)}`,
       },
     };
   }

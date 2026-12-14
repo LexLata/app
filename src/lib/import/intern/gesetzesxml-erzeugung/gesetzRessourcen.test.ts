@@ -17,7 +17,7 @@ describe('gebündelte GesetzesXML', () => {
     pruefeXmlWohlgeformtheit(xml);
     expect(xml).not.toContain('<importzeit>');
     expect(xml).toContain('<letzteNeuerung>');
-    expect(xml).not.toContain('<verarbeitungszeit>');
+    expect(xml).not.toContain('<quellabrufzeit>');
     const infos = leseGesetzInfos(xml);
     const darstellung = parseGesetzesXML(xml);
     expect(infos?.kurztitel).toBe('EMRK');
@@ -28,8 +28,8 @@ describe('gebündelte GesetzesXML', () => {
       name: 'European Court of Human Rights',
       url: 'https://www.echr.coe.int/documents/d/echr/convention_DEU',
     });
-    expect(infos?.verarbeitungszeit).toBeUndefined();
-    expect(darstellung?.verarbeitungszeit).toBeUndefined();
+    expect(infos?.quellabrufzeit).toBeUndefined();
+    expect(darstellung?.quellabrufzeit).toBeUndefined();
     const fachlicherStand = xml.match(
       /<stand>[\s\S]*?<aenderungsvermerk>([^<]*)<\/aenderungsvermerk>/,
     )?.[1];
@@ -47,7 +47,7 @@ describe('gebündelte GesetzesXML', () => {
     );
     pruefeXmlWohlgeformtheit(xml);
     expect(xml).toContain('<geaendert>2026-05-26T00:00:00Z</geaendert>');
-    expect(xml).not.toContain('<verarbeitungszeit>');
+    expect(xml).not.toContain('<quellabrufzeit>');
     expect(pruefeNichtamtlicheTitelXML(xml, { kurztitel: 'GG', normgeber: 'de-bund' }).status).toBe(
       'gueltig',
     );

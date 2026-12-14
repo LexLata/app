@@ -4,8 +4,13 @@ import { useGeladeneGesetze } from '@/hooks/gesetz-laden/useGeladeneGesetze';
 import { useMobileAktualisierung } from '@/mobile/overlay/useMobileAktualisierung';
 import { useMobileMarkierungskonflikte } from '@/mobile/overlay/useMobileMarkierungskonflikte';
 import { useMobileGesetzesuebersicht } from '@/mobile/overlay/useMobileGesetzesuebersicht';
-import { useSuchverzeichnis, useSuchverzeichnisAbgleich } from '@/hooks/useSuchverzeichnis';
-import { useState, type ReactElement } from 'react';
+import { useSuchverzeichnis } from '@/hooks/useSuchverzeichnis';
+import {
+  useAppStartAufgaben,
+  useOeffnenBereithaltung,
+  type Fensterstart,
+} from '@/hooks/app-start/app-start.index';
+import { useRef, useState, type ReactElement } from 'react';
 import { useHauptansichtVerlauf } from '@/mobile/useHauptansichtVerlauf';
 import { useZuletztAngezeigt } from '@/hooks/useZuletztAngezeigt';
 import { useMobileEinstellungen } from '@/mobile/useMobileEinstellungen';
@@ -18,7 +23,10 @@ import { MobileMenueOverlay } from '@/mobile/components/MobileMenueOverlay';
 import { MobileEinstellungenOverlay } from '@/mobile/components/MobileEinstellungenOverlay';
 import { MobilerStartbildschirm } from '@/mobile/screens/MobilerStartbildschirm';
 import { useMobileVolltextsuche } from '@/mobile/overlay/useMobileVolltextsuche';
-import { MobileOeffnenAnsicht } from '@/mobile/overlay/MobileOeffnenAnsicht';
+import { MobileNormmodusAnsicht } from '@/mobile/overlay/MobileNormmodusAnsicht';
+import { MobileSuchansicht, MobileSuchoverlay } from '@/mobile/overlay/MobileSuchansicht';
+import type { Suchziel, useSuchzustand } from '@/hooks/suchsteuerung/suchsteuerung.index';
+import { useMobileHauptsuche, useSuchoverlayModi } from '@/mobile/overlay/useMobileHauptsuche';
 import { flushSync } from 'react-dom';
 import { useMobileSammlungen } from '@/mobile/overlay/useMobileSammlungen';
 import { useMobileOeffnenLinks } from '@/mobile/useMobileOeffnenLinks';
@@ -35,12 +43,21 @@ import {
   useMobilerDateiImport,
 } from '@/mobile/overlay/useMobilerDateiImport';
 import { MobilerDateiaustausch } from '@/mobile/overlay/MobilerDateiaustausch';
-import { OVERLAY_DARSTELLUNG } from '@/mobile/overlay/mobileOverlayArten';
+import {
+  OVERLAY_DARSTELLUNG,
+  listenoverlayImKontext,
+  oeffnenBedarfImKontext,
+  volltextsucheImKontext,
+  volltextIn,
+  mobilerBedienkontext,
+  type MobileOverlayArt,
+} from '@/mobile/overlay/mobileOverlayArten';
 import { MobileOverlayHost } from '@/mobile/overlay/MobileOverlayHost';
 import { EbenenKontext } from '@/mobile/overlay/stapel/overlayEbene';
 import {
   useOverlaySteuerung,
   type OverlayEbene,
+  type OverlayOberflaeche,
 } from '@/mobile/overlay/stapel/useOverlaySteuerung';
 import { useZielnavigation } from '@/mobile/zielnavigation/useZielnavigation';
 import {
@@ -62,7 +79,6 @@ const SEITLICHE_SAFE_AREA = {
   paddingRight: 'env(safe-area-inset-right, 0px)',
 } as const;
 const VERLAUFSBESITZER = 'mobile-hauptansicht';
-type MobileOverlayArt = keyof typeof OVERLAY_DARSTELLUNG;
 
 export default function MobileApp() {
   return (
@@ -72,10 +88,9 @@ export default function MobileApp() {
   );
 }
 
-function useSuchtextDerOeffnenHauptansicht(istOeffnenHauptansicht: boolean) {
-  const [suchtext, setSuchtext] = useState('');
-  if (!istOeffnenHauptansicht && suchtext !== '') setSuchtext('');
-  return { suchtext, setSuchtext };
+/** Der mobile Startversuch endet immer mit der Bereitschaft (auch nach Fehlern). */
+function mobilerFensterstart(bereit: boolean): Fensterstart {
+  return bereit ? 'abgeschlossen' : 'laeuft';
 }
 
 function MobileAppInhalt() {
@@ -83,6 +98,7 @@ function MobileAppInhalt() {
   const overlays = useOverlaySteuerung(OVERLAY_DARSTELLUNG);
   const frageDateiImportAn = useMobilerDateiImport(overlays);
   const verlauf = useVerlaufSteuerung((kennung) => kennung === VERLAUFSBESITZER);
+  const appStart = useAppStartAufgaben('mobile');
   const ziele = useZielnavigation(
     bestand?.ladeGesetz,
     overlays.alleSchliessen,
@@ -99,6 +115,7 @@ function MobileAppInhalt() {
         verlauf.verlaufAktivierung(VERLAUFSBESITZER, eintrag, 'vorgegeben'),
     },
     bestand,
+    appStart.importindizesVorbereiten,
   );
   const [markierungsverfuegbarkeit, setMarkierungsverfuegbarkeit] =
     useState<Markierungsverfuegbarkeit>({ kannRueckgaengig: false, kannWiederholen: false });
@@ -117,13 +134,17 @@ function MobileAppInhalt() {
       menueId === undefined ? undefined : () => overlays.schliesseOberste(menueId),
     );
   }
-  const fuehreOeffnenLinkAus = useMobileOeffnenLinks(ziele, overlays);
+  const fuehreOeffnenLinkAus = useMobileOeffnenLinks(
+    ziele,
+    overlays,
+    appStart.importindizesVorbereiten,
+  );
   const { bereit, geraeteklasse } = useMobilerAppStart(
     bestand !== null,
     ziele,
     fuehreOeffnenLinkAus,
+    appStart.starten,
   );
-  useSuchverzeichnisAbgleich(bereit);
   const { hauptansicht } = ziele;
   const { gesetz: aktivesGesetz, zielKennung } =
     hauptansicht.art === 'textansicht' ? hauptansicht : {};
@@ -135,7 +156,20 @@ function MobileAppInhalt() {
     suchverzeichnis,
     ziele.aktualisierePruefzeitpunkt,
   );
-  const obersteArt = overlays.stapel.at(-1)?.art;
+  const obersteEbene = overlays.stapel.at(-1);
+  const obersteArt = obersteEbene?.art;
+  // Suchansicht als Hauptansicht ohne Gesetz: eine Suchsitzung, die mit dieser Ansicht endet.
+  const hauptIstSuche = hauptansicht.art === 'suche';
+  const { suche: hauptsuche, suchmodus: hauptsuchmodus } = useMobileHauptsuche(hauptIstSuche);
+  const { suchmodusDerEbene, meldeSuchmodus } = useSuchoverlayModi(overlays.stapel);
+  const bedienkontext = mobilerBedienkontext(obersteEbene, suchmodusDerEbene, hauptsuchmodus);
+  useOeffnenBereithaltung({
+    fensterstart: mobilerFensterstart(bereit),
+    startaufgaben: appStart,
+    vorladen: bestand?.vorladen,
+    // Sichtbare Suchansicht (Overlay oder Hauptansicht) ist Nutzerbedarf an Öffnen-Daten.
+    oeffnenBedarf: oeffnenBedarfImKontext(bedienkontext, hauptIstSuche),
+  });
   // Gemeinsamer Aufruf für Menüeintrag und Cmd/Strg+,.
   const oeffneEinstellungen = () => void overlays.oeffne('einstellungen');
   const einstellungen = useMobileEinstellungen(geraeteklasse);
@@ -147,12 +181,10 @@ function MobileAppInhalt() {
   useGesetzestextAkzentfarbe();
   const sammlungen = useMobileSammlungen(overlays, ziele, bestand?.ladeGesetz);
   const volltextsuche = useMobileVolltextsuche({
-    overlays,
     ziele,
     suchverzeichnis,
     ladeGesetz: bestand?.ladeGesetz,
     aktivesGesetz,
-    lexLataTastatur: verwendetLexLataTastatur(einstellungen.tastaturModus, 'volltextsuche'),
   });
 
   useZuletztAngezeigt(hauptansicht.art === 'textansicht' ? hauptansicht.gesetz : null);
@@ -163,54 +195,67 @@ function MobileAppInhalt() {
   };
 
   const oeffneMenue = () => overlays.oeffne('menue');
-  const sucheingabeHauptansicht = useSuchtextDerOeffnenHauptansicht(hauptansicht.art === 'oeffnen');
   const entwerteSuchebene = (id: number) => ziele.entwerte((besitzer) => besitzer === id);
-
-  function wechsleZurVolltextsuche(alle = false) {
-    const oben = overlays.liesStapel().at(-1);
-    if (oben?.art === 'oeffnen') {
-      if (overlays.istGesperrt(oben.id)) return;
-      const suchtext = overlays.liesOberflaeche(oben.id)?.suchtext ?? '';
-      void volltextsuche.ersetzeOeffnen(oben.id, alle, suchtext);
-    } else if (!oben && hauptansicht.art === 'oeffnen') {
-      if (volltextsuche.oeffne(alle, sucheingabeHauptansicht.suchtext))
-        ziele.entwerte((besitzer) => besitzer === undefined);
-    } else if (!oben || oben.art === 'menue') {
-      volltextsuche.oeffne(alle);
-    }
-  }
-
-  function wechsleZumOeffnen() {
-    const oben = overlays.liesStapel().at(-1);
-    if (oben?.art !== 'volltextsuche' || overlays.istGesperrt(oben.id)) return;
-    const suchtext = overlays.liesOberflaeche(oben.id)?.suchtext ?? '';
-    flushSync(() => {
-      if (hauptansicht.art === 'oeffnen') {
-        void overlays.schliesseOberste(oben.id, () =>
-          sucheingabeHauptansicht.setSuchtext(suchtext),
-        );
-      } else {
-        void overlays.ersetzeOberste(oben.id, 'oeffnen', entwerteSuchebene, { suchtext });
-      }
-    });
-  }
-
+  const oeffneSuche = (oberflaeche: OverlayOberflaeche) =>
+    flushSync(() => overlays.oeffne('suche', entwerteSuchebene, oberflaeche));
   const oeffneOeffnen = (suchtext: string) =>
-    flushSync(() =>
-      overlays.oeffne('oeffnen', entwerteSuchebene, {
-        suchtext,
-      }),
-    );
-  const oeffnenInhalt = (ebene?: Pick<OverlayEbene<MobileOverlayArt>, 'id' | 'oberflaeche'>) => (
-    <MobileOeffnenAnsicht
-      ebene={ebene}
-      sucheingabeHauptansicht={sucheingabeHauptansicht}
-      ziele={ziele}
-      suchverzeichnis={suchverzeichnis}
-      liesAktivesElement={() => verlauf.verlaufLesen(VERLAUFSBESITZER)?.aktivesElement}
-      lexlataTastaturAktiv={verwendetLexLataTastatur(einstellungen.tastaturModus, 'oeffnen')}
+    oeffneSuche({ suchtext, suchziel: { modus: 'normmodus' } });
+  const oeffneVolltextsuche = (alle: boolean) =>
+    oeffneSuche({ suchtext: '', suchziel: volltextIn(alle) });
+  // Moduswechsel der Suchansichten von außen (Hauptansicht: Schlüssel 'haupt').
+  const suchwechsel = useRef(new Map<number | 'haupt', (ziel: Suchziel) => void>());
+  // Volltext-Kürzel über dem Menü kehren zur Suche darunter zurück (Volltextmodus, Suchtext
+  // erhalten); ohne Suche darunter öffnen sie eine neue Suche.
+  const volltextsuchePerKuerzel = (alle: boolean) => {
+    const oben = overlays.stapel.at(-1);
+    const darunter = overlays.stapel.at(-2);
+    const sucheUnterMenue =
+      oben?.art !== 'menue'
+        ? undefined
+        : !darunter
+          ? hauptIstSuche
+            ? 'haupt'
+            : undefined
+          : darunter.art === 'suche'
+            ? darunter.id
+            : undefined;
+    const wechsle =
+      sucheUnterMenue === undefined ? undefined : suchwechsel.current.get(sucheUnterMenue);
+    if (!oben || !wechsle) return oeffneVolltextsuche(alle);
+    void overlays.schliesseOberste(oben.id, () => wechsle(volltextIn(alle)));
+  };
+
+  const suchansicht = (
+    suche: ReturnType<typeof useSuchzustand>,
+    ebene?: Pick<OverlayEbene<MobileOverlayArt>, 'id' | 'oberflaeche'>,
+  ) => (
+    <MobileSuchansicht
+      suche={suche}
+      anfang={ebene?.oberflaeche}
+      besitzer={ebene?.id}
+      gesetzAktiv={aktivesGesetz !== undefined}
+      entwerteZieloeffnungen={() => ziele.entwerte((besitzer) => besitzer === ebene?.id)}
+      suchwechsel={suchwechsel.current}
+      lexlataTastatur={{
+        normmodus: verwendetLexLataTastatur(einstellungen.tastaturModus, 'oeffnen'),
+        volltextmodus: verwendetLexLataTastatur(einstellungen.tastaturModus, 'volltextsuche'),
+      }}
       oeffneMenue={oeffneMenue}
-      onVolltextWechseln={() => wechsleZurVolltextsuche()}
+      volltext={volltextsuche}
+      normmodus={(inhalt) => (
+        <MobileNormmodusAnsicht
+          besitzer={ebene?.id}
+          rahmen={inhalt.rahmen}
+          suchtext={inhalt.suchtext}
+          meldung={inhalt.meldung}
+          ohneAktivesGesetz={inhalt.ohneAktivesGesetz}
+          ziele={ziele}
+          suchverzeichnis={suchverzeichnis}
+          liesAktivesElement={() => verlauf.verlaufLesen(VERLAUFSBESITZER)?.aktivesElement}
+          onVolltextWechseln={inhalt.onVolltextWechseln}
+          onImportLaeuft={inhalt.onImportLaeuft}
+        />
+      )}
     />
   );
   const markierungsanfrage = useMobileMarkierungsanfrage({
@@ -240,8 +285,14 @@ function MobileAppInhalt() {
             onKonfliktNachfehler={markierungskonflikte.onAktionsNachfehler}
           />
         );
-      case 'oeffnen':
-        return oeffnenInhalt(ebene);
+      case 'suche':
+        return (
+          <MobileSuchoverlay
+            gesetzAktiv={aktivesGesetz !== undefined}
+            onSuchmodusGeaendert={meldeSuchmodus}
+            inhalt={(suche) => suchansicht(suche, ebene)}
+          />
+        );
       case 'menue':
         return (
           <MobileMenueOverlay
@@ -252,7 +303,6 @@ function MobileAppInhalt() {
             markierungskonflikte={markierungskonflikte}
             onAktualisierenOeffnen={aktualisierung.oeffne}
             onGesetzesuebersichtOeffnen={gesetzesuebersicht.oeffne}
-            onVolltextsucheOeffnen={() => volltextsuche.oeffne(false)}
             onDateiaustauschOeffnen={() => oeffneDateiaustausch(false)}
             onEinstellungenOeffnen={oeffneEinstellungen}
             onTastenkuerzelOeffnen={() => overlays.oeffne('tastenkuerzel')}
@@ -277,8 +327,6 @@ function MobileAppInhalt() {
         );
       case 'dateiImport':
         return <MobilerDateiImport />;
-      case 'volltextsuche':
-        return volltextsuche.rendere(ebene, wechsleZumOeffnen);
       case 'einstellungen':
         return <MobileEinstellungenOverlay geraeteklasse={geraeteklasse} />;
       case 'datenschutz':
@@ -315,6 +363,8 @@ function MobileAppInhalt() {
 
   const oeffneGesetzesinformation = () => overlays.oeffne('gesetzesinformation');
   const [auswahlAbbrechen, meldeAuswahlAbbruch] = useAuswahlAbbruchFuerZurueck();
+  // Ohne Textansicht ist die Hauptansicht die Suchansicht.
+  const suchhauptansicht: ReactElement = suchansicht(hauptsuche);
   const haupt: ReactElement = !bereit ? (
     <MobilerStartbildschirm />
   ) : hauptansicht.art === 'textansicht' ? (
@@ -367,23 +417,22 @@ function MobileAppInhalt() {
         boxSizing: 'border-box',
       }}
     >
-      {oeffnenInhalt()}
+      {suchhauptansicht}
     </div>
   );
 
-  const listenoverlayVerfuegbar =
-    bedienbar && (!obersteArt || obersteArt === 'oeffnen' || obersteArt === 'menue');
+  const listenoverlayVerfuegbar = listenoverlayImKontext(bedienbar, bedienkontext);
   useMobileTastenkuerzel({
     kontext: {
       overlayAktiv: bedienbar && obersteArt !== undefined,
       textansichtAktiv,
-      volltextsucheVerfuegbar: listenoverlayVerfuegbar,
-      volltextsucheOben: obersteArt === 'volltextsuche',
+      // In der Suchansicht wechselt sie selbst Modus und Suchbereich.
+      volltextsucheVerfuegbar: bedienbar && volltextsucheImKontext(bedienkontext, textansichtAktiv),
       gesetzesuebersichtVerfuegbar: listenoverlayVerfuegbar,
-      aktualisierungVerfuegbar: aktualisierung.perTasteVerfuegbar(bedienbar),
+      aktualisierungVerfuegbar: aktualisierung.perTasteVerfuegbar(bedienbar, bedienkontext),
       exportbereichVerfuegbar: listenoverlayVerfuegbar,
       einstellungenVerfuegbar: einstellungenPerTasteVerfuegbar(listenoverlayVerfuegbar, overlays),
-      dateiImportVerfuegbar: dateiImportPerTasteVerfuegbar(bedienbar, obersteArt),
+      dateiImportVerfuegbar: dateiImportPerTasteVerfuegbar(bedienbar, bedienkontext),
       favoritenGesetz:
         hauptansicht.art === 'textansicht' &&
         bedienbar &&
@@ -405,8 +454,7 @@ function MobileAppInhalt() {
     oeffneExportbereich: () => oeffneDateiaustausch(true),
     oeffneEinstellungen,
     frageDateiImportAn,
-    oeffneVolltextsuche: wechsleZurVolltextsuche,
-    wechsleZumOeffnen,
+    oeffneVolltextsuche: volltextsuchePerKuerzel,
     oeffneGesetzesinformation,
     navigiereImVerlauf,
     fuehreMarkierungshistorieAus,

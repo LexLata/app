@@ -8,8 +8,12 @@ import {
   aktualisiereGesetz,
   aktualisiereGesetze,
   aktualisiereGesetzeAutomatisch,
+  aktualisiereGesetzeUeberDatenbankAutomatisch,
+  automatischerWegbericht,
   baueAktualisierungsNachricht,
   type AktualisierungsKategorie,
+  type AutomatischerWeg,
+  type AutomatischerWegbericht,
 } from '@/lib/import/gesetzesimport/gesetzesimport.index';
 
 import {
@@ -19,18 +23,19 @@ import {
   type Aktualisierungsabschluss,
 } from './aktualisierungsabschluss';
 import { erzeugeMenuefortschritt } from './menuefortschritt';
+import {
+  zeilenstandNachFortschritt,
+  type Abbruch,
+  type Aktualisierungszeilenstand,
+} from './aktualisierungszeile';
 
-export type Aktualisierungszeilenstand =
-  | { kategorie: AktualisierungsKategorie }
-  | { fehler: string }
-  | { uebersprungen: 'beschaeftigt' | 'fehlt' }
-  | { laedt: LesbarerSuchverzeichniseintrag; abbruch?: Abbruch }
-  | { abgebrochen: true };
-
-interface Abbruch {
-  angefordert: boolean;
-  abbrechen: () => void;
-}
+const HAKENHINWEIS =
+  'Es wurden keine Gesetze aktualisiert. Um die Gesetze stattdessen direkt aus den Originalquellen zu aktualisieren, entfernen Sie den Haken bei „Wenn möglich über die LexLata-Datenbank aktualisieren“.';
+/** Hinweis je Fehlerart des Indexabrufs einer manuellen Sammelaktualisierung. */
+const DATENBANKINDEXFEHLER = {
+  nichtErreichbar: `Die LexLata-Datenbank ist derzeit nicht erreichbar. ${HAKENHINWEIS}`,
+  fehlerhaft: `Der Index der LexLata-Datenbank ist fehlerhaft. ${HAKENHINWEIS}`,
+} as const;
 
 interface Steuerungsparameter {
   /** Liest den aktuellen Sichtbarkeitsstand synchron. Eigene Teiloverlays zählen zur Ansicht. */
@@ -65,12 +70,23 @@ export interface Aktualisierungssteuerung extends Ansichtszustand {
     gesetz: LesbarerSuchverzeichniseintrag,
     menue?: { menueGesetzesname: string },
   ) => void;
-  /** Schreibt die übergebene Auswahl beim Auslösen fest. Leere Auswahl startet keinen Auftrag. */
-  gesammeltStarten: (gesetze: readonly LesbarerSuchverzeichniseintrag[]) => void;
-  /** Prüft Quellen und fällige Kandidaten im gemeinsamen Sammelablauf. */
+  /** Schreibt die übergebene Auswahl beim Auslösen fest. Leere Auswahl startet keinen Auftrag.
+   * `ueberDatenbank` ruft einmal den Datenbankindex ab und gleicht geeignete Angebote zuerst ab. */
+  gesammeltStarten: (
+    gesetze: readonly LesbarerSuchverzeichniseintrag[],
+    optionen?: { ueberDatenbank: boolean },
+  ) => void;
+  /** Führt einen automatischen Weg im gemeinsamen Sammelablauf aus: `direkt` prüft Quellen und
+   * die übergebenen Direktkandidaten, `datenbank` gleicht Importindizes und alle übergebenen
+   * Gesetze mit einem Datenbankindex ab (auch bei leerem Bestand). Das Signal bricht den Auftrag ab.
+   * `anzeige` nur, wenn der Abschluss etwas mitzuteilen hat. `gezielt` (Prüfung nach
+   * Datei-Import) lässt im Datenbankweg den Importindexabgleich aus. */
   automatischStarten: (
-    gesetze: LesbarerSuchverzeichniseintrag[],
-  ) => Promise<Aktualisierungsabschluss | undefined>;
+    weg: 'datenbank' | 'direkt',
+    gesetze: readonly LesbarerSuchverzeichniseintrag[],
+    signal: AbortSignal,
+    optionen?: { gezielt?: boolean },
+  ) => Promise<{ bericht: AutomatischerWegbericht; anzeige?: Aktualisierungsabschluss }>;
   /** Stellt den Abschluss eines anderen Hauptfensters gemäß lokaler Sichtbarkeit dar. */
   automatischenAbschlussAnzeigen: (abschluss: Aktualisierungsabschluss) => void;
 }
@@ -192,7 +208,7 @@ export function useAktualisierungssteuerung(
       kandidaten.map((gesetz) => [gesetzesreferenzSchluessel(gesetz), gesetz]),
     );
     if (
-      gesetze.size === 0 ||
+      (gesetze.size === 0 && art !== 'automatisch') ||
       [...auftragsablage.auftraege.values()].some(
         (laufend) =>
           art !== 'einzeln' ||
@@ -288,7 +304,6 @@ export function useAktualisierungssteuerung(
         abgebrochen,
       });
     }
-
     function verarbeiteErgebnis(ergebnis: Awaited<ReturnType<typeof aktualisieren>>) {
       switch (ergebnis.art) {
         case 'startAbgelehnt':
@@ -308,6 +323,10 @@ export function useAktualisierungssteuerung(
           geprueft = 1;
           auftragsablage.zeilen[schluessel] = { fehler: ergebnis.fehler.meldung };
           break;
+        case 'keineUebernahme':
+          geprueft = 1;
+          auftragsablage.zeilen[schluessel] = { keineUebernahme: true };
+          break;
         case 'erfolg':
           geprueft = 1;
           erfolge.push({ kurztitel: gesetz.kurztitel, kategorie: ergebnis.kategorie });
@@ -319,16 +338,14 @@ export function useAktualisierungssteuerung(
     }
 
     function uebersprungeneZeileMelden(fehler?: string) {
-      auftragsablage.zeilen[schluessel] = {
-        uebersprungen: fehler ? 'beschaeftigt' : 'fehlt',
-      };
+      auftragsablage.zeilen[schluessel] = { uebersprungen: fehler ? 'beschaeftigt' : 'fehlt' };
       if (name) {
         hinweis = fehler
           ? `${name} wird bereits bearbeitet.`
-          : `${name} ist nicht mehr installiert.`;
+          : `${name} ist nicht mehr auf dem Gerät.`;
         if (fehler) zeilenhinweis = `${gesetz.kurztitel} (${gesetz.normgeber}): ${fehler}`;
       } else if (!fehler && !aktuell.current.istAnsichtSichtbar()) {
-        hinweis = 'Das Gesetz ist nicht mehr installiert.';
+        hinweis = 'Das Gesetz ist nicht mehr auf dem Gerät.';
       }
     }
   }
@@ -336,11 +353,23 @@ export function useAktualisierungssteuerung(
   async function sammelauftragAusfuehren(
     art: 'gesammelt' | 'automatisch',
     kandidaten: readonly LesbarerSuchverzeichniseintrag[],
-  ): Promise<Aktualisierungsabschluss | undefined> {
+    {
+      ueberDatenbank = false,
+      automatisch: automatik,
+    }: {
+      ueberDatenbank?: boolean;
+      automatisch?: { weg: AutomatischerWeg; signal: AbortSignal; gezielt?: boolean };
+    },
+  ): Promise<{ bericht: AutomatischerWegbericht; anzeige?: Aktualisierungsabschluss }> {
     const gestarteterAuftrag = starten(art, kandidaten);
-    if (!gestarteterAuftrag) return;
+    // Ein laufender Sammelauftrag dieses Fensters stellt den automatischen Weg zurück.
+    if (!gestarteterAuftrag) return { bericht: { abschluss: 'fehlschlag' } };
     const auftrag = gestarteterAuftrag;
     const automatisch = art === 'automatisch';
+    let wegergebnis: Parameters<typeof automatischerWegbericht>[0];
+    const aussenAbbrechen = () => auftrag.controller.abort();
+    automatik?.signal.addEventListener('abort', aussenAbbrechen, { once: true });
+    if (automatik?.signal.aborted) aussenAbbrechen();
     const sammlung = erzeugeBannerMeldungsSammlung();
     let nachricht: string | null = null;
     let hinweis: string | null = null;
@@ -356,13 +385,8 @@ export function useAktualisierungssteuerung(
       const gesetz = auftrag.gesetze.get(schluessel);
       if (!gesetz) return;
       if (status === 'ok' || status === 'fehler') auftrag.geprueft++;
-      if (status === 'laden') auftragsablage.zeilen[schluessel] = { laedt: gesetz };
-      else if (status === 'abgebrochen') auftragsablage.zeilen[schluessel] = { abgebrochen: true };
-      else if (status === 'uebersprungen')
-        auftragsablage.zeilen[schluessel] = { uebersprungen: befund ? 'beschaeftigt' : 'fehlt' };
-      else if (befund && 'kategorie' in befund)
-        auftragsablage.zeilen[schluessel] = { kategorie: befund.kategorie };
-      else if (befund) auftragsablage.zeilen[schluessel] = { fehler: befund.meldung };
+      const zeile = zeilenstandNachFortschritt(gesetz, status, befund);
+      if (zeile) auftragsablage.zeilen[schluessel] = zeile;
       else delete auftragsablage.zeilen[schluessel];
       melden();
     };
@@ -372,9 +396,13 @@ export function useAktualisierungssteuerung(
       const auswahl = [...auftrag.gesetze.values()];
       const ergebnis = automatisch
         ? await automatischPruefen(auswahl)
-        : await aktualisiereGesetze(auswahl, fortschritt, sammlung.meldungEmpfangen, signal);
+        : await aktualisiereGesetze(auswahl, fortschritt, sammlung.meldungEmpfangen, signal, {
+            ueberDatenbank,
+          });
       if (ergebnis?.art === 'startAbgelehnt') {
         startAbgelehnt(ergebnis.fehler.grund, ergebnis.fehler.meldung);
+      } else if (ergebnis?.art === 'datenbankindexFehler') {
+        hinweis = DATENBANKINDEXFEHLER[ergebnis.indexfehler];
       } else if (ergebnis) {
         nachricht = ergebnis.nachricht;
         if (!automatisch && ergebnis.gepruefteReferenzen.length === 0 && !ergebnis.nachricht)
@@ -398,28 +426,33 @@ export function useAktualisierungssteuerung(
         abgebrochen,
         automatisch,
       };
+      automatik?.signal.removeEventListener('abort', aussenAbbrechen);
       abschliessen(auftrag, abschluss);
     }
-    if (automatisch && (aktualisiert.length || abschluss.meldungen.length || abgebrochen))
-      return abschluss;
+    const bericht = automatischerWegbericht(wegergebnis);
+    const anzeigen = aktualisiert.length || abschluss.meldungen.length || abgebrochen;
+    return automatisch && anzeigen ? { bericht, anzeige: abschluss } : { bericht };
 
     async function automatischPruefen(auswahl: LesbarerSuchverzeichniseintrag[]) {
-      const vorgang = await aktualisiereGesetzeAutomatisch(
-        auswahl,
-        sammlung.meldungEmpfangen,
-        signal,
-        {
-          kandidatenFestgelegt(gesetze) {
-            auftrag.kandidatenFest = true;
-            auftrag.gesetze = new Map(
-              gesetze.map((gesetz) => [gesetzesreferenzSchluessel(gesetz), gesetz]),
-            );
-            ersetzeZeilenbefunde(auftrag);
-            melden();
-          },
-          fortschritt,
+      // Gezielte Prüfung nach Datei-Import: Datenbankweg ohne Importindexabgleich.
+      const importindizes = !automatik?.gezielt;
+      const aktualisieren =
+        automatik?.weg === 'datenbank'
+          ? (...a: Parameters<typeof aktualisiereGesetzeAutomatisch>) =>
+              aktualisiereGesetzeUeberDatenbankAutomatisch(...a, { importindizes })
+          : aktualisiereGesetzeAutomatisch;
+      const vorgang = await aktualisieren(auswahl, sammlung.meldungEmpfangen, signal, {
+        kandidatenFestgelegt(gesetze) {
+          auftrag.kandidatenFest = true;
+          auftrag.gesetze = new Map(
+            gesetze.map((gesetz) => [gesetzesreferenzSchluessel(gesetz), gesetz]),
+          );
+          ersetzeZeilenbefunde(auftrag);
+          melden();
         },
-      );
+        fortschritt,
+      });
+      wegergebnis = vorgang;
       if (vorgang.art === 'ausgefuehrt') return vorgang.ergebnis;
       if (vorgang.art === 'importindexNichtLesbar') {
         const text =
@@ -454,8 +487,14 @@ export function useAktualisierungssteuerung(
     ...zustand,
     ansichtGeschlossen,
     einzelnStarten,
-    gesammeltStarten: (gesetze) => void sammelauftragAusfuehren('gesammelt', gesetze),
-    automatischStarten: (gesetze) => sammelauftragAusfuehren('automatisch', gesetze),
+    gesammeltStarten: (gesetze, optionen) =>
+      void sammelauftragAusfuehren('gesammelt', gesetze, {
+        ueberDatenbank: optionen?.ueberDatenbank,
+      }),
+    automatischStarten: (weg, gesetze, signal, optionen) =>
+      sammelauftragAusfuehren('automatisch', gesetze, {
+        automatisch: { weg, signal, gezielt: optionen?.gezielt },
+      }),
     automatischenAbschlussAnzeigen,
   };
 }

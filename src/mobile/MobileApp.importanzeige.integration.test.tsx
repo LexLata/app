@@ -79,19 +79,19 @@ const beende = beendeImportlauf;
 async function oeffneOverlay() {
   await klicke(finde('[aria-label="Gesetz oder Norm öffnen"]'));
 }
-const OVERLAY = '[data-overlay-art="oeffnen"]';
+const OVERLAY = '[data-overlay-art="suche"]';
 
 it('zeigt Ladesymbol und Sperrhinweis in der Trefferzeile, ohne Fortschrittsbanner', async () => {
   await starten();
   await suche('Neuges');
   const lauf = await waehle('Neuges');
   await vi.waitFor(() => expect(laedt('Neuges')).not.toBeNull());
-  expect(statusmeldung()).toContain('„Neuges" wird importiert …');
+  expect(statusmeldung()).toContain('„Neuges“ wird importiert …');
   expect(leseBannerStand()).toEqual([]);
 
   await act(async () => lauf.beiWartenAufSperre?.());
   const sperrhinweis =
-    '„Neuges" wird gerade an anderer Stelle gespeichert. Es wird danach geöffnet …';
+    '„Neuges“ wird gerade an anderer Stelle gespeichert. Es wird danach geöffnet …';
   expect(zeile('Neuges')?.textContent).toContain(sperrhinweis);
   expect(statusmeldung()).toContain(sperrhinweis);
   expect(laedt('Neuges')).not.toBeNull();

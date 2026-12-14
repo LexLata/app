@@ -2,12 +2,11 @@
 // Zeile der Gesetzesübersicht: Bezeichnung, Auswahlzustand und Kurzbefehl-Chip.
 import { GesetzesuebersichtTitel } from '@/components/gesetzesuebersicht-bausteine/gesetzesuebersicht-bausteine.index';
 import type { LesbarerSuchverzeichniseintrag } from '@/lib/domain/app/oeffnen/oeffnen.index';
-import { gesetzesreferenzSchluessel } from '@/lib/domain/gesetz/gesetzesreferenz';
-import type { Gesetzeskurzbefehl } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
+import type { Gesetzeskurzbefehl } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
 import { useUiSkalierungsFaktor } from '@/hooks/einstellungen/useUiGroesse';
 import { useAbstandRollen } from '@/hooks/stil/useAbstandRollen';
 import { zeilePadding } from '@/lib/stil/paddingRollen';
-import { KurzbefehlChip } from './Gesetzesuebersicht.kurzbefehlChip';
+import { KurzbefehlChip, type KurzbefehlAufnahme } from './Gesetzesuebersicht.kurzbefehlChip';
 
 interface GesetzeszeileProps {
   gesetz: LesbarerSuchverzeichniseintrag;
@@ -20,8 +19,9 @@ interface GesetzeszeileProps {
   onSelektieren: () => void;
   onOeffnen: () => void;
   onHover: (aktiv: boolean) => void;
-  onAufnahmeStart: (schluessel: string) => void;
-  onAufnahmeStop: (schluessel: string) => void;
+  aufnahme: KurzbefehlAufnahme | null;
+  onAufnahmeStart: () => void;
+  onAufnahmeStop: () => void;
   onGesetzeskurzbefehleGeaendert: () => void;
 }
 
@@ -35,13 +35,16 @@ export function Gesetzeszeile({
   onSelektieren,
   onOeffnen,
   onHover,
+  aufnahme,
   onAufnahmeStart,
   onAufnahmeStop,
   onGesetzeskurzbefehleGeaendert,
 }: GesetzeszeileProps) {
   const uiFaktor = useUiSkalierungsFaktor();
   const abstandRollen = useAbstandRollen();
-  const schluessel = gesetzesreferenzSchluessel(gesetz);
+  const titelbereich = (
+    <GesetzesuebersichtTitel kurztitel={titel} langtitel={gesetz.langtitel} ausgewaehlt={aktiv} />
+  );
   return (
     <div
       onClick={() => onSelektieren()}
@@ -50,6 +53,7 @@ export function Gesetzeszeile({
       onMouseLeave={() => onHover(false)}
       style={{
         display: 'flex',
+        flexWrap: aufnahme === null ? undefined : 'wrap',
         alignItems: 'center',
         gap: abstandRollen.gross,
         padding: zeilePadding(uiFaktor),
@@ -59,13 +63,17 @@ export function Gesetzeszeile({
         transition: 'background 0.1s',
       }}
     >
-      <GesetzesuebersichtTitel kurztitel={titel} langtitel={gesetz.langtitel} ausgewaehlt={aktiv} />
+      {aufnahme === null ? (
+        titelbereich
+      ) : (
+        <div style={{ flex: '1 1 max-content', minWidth: 0 }}>{titelbereich}</div>
+      )}
 
-      {/* Kurzbefehl-Chip – verwaltet seinen Recording-Zustand selbst */}
       <KurzbefehlChip
-        schluessel={schluessel}
+        aufnahme={aufnahme}
         gesetz={gesetz}
         kurzbefehl={kurzbefehl}
+        aktiv={aktiv}
         rowHovered={mausDarueber}
         anyRecording={andereAufnahmeAktiv}
         onGesetzeskurzbefehleGeaendert={onGesetzeskurzbefehleGeaendert}

@@ -41,7 +41,7 @@ export async function sichereNutzerdatenVorAenderung(
       typ: 'fehler',
       grund: 'sicherungFehlgeschlagen',
       betroffen: dateiname(relativerPfad),
-      text: `Die Datei ‚${dateiname(relativerPfad)}' konnte vor der Änderung nicht gesichert werden. Änderungen daran werden nicht gespeichert.`,
+      text: `Die Datei „${dateiname(relativerPfad)}“ konnte vor der Änderung nicht gesichert werden. Änderungen daran werden nicht gespeichert.`,
     });
     throw fehler;
   }
@@ -56,7 +56,7 @@ export async function sichereNutzerdatenVorAenderung(
       grund: 'wegenSchemaversionGesichert',
       betroffen: dateiname(relativerPfad),
       sicherung: sicherungspfad,
-      text: `Die Datei ‚${dateiname(relativerPfad)}' wurde wegen abweichender Schemaversion, möglicherweise aus einer neueren App-Version, vollständig gesichert.`,
+      text: `Die Datei „${dateiname(relativerPfad)}“ wurde wegen abweichender Schemaversion, möglicherweise aus einer neueren App-Version, vollständig gesichert.`,
     });
   }
   return sicherungspfad;
@@ -82,7 +82,7 @@ export async function nutzerdatenSchreiben(
         grund: 'nichtSpeicherbar',
         betroffen: dateiname(relativerPfad),
         sicherung: sicherungspfad,
-        text: `Die Datei ‚${dateiname(relativerPfad)}' konnte nicht gespeichert werden.`,
+        text: `Die Datei „${dateiname(relativerPfad)}“ konnte nicht gespeichert werden.`,
       });
     throw fehler;
   }

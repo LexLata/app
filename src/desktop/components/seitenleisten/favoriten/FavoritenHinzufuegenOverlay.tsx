@@ -37,7 +37,7 @@ import { Star } from '@phosphor-icons/react';
 // ---------------------------------------------------------------------------
 
 const favoritenErklaertext =
-  'Normen eingeben, mehrere durch Leerzeichen trennen. Reihenfolge ist egal. Untergeordnete Normen mit Bindestrich eingeben, z.\u00a0B. 247-1 für Art 247 § 1 EGBGB.';
+  'Normen eingeben, mehrere durch Leerzeichen trennen. Die Reihenfolge spielt keine Rolle. Untergeordnete Normen mit Bindestrich eingeben, z.\u00a0B. 247-1 für Art. 247 § 1 EGBGB.';
 
 type EintragStatus = 'ok' | 'vorhanden' | 'nichtGefunden';
 

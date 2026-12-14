@@ -90,7 +90,7 @@ export function ErweitertAbschnitt({
         element="div"
         style={{ ...textRollen.hinweistext, marginTop: 0, marginBottom: pxSkaliert(12, uiFaktor) }}
         text={
-          'Gilt nur für GesetzesXML-Dateien (z.\u00a0B. EMRK-Konvertierungen). „Nur Sätze“ erhält vorhandene Verweise; „Nur Verweise“ erhält die vorhandene Satzstruktur.'
+          'Nur relevant, wenn selbst erstellte GesetzesXML-Dateien importiert werden. „Nur Sätze“ erhält vorhandene Verweise; „Nur Verweise“ erhält die vorhandene Satzstruktur.'
         }
       />
 

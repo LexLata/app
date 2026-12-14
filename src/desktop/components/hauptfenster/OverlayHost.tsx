@@ -34,8 +34,8 @@ import { ImportindexOverlay } from '@/desktop/components/hauptfenster/importinde
 import { DatenschutzOverlay } from '@/desktop/components/hauptfenster/hilfe-overlays/DatenschutzOverlay';
 import { UeberOverlay } from '@/desktop/components/hauptfenster/hilfe-overlays/UeberOverlay';
 import { TastenkuerzelOverlay } from '@/desktop/components/hauptfenster/hilfe-overlays/TastenkuerzelOverlay';
-import { OeffnenOverlay } from '@/desktop/components/hauptfenster/oeffnen-overlay/oeffnen-overlay.index';
-import { Volltextsuche } from '@/desktop/components/hauptfenster/volltextsuche/volltextsuche.index';
+import { Suchoverlay } from './Suchoverlay';
+import type { Suchziel } from '@/hooks/suchsteuerung/suchsteuerung.index';
 import type { GesetzDarstellung } from '@/lib/domain/gesetz/gesetzTypes';
 import type {
   AktivesOverlay,
@@ -60,6 +60,8 @@ interface AppOverlayHostProps {
       silbentrennung: boolean;
     };
   aktivesOverlay: AktivesOverlay | null;
+  /** Wirksames Suchziel der Suchsitzung; null = keine Suche (Overlay 'suche' nicht offen). */
+  suchziel: Suchziel | null;
   onSchliessen: () => void;
   suchverzeichnis: SuchverzeichnisAnzeige & { wirdAktualisiert: boolean };
   ladeGesetz: GesetzLader;
@@ -67,15 +69,19 @@ interface AppOverlayHostProps {
   aktivesGesetz?: GesetzDarstellung;
   einklappZustandRef: RefObject<Record<string, EinklappZustand>>;
   gesetzeskurzbefehle: Record<string, Gesetzeskurzbefehl>;
-  oeffnenOverlayInitial: SuchOverlayVorbelegung;
-  sucheingabe?: { suchtext: string; setSuchtext: (text: string) => void };
+  suchvorbelegung: SuchOverlayVorbelegung;
+  sucheingabe: { suchtext: string; setSuchtext: (text: string) => void };
+  /** Kennung des gültigen Suchauftrags; ein Wechsel entwertet laufende Zielöffnungen. */
+  suchauftrag?: number;
   verlauf: TabVerlauf | undefined;
   verlaufNavigieren: ReturnType<
     typeof import('@/desktop/hooks/tabs/useAppTabs').useAppTabs
   >['verlaufNavigieren'];
   gesetzesreferenzOeffnen: ReturnType<typeof useGesetzOeffnen>['gesetzesreferenzOeffnen'];
   minimalistischerModus: boolean;
-  onSuchmodusWechseln: (ziel: 'oeffnen' | 'volltextSuche' | 'volltextAlle') => void;
+  onSuchmodusWechseln: (ziel: Suchziel) => void;
+  /** Meldet die Wechselsperre der Suchansicht an die Suchsteuerung. */
+  onSuchwechselSperren?: (gesperrt: boolean) => void;
   onLoeschen: (referenz: Gesetzesreferenz) => Promise<void>;
   onExportieren: (referenz: Gesetzesreferenz) => Promise<void>;
   onUebersichtExportAktionAnmelden: (aktion: (() => void) | null) => void;
@@ -89,7 +95,7 @@ interface AppOverlayHostProps {
   ) => Promise<void>;
   aktualisierungssteuerung: Aktualisierungssteuerung;
   onDateiImportSchliessen: () => void;
-  /** Wird aufgerufen, wenn ein Gesetz konkret über das Öffnen-Overlay
+  /** Wird aufgerufen, wenn ein Gesetz konkret über das Suchoverlay
    *  geöffnet wird (Treffer- oder "neuer Tab"-Klick) – nutzt
    *  App.tsx, um Schritt 1→2 der Einführung (useEinfuehrung.ts) nur bei
    *  echter Navigation über die Suche abzuschließen, nicht bei jedem
@@ -102,6 +108,7 @@ interface AppOverlayHostProps {
 export function AppOverlayHost({
   textDarstellung,
   aktivesOverlay,
+  suchziel,
   onSchliessen,
   suchverzeichnis,
   ladeGesetz,
@@ -109,13 +116,15 @@ export function AppOverlayHost({
   aktivesGesetz,
   einklappZustandRef,
   gesetzeskurzbefehle,
-  oeffnenOverlayInitial,
+  suchvorbelegung,
   sucheingabe,
+  suchauftrag,
   verlauf,
   verlaufNavigieren,
   gesetzesreferenzOeffnen,
   minimalistischerModus,
   onSuchmodusWechseln,
+  onSuchwechselSperren,
   onLoeschen,
   onExportieren,
   onUebersichtExportAktionAnmelden,
@@ -177,95 +186,67 @@ export function AppOverlayHost({
         <GesetzInfoOverlay gesetz={aktivesGesetz} onSchliessen={onSchliessen} />
       )}
 
-      {aktivesOverlay === 'oeffnen' && (
-        <OeffnenOverlay
-          suchverzeichnis={suchverzeichnis}
-          einfuehrungGesperrt={
-            einfuehrungTeilaktion !== undefined &&
-            !istErlaubt(einfuehrungTeilaktion, 'suche-schliessen')
-          }
-          onKeineVerbindung={onKeineVerbindung}
-          onVolltextWechseln={
-            minimalistischerModus ? undefined : () => onSuchmodusWechseln('volltextSuche')
-          }
-          volltextWechselGesperrt={einfuehrungTeilaktion !== undefined}
-          gesetze={[]}
-          aktivesGesetz={typeof oeffnenOverlayInitial === 'string' ? (aktivesGesetz ?? null) : null}
-          aktivesElementId={
-            typeof oeffnenOverlayInitial === 'string' && aktivesGesetz
-              ? einklappZustandRef.current[
-                  aktiverTab?.id + '-' + gesetzesreferenzSchluessel(aktivesGesetz)
-                ]?.aktivesElementId
-              : undefined
-          }
-          sucheingabe={sucheingabe}
-          initialInput={
-            typeof oeffnenOverlayInitial === 'string'
-              ? oeffnenOverlayInitial
-              : oeffnenOverlayInitial.suchtext
-          }
-          initialMeldung={
-            typeof oeffnenOverlayInitial === 'string' ? undefined : oeffnenOverlayInitial.meldung
-          }
-          key={
-            typeof oeffnenOverlayInitial === 'string'
-              ? 'normal'
-              : `${oeffnenOverlayInitial.suchtext}:${oeffnenOverlayInitial.meldung}`
-          }
-          onSchliessen={onSchliessen}
-          onInstalliertOeffnen={(gesetzesreferenz, xmlId, neuerTab) => {
-            onOeffnenNavigation?.();
-            gesetzesreferenzOeffnen(
-              { gesetzesreferenz, xmlId, nurInstalliert: true, ...einfuehrungsziel },
-              neuerTab ? 'immer-neu' : 'aktiver-tab',
-            );
-          }}
-          onImportangebotOeffnen={(gesetzesreferenz, { melden, ...suchimport }, neuerTab) =>
-            gesetzesreferenzOeffnen(
-              { gesetzesreferenz, ...einfuehrungsziel },
-              neuerTab ? 'immer-neu' : 'aktiver-tab',
-              undefined,
-              (erfolg, grund) => {
-                if (erfolg || grund === 'normziel') onOeffnenNavigation?.();
-                melden(erfolg, grund);
-              },
-              undefined,
-              suchimport,
-            )
-          }
-          gesetzeskurzbefehle={gesetzeskurzbefehle}
-        />
-      )}
-
-      <Volltextsuche
-        modus={
-          aktivesOverlay === 'volltextAlle' || aktivesOverlay === 'volltextSuche'
-            ? aktivesOverlay
-            : null
-        }
-        aktivesGesetz={aktivesGesetz}
-        suchverzeichniseintraege={suchverzeichnis.eintraege}
-        suchverzeichnisWirdVorbereitet={suchverzeichnis.wirdVorbereitet}
-        suchverzeichnisWirdAktualisiert={suchverzeichnis.wirdAktualisiert}
+      <Suchoverlay
+        suchziel={aktivesOverlay === 'suche' ? suchziel : null}
+        sucheingabe={sucheingabe}
+        vorbelegung={suchvorbelegung}
+        suchauftrag={suchauftrag}
+        suchverzeichnis={suchverzeichnis}
         ladeGesetz={ladeGesetz}
-        onSchliessen={onSchliessen}
+        aktivesGesetz={aktivesGesetz}
+        normmodusKontext={
+          typeof suchvorbelegung === 'string' && aktivesGesetz
+            ? {
+                gesetz: aktivesGesetz,
+                aktivesElementId:
+                  einklappZustandRef.current[
+                    aktiverTab?.id + '-' + gesetzesreferenzSchluessel(aktivesGesetz)
+                  ]?.aktivesElementId,
+              }
+            : { gesetz: null }
+        }
         ausgangsTabId={aktiverTab?.id}
-        onNormOeffnen={(gesetzesreferenz, xmlId, modus, onErfolg) =>
+        minimalistischerModus={minimalistischerModus}
+        einfuehrung={
+          einfuehrungTeilaktion === undefined
+            ? undefined
+            : { schliessenGesperrt: !istErlaubt(einfuehrungTeilaktion, 'suche-schliessen') }
+        }
+        gesetzeskurzbefehle={gesetzeskurzbefehle}
+        onSuchmodusWechseln={onSuchmodusWechseln}
+        onSuchwechselSperren={onSuchwechselSperren}
+        onSchliessen={onSchliessen}
+        onKeineVerbindung={onKeineVerbindung}
+        onInstalliertOeffnen={(gesetzesreferenz, xmlId, neuerTab) => {
+          onOeffnenNavigation?.();
+          gesetzesreferenzOeffnen(
+            { gesetzesreferenz, xmlId, nurInstalliert: true, ...einfuehrungsziel },
+            neuerTab ? 'immer-neu' : 'aktiver-tab',
+          );
+        }}
+        onImportangebotOeffnen={(gesetzesreferenz, { melden, ...suchimport }, neuerTab) =>
+          gesetzesreferenzOeffnen(
+            { gesetzesreferenz, ...einfuehrungsziel },
+            neuerTab ? 'immer-neu' : 'aktiver-tab',
+            undefined,
+            (erfolg, grund) => {
+              if (erfolg || grund === 'normziel') onOeffnenNavigation?.();
+              melden(erfolg, grund);
+            },
+            undefined,
+            suchimport,
+          )
+        }
+        onNormNavigieren={(gesetzesreferenz, xmlId, bereich, onErfolg) =>
           gesetzesreferenzOeffnen(
             { gesetzesreferenz, xmlId, nurInstalliert: true, exaktesNormziel: true },
-            modus === 'volltextSuche' ? 'aktiver-tab' : undefined,
+            bereich === 'aktivesGesetz' ? 'aktiver-tab' : undefined,
             aktiverTab?.id,
             (erfolg) => {
               if (erfolg) onErfolg();
             },
           )
         }
-        minimalistischerModus={minimalistischerModus}
-        onModusWechseln={einfuehrungTeilaktion === undefined ? onSuchmodusWechseln : undefined}
-        onZumOeffnen={
-          einfuehrungTeilaktion === undefined ? () => onSuchmodusWechseln('oeffnen') : undefined
-        }
-        sucheingabe={sucheingabe}
       />
 
       {aktivesOverlay === 'verlauf' && !!aktiverTab && (

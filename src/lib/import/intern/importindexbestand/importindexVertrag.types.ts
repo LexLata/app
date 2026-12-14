@@ -17,3 +17,5 @@ export interface VerzeichnisErgebnis {
   eintraege: ImportindexSucheEintrag[];
   fehler: VerzeichnisFehler[];
 }
+
+export type ImportindexHerkunft = 'standard' | 'nutzer' | 'datenbank';

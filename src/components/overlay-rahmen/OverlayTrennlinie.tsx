@@ -4,7 +4,7 @@
 // zwischen Ergebniszeilen und vor/nach Status-Hinweisboxen auftritt. Vorher
 // an vielen Stellen einzeln als `<div style={{height:1, background:
 // 'var(--rahmen)'}} />` dupliziert – dabei hatte sich an einer Stelle
-// (OeffnenOverlay, Trennlinie zwischen Trefferzeilen) ein `marginLeft`
+// (Suchoverlay, Trennlinie zwischen Trefferzeilen) ein `marginLeft`
 // eingeschlichen, das die Linie nur noch auf Höhe des Texts statt randständig
 // beginnen ließ (Bugreport). Als eigene Komponente ohne Margin-Prop ist diese
 // Abweichung künftig nicht mehr "aus Versehen" möglich – eine gewünschte

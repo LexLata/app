@@ -2,6 +2,7 @@
 //
 // Orchestriert Erstimporte aus Bund, BW, Cellar und dem GesetzesXML-Bundle (derzeit EMRK, Normgeber Europarat).
 // Automatische Importwahl versucht BW nur bei fehlendem Bundeseintrag.
+// Bund, BW und EU bevorzugen nach datenbankErstimport.ts ein aktuelles bestgeeignetes Datenbankangebot.
 // Bund/BW suchen anhand des Kurztitels im Importindex; Europa benötigt einen
 // vollständigen Eintrag mit CELEX oder Bundle-Dateiname. Der tatsächliche
 // Normgeber bestimmt Bestandsreferenz und Gesetzsperre.
@@ -18,6 +19,8 @@ import {
   type ReferenzKontext,
 } from '@/lib/import/intern/importabschluss/importabschluss.index';
 import type { GesetzDarstellung, Normgeber } from '@/lib/domain/gesetz/gesetzTypes';
+import type { EuFassung } from '@/lib/domain/gesetz/euFassungsvertrag';
+import { leseEuFassung } from '@/lib/einstellungen/einstellungen.index';
 import type { AktionsMeldungEmpfaenger } from '@/lib/domain/app/aktionsMeldung';
 import {
   parallelMitLimit,
@@ -26,11 +29,20 @@ import {
 import { mitManuellemImportVorgang } from '@/lib/import/gesetzesimport/importvorgang/importvorgang.index';
 import type { GesetzImportErgebnis, GesetzImportEingabe } from './quellenimport.types';
 import type {
+  EuRueckfallErsatz,
   ImportEinzelErgebnis,
   ImportFehler,
   ImportFortschritt,
 } from '@/lib/import/intern/importvertrag.types';
 import { erstelleFehlersicherenFortschritt } from '@/lib/import/gesetzesimport/fortschritt';
+import type { Datenbankindex } from '@/lib/import/intern/datenbankvertrag/datenbankvertrag.index';
+import {
+  gespeicherterDatenbankindexJeVorgang,
+  importiereMitDatenbankvorrang,
+} from './datenbankErstimport';
+
+/** Gespeicherter Datenbankindex des Importvorgangs (ein Snapshot, ohne Netz). */
+type IndexLeser = () => Promise<Datenbankindex | undefined>;
 
 function kurztitelVon(eingabe: GesetzImportEingabe): string {
   return typeof eingabe === 'string' ? eingabe : eingabe.kurztitel;
@@ -41,6 +53,7 @@ async function importiereEinzelnesGesetz(
   quellenwahl: Normgeber | undefined,
   meldungWeiterleiten: (f: ImportFortschritt) => void,
   kontext: ReferenzKontext,
+  ladeIndex: IndexLeser,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<ImportEinzelErgebnis> {
   // Ohne Quellenauswahl wird zuerst Bund gesucht; die geladene Referenz ist vollständig.
@@ -53,7 +66,7 @@ async function importiereEinzelnesGesetz(
       art: 'fehler',
       fehler: {
         grund: 'nichtVerfuegbar',
-        meldung: `‚${kurztitelVon(eingabe)}‘ ist für den Import nicht verfügbar.`,
+        meldung: `„${kurztitelVon(eingabe)}“ ist für den Import nicht verfügbar.`,
       },
     };
   }
@@ -77,6 +90,7 @@ async function importiereEinzelnesGesetz(
       gesetz.normgeber,
       meldungWeiterleiten,
       kontext,
+      ladeIndex,
       meldungEmpfangen,
     );
   } finally {
@@ -92,6 +106,7 @@ async function importiereEinzelnesGesetz(
       NORMGEBER_DE_BW,
       meldungWeiterleiten,
       kontext,
+      ladeIndex,
       meldungEmpfangen,
     );
   }
@@ -103,6 +118,7 @@ async function importiereEuOderMitgeliefertesGesetz(
   normgeber: Normgeber,
   meldungWeiterleiten: (f: ImportFortschritt) => void,
   kontext: ReferenzKontext,
+  ladeIndex: IndexLeser,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<ImportEinzelErgebnis> {
   const kurztitel = kurztitelVon(eingabe);
@@ -121,27 +137,22 @@ async function importiereEuOderMitgeliefertesGesetz(
         art: 'fehler',
         fehler: { grund: 'nichtVerfuegbar', meldung: 'Fassung nicht verfügbar.' },
       };
-    const [{ importiereVomInternetEU }, { alleImportindexEintraege }] = await Promise.all([
-      import('@/lib/import/intern/eu/eu.index'),
-      import('@/lib/import/intern/importindexbestand/importindexbestand.index'),
-    ]);
-    const eintrag = (await alleImportindexEintraege(NORMGEBER_EU)).find(
-      (e) =>
-        e.abrufkennung === eingabe.abrufkennung &&
-        e.kurztitel === kurztitel &&
-        (e.normgeber ?? NORMGEBER_EU) === NORMGEBER_EU,
-    );
-    if (!eintrag)
-      return {
-        art: 'fehler',
-        fehler: { grund: 'nichtImIndex', meldung: 'EU-Angebot nicht im Verzeichnis.' },
-      };
-    return importiereVomInternetEU(
-      eintrag,
-      meldungWeiterleiten,
-      undefined,
-      kontext,
+    // Fassungswunsch einmal je Importvorgang; spätere Einstellungsänderungen gelten erst danach.
+    const fassung = leseEuFassung();
+    return importiereMitDatenbankvorrang(
+      { kurztitel, normgeber },
+      ladeIndex,
+      (rueckfallErsatz) =>
+        importiereEuAusOriginalquelle(
+          eingabe,
+          meldungWeiterleiten,
+          kontext,
+          meldungEmpfangen,
+          fassung,
+          rueckfallErsatz,
+        ),
       meldungEmpfangen,
+      fassung,
     );
   }
   // Kein Download: eingabe.abrufkennung ist der Dateiname in
@@ -170,11 +181,46 @@ async function importiereEuOderMitgeliefertesGesetz(
   return importiereGesetzesXML(xmlString, meldungWeiterleiten, meldungEmpfangen);
 }
 
+async function importiereEuAusOriginalquelle(
+  eingabe: { kurztitel: string; abrufkennung: string },
+  meldungWeiterleiten: (f: ImportFortschritt) => void,
+  kontext: ReferenzKontext,
+  meldungEmpfangen: AktionsMeldungEmpfaenger | undefined,
+  fassung: EuFassung,
+  rueckfallErsatz: EuRueckfallErsatz | undefined,
+): Promise<ImportEinzelErgebnis> {
+  const [{ importiereVomInternetEU }, { alleImportindexEintraege }] = await Promise.all([
+    import('@/lib/import/intern/eu/eu.index'),
+    import('@/lib/import/intern/importindexbestand/importindexbestand.index'),
+  ]);
+  const eintrag = (await alleImportindexEintraege(NORMGEBER_EU)).find(
+    (e) =>
+      e.abrufkennung === eingabe.abrufkennung &&
+      e.kurztitel === eingabe.kurztitel &&
+      (e.normgeber ?? NORMGEBER_EU) === NORMGEBER_EU,
+  );
+  if (!eintrag)
+    return {
+      art: 'fehler',
+      fehler: { grund: 'nichtImIndex', meldung: 'EU-Angebot nicht im Verzeichnis.' },
+    };
+  return importiereVomInternetEU(
+    eintrag,
+    meldungWeiterleiten,
+    undefined,
+    kontext,
+    meldungEmpfangen,
+    fassung,
+    rueckfallErsatz,
+  );
+}
+
 async function importiereGesetzNachNormgeber(
   eingabe: GesetzImportEingabe,
   normgeber: Normgeber,
   meldungWeiterleiten: (f: ImportFortschritt) => void,
   kontext: ReferenzKontext,
+  ladeIndex: IndexLeser,
   meldungEmpfangen?: AktionsMeldungEmpfaenger,
 ): Promise<ImportEinzelErgebnis> {
   const kurztitel = kurztitelVon(eingabe);
@@ -185,30 +231,36 @@ async function importiereGesetzNachNormgeber(
       normgeber,
       meldungWeiterleiten,
       kontext,
+      ladeIndex,
       meldungEmpfangen,
     );
 
-  if (normgeber === NORMGEBER_DE_BW) {
-    const { importiereGesetzVomInternetBW } = await import('@/lib/import/intern/bw/bw.index');
-    return importiereGesetzVomInternetBW(
+  const direkt = async () => {
+    if (normgeber === NORMGEBER_DE_BW) {
+      const { importiereGesetzVomInternetBW } = await import('@/lib/import/intern/bw/bw.index');
+      return importiereGesetzVomInternetBW(
+        kurztitel,
+        meldungWeiterleiten,
+        undefined,
+        kontext,
+        meldungEmpfangen,
+      );
+    }
+    const { importiereVomInternet } = await import('@/lib/import/intern/bund/bund.index');
+    return importiereVomInternet(
       kurztitel,
       meldungWeiterleiten,
       undefined,
       kontext,
       meldungEmpfangen,
     );
-  }
-
-  const { importiereVomInternet } = await import('@/lib/import/intern/bund/bund.index');
-  const ergebnis = await importiereVomInternet(
-    kurztitel,
-    meldungWeiterleiten,
-    undefined,
-    kontext,
+  };
+  return importiereMitDatenbankvorrang(
+    { kurztitel, normgeber },
+    ladeIndex,
+    direkt,
     meldungEmpfangen,
   );
-
-  return ergebnis;
 }
 
 /**
@@ -263,6 +315,7 @@ async function importiereGesetzeOhneVorgang(
   // intensive WebView-Fenster: Limit dynamisch an die Kernanzahl gekoppelt,
   // geklammert auf 2–4.
   const limit = berechneImportParallelitaet(quellenwahl);
+  const ladeIndex = gespeicherterDatenbankindexJeVorgang(meldungEmpfangen);
 
   await parallelMitLimit(eingaben, limit, async (eingabe) => {
     const kurztitel = kurztitelVon(eingabe);
@@ -274,6 +327,7 @@ async function importiereGesetzeOhneVorgang(
         quellenwahl,
         (f) => meldeFortschritt(kurztitel, 'laden', undefined, f.meldung),
         kontext,
+        ladeIndex,
         meldungEmpfangen,
       );
 

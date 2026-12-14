@@ -6,7 +6,7 @@ import { act } from 'react';
 import { expect, it, vi } from 'vitest';
 import { stilBuehne } from '@/test/stil/stilBuehne';
 import type { Plattformart } from '@/lib/plattform/plattformart';
-import { TrefferZeile } from './oeffnen-bausteine.index';
+import { TrefferZeile } from './OeffnenTrefferZeile';
 
 vi.mock('@/hooks/utils/usePlattform', () => ({ usePlattform: () => ({ istMac: false }) }));
 
@@ -81,3 +81,61 @@ it.each([
   await act(async () => zeile.click());
   expect(onClick).toHaveBeenCalledOnce();
 });
+
+// P9-A1: Bei Platzmangel kürzt sich nur der Langtitel; Normbezeichnung und
+// Kurztitel bleiben ungekürzt (solange sie allein in die Zeile passen).
+async function rendereMitNorm(plattformart: Plattformart) {
+  await rendereElement(
+    <TrefferZeile
+      idx={0}
+      treffer={{
+        art: 'installiert',
+        gesetzesreferenz: { kurztitel: 'EGBGB', normgeber: 'de-bund' },
+        langtitel: 'Einführungsgesetz zum Bürgerlichen Gesetzbuche mit sehr langem Titel',
+      }}
+      markiert={false}
+      zielnorm="§ 3"
+      artikelNummer="229"
+      onClick={onClick}
+    />,
+    1,
+    plattformart,
+  );
+  const zeile = finde('[data-idx="0"]', HTMLDivElement);
+  const teil = (text: string) => {
+    const el = [...zeile.querySelectorAll<HTMLElement>('span, div')].find(
+      (e) => e.textContent?.replace(/\s+/g, ' ') === text && e.style.whiteSpace === 'nowrap',
+    );
+    if (!el) throw new Error(`Teil „${text}" fehlt`);
+    return el;
+  };
+  return {
+    teil,
+    langtitel: teil('Einführungsgesetz zum Bürgerlichen Gesetzbuche mit sehr langem Titel'),
+  };
+}
+
+it.each(['desktop', 'mobile'] as const)(
+  '%s: nur der Langtitel wird bei Platzmangel gekürzt',
+  async (plattformart) => {
+    const { teil, langtitel } = await rendereMitNorm(plattformart);
+    expect(langtitel.style.overflow).toBe('hidden');
+    expect(langtitel.style.textOverflow).toBe('ellipsis');
+    const primaer = ['Art. 229', '§ 3', 'EGBGB'].map(teil);
+    const gruppe = primaer[0]?.parentElement;
+    if (!gruppe) throw new Error('Primärgruppe fehlt');
+    expect(primaer.every((el) => el.parentElement === gruppe)).toBe(true);
+    // Langtitel steht nicht in der Gruppe der primären Teile.
+    expect(gruppe.contains(langtitel)).toBe(false);
+    if (plattformart === 'mobile') {
+      // Einzeilig: Primärgruppe schrumpft nicht, Langtitel darf bis 0 schrumpfen.
+      expect(gruppe.style.flexShrink).toBe('0');
+      expect(langtitel.style.minWidth).toBe('0px');
+      expect(langtitel.parentElement?.style.display).toBe('flex');
+    } else {
+      // Zweizeilig: Langtitel in eigener Zeile, primäre Teile werden nicht gekürzt.
+      expect(langtitel.parentElement?.style.display).toBe('');
+      for (const el of primaer) expect(el.style.textOverflow).toBe('');
+    }
+  },
+);

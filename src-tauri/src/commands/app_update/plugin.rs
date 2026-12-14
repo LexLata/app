@@ -7,7 +7,6 @@
 // (fenster/beenden_anfrage.rs). Nur wenn alle Fenster bereit sind, wird
 // installiert und neu gestartet; die Fenster schließen nicht einzeln.
 use super::{AppUpdate, AppUpdateFehler, AppUpdateQuelle, Fehlergrund};
-use tauri::utils::config::BundleType;
 
 const RELEASE_SEITE: &str = "https://github.com/LexLata/app/releases/latest";
 
@@ -17,15 +16,10 @@ pub(super) type AppUpdateImProzess = AppUpdate<tauri_plugin_updater::Update, Vec
 /// Registriert Zustand und Updater-Plugin.
 pub fn einrichten<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R> {
     builder
-        .manage(AppUpdateImProzess::default())
+        .manage(AppUpdateImProzess::neu(
+            super::zustaendigkeit::beim_start_ermitteln(),
+        ))
         .plugin(tauri_plugin_updater::Builder::new().build())
-}
-
-/// Bei Linux-Paketen aus `.deb`/`.rpm` verweist die App für das App-Update
-/// auf die Release-Seite. Alle übrigen Installationsarten
-/// (AppImage, macOS-Bundle, Windows-Installer, unbekannt) gelten als installierbar.
-pub(super) fn installierbar(installationsart: Option<BundleType>) -> bool {
-    !matches!(installationsart, Some(BundleType::Deb | BundleType::Rpm))
 }
 
 /// Signaturfehler getrennt; fehlende Verbindung nur bei Verbindungs- oder
@@ -91,22 +85,6 @@ pub(super) fn release_seite_oeffnen<R: tauri::Runtime>(
 mod tests {
     use super::*;
     use tauri_plugin_updater::Error;
-
-    #[test]
-    fn nur_deb_und_rpm_sind_nicht_selbst_installierbar() {
-        assert!(!installierbar(Some(BundleType::Deb)));
-        assert!(!installierbar(Some(BundleType::Rpm)));
-        for art in [
-            BundleType::AppImage,
-            BundleType::App,
-            BundleType::Dmg,
-            BundleType::Nsis,
-            BundleType::Msi,
-        ] {
-            assert!(installierbar(Some(art.clone())), "{art:?}");
-        }
-        assert!(installierbar(None));
-    }
 
     #[test]
     fn signaturfehler_werden_als_signatur_eingeordnet() {

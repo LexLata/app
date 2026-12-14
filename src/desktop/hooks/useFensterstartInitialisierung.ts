@@ -22,10 +22,9 @@ import {
   istTabUebertragungAbgelaufen,
 } from '@/desktop/lib/plattform/tabUebertragungBestaetigung';
 import { letzterTabAnfrageLesen } from '@/lib/plattform/tauriHelpers.ts';
-import { empfangeAppStartAufgaben } from './app-start/startaufgaben';
+import { useAppStartAufgaben, type Fensterstart } from '@/hooks/app-start/app-start.index';
 
 interface FensterstartInitialisierungOptionen {
-  importindexVorbereitungRef?: React.RefObject<Promise<void> | null>;
   ladeGesetz: ReturnType<typeof useAppTabs>['ladeGesetz'];
   tabAusUebertragungUebernehmen: ReturnType<typeof useAppTabs>['tabAusUebertragungUebernehmen'];
   tabWiederherstellen: ReturnType<typeof useGesetzOeffnen>['tabWiederherstellen'];
@@ -36,7 +35,6 @@ interface FensterstartInitialisierungOptionen {
 }
 
 export function useFensterstartInitialisierung({
-  importindexVorbereitungRef,
   ladeGesetz,
   tabAusUebertragungUebernehmen,
   tabWiederherstellen,
@@ -45,20 +43,7 @@ export function useFensterstartInitialisierung({
   fensterRestore,
   tiefenLinks,
 }: FensterstartInitialisierungOptionen) {
-  const [importindexVorbereitung] = useState(() => {
-    let bereit = () => {};
-    let fehlgeschlagen: (fehler: unknown) => void = () => {};
-    const promise = new Promise<void>((resolve, reject) => {
-      bereit = resolve;
-      fehlgeschlagen = reject;
-    });
-    void promise.catch(() => {});
-    return { promise, bereit, fehlgeschlagen };
-  });
-  useEffect(() => {
-    if (importindexVorbereitungRef)
-      importindexVorbereitungRef.current = importindexVorbereitung.promise;
-  }, [importindexVorbereitungRef, importindexVorbereitung]);
+  const appStart = useAppStartAufgaben('desktop');
   function oeffneLinkBeimAppStart(ziel: Navigationsziel | null, tabBelegt: boolean) {
     // Öffnen-Links warten im nativen Empfänger auf angewendete Starttabs; ein während
     // der Wiederherstellung zugestellter Link ersetzt das Startziel.
@@ -169,20 +154,26 @@ export function useFensterstartInitialisierung({
     return cleanup;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- Fensterstart übernimmt Tabs und Startlink nur beim Mount; erneute Ausführung würde die laufende Sitzung überschreiben.
   }, []);
+  // Gemeinsame Startaufgaben erst nach der Sitzungswiederherstellung.
+  const { starten } = appStart;
   useEffect(() => {
-    if (!startaufgabenBereit) return;
-    const empfang = empfangeAppStartAufgaben(
-      importindexVorbereitung.bereit,
-      importindexVorbereitung.fehlgeschlagen,
-    );
-    void empfang.bereit.catch((fehler: unknown) =>
-      console.error('App-Startaufgaben konnten nicht angemeldet werden:', fehler),
-    );
-    return () => {
-      void empfang.abmelden();
-    };
-  }, [startaufgabenBereit, importindexVorbereitung]);
+    if (startaufgabenBereit) starten();
+  }, [startaufgabenBereit, starten]);
   // Die Empfängerwirkung läuft erst nach dem React-Abschluss, in dem auch
   // useAppTabs seine Tabs-/Aktivtab-Refs auf den Restore-Stand gesetzt hat.
-  return { startAbgeschlossen, startaufgabenBereit };
+  const fensterstart: Fensterstart = startAbgeschlossen
+    ? 'abgeschlossen'
+    : startaufgabenBereit
+      ? 'fehlgeschlagen'
+      : 'laeuft';
+  return {
+    startAbgeschlossen,
+    startaufgabenBereit,
+    /** Startversuch beendet: abgeschlossen oder (z. B. nach Restorefehler) fehlgeschlagen. */
+    fensterstart,
+    /** Startanschluss für useOeffnenBereithaltung und den Bedarfspfad der Importindexvorbereitung. */
+    startaufgaben: appStart,
+    /** Bedarfspfad der Importindexvorbereitung (siehe useAppStartAufgaben). */
+    importindizesVorbereiten: appStart.importindizesVorbereiten,
+  };
 }

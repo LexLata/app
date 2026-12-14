@@ -12,7 +12,7 @@
 
 import { flushSync } from 'react-dom';
 import { istErlaubt, type EinfuehrungsAktion } from '@/lib/domain/einfuehrung/einfuehrung.index';
-import { findeTastenkuerzel } from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
+import { plattformFallsBekannt } from '@/lib/plattform/tauriHelpers';
 import { gesetzesreferenzSchluessel, referenzVon } from '@/lib/domain/gesetz/gesetzesreferenz';
 import type { Gesetzesreferenz } from '@/lib/domain/gesetz/gesetzTypes';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
@@ -22,7 +22,8 @@ import type { Tab, AktivesOverlay } from '@/lib/domain/app/appTypes';
 import {
   type Gesetzeskurzbefehl,
   findeGesetzFuerEvent,
-} from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
+  findeTastenkuerzel,
+} from '@/lib/plattform/tastenkuerzel/tastenkuerzel.index';
 
 type TastenkuerzelEvent = Pick<
   KeyboardEvent,
@@ -33,35 +34,26 @@ type TastenkuerzelEvent = Pick<
 // Einführungs-Sperre (siehe Guard-Kommentar in useTastenkuerzel.ts)
 // ---------------------------------------------------------------------------
 
+const KLAPPSTUFEN_TASTENKUERZEL = ['klappstufe-zuklappen', 'klappstufe-aufklappen'];
+
 /** Die Katalogbelegung erkennt die Taste; das Einführungsmodul erlaubt die Aktion. */
 export function istTastenkuerzelWaehrendEinfuehrungErlaubt(
   e: Pick<KeyboardEvent, 'metaKey' | 'ctrlKey' | 'shiftKey' | 'altKey' | 'key' | 'code'>,
   teilaktion: number,
 ): boolean {
   const aktionen: Record<string, EinfuehrungsAktion> = {
-    oeffnen: 'oeffnen-overlay-zeigen',
+    oeffnen: 'suche-zeigen',
     'favorit-speichern': 'favorit-speichern',
     'lesezeichen-speichern': 'lesezeichen-speichern',
   };
-  const treffer = findeTastenkuerzel(e, Object.keys(aktionen));
+  const treffer = findeTastenkuerzel(e, Object.keys(aktionen), plattformFallsBekannt());
   const aktion = treffer && aktionen[treffer.id];
   if (aktion) return istErlaubt(teilaktion, aktion);
   if (/^[0-9§]$/.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey)
-    return istErlaubt(teilaktion, 'oeffnen-overlay-zeigen');
+    return istErlaubt(teilaktion, 'suche-zeigen');
   if (e.altKey && !e.metaKey && !e.ctrlKey && /^Digit[0-9]$/.test(e.code))
     return istErlaubt(teilaktion, 'lesezeichen-aufrufen');
-  // Der Sonderhandler akzeptiert bei Klappstufen weiterhin auch Umschalt.
-  const klappstufe = findeTastenkuerzel(
-    {
-      key: e.key,
-      code: e.code,
-      metaKey: e.metaKey,
-      ctrlKey: e.ctrlKey && !e.metaKey,
-      shiftKey: false,
-      altKey: e.altKey,
-    },
-    ['klappstufe-zuklappen', 'klappstufe-aufklappen'],
-  );
+  const klappstufe = findeTastenkuerzel(e, KLAPPSTUFEN_TASTENKUERZEL, plattformFallsBekannt());
   return (
     klappstufe !== undefined &&
     (istErlaubt(teilaktion, 'alles-zuklappen') || istErlaubt(teilaktion, 'alles-aufklappen'))
@@ -104,7 +96,7 @@ export function behandleTabPositionsTastenkuerzel(
   tabsRef: RefObject<Tab[]>,
   setAktiverTabId: Dispatch<SetStateAction<string | null>>,
 ): boolean {
-  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || !/^[1-9]$/.test(e.key)) return false;
+  if (!findeTastenkuerzel(e, ['tab-position'], plattformFallsBekannt())) return false;
   const aktuelleTabs = tabsRef.current;
   if (aktuelleTabs.length === 0) return true;
   e.preventDefault();
@@ -169,18 +161,18 @@ export function behandleKlappstufenTastenkuerzel(
   istUeberlagerungAktiv: () => boolean,
   istEingabefeldFokussiert: () => boolean,
 ): boolean {
-  if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey) return false;
-  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return false;
+  const treffer = findeTastenkuerzel(e, KLAPPSTUFEN_TASTENKUERZEL, plattformFallsBekannt());
+  if (!treffer) return false;
   if (istUeberlagerungAktiv() || istEingabefeldFokussiert()) return true;
   e.preventDefault();
-  (e.key === 'ArrowLeft' ? zuklappenRef : aufklappenRef).current();
+  (treffer.id === 'klappstufe-zuklappen' ? zuklappenRef : aufklappenRef).current();
   return true;
 }
 
-/** Ziffer oder §-Zeichen → Öffnen-Overlay öffnen (nur außerhalb von Eingabefeldern). */
+/** Ziffer oder §-Zeichen → Suchoverlay öffnen (nur außerhalb von Eingabefeldern). */
 export function behandleOeffnenZifferTastenkuerzel(
   e: TastenkuerzelEvent,
-  setOeffnenOverlayInitial: (text: string) => void,
+  belegeSucheVor: (text: string) => void,
   setAktivesOverlay: Dispatch<SetStateAction<AktivesOverlay | null>>,
   istEingabefeldFokussiert: () => boolean,
 ): boolean {
@@ -195,25 +187,26 @@ export function behandleOeffnenZifferTastenkuerzel(
   // Das Feld muss vor der nächsten Taste eingehängt und fokussiert sein.
   // Die öffnende Taste ist bereits verhindert und wird nur als Startwert gesetzt.
   flushSync(() => {
-    setOeffnenOverlayInitial(e.key);
-    setAktivesOverlay('oeffnen');
+    belegeSucheVor(e.key);
+    setAktivesOverlay('suche');
   });
   return true;
 }
 
 /** Benutzerdefinierte Gesetzeskurzbefehle (siehe gesetzeskurzbefehlSpeicher.ts). */
 export function behandleGesetzeskurzbefehl(
-  e: TastenkuerzelEvent,
+  e: TastenkuerzelEvent & Partial<Pick<KeyboardEvent, 'isComposing' | 'getModifierState'>>,
   gesetzeskurzbefehleRef: RefObject<Record<string, Gesetzeskurzbefehl>>,
   gesetzeRef: RefObject<LesbarerSuchverzeichniseintrag[]>,
   oeffnenRef: RefObject<ReturnType<typeof useGesetzOeffnen>['gesetzesreferenzOeffnen']>,
+  istGesperrt?: () => boolean,
 ): void {
-  // findeGesetzFuerEvent liest nur key/metaKey/ctrlKey/shiftKey/altKey (siehe
-  // dort) – alles bereits in TastenkuerzelEvent enthalten; der Cast überbrückt nur,
-  // dass die Funktion (außerhalb des Scopes dieser Datei) noch den vollen
-  // KeyboardEvent-Typ erwartet.
-  const schluessel = findeGesetzFuerEvent(e as KeyboardEvent, gesetzeskurzbefehleRef.current);
-  if (!schluessel) return;
+  const schluessel = findeGesetzFuerEvent(
+    e,
+    gesetzeskurzbefehleRef.current,
+    plattformFallsBekannt(),
+  );
+  if (!schluessel || istGesperrt?.()) return;
   const gesetz = gesetzeRef.current.find((g) => gesetzesreferenzSchluessel(g) === schluessel);
   if (!gesetz) return;
   e.preventDefault();

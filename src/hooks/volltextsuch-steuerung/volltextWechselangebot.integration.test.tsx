@@ -67,7 +67,7 @@ function indexAendern(kurztitel: string) {
     ),
   );
   importindexAnsichtNativ.listener.get('importindex-geaendert')?.({
-    payload: { kategorie: 'de-bund', absender: 'anderes-fenster' },
+    payload: { kategorie: 'de-bund', inhaltGeaendert: true, absender: 'anderes-fenster' },
   });
 }
 
@@ -162,6 +162,6 @@ it('wartet bei erfolgloser unvollständiger Suche auf Treffer und bewahrt eine b
   await zeige(' 433', unvollstaendig);
   expect(auswahl()).toBeUndefined();
   await zeige(' 433', { ...fertig, eintraege: [] });
-  expect(ergebnis.hinweise.keinTreffer).toBe('Kein Treffer');
+  expect(ergebnis.hinweise.keinTreffer).toBeTruthy();
   expect(auswahl()).toBe('oeffnen');
 });

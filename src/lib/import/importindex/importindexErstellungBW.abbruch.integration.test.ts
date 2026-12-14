@@ -5,6 +5,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { alleBannerSchliessen, leseBannerStand } from '@/lib/banner/banner.index';
 const mocks = vi.hoisted(() => ({
   lesen: vi.fn(),
+  existiert: vi.fn(),
   schreiben: vi.fn(),
   ordner: vi.fn(),
   bundle: vi.fn(),
@@ -12,7 +13,9 @@ const mocks = vi.hoisted(() => ({
   warten: vi.fn(),
 }));
 vi.mock('@/lib/persistenz/kern/kern.index', () => ({
+  mitDateiSperre: (_pfad: string, aktion: (token: string) => Promise<unknown>) => aktion('sperre'),
   appDatenLesen: mocks.lesen,
+  appDatenImportindexExistiert: mocks.existiert,
   appDatenSchreiben: mocks.schreiben,
   sicherstelleOrdner: mocks.ordner,
 }));
@@ -44,6 +47,7 @@ function dokumentseite(abrufkennung: string): string {
 }
 
 function richteSpeicherEin(speicher: Map<string, string>): void {
+  mocks.existiert.mockImplementation(async (dateipfad: string) => speicher.has(dateipfad));
   mocks.lesen.mockImplementation(async (dateipfad: string) => {
     if (!speicher.has(dateipfad)) throw new Error('Datei fehlt');
     return speicher.get(dateipfad)!;
@@ -53,8 +57,8 @@ function richteSpeicherEin(speicher: Map<string, string>): void {
   });
 }
 const standard =
-  '<importindex version="1"><infos><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><verarbeitungszeit>2026-01-01T00:00:00Z</verarbeitungszeit></infos><inhalt><gesetz><kurztitel>Alt</kurztitel><langtitel>Altes Gesetz</langtitel><abrufkennung>https://landesrecht-bw.de/perma?j=alt</abrufkennung></gesetz></inhalt></importindex>';
-const alt = standard.replace('2026-01-01', '2020-01-01');
+  '<importindex version="1"><infos><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><quellabrufzeit>2026-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-01-01T00:00:00Z</letzteNeuerung></infos><inhalt><gesetz><kurztitel>Alt</kurztitel><langtitel>Altes Gesetz</langtitel><abrufkennung>https://landesrecht-bw.de/perma?j=alt</abrufkennung></gesetz></inhalt></importindex>';
+const alt = standard.replaceAll('2026-01-01', '2020-01-01');
 beforeEach(() => {
   vi.resetAllMocks();
   alleBannerSchliessen();
@@ -150,7 +154,7 @@ it.each([null, 'defekt'])(
 );
 
 const bestandsXml = `<importindex version="1">
-    <infos><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><verarbeitungszeit herkunft="nutzer">2020-01-01T00:00:00Z</verarbeitungszeit></infos>
+    <infos><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><quellabrufzeit>2020-01-01T00:00:00Z</quellabrufzeit><letzteNeuerung herkunft="nutzer">2020-01-01T00:00:00Z</letzteNeuerung></infos>
     <inhalt>
         <gesetz extra="erhaltung">
             <langtitel>Altes Gesetz</langtitel>
@@ -209,26 +213,31 @@ it('ersetzt, ergänzt und markiert mit Sicherung und erhält andere Inhalte', as
         </gesetz>`);
 });
 
-it('aktualisiert bei unverändertem Inhalt nur den Prüfzeitpunkt', async () => {
+it('bestätigt bei unverändertem Inhalt den Beginn des Abrufs und erhält N', async () => {
   const speicher = new Map([[pfad, bestandsXml]]);
   richteSpeicherEin(speicher);
-  mocks.invoke.mockResolvedValue(
-    uebersicht(
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-01-01T12:00:00Z'));
+  mocks.invoke.mockImplementation(async () => {
+    vi.setSystemTime(new Date('2026-01-01T12:01:00Z'));
+    return uebersicht(
       ['AltG', 'Altes Gesetz', 'alt'],
       ['GleichG', 'Gleiches Gesetz', 'gleich'],
       ['WegG', 'Verschwundenes Gesetz', 'weg'],
+    );
+  });
+
+  try {
+    expect(await aktualisiereImportindex('de-bw')).toEqual({ erfolg: true, anzahl: 0 });
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(speicher.get(pfad)).toBe(
+    bestandsXml.replace(
+      '<quellabrufzeit>2020-01-01T00:00:00Z',
+      '<quellabrufzeit>2026-01-01T12:00:00Z',
     ),
   );
-
-  expect(await aktualisiereImportindex('de-bw')).toEqual({ erfolg: true, anzahl: 0 });
-  const xml = speicher.get(pfad) ?? '';
-  expect(xml).not.toBe(bestandsXml);
-  expect(
-    xml.replace(
-      /(herkunft="nutzer">)[^<]+/,
-      (_treffer, anfang: string) => `${anfang}2020-01-01T00:00:00Z`,
-    ),
-  ).toBe(bestandsXml);
   expect(mocks.schreiben).toHaveBeenCalledTimes(1);
 });
 

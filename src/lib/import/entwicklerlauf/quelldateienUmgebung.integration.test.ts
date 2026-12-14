@@ -1,5 +1,5 @@
 // quelldateienUmgebung.integration.test.ts
-// Echter Bund-Download, Konvertierung und Start mit gefaktem Netz und Dateisystem.
+// Reine Bund-/BW-Beschaffung und lokale Erzeugung über den Start mit gefaktem Netz und Dateisystem.
 const { mitDatenordner } = await vi.hoisted(() => import('@/test/plattform/datenordnerAttrappe'));
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { zipSync, strToU8 } from 'fflate';
@@ -15,9 +15,9 @@ vi.mock('@tauri-apps/plugin-fs', () => ({
     if (pfad.endsWith('cache/suchverzeichnis.json'))
       return JSON.stringify({ version: 1, abgeglichen: true, eintraege: [] });
     if (pfad.endsWith('de-bw.xml'))
-      return '<importindex version="1"><infos><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><verarbeitungszeit>2026-10-25T00:00:00Z</verarbeitungszeit></infos><inhalt><gesetz><kurztitel>LBO</kurztitel><langtitel>Landesbauordnung</langtitel><abrufkennung>lbo</abrufkennung></gesetz><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>testg</abrufkennung></gesetz></inhalt></importindex>';
+      return '<importindex version="1"><infos><normgeber>de-bw</normgeber><datenquelle name="Landesrecht BW"/><quellabrufzeit>2026-10-25T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-25T00:00:00Z</letzteNeuerung></infos><inhalt><gesetz><kurztitel>LBO</kurztitel><langtitel>Landesbauordnung</langtitel><abrufkennung>lbo</abrufkennung></gesetz><gesetz><kurztitel>TestG</kurztitel><langtitel>Testgesetz</langtitel><abrufkennung>testg</abrufkennung></gesetz></inhalt></importindex>';
     if (pfad.endsWith('de-bund.xml'))
-      return '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><verarbeitungszeit>2026-10-25T00:00:00Z</verarbeitungszeit></infos><inhalt><gesetz><kurztitel>GG</kurztitel><langtitel>Grundgesetz</langtitel><abrufkennung>gg</abrufkennung></gesetz></inhalt></importindex>';
+      return '<importindex version="1"><infos><normgeber>de-bund</normgeber><datenquelle name="Gesetze im Internet"/><quellabrufzeit>2026-10-25T00:00:00Z</quellabrufzeit><letzteNeuerung>2026-10-25T00:00:00Z</letzteNeuerung></infos><inhalt><gesetz><kurztitel>GG</kurztitel><langtitel>Grundgesetz</langtitel><abrufkennung>gg</abrufkennung></gesetz></inhalt></importindex>';
     throw new Error('Datei fehlt');
   },
 }));
@@ -38,47 +38,37 @@ beforeEach(() => {
   extern.fetch.mockResolvedValue({ ok: true, arrayBuffer: async () => zip.buffer });
 });
 afterEach(() => vi.unstubAllGlobals());
-it('speichert entpackte Quelle und nachbereitetes GesetzesXML ohne Listenbefehle', async () => {
-  const umgebung = erzeugeTauriQuelldateienUmgebung({
-    merkeGespeichertesGesetz: () => {},
-    mitMeldungsempfaenger: async () => {
-      throw new Error('Kein Teilvorgang in dieser Quellenattrappe');
-    },
-    gesetzesbezeichnungenFuer: async () => ({ finde: () => undefined }),
-    meldeEinschraenkung: () => {},
-  });
-  const bericht = await fuehreQuelldateienLaufAus(
-    { modus: 'quelldateien', normgeber: 'de-bund', anzahl: 1 },
-    umgebung,
-  );
-  expect(bericht.gespeichert).toBe(1);
-  expect(bericht.zusatzzeilen).toEqual(['GG: Bisheriges GesetzesXML gelöscht.']);
-  const dateien = extern.invoke.mock.calls.filter(
-    ([b]) => b === 'entwicklerlauf_arbeitsdatei_schreiben',
-  );
-  expect(dateien[0]).toEqual([
-    'entwicklerlauf_arbeitsdatei_schreiben',
-    { art: 'quelle', kurztitel: 'GG', inhalt: quelle },
-  ]);
-  expect(dateien[1]?.[1]).toMatchObject({
-    art: 'gesetzesxml',
-    kurztitel: 'GG',
-    inhalt: expect.stringContaining('Die Würde ist unantastbar.'),
-  });
-  expect(
-    extern.invoke.mock.calls.some(([b]) =>
-      ['entwicklerlauf_datei_lesen', 'entwicklerlauf_datei_schreiben'].includes(b),
-    ),
-  ).toBe(false);
-  expect(extern.invoke.mock.calls.filter(([b]) => b === 'entwicklerlauf_dateistand')).toHaveLength(
-    1,
-  );
+const auftrag = (
+  normgeber: 'de-bund' | 'de-bw',
+  ...kurztitel: string[]
+): Extract<Parameters<typeof starteEntwicklerlauf>[0], { modus: 'quelldateien' }> => ({
+  modus: 'quelldateien',
+  normgeber,
+  kennung: 'k',
+  gesetze: kurztitel.map((k) => ({ kurztitel: k, langtitel: '', abrufkennung: k.toLowerCase() })),
 });
-it('verzweigt im gemeinsamen Start und nennt Modus und Normgeber im Fehlerbericht', async () => {
-  await starteEntwicklerlauf({ modus: 'quelldateien', normgeber: 'de-bund', anzahl: 1 });
-  expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_bericht_schreiben', {
-    zeitstempel: expect.any(String),
-    inhalt: expect.stringContaining('Modus: quelldateien / Normgeber: de-bund'),
+it('P4-A4: speichert nur die entpackte Quelle; kein GesetzesXML, kein Lesen oder Löschen', async () => {
+  const bericht = await fuehreQuelldateienLaufAus(
+    auftrag('de-bund', 'GG'),
+    erzeugeTauriQuelldateienUmgebung('de-bund'),
+  );
+  expect(bericht.gespeicherteGesetze).toEqual(['GG']);
+  expect(
+    extern.invoke.mock.calls.filter(([b]) => b.startsWith('entwicklerlauf_arbeitsdatei')),
+  ).toEqual([
+    ['entwicklerlauf_arbeitsdatei_schreiben', { art: 'quelle', kurztitel: 'GG', inhalt: quelle }],
+  ]);
+  expect(extern.invoke.mock.calls.some(([b]) => b === 'entwicklerlauf_dateistand')).toBe(false);
+});
+it('P4-A4: verzweigt im gemeinsamen Start ohne Referenzkontext und schreibt die Antwort', async () => {
+  await starteEntwicklerlauf(auftrag('de-bund', 'GG'));
+  expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_antwort_schreiben', {
+    inhalt: JSON.stringify({
+      kennung: 'k',
+      normgeber: 'de-bund',
+      abgeschlossen: true,
+      bericht: { gespeicherteGesetze: ['GG'], teilerfolge: [], fehlgeschlagen: [] },
+    }),
   });
   expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 0 });
   expect(
@@ -91,7 +81,7 @@ it('verzweigt im gemeinsamen Start und nennt Modus und Normgeber im Fehlerberich
 const bwHTML = (normen: string) =>
   `<!DOCTYPE html><html><head><title>Landesrecht BW - TestG | Landesnorm Baden-Württemberg | Gesamtausgabe | Testgesetz (TestG) vom 1. Januar 2000 | gültig ab: 2000-01-01</title></head><body><div class="docLayoutText">${normen}</div></body></html>`;
 it.each(['leer', 'zeitüberschreitung'])(
-  'setzt BW nach %s fort und speichert das HTML unverändert',
+  'setzt BW nach %s fort und speichert das HTML unverändert ohne Konvertierung',
   async (fall) => {
     const html = bwHTML('<h4 style="font-family: Arial">§ 1 Titel</h4><p>Text.</p>');
     const leer = bwHTML('<p>Ohne Normen.</p>');
@@ -107,7 +97,7 @@ it.each(['leer', 'zeitüberschreitung'])(
       }
       return normal(befehl, args);
     });
-    await starteEntwicklerlauf({ modus: 'quelldateien', normgeber: 'de-bw', anzahl: 1 });
+    await starteEntwicklerlauf(auftrag('de-bw', 'LBO', 'TestG'));
     const quellen = extern.invoke.mock.calls.filter(
       ([b, args]) => b === 'entwicklerlauf_arbeitsdatei_schreiben' && args.art === 'quelle',
     );
@@ -125,13 +115,10 @@ it.each(['leer', 'zeitüberschreitung'])(
         { art: 'quelle', kurztitel: 'TestG', inhalt: html },
       ],
     ]);
-    expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_bericht_schreiben', {
-      zeitstempel: expect.any(String),
-      inhalt: expect.stringContaining(
-        fall === 'leer' ? 'Keine Normen' : 'Tab-Link-Zeitüberschreitung',
-      ),
+    // Die reine Beschaffung prüft keine Normen; erst `gesetzesxml` erkennt die leere Quelle.
+    expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', {
+      code: fall === 'leer' ? 0 : 1,
     });
-    expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 0 });
   },
 );
 
@@ -153,10 +140,18 @@ it.each(['de-bund', 'de-bw'] as const)(
     await starteEntwicklerlauf({
       modus: 'gesetzesxml',
       normgeber,
-      anzahl: 1,
-      kurztitel: [titel],
+      kennung: 'k',
+      gesetze: [{ kurztitel: titel, langtitel: '', abrufkennung: titel.toLowerCase() }],
     });
     expect(extern.fetch).not.toHaveBeenCalled();
+    expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_antwort_schreiben', {
+      inhalt: JSON.stringify({
+        kennung: 'k',
+        normgeber,
+        abgeschlossen: true,
+        bericht: { gespeicherteGesetze: [titel], teilerfolge: [], fehlgeschlagen: [] },
+      }),
+    });
     expect(
       extern.invoke.mock.calls.filter(([b]) => b === 'entwicklerlauf_arbeitsdatei_schreiben'),
     ).toEqual([
@@ -178,69 +173,50 @@ it.each(['de-bund', 'de-bw'] as const)(
   },
 );
 
-it.each(['gesetzesxml', 'praefix', 'auswerten', 'quelldateien'] as const)(
-  'verwendet im Modus %s tatsächliche Namen auf einem case-sensitiven Dateisystem',
-  async (modus) => {
-    const dateien = new Map<string, string>([
-      ['quelle/gg', quelle],
-      ['gesetzesxml/gG', 'altes XML'],
-    ]);
-    extern.invoke.mockImplementation(
-      async (
-        befehl: string,
-        args?: { art?: string; kurztitel?: string; inhalt?: string; xml?: string },
-      ) => {
-        if (befehl === 'entwicklerlauf_dateistand')
-          return { quellen: ['gg'], gesetzesxml: ['gG'], original: [], konsolidiert: [] };
-        const key = `${args?.art}/${args?.kurztitel}`;
-        if (befehl === 'entwicklerlauf_arbeitsdatei_lesen') return dateien.get(key) ?? null;
-        if (befehl === 'entwicklerlauf_arbeitsdatei_loeschen') dateien.delete(key);
-        if (befehl === 'entwicklerlauf_arbeitsdatei_schreiben' && args?.inhalt !== undefined)
-          dateien.set(key, args.inhalt);
-        if (befehl === 'entwicklerlauf_datei_lesen') return null;
-      },
-    );
-    // Für die reine Auswertung zunächst gültiges GesetzesXML aus derselben Quelle erzeugen.
-    if (modus === 'auswerten') {
-      await starteEntwicklerlauf({
-        modus: 'gesetzesxml',
-        normgeber: 'de-bund',
-        anzahl: 1,
-        neu: true,
-      });
-      extern.invoke.mockClear();
-    }
-    if (modus === 'auswerten') await starteEntwicklerlauf({ modus, normgeber: 'de-bund' });
-    else if (modus === 'gesetzesxml')
-      await starteEntwicklerlauf({ modus, normgeber: 'de-bund', anzahl: 1, neu: true });
-    else if (modus === 'quelldateien')
-      await starteEntwicklerlauf({
-        modus,
-        normgeber: 'de-bund',
-        anzahl: 1,
-        kurztitel: ['GG'],
-        neu: true,
-      });
-    else await starteEntwicklerlauf({ modus, normgeber: 'de-bund', anzahl: 1 });
-    expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 0 });
-    expect(dateien.size).toBe(2);
-    expect(dateien.get('gesetzesxml/gG')).toContain('Die Würde ist unantastbar.');
-    expect(dateien.get('quelle/gg')).toBe(quelle);
-    expect(
-      extern.invoke.mock.calls.filter(([b]) => b === 'entwicklerlauf_dateistand'),
-    ).toHaveLength(1);
-    if (modus !== 'quelldateien') expect(extern.fetch).not.toHaveBeenCalled();
-  },
-);
-it('entfernt anders geschriebenes altes XML bei fehlerhafter Quelle tatsächlich', async () => {
+// Dateiaufträge ordnen die physischen Namen nativ zu (auftragsdatei.rs).
+it('verwendet im Dateiauftrag gesetzesxml und praefixstrukturen konkrete Gesetzeseinträge ohne Netzabruf', async () => {
+  const dateien = new Map<string, string>([['quelle/gg', quelle]]);
+  let liste: string | null = null;
+  extern.invoke.mockImplementation(
+    async (
+      befehl: string,
+      args?: { art?: string; kurztitel?: string; inhalt?: string; xml?: string },
+    ) => {
+      const key = `${args?.art}/${args?.kurztitel}`;
+      if (befehl === 'entwicklerlauf_arbeitsdatei_lesen') return dateien.get(key) ?? null;
+      if (befehl === 'entwicklerlauf_arbeitsdatei_schreiben' && args?.inhalt !== undefined)
+        dateien.set(key, args.inhalt);
+      if (befehl === 'entwicklerlauf_datei_lesen') return liste;
+      if (befehl === 'entwicklerlauf_datei_schreiben' && args?.xml !== undefined) liste = args.xml;
+    },
+  );
+  const gesetze = [{ kurztitel: 'gg', langtitel: '', abrufkennung: 'gg' }];
+  await starteEntwicklerlauf({
+    modus: 'gesetzesxml',
+    normgeber: 'de-bund',
+    kennung: 'k1',
+    gesetze,
+  });
+  expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 0 });
+  expect(dateien.get('gesetzesxml/gg')).toContain('Die Würde ist unantastbar.');
+  await starteEntwicklerlauf({
+    modus: 'praefixstrukturen',
+    normgeber: 'de-bund',
+    kennung: 'k2',
+    gesetze,
+  });
+  expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 0 });
+  expect(liste).toContain('<gesetz praefixstruktur="artikel">gg</gesetz>');
+  expect(dateien.get('quelle/gg')).toBe(quelle);
+  expect(extern.fetch).not.toHaveBeenCalled();
+});
+it('lässt bei fehlerhafter Quelle im Dateiauftrag Quelle und altes XML unverändert', async () => {
   const dateien = new Map([
-    ['quelle/gg', '<kaputt>'],
-    ['gesetzesxml/gG', 'alt'],
+    ['quelle/GG', '<kaputt>'],
+    ['gesetzesxml/GG', 'alt'],
   ]);
   extern.invoke.mockImplementation(
     async (befehl: string, args?: { art?: string; kurztitel?: string }) => {
-      if (befehl === 'entwicklerlauf_dateistand')
-        return { quellen: ['gg'], gesetzesxml: ['gG'], original: [], konsolidiert: [] };
       const key = `${args?.art}/${args?.kurztitel}`;
       if (befehl === 'entwicklerlauf_arbeitsdatei_lesen') return dateien.get(key) ?? null;
       if (befehl === 'entwicklerlauf_arbeitsdatei_loeschen') dateien.delete(key);
@@ -249,24 +225,15 @@ it('entfernt anders geschriebenes altes XML bei fehlerhafter Quelle tatsächlich
   await starteEntwicklerlauf({
     modus: 'gesetzesxml',
     normgeber: 'de-bund',
-    anzahl: 1,
-    neu: true,
+    kennung: 'k',
+    gesetze: [{ kurztitel: 'GG', langtitel: '', abrufkennung: 'gg' }],
   });
-  expect(dateien).toEqual(new Map([['quelle/gg', '<kaputt>']]));
-  expect(extern.fetch).not.toHaveBeenCalled();
-});
-
-it('weist mehrdeutige physische Quellen vor jedem Dateizugriff ab', async () => {
-  extern.invoke.mockImplementation(async (befehl: string) => {
-    if (befehl === 'entwicklerlauf_dateistand')
-      return { quellen: ['gg', 'GG'], gesetzesxml: [], original: [], konsolidiert: [] };
-  });
-  await starteEntwicklerlauf({ modus: 'gesetzesxml', normgeber: 'de-bund', anzahl: 1 });
+  expect(dateien).toEqual(
+    new Map([
+      ['quelle/GG', '<kaputt>'],
+      ['gesetzesxml/GG', 'alt'],
+    ]),
+  );
   expect(extern.invoke).toHaveBeenCalledWith('entwicklerlauf_beenden', { code: 1 });
-  expect(
-    extern.invoke.mock.calls.some(([b]) =>
-      ['entwicklerlauf_arbeitsdatei_lesen', 'entwicklerlauf_arbeitsdatei_schreiben'].includes(b),
-    ),
-  ).toBe(false);
   expect(extern.fetch).not.toHaveBeenCalled();
 });

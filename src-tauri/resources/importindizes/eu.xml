@@ -1,7 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <importindex version="1">
     <infos>
-        <verarbeitungszeit herkunft="nutzer">2026-12-08T22:50:30Z</verarbeitungszeit>
+        <quellabrufzeit>2026-12-12T12:43:31Z</quellabrufzeit>
+        <letzteNeuerung>2026-12-12T12:43:31Z</letzteNeuerung>
         <normgeber>eu</normgeber>
         <datenquelle name="EUR-Lex"/>
     </infos>
@@ -44327,6 +44328,11 @@
             <abrufkennung>32026R2656</abrufkennung>
         </gesetz>
         <gesetz typ="durchfuehrungsverordnung">
+            <langtitel>Durchführungsverordnung (EU) 2026/2657 der Kommission vom 3. Dezember 2026 über Abzüge von den Fangquoten für 2026 für bestimmte Fischbestände wegen Überfischung in den vorangegangenen Jahren</langtitel>
+            <kurztitel>DVO 2026/2657</kurztitel>
+            <abrufkennung>32026R2657</abrufkennung>
+        </gesetz>
+        <gesetz typ="durchfuehrungsverordnung">
             <langtitel>Durchführungsverordnung (EU) 2026/2658 der Kommission vom 30. November 2026 zur Änderung der Anhänge V und XIV der Durchführungsverordnung (EU) 2021/404 hinsichtlich der Einträge für Kanada, das Vereinigte Königreich und die Vereinigten Staaten in den Listen der Drittländer, Gebiete und Zonen, aus denen der Eingang in die Union von Sendungen von Geflügel und Zuchtmaterial von Geflügel sowie von frischem Fleisch von Geflügel und Wildgeflügel zulässig ist</langtitel>
             <kurztitel>DVO 2026/2658</kurztitel>
             <abrufkennung>32026R2658</abrufkennung>
@@ -49780,11 +49786,6 @@
             <langtitel>Richtlinie 1999/31/EG des Rates vom 26. April 1999 über Abfalldeponien</langtitel>
             <kurztitel>RL 1999/31</kurztitel>
             <abrufkennung>31999L0031</abrufkennung>
-        </gesetz>
-        <gesetz typ="richtlinie">
-            <langtitel>Richtlinie 1999/34/EG des Europäischen Parlaments und des Rates vom 10. Mai 1999 zur Änderung der Richtlinie 85/374/EWG des Rates zur Angleichung der Rechts- und Verwaltungsvorschriften der Mitgliedstaaten über die Haftung für fehlerhafte Produkte</langtitel>
-            <kurztitel>RL 1999/34</kurztitel>
-            <abrufkennung>31999L0034</abrufkennung>
         </gesetz>
         <gesetz typ="richtlinie">
             <langtitel>Richtlinie 1999/37/EG des Rates vom 29. April 1999 über Zulassungsdokumente für Fahrzeuge</langtitel>

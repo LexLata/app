@@ -1,6 +1,12 @@
 {
   "testzugaenge": [
     {
+      "interface": "src/lib/import/cloud/bund-quelle/bund-quelle.index.ts",
+      "namen": {
+        "oeffneQuantlawBundQuelle": "QuantLaw-Bundesquelle mit lokalem Testarchiv statt des öffentlichen Archivs; produktiv über oeffneCloudBundQuelle genutzt (Test: src/lib/import/cloud/cloudBundLauf.test.ts, cloudImportindexBund.test.ts, cloudBundQuelleQuantlaw.integration.test.ts)."
+      }
+    },
+    {
       "interface": "src/components/gesetzestextansicht/gesetzestextansicht.index.ts",
       "namen": {
         "useTextDarstellungsModell": "Vertrag des öffentlichen Darstellungsmodells, über das die Testgrundlage echt misst (Test: src/test/gesetz/testDarstellung.ts, scripts/pruefungen/fachlogik/absatz-wiederholung.integration.test.ts)."
@@ -38,6 +44,7 @@
     {
       "interface": "src/lib/plattform/tastenkuerzel/tastenkuerzel.index.ts",
       "namen": {
+        "reservierteTastenkuerzel": "Die Katalogprüfung verifiziert die vollständige plattformabhängige Reservierung einschließlich der Kontext- und Code-Regeln über die für Gesetzeskurzbefehle verwendete Ableitung (Test: scripts/pruefungen/plattform/tastenkuerzel-katalog.test.ts).",
         "parseTastenkuerzel": "Format der Tastenkürzel im Katalog (Test: scripts/pruefungen/plattform/tastenkuerzel-katalog.test.ts, useTastenkuerzel.helpers.test.ts).",
         "tastenkuerzelFamilie": "Format der Tastenkürzel im Katalog (Test: scripts/pruefungen/plattform/tastenkuerzel-katalog.test.ts)."
       }

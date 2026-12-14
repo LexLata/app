@@ -21,10 +21,10 @@ Datenmodell und Konfliktbegriffe.
 
 ## Markierungskonflikte
 
-- Markierungskonfliktfenster = Hilfsfenster zur Anzeige und Bearbeitung der Markierungskonflikte
+- Markierungskonfliktansicht = Ansicht zur Anzeige und Bearbeitung der Markierungskonflikte; auf Desktop als Markierungskonfliktfenster (Hilfsfenster), auf Mobile als Vollbildoverlay
 - Elementstand = beim Speichern festgehaltene Vergleichsangaben zum Ausgangselement oder zur Zielnorm; dienen zur Erkennung von Markierungskonflikten
 - Konfliktaktion = Vorgang zur Bearbeitung eines Markierungskonflikts (z. B. Importieren, Löschen, Verknüpfen)
-- Konfliktseitenleiste = Leiste im Markierungskonfliktfenster, die zur Auswahl die möglichen Konfliktaktionen und Hilfe zeigt
+- Konfliktseitenleiste = Leiste im Desktop-Markierungskonfliktfenster, die zur Auswahl die möglichen Konfliktaktionen und Hilfe zeigt
 - Prüfstand = gespeicherte Ergebnisse der Markierungskonfliktprüfungen einschließlich des Prüfstatus; aus zugrunde liegenden Daten regenerierbar
 - Konfliktvorschau = Darstellung eines Markierungskonflikts anhand gespeicherter Prüfergebnisse ohne erneute Quellenprüfung
 - Konfliktzeile = Zeile der Konfliktliste für genau einen Markierungskonflikt einer Markierung; bei Konflikten mit Verweiszielen je Zielgesetz eine eigene Zeile

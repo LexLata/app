@@ -11,16 +11,20 @@ import {
   NORMGEBER_EUROPARAT,
 } from '@/lib/domain/gesetz/normgeber';
 import { appDatenLesen } from '@/lib/persistenz/kern/kern.index';
-import { importindexAppDataPfad } from './importindexErstellung.persistenz';
+import {
+  importindexAppDataPfad,
+  leseImportindexRohbestand,
+} from './importindexErstellung.persistenz';
 import {
   validiereImportindex,
+  pruefeVorhandenenImportindex,
   dateinameFuerKategorie,
   ImportindexFormatFehler,
   eintraegeAusImportindex,
 } from './importindexValidierung';
 import { leseBundleImportindex, synchronisiereEineDatei } from './importindexVorinstallation';
 import { importindexSchreibstand } from './importindexAenderung';
-import { leseKuratierteListe, legeKuratierteListeUeber } from './europaKuratiert';
+import { ueberlagereEuImportangebote } from './europaKuratiert';
 import { leseEuropaVerzeichnisMitDiagnosen } from './europaVerzeichnis';
 import type {
   ReferenzQuelle,
@@ -74,19 +78,7 @@ export async function leseImportindexEintraegeMitDiagnosen(
 ): Promise<VerzeichnisErgebnis> {
   const eintraege = eintraegeAusImportindex(await leseGeprueftenImportindex(kategorie));
   if (kategorie !== NORMGEBER_EU) return { eintraege, fehler: [] };
-  const kuratiert = await leseKuratierteListe();
-  return {
-    eintraege: legeKuratierteListeUeber(
-      eintraege,
-      kuratiert.eintraege.map(({ abrufkennung, kurztitel, langtitel, alternativen }) => ({
-        celex: abrufkennung,
-        ...(alternativen === undefined ? {} : { alternativen }),
-        kurztitel,
-        langtitel,
-      })),
-    ),
-    fehler: kuratiert.fehler,
-  };
+  return ueberlagereEuImportangebote(eintraege);
 }
 
 async function leseGeprueftenImportindex(
@@ -130,19 +122,11 @@ async function leseGeprueftenImportindex(
 export async function leseImportindexAbgleichsSnapshot(
   kategorie: ImportindexKategorie,
 ): Promise<{ xml: string; bestand: string | null }> {
-  let bestand: string | null = null;
-  try {
-    bestand = await appDatenLesen(importindexAppDataPfad(dateinameFuerKategorie(kategorie)));
-  } catch {
-    /* fehlender oder unlesbarer Bestand */
-  }
-  if (bestand !== null) {
-    try {
-      validiereImportindex(bestand, kategorie);
-      return { xml: bestand, bestand };
-    } catch {
-      /* Standard nur im Arbeitsspeicher verwenden */
-    }
+  const bestand = await leseImportindexRohbestand(
+    importindexAppDataPfad(dateinameFuerKategorie(kategorie)),
+  );
+  if (bestand !== null && pruefeVorhandenenImportindex(bestand, kategorie)) {
+    return { xml: bestand, bestand };
   }
   return { xml: await leseBundleImportindex(kategorie), bestand };
 }

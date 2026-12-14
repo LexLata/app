@@ -4,7 +4,8 @@ description: Umsetzungsplan in `docs/plaene` schreiben.
 disable-model-invocation: true
 ---
 
-Falls noch Nutzerentscheidungen offen sind, die Ziel, Umfang oder Lösungsweg wesentlich verändern, kläre diese vorab.
+Alle vorab klärbaren entscheidungsrelevanten Sachverhalte prüfen und wesentliche Entscheidungen mit dem Nutzer abstimmen. Lokale Implementierungsdetails offenlassen.
+Der Plan muss ohne Mitwirkung des Nutzers vollständig umsetzbar sein. Ausnahmen vorab abstimmen.
 
 Erstelle für die besprochenen Änderungen einen Umsetzungsplan unter `docs/plaene/JJJJ-MM-TT-kurzbeschreibung.md` (Datum per `date +%F`).
 
@@ -39,12 +40,8 @@ Jede Phase enthält:
 - Die umzusetzenden Änderungen
 - Maßgebliche Bestandsbefunde mit Fundstellen und betroffene Dateien einschließlich Aufrufern.
 - Bei umfangreichen Strukturänderungen Ziel-Dateibaum; einzelne Testdateien nicht aufführen.
-- Abnahmekriterien (mit eindeutiger Kennung wie `P2-A1`): konkrete nachweisbare Eigenschaften, Prüfweg und nötige Verhaltenstests einschließlich wesentlicher Grenz- und Fehlerfälle. Verlange nur Prüfungen, die in der Umgebung möglich sind.
-
-# Gesamtabnahme
-
-Verweise auf die Phasenabnahmekriterien (anhand der Kennung) und benenne zusätzliche Prüfungen des Zusammenspiels.
+- Abnahmekriterien (mit eindeutiger Kennung wie `P2-A1`): konkrete nachweisbare Eigenschaften einschließlich des Zusammenspiels mit bereits umgesetzten Phasen, Prüfweg und nötige Verhaltenstests einschließlich wesentlicher Grenz- und Fehlerfälle. Verlange nur Prüfungen, die in der Umgebung möglich und nicht bereits hinreichend abgedeckt sind.
 
 # Nutzerabnahme – nur bei Bedarf
 
-Nenne knapp die wesentlichen Eigenschaften, die nur visuell, in der laufenden App oder auf einem bestimmten Betriebssystem beurteilt werden können, mit Prüfhandlung und erwartetem Ergebnis.
+Nenne knapp die wesentlichen Eigenschaften, die nur visuell, in der laufenden App oder auf einem bestimmten Betriebssystem beurteilt werden können.

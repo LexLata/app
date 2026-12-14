@@ -24,7 +24,7 @@ const dom = domTestWurzel();
 const nichts = () => {};
 const keineDateiaktion = async () => {};
 const xml = (titel: string, zeit = '2026-01-01T00:00:00Z') =>
-  `<gesetz><infos><kurztitel>${titel}</kurztitel><langtitel>${titel} Langtitel</langtitel><normgeber>de-bund</normgeber><verarbeitungszeit>${zeit}</verarbeitungszeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><titel>Amtlich</titel><text><absatz>Inhalt</absatz></text></norm></inhalt></gesetz>`;
+  `<gesetz><infos><kurztitel>${titel}</kurztitel><langtitel>${titel} Langtitel</langtitel><normgeber>de-bund</normgeber><quellabrufzeit>${zeit}</quellabrufzeit></infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><titel>Amtlich</titel><text><absatz>Inhalt</absatz></text></norm></inhalt></gesetz>`;
 function cache() {
   io.dateien.set(
     'cache/suchverzeichnis.json',
@@ -171,6 +171,7 @@ it('frischt nach unverändertem Inhalt alle Prüfzeiten auf ohne geladene Tabs e
   await act(async () => {
     await speichereGesetz(referenz, xml('BGB', '2026-02-03T00:00:00Z'), {
       inhaltGeaendert: false,
+      erwartetesXML: xml('BGB'),
     });
     await warteAufSpeicherBatchAbschluss();
   });

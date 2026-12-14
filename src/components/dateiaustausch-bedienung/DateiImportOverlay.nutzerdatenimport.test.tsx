@@ -21,7 +21,6 @@ beforeEach(() => {
   dateien.clear();
   sperrstatusBeimVersand.length = 0;
   vi.clearAllMocks();
-  k.setzeReservierteTastenkuerzel([]);
 });
 afterEach(() => {
   expect(sperrstatusBeimVersand.every((status) => !status)).toBe(true);
@@ -50,7 +49,7 @@ const noopFaelle = [
       '<gesetzeskurzbefehle><inhalt><gesetzeskurzbefehl><gesetz normgeber="de-bund">BGB</gesetz><taste primaer="true">x</taste></gesetzeskurzbefehl></inhalt></gesetzeskurzbefehle>',
     vorbereiten: () =>
       k.speichereGesetzeskurzbefehl(noopReferenz, {
-        taste: 'e',
+        taste: 'g',
         meta: true,
         ctrl: false,
         shift: false,
@@ -120,7 +119,11 @@ it.each(
     await act(async () => button.click());
     expect(container.textContent).not.toContain('Importkonflikte');
     expect(container.textContent).not.toContain('zusammengeführt.');
-    expect(container.textContent).toContain('schon in dieser Version');
+    expect(container.textContent).toContain(
+      fall.art === 'gesetzeskurzbefehle'
+        ? 'Keine Änderungen erforderlich.'
+        : 'schon in dieser Version',
+    );
     expect(container.textContent).not.toContain('Sicherung.zip');
     expect(schreiben).not.toHaveBeenCalled();
     expect(emit).not.toHaveBeenCalled();

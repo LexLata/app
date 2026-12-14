@@ -6,10 +6,8 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { erzeugeGeladeneGesetze } from '@/lib/gesetz-laden/gesetz-laden.index';
 import { sendeGlobal } from '@/lib/plattform/fensterkommunikation/fensterkommunikation.index';
 const referenz = (kurztitel: string) => ({ kurztitel, normgeber: 'de-bund' });
-function datei(kurztitel: string, langtitel = kurztitel, verarbeitungszeit?: string) {
-  const zeit = verarbeitungszeit
-    ? `<verarbeitungszeit>${verarbeitungszeit}</verarbeitungszeit>`
-    : '';
+function datei(kurztitel: string, langtitel = kurztitel, quellabrufzeit?: string) {
+  const zeit = quellabrufzeit ? `<quellabrufzeit>${quellabrufzeit}</quellabrufzeit>` : '';
   io.dateien.set(
     `gesetze/${kurztitel}_de-bund.xml`,
     `<gesetz><infos><kurztitel>${kurztitel}</kurztitel><langtitel>${langtitel}</langtitel><normgeber>de-bund</normgeber>${zeit}</infos><inhalt><norm id="p1"><bezeichnung>§ 1</bezeichnung><titel>Titel</titel><text><absatz>Inhalt</absatz></text></norm></inhalt></gesetz>`,
@@ -117,7 +115,7 @@ it.each(['gesetze-geaendert', 'gesetze-geloescht'] as const)(
     bestand.beenden();
   },
 );
-it('behält beim Neuladen ohne fachliche Änderung den Datenstand und übernimmt nur die neue Verarbeitungszeit; eine fachliche Änderung erneuert ihn', async () => {
+it('behält beim Neuladen ohne fachliche Änderung den Datenstand und übernimmt nur die neue Quellabrufzeit; eine fachliche Änderung erneuert ihn', async () => {
   datei('A', 'A', '2026-01-01T10:00:00Z');
   const bestand = erzeugeGeladeneGesetze();
   await bestand.bereit;
@@ -131,7 +129,7 @@ it('behält beim Neuladen ohne fachliche Änderung den Datenstand und übernimmt
   datei('A', 'A', '2026-02-01T10:00:00Z');
   await sendeGlobal('gesetze-geaendert', [referenz('A')]);
   await vi.waitFor(() =>
-    expect(bestand.holeGeladenes(referenz('A'))?.verarbeitungszeit).toEqual(
+    expect(bestand.holeGeladenes(referenz('A'))?.quellabrufzeit).toEqual(
       new Date('2026-02-01T10:00:00Z'),
     ),
   );
@@ -425,4 +423,41 @@ it('unterscheidet in der Bestandsauskunft vorgeladene, behaltene und in Tabs gez
   bestand.beenden();
   expect(zustaende()).toEqual([]);
   vi.unstubAllGlobals();
+});
+it('liest nach bestätigter Änderung trotz Löschvermerk die Datei, ohne einer neueren Löschung vorzugreifen', async () => {
+  const bestand = erzeugeGeladeneGesetze();
+  await bestand.bereit;
+  await bestand.ladeGesetz(referenz('A'));
+  io.dateien.delete('gesetze/A_de-bund.xml');
+  await sendeGlobal('gesetze-geloescht', [referenz('A')]);
+  // Ein Import legt die Datei neu an; sein Änderungsereignis steht noch aus.
+  datei('A', 'Neu importiert');
+  expect(await bestand.ladeGesetz(referenz('A'))).toMatchObject({ status: 'fehlt' });
+  expect(
+    await bestand.ladeGesetz(referenz('A'), undefined, { bestaetigteAenderung: true }),
+  ).toMatchObject({ status: 'geladen', gesetz: { langtitel: 'Neu importiert' } });
+  expect(await bestand.ladeGesetz(referenz('A'))).toMatchObject({ status: 'geladen' });
+
+  // Eine während des Lesens gemeldete Löschung gewinnt vor dem bestätigten Ladeabschluss.
+  let freigeben: (() => void) | undefined;
+  io.vorLesen = (pfad) =>
+    pfad.includes('/gesetze/A_')
+      ? new Promise<void>((resolve) => {
+          freigeben = resolve;
+        })
+      : undefined;
+  const lauf = bestand.ladeGesetz(referenz('A'), undefined, { bestaetigteAenderung: true });
+  await vi.waitFor(() => expect(freigeben).toBeDefined());
+  io.dateien.delete('gesetze/A_de-bund.xml');
+  await sendeGlobal('gesetze-geloescht', [referenz('A')]);
+  freigeben?.();
+  expect(await lauf).toMatchObject({ status: 'fehlt' });
+  expect(bestand.holeGeladenes(referenz('A'))).toBeUndefined();
+  io.vorLesen = () => undefined;
+
+  // Ohne Datei bleibt es auch nach bestätigter Änderung beim Status „fehlt“.
+  expect(
+    await bestand.ladeGesetz(referenz('A'), undefined, { bestaetigteAenderung: true }),
+  ).toMatchObject({ status: 'fehlt' });
+  bestand.beenden();
 });

@@ -28,6 +28,8 @@ import {
 import { klassifiziereMarkierungsDatei } from '@/lib/markierungen/dateiaustausch/dateiaustausch.index';
 import {
   zusammenfuehrenGesetzeskurzbefehle,
+  ersetzeGesetzeskurzbefehleDatei,
+  type GesetzeskurzbefehlImportErgebnis,
   pruefeGesetzeskurzbefehleImport,
   leseGesetzeskurzbefehleRohtext,
 } from '@/lib/persistenz/nutzerdaten/gesetzeskurzbefehlSpeicher';
@@ -209,7 +211,7 @@ async function behandleEinfacheSpeicherfehler(
       art: 'hinweis',
       anlass: 'synchronisation',
       aenderungsstand: 'vollstaendig',
-      text: `Die Zieldatei wurde gespeichert. Beim anschließenden Abschluss: ${grund}`,
+      text: `Die Datei wurde gespeichert. Bei der anschließenden Verarbeitung ist ein Fehler aufgetreten: ${grund}`,
     });
   const { aktion, ...rest } = bericht;
   return { art: aktion, ...rest, kategorie: kategorie };
@@ -226,7 +228,7 @@ export function ergaenzeImportFehler(
 }
 
 const EINFACHE_FORMAT_KONFIGURATION: Record<
-  'favoriten-xml' | 'lesezeichen-xml' | 'gesetzeskurzbefehle-xml' | 'nichtamtlicheTitel-xml',
+  'favoriten-xml' | 'lesezeichen-xml' | 'nichtamtlicheTitel-xml',
   EinfacheFormatKonfiguration
 > = {
   'favoriten-xml': {
@@ -270,18 +272,106 @@ const EINFACHE_FORMAT_KONFIGURATION: Record<
     anzeigename: (name) => `${name} nichtamtliche Titel`,
     hatKurztitel: true,
   },
-  'gesetzeskurzbefehle-xml': {
-    kategorie: 'gesetzeskurzbefehle',
-    name: () => 'Gesetzeskurzbefehle',
-    leseRohtext: (_name, _gesetz, empfangen) => leseGesetzeskurzbefehleRohtext(empfangen),
-    pruefeEingang: (inhalt, empfangen) => pruefeGesetzeskurzbefehleImport(inhalt, empfangen),
-    importiere: async (_name, inhalt, _gesetz, empfangen) => {
-      await zusammenfuehrenGesetzeskurzbefehle(inhalt, true, empfangen);
-    },
-    anzeigename: () => 'Gesetzeskurzbefehle',
-    hatKurztitel: false,
-  },
 };
+
+const GESETZESKURZBEFEHLE = 'Gesetzeskurzbefehle';
+
+async function klassifiziereGesetzeskurzbefehle(inhalt: string) {
+  const meldungen: AktionsMeldung[] = [];
+  const empfangen = (meldung: AktionsMeldung) => meldungen.push(meldung);
+  const anzahl = await pruefeGesetzeskurzbefehleImport(inhalt, empfangen);
+  const eingangUnvollstaendig = meldungen.length > 0;
+  try {
+    if (anzahl > 0) {
+      const bestehend = await leseGesetzeskurzbefehleRohtext(empfangen);
+      if (
+        bestehend !== null &&
+        ohneZeitstempel(bestehend, 'gesetzeskurzbefehle') !==
+          ohneZeitstempel(inhalt, 'gesetzeskurzbefehle')
+      ) {
+        return {
+          art: 'gesetzeskurzbefehle' as const,
+          anzeigename: GESETZESKURZBEFEHLE,
+          importInhalt: inhalt,
+          ...(meldungen.length ? { meldungen, eingangUnvollstaendig } : {}),
+        };
+      }
+    }
+    const { aktion, ...bericht } = await importiereGesetzeskurzbefehleMitBericht(
+      inhalt,
+      'neu',
+      true,
+      { meldungen, eingangUnvollstaendig },
+    );
+    return { art: aktion, ...bericht, kategorie: 'gesetzeskurzbefehle' as const };
+  } catch (fehler) {
+    throw ergaenzeImportFehler(fehler, meldungen);
+  }
+}
+
+/** Gemeinsamer Bericht für unmittelbare Importe und entschiedene Importkonflikte. */
+export async function importiereGesetzeskurzbefehleMitBericht(
+  inhalt: string,
+  aktion: 'neu' | 'zusammengefuehrt' | 'ersetzt',
+  behalteBestehendeBeiKonflikt: boolean,
+  {
+    meldungen,
+    eingangUnvollstaendig = false,
+  }: {
+    meldungen: AktionsMeldung[];
+    eingangUnvollstaendig?: boolean;
+  },
+): Promise<BerichtEintrag> {
+  const empfangen = (meldung: AktionsMeldung) => {
+    if (!meldungen.some((vorhanden) => JSON.stringify(vorhanden) === JSON.stringify(meldung)))
+      meldungen.push(meldung);
+  };
+  const ergebnis =
+    aktion === 'ersetzt'
+      ? await ersetzeGesetzeskurzbefehleDatei(inhalt, empfangen)
+      : await zusammenfuehrenGesetzeskurzbefehle(inhalt, behalteBestehendeBeiKonflikt, empfangen);
+  const meldung = kurzbefehlImportMeldung(ergebnis, eingangUnvollstaendig);
+  if (meldung) meldungen.push(meldung);
+  return {
+    kategorie: 'gesetzeskurzbefehle',
+    name: GESETZESKURZBEFEHLE,
+    aktion:
+      ergebnis.verwendbar === 0 ? 'nichtUebernommen' : ergebnis.geaendert ? aktion : 'unveraendert',
+    ...(meldungen.length
+      ? { meldungen, eingangUnvollstaendig: eingangUnvollstaendig || ergebnis.abgelehnt > 0 }
+      : {}),
+  };
+}
+
+function kurzbefehlImportMeldung(
+  { verwendbar, abgelehnt, geaendert }: GesetzeskurzbefehlImportErgebnis,
+  eingangUnvollstaendig: boolean,
+): AktionsMeldung | undefined {
+  if (verwendbar === 0) {
+    if (abgelehnt === 0 && eingangUnvollstaendig) return undefined;
+    return {
+      typ: 'fehler',
+      art: 'fehler',
+      anlass: 'import',
+      aenderungsstand: 'keine',
+      text:
+        abgelehnt === 0
+          ? 'Die Datei enthält keine Gesetzeskurzbefehle.'
+          : 'Keine Gesetzeskurzbefehle übernommen. Die enthaltenen Tastenkombinationen sind nicht zulässig oder bereits belegt.',
+    };
+  }
+  if (abgelehnt === 0) return undefined;
+  return {
+    typ: 'warnung',
+    art: 'hinweis',
+    anlass: 'import',
+    aenderungsstand: geaendert ? 'teilweise' : 'keine',
+    text:
+      abgelehnt === 1
+        ? '1 Gesetzeskurzbefehl konnte nicht übernommen werden, da er nicht zulässig oder bereits belegt ist.'
+        : `${abgelehnt} Gesetzeskurzbefehle konnten nicht übernommen werden, da sie nicht zulässig oder bereits belegt sind.`,
+  };
+}
 
 async function klassifiziereAusgewaehlteGesetze(inhalt: string) {
   const meldungen: AktionsMeldung[] = [];
@@ -344,6 +434,7 @@ export async function verarbeiteEinfacheDatei(
     }
     return { art: 'einstellungen', anzeigename: 'Einstellungen', importInhalt: inhalt };
   }
+  if (format === 'gesetzeskurzbefehle-xml') return klassifiziereGesetzeskurzbefehle(inhalt);
   if (format === 'ausgewaehlteGesetze-xml') return klassifiziereAusgewaehlteGesetze(inhalt);
   return klassifiziereEinfacheDatei(inhalt, EINFACHE_FORMAT_KONFIGURATION[format]);
 }
